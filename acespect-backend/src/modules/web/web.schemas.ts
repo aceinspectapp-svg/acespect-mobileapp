@@ -108,6 +108,7 @@ export const createUserSchema = z.object({
   licenseNumber: z.string().trim().max(100).optional(),
 });
 export const changeRoleSchema = z.object({ role: z.enum(['inspector', 'reviewer', 'admin']), reassignToId: z.string().uuid().nullable().optional() });
+export const houspectAccessSchema = z.object({ enabled: z.boolean() });
 export const deactivateUserSchema = z.object({ reason: z.string().trim().max(300).optional(), reassignToId: z.string().uuid().nullable().optional() });
 
 export type CreateUserInput = z.infer<typeof createUserSchema>;
