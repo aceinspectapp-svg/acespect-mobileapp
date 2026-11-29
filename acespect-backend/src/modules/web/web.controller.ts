@@ -58,6 +58,9 @@ export const webController = {
   deactivateUser: asyncHandler(async (req: Request, res: Response) => {
     res.status(200).json(await usersService.deactivate(String(req.params.id), req.body, actorOf(req)));
   }),
+  setUserHouspectAccess: asyncHandler(async (req: Request, res: Response) => {
+    res.status(200).json(await usersService.setHouspectAccess(String(req.params.id), req.body.enabled === true));
+  }),
   reactivateUser: asyncHandler(async (req: Request, res: Response) => {
     res.status(200).json(await usersService.reactivate(String(req.params.id), actorOf(req)));
   }),

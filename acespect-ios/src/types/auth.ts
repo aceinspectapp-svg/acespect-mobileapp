@@ -6,6 +6,16 @@ export interface AuthUser {
   name: string | null;
   role: string; // 'INSPECTOR' for v1
   createdAt?: string;
+  /** The phone apps this person may use, from the server: ['houspect', 'qc'] or ['qc']. Absent from an older server. */
+  apps?: Array<'houspect' | 'qc'>;
+}
+
+/**
+ * A person who works in QC only (added in QC, not Houspect staff): the app opens straight on QC home and has no Houspect screens.
+ * An older server sends no apps list; then everyone keeps the "What are you working on?" choice, as before.
+ */
+export function isQcOnly(user: Pick<AuthUser, 'apps'> | null | undefined): boolean {
+  return Array.isArray(user?.apps) && !user.apps.includes('houspect');
 }
 
 export interface AuthResponse {

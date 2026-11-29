@@ -3,7 +3,7 @@ import { webController } from './web.controller';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import { assignSchema, changeRoleSchema, createUserSchema, deactivateUserSchema, damageUpdateSchema, photoEditSchema, photoInfoSchema, photoOptimizeSchema, photoUrlSchema,
-  photoReplaceSchema, transferRespondSchema, inspectionUpdateSchema, sectionUpdateSchema, userUpdateSchema } from './web.schemas';
+  photoReplaceSchema, transferRespondSchema, inspectionUpdateSchema, sectionUpdateSchema, userUpdateSchema, houspectAccessSchema } from './web.schemas';
 import { stripSignedMediaLinks } from '../../middleware/stripMediaSignatures';
 
 const router = Router();
@@ -17,6 +17,7 @@ router.patch('/users/:id', requireAuth, admins, validate(userUpdateSchema), webC
 router.post('/users/:id/role', requireAuth, admins, validate(changeRoleSchema), webController.changeUserRole);
 router.post('/users/:id/deactivate', requireAuth, admins, validate(deactivateUserSchema), webController.deactivateUser);
 router.post('/users/:id/reactivate', requireAuth, admins, webController.reactivateUser);
+router.post('/users/:id/houspect-access', requireAuth, admins, validate(houspectAccessSchema), webController.setUserHouspectAccess);
 router.post('/users/:id/invitation', requireAuth, admins, webController.resendUserInvitation);
 router.delete('/users/:id/invitation', requireAuth, admins, webController.cancelUserInvitation);
 router.post('/users/:id/password-reset', requireAuth, admins, webController.sendUserPasswordReset);

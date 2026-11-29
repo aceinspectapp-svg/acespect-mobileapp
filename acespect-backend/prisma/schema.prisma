@@ -61,6 +61,9 @@ model User {
   whiteCardState    String?
   position          String?
   role              Role      @default(INSPECTOR)
+  /// May use the Houspect app (dilapidation, pre-purchase and stage inspections). Admin -> Users and self sign-up give it; adding a new
+  /// person in QC does not, so a QC-only person goes straight to QC on the phone. Admins and reviewers always have it (lib/apps.ts).
+  houspectAccess    Boolean   @default(true)
   isActive          Boolean   @default(true)
   /// Set when an administrator switches the account off (Admin -> Users); cleared on reactivation.
   deactivatedAt      DateTime?

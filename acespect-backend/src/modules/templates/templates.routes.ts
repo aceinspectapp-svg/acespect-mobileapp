@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { templatesController } from './templates.controller';
-import { requireAuth, requireRole } from '../../middleware/auth';
+import { requireAuth, requireHouspect, requireRole } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import { createTemplateSchema, updateTemplateSchema } from './templates.schemas';
 
@@ -8,12 +8,12 @@ const router = Router();
 const admin = requireRole('ADMIN');
 
 // Mobile + web: the template THIS inspector is currently accepted onto for a profile+section.
-router.get('/active/:inspectionType/:propertyType/:sectionKey', requireAuth, templatesController.getActive);
+router.get('/active/:inspectionType/:propertyType/:sectionKey', requireAuth, requireHouspect, templatesController.getActive);
 
 // Inspector: pending updates across their accepted lineages, and accepting them (profile-bundled).
 // Must be declared before the admin `/:id` routes below so "updates" isn't captured as an id.
-router.get('/updates', requireAuth, templatesController.listUpdates);
-router.post('/updates/:inspectionType/:propertyType/accept', requireAuth, templatesController.acceptUpdates);
+router.get('/updates', requireAuth, requireHouspect, templatesController.listUpdates);
+router.post('/updates/:inspectionType/:propertyType/accept', requireAuth, requireHouspect, templatesController.acceptUpdates);
 
 // Admin: per-inspector adoption status for a profile.
 router.get('/adoption/:inspectionType/:propertyType', requireAuth, admin, templatesController.adoption);

@@ -73,6 +73,13 @@ export function AdminUsers() {
     const r = await api.users.reactivate(u.id);
     if (r.needsInvitation) await popup.alert(`${u.name} is switched on, but they never activated their account. Use "Resend invitation" to send them a new link.`, "One more step");
   });
+  const setHouspect = (u: User, enabled: boolean) => run(async () => {
+    const ask = enabled
+      ? `Give ${u.name} Houspect? After signing in they choose between Houspect and QC on the phone.`
+      : `Make ${u.name} QC only? The phone will open straight on QC and they will not be able to do Houspect inspections.`;
+    if (!(await popup.confirm(`${ask} They are signed out and see the change when they sign in again.`, { title: enabled ? "Give Houspect access" : "Make QC only", okLabel: enabled ? "Give Houspect" : "Make QC only" }))) return;
+    await api.users.setHouspectAccess(u.id, enabled);
+  });
   const remove = (u: User) => run(async () => {
     if (!(await popup.confirm(`Permanently delete ${u.name}'s account? This only works for someone with no inspections or other records. For anyone else, use Switch off.`, { title: "Delete account", okLabel: "Delete account", danger: true }))) return;
     await removeUser(u.id);
@@ -136,7 +143,11 @@ export function AdminUsers() {
                   </div>
                 </div>
               </td>
-              <td style={{ padding: "14px 16px" }}><StatusBadge label={rc.label} color={rc.color} bg={rc.bg} /></td>
+              <td style={{ padding: "14px 16px" }}>
+                <StatusBadge label={rc.label} color={rc.color} bg={rc.bg} />
+                {/* What the phone opens for them: Houspect and QC (the choice screen), or straight into QC. */}
+                {u.role === "inspector" && <div style={{ ...sub, color: u.houspectAccess === false ? "#6d28d9" : "#64748b" }}>{u.houspectAccess === false ? "QC only" : "Houspect + QC"}</div>}
+              </td>
               <td style={{ padding: "14px 16px" }}>
                 <StatusBadge label={sc.label} color={sc.color} bg={sc.bg} />
                 {st === "invited" && u.invitationExpired && <div style={{ ...sub, color: "#b45309" }}>Link expired</div>}
@@ -157,6 +168,9 @@ export function AdminUsers() {
                   {!managedElsewhere && st === "invited" && <button style={{ ...btnLink, color: "#dc2626" }} onClick={() => cancelInvite(u)}>Cancel invitation</button>}
                   {!managedElsewhere && !me && st !== "deactivated" && <button style={{ ...btnLink, color: "#dc2626" }} onClick={() => setOffFor(u)}>Switch off</button>}
                   {!managedElsewhere && st === "deactivated" && <button style={btnLink} onClick={() => switchOn(u)}>Switch on</button>}
+                  {u.role === "inspector" && st !== "deactivated" && (u.houspectAccess === false
+                    ? <button style={btnLink} onClick={() => setHouspect(u, true)}>Give Houspect</button>
+                    : <button style={btnLink} onClick={() => setHouspect(u, false)}>Make QC only</button>)}
                   {!managedElsewhere && !me && st !== "invited" && u.role !== "admin" && <button style={{ ...btnLink, color: "#dc2626" }} onClick={() => remove(u)}>Delete</button>}
                 </div>
               </td>

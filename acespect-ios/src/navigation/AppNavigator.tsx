@@ -28,6 +28,8 @@ import { QcAccountScreen } from '../screens/qc/AccountScreen';
 import { QcProjectsScreen, QcProjectDocsScreen } from '../screens/qc/ProjectsScreen';
 import { QcNewInspectionScreen } from '../screens/qc/NewInspectionScreen';
 import { guarded } from '../components/qc/QcErrorBoundary';
+import { useAuth } from '../context/AuthContext';
+import { isQcOnly } from '../types/auth';
 
 const Stack = createNativeStackNavigator<AppStackParamList>();
 
@@ -51,9 +53,49 @@ const G = {
   QcNewInspectionScreen: guarded(QcNewInspectionScreen),
 };
 
-export function AppNavigator() {
+/**
+ * The QC flow -- "my tasks" only; config/creation/assignment live in acespect-web's admin QC section now. Shared by both screen sets below.
+ */
+function qcScreens() {
   return (
-    <Stack.Navigator initialRouteName="SelectPurpose" screenOptions={{ headerShown: false }}>
+    <>
+      <Stack.Screen name="QcHome" component={G.QcHomeScreen} />
+      <Stack.Screen name="QcPropertyHome" component={G.QcPropertyHomeScreen} />
+      <Stack.Screen name="QcDefectsList" component={G.QcDefectsListScreen} />
+      <Stack.Screen name="QcTasksList" component={G.QcTasksListScreen} />
+      <Stack.Screen name="QcTaskDetail" component={G.QcTaskDetailScreen} />
+      <Stack.Screen name="QcDefectDetail" component={G.QcDefectDetailScreen} />
+      <Stack.Screen name="QcInspections" component={G.QcInspectionsListScreen} />
+      <Stack.Screen name="QcInspection" component={G.QcInspectionScreen} />
+      <Stack.Screen name="QcInspectionComplete" component={G.QcInspectionCompleteScreen} />
+      <Stack.Screen name="QcNotifications" component={G.QcNotificationsScreen} />
+      <Stack.Screen name="QcMyDefects" component={G.QcMyDefectsScreen} />
+      <Stack.Screen name="QcNewDefect" component={G.QcNewDefectScreen} />
+      <Stack.Screen name="QcAccount" component={G.QcAccountScreen} />
+      <Stack.Screen name="QcProjects" component={G.QcProjectsScreen} />
+      <Stack.Screen name="QcProjectDocs" component={G.QcProjectDocsScreen} />
+      <Stack.Screen name="QcNewInspection" component={G.QcNewInspectionScreen} />
+    </>
+  );
+}
+
+/**
+ * Two screen sets, picked by what the server says this person may use (`user.apps`, lib/apps.ts on the server):
+ * - Houspect staff (and everyone, with an older server): the "What are you working on?" choice first, then Houspect or QC.
+ * - QC only (added in QC, not Houspect staff): straight to QC home, with only the QC screens, so no Houspect screen can be reached.
+ * Each set is keyed by the person, so a different person signing in on this phone starts on their own first screen.
+ */
+export function AppNavigator() {
+  const { user } = useAuth();
+  if (isQcOnly(user)) {
+    return (
+      <Stack.Navigator key={`qc-${user?.id}`} initialRouteName="QcHome" screenOptions={{ headerShown: false }}>
+        {qcScreens()}
+      </Stack.Navigator>
+    );
+  }
+  return (
+    <Stack.Navigator key={`all-${user?.id}`} initialRouteName="SelectPurpose" screenOptions={{ headerShown: false }}>
       <Stack.Screen name="SelectPurpose" component={SelectPurposeScreen} />
       <Stack.Screen name="SelectInspectionType" component={SelectInspectionTypeScreen} />
       <Stack.Screen name="Settings" component={SettingsScreen} />
@@ -262,24 +304,7 @@ export function AppNavigator() {
       </Stack.Screen>
       <Stack.Screen name="ReportSummary" component={ReportSummaryScreen} />
 
-      {/* ─── QC flow — "my tasks" only; config/creation/assignment live in
-          acespect-web's admin QC section now. ─────────────────────────── */}
-      <Stack.Screen name="QcHome" component={G.QcHomeScreen} />
-      <Stack.Screen name="QcPropertyHome" component={G.QcPropertyHomeScreen} />
-      <Stack.Screen name="QcDefectsList" component={G.QcDefectsListScreen} />
-      <Stack.Screen name="QcTasksList" component={G.QcTasksListScreen} />
-      <Stack.Screen name="QcTaskDetail" component={G.QcTaskDetailScreen} />
-      <Stack.Screen name="QcDefectDetail" component={G.QcDefectDetailScreen} />
-      <Stack.Screen name="QcInspections" component={G.QcInspectionsListScreen} />
-      <Stack.Screen name="QcInspection" component={G.QcInspectionScreen} />
-      <Stack.Screen name="QcInspectionComplete" component={G.QcInspectionCompleteScreen} />
-      <Stack.Screen name="QcNotifications" component={G.QcNotificationsScreen} />
-      <Stack.Screen name="QcMyDefects" component={G.QcMyDefectsScreen} />
-      <Stack.Screen name="QcNewDefect" component={G.QcNewDefectScreen} />
-      <Stack.Screen name="QcAccount" component={G.QcAccountScreen} />
-      <Stack.Screen name="QcProjects" component={G.QcProjectsScreen} />
-      <Stack.Screen name="QcProjectDocs" component={G.QcProjectDocsScreen} />
-      <Stack.Screen name="QcNewInspection" component={G.QcNewInspectionScreen} />
+      {qcScreens()}
     </Stack.Navigator>
   );
 }

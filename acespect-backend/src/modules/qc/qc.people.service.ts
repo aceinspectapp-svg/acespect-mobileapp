@@ -229,6 +229,9 @@ export async function createPerson(input: Input, ctx?: QcContext, opts: { platfo
         licenseNumber: credential ? str(credential.registration_number) : null,
         passwordHash: await hashPassword(password),
         role: LOGIN_ROLE[role],
+        // A person new to ACE SPECT added in QC works in QC only: the phone takes them straight to QC (lib/apps.ts).
+        // Someone who already has an account (linkExistingPerson above) keeps their Houspect access as it is.
+        houspectAccess: false,
       },
     });
     for (const plan of plans) {
