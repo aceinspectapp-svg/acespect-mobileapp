@@ -193,3 +193,30 @@ describe("the generated report is locked once a final version exists", () => {
     assert.ok(reportView.indexOf("<FinalReportVersions") < lockedBox, "the section is shown above the lock message");
   });
 });
+
+describe("only the current final can be downloaded; older versions are history", () => {
+  const row = (n, status) => ({ ...version(n, status === "current"), status });
+  it("a Download button only on the current final", () => {
+    assert.equal(fr.canDownload(row(3, "current")), true);
+    assert.equal(fr.canDownload(row(2, "superseded")), false);
+    assert.equal(fr.canDownload(row(1, "expired")), false);
+    assert.match(component, /\{canDownload\(v\) && \(\s*<button type="button" data-final-download=\{v\.versionNumber\}/);
+  });
+
+  it('older rows say "Superseded", or "Expired" once the file is gone, and keep uploader, date, size and note', () => {
+    assert.equal(fr.statusOf(row(2, "superseded")), "superseded");
+    assert.equal(fr.statusOf(row(1, "expired")), "expired");
+    assert.equal(fr.statusOf({ current: false }), "superseded", "an older server's answer");
+    assert.match(component, /statusOf\(v\) === "superseded" && <span data-final-status="superseded"[^>]*>Superseded<\/span>/);
+    assert.match(component, /statusOf\(v\) === "expired" && <span data-final-status="expired"[^>]*>Expired<\/span>/);
+    const rowSrc = component.slice(component.indexOf("{shown.map((v) => ("), component.indexOf("{toggle && ("));
+    for (const kept of ["v.uploadedBy.email", "formatMelbourne(v.uploadedAt)", "formatSize(v.sizeBytes)", "v.note"]) assert.ok(rowSrc.includes(kept), kept);
+  });
+
+  it('"Save as a new version?" is asked only while there is a current final', () => {
+    assert.equal(fr.asksNewVersion([row(2, "superseded"), row(1, "expired")]), false);
+    assert.equal(fr.asksNewVersion([row(3, "current"), row(2, "superseded")]), true);
+    assert.equal(fr.latestVersionNumber([row(2, "superseded"), row(1, "expired")]), 0);
+    assert.equal(fr.latestVersionNumber([row(5, "current"), row(4, "superseded")]), 5);
+  });
+});

@@ -3,9 +3,9 @@ import { prisma } from './prisma';
 import { ApiError } from '../utils/ApiError';
 
 /**
- * The generated report is locked once a hand-edited final version has been uploaded (Final Report Versions): while an inspection has at
- * least one uploaded version that is not deleted (nor replaced -- a replace always leaves its successor listed), NO role can generate or
- * download the system report. The lock lifts only when every uploaded version has been deleted.
+ * The generated report is locked once a hand-edited final version has been uploaded (Final Report Versions): while an inspection has a
+ * current final whose file exists, NO role can generate or download the system report. The lock lifts when deleting leaves no current final
+ * (the next newest version only becomes current again if its file has not been purged).
  *
  * Enforced on the server, in two places: on each report route (`requireReportUnlocked`) and inside the report printer itself
  * (`withReportPage` in reportPdf.ts calls `assertReportUnlocked`), so any other or future caller of the printer is refused too.
@@ -14,10 +14,13 @@ export const REPORT_LOCKED_MESSAGE = 'A final report has been uploaded for this 
 
 export const reportLockedError = () => new ApiError(423, REPORT_LOCKED_MESSAGE, 'REPORT_LOCKED');
 
-/** How many listed final versions an inspection has. Replaceable by a test (the routes and the printer read it through this object). */
+/**
+ * Whether the inspection has a current final whose file exists (not replaced, deleted, superseded or expired). Replaceable by a test (the
+ * routes and the printer read it through this object).
+ */
 export const reportLock = {
   countListed: (inspectionId: string): Promise<number> =>
-    prisma.reportFinalVersion.count({ where: { inspectionId, replacedAt: null, deletedAt: null } }),
+    prisma.reportFinalVersion.count({ where: { inspectionId, replacedAt: null, deletedAt: null, supersededAt: null, fileExpiredAt: null } }),
 };
 
 export async function isReportLocked(inspectionId: string): Promise<boolean> {

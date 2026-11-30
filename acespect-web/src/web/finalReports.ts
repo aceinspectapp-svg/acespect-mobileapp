@@ -16,17 +16,28 @@ export interface FinalVersion {
   uploadedBy: { id: string; name: string | null; email: string };
   /** The latest uploaded version: "Current final". */
   current: boolean;
+  /** "current" = the one downloadable version; "superseded" = history; "expired" = history whose file has been purged. */
+  status?: FinalVersionStatus;
 }
+
+export type FinalVersionStatus = "current" | "superseded" | "expired";
+
+/** What a row is now (older servers sent only `current`). */
+export const statusOf = (v: Pick<FinalVersion, "current" | "status">): FinalVersionStatus => v.status ?? (v.current ? "current" : "superseded");
+
+/** Only the current final can be downloaded; older versions are history (uploader, date, size and note stay visible). */
+export const canDownload = (v: Pick<FinalVersion, "current" | "status">): boolean => statusOf(v) === "current";
 
 export const MAX_FINAL_REPORT_BYTES = 50 * 1024 * 1024;
 
 /** Only admins and reviewers see the section (the web app maps every other role to "inspector"). */
 export const canSeeFinalVersions = (role: string | null | undefined): boolean => role === "admin" || role === "reviewer";
 
-/** "Save as a new version?" is asked only once something has been uploaded: the first upload is always Version 1. */
-export const asksNewVersion = (versions: readonly FinalVersion[]): boolean => versions.length > 0;
+/** "Save as a new version?" is asked only while there is a current final: otherwise an upload is simply the next version. */
+export const asksNewVersion = (versions: readonly FinalVersion[]): boolean => versions.some((v) => v.current);
 
-export const latestVersionNumber = (versions: readonly FinalVersion[]): number => versions.reduce((n, v) => Math.max(n, v.versionNumber), 0);
+/** The current final's number (0 = none): what an upload is based on and what "No" replaces. */
+export const latestVersionNumber = (versions: readonly FinalVersion[]): number => versions.find((v) => v.current)?.versionNumber ?? 0;
 
 /** The browser's own check before sending (the server checks the content again). Null when the file may be uploaded. */
 export function fileProblem(file: { name: string; size: number }): string | null {
@@ -119,7 +130,7 @@ export async function uploadFinalVersion(inspectionId: string, r: UploadRequest,
 }
 
 /** Soft delete (ADMIN only; the server refuses everyone else). The file is kept; the version is hidden and its number never reused. */
-export async function deleteFinalVersion(inspectionId: string, versionId: string): Promise<{ remaining: number }> {
+export async function deleteFinalVersion(inspectionId: string, versionId: string): Promise<{ deletedId: string; restoredId: string | null; locked: boolean }> {
   const res = await fetchWithRefresh(`${base(inspectionId)}/${encodeURIComponent(versionId)}`, { method: "DELETE", headers: headers() });
   if (!res.ok) throw await failure(res);
   return res.json();

@@ -11,16 +11,16 @@ import { webService } from '../web/web.service';
 import { isReportLocked } from '../../lib/reportLock';
 import {
   assertDocx, cleanFileName, cleanNote, DOCX_CONTENT_TYPE, FINAL_REPORT_ROLES, finalReportPath, jobFolder, latestOf, MAX_FINAL_REPORT_BYTES, parseBasedOn,
-  parseMode, planUpload, tooLarge,
+  parseMode, planUpload, SUPERSEDED_MESSAGE, tooLarge,
 } from './finalReports.rules';
-import { defaultStore, prismaRepo, type FinalReportRepo, type FinalReportStore, type FinalVersionRow } from './finalReports.service';
+import { defaultStore, isCurrentFinal, prismaRepo, type FinalReportRepo, type FinalReportStore, type FinalVersionRow } from './finalReports.service';
 
 /**
  * Final Report Versions (web, ADMIN and REVIEWER only), under /api/v1/inspections/:id/final-versions:
  *
  *   GET  /                    the uploaded versions, newest first (Version 0, the live generated report, is the existing report-jobs download)
  *   POST /                    upload a .docx (multipart: file, note?, mode = new | replace, basedOn = the latest version number seen)
- *   GET  /:versionId/file     download one version, through the API (never a storage link)
+ *   GET  /:versionId/file     download the current final, through the API (never a storage link); 410 for any other version, every role
  *   DELETE /:versionId        soft delete (ADMIN only): hidden and marked deleted; the row and the file are kept; its number is never reused
  *
  * and /api/v1/inspections/:id/report-lock: whether the generated report is locked (anyone who may open the inspection; see lib/reportLock.ts).
@@ -40,7 +40,11 @@ export interface FinalReportDeps {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function serialize(v: FinalVersionRow, latestNumber: number) {
+/** "current" = the one downloadable version; "superseded" = history (no download); "expired" = history whose file has been purged. */
+const statusOf = (v: FinalVersionRow): 'current' | 'superseded' | 'expired' => (v.fileExpiredAt ? 'expired' : isCurrentFinal(v) ? 'current' : 'superseded');
+
+function serialize(v: FinalVersionRow) {
+  const status = statusOf(v);
   return {
     id: v.id,
     versionNumber: v.versionNumber,
@@ -49,7 +53,10 @@ function serialize(v: FinalVersionRow, latestNumber: number) {
     note: v.note,
     uploadedAt: v.uploadedAt.toISOString(),
     uploadedBy: { id: v.uploadedBy.id, name: v.uploadedBy.name, email: v.uploadedBy.email },
-    current: v.versionNumber === latestNumber,
+    current: status === 'current',
+    status,
+    supersededAt: v.supersededAt?.toISOString() ?? null,
+    fileExpiredAt: v.fileExpiredAt?.toISOString() ?? null,
   };
 }
 
@@ -86,15 +93,16 @@ export function makeFinalReportsRouter(deps: FinalReportDeps) {
   router.get('/', deps.requireAuth, allowed, asyncHandler(async (req, res) => {
     const id = inspectionIdOf(req);
     const inspection = await deps.repo.assertCanView(id, req.user!);
-    const rows = await deps.repo.listCurrent(id);
-    const latest = latestOf(rows)?.versionNumber ?? 0;
+    const rows = await deps.repo.listListed(id);
+    const current = rows.find(isCurrentFinal) ?? null;
     res.setHeader('Cache-Control', 'private, no-store');
     res.json({
-      latestVersion: latest,
-      locked: rows.length > 0,
+      // The current final's number (0 = none): what "No, replace" replaces and what an upload is based on.
+      latestVersion: current?.versionNumber ?? 0,
+      locked: !!current,
       // No job number: files go under final-reports/_Unassigned/<inspectionId>/ (the section says so).
       unassigned: !jobFolder(inspection.jobNo).replace(/^-+|-+$/g, ''),
-      versions: rows.sort((a, b) => b.versionNumber - a.versionNumber).map((v) => serialize(v, latest)),
+      versions: rows.sort((a, b) => b.versionNumber - a.versionNumber).map(serialize),
     });
   }));
 
@@ -110,7 +118,8 @@ export function makeFinalReportsRouter(deps: FinalReportDeps) {
       if (req.body?.mode !== undefined && req.body?.mode !== '' && !mode) throw ApiError.badRequest('mode must be "new" or "replace"');
       const basedOn = parseBasedOn(req.body?.basedOn);
 
-      const current = await deps.repo.listCurrent(id);
+      const currentFinal = (await deps.repo.listListed(id)).filter(isCurrentFinal);
+      const current = currentFinal.map((v) => ({ id: v.id, versionNumber: v.versionNumber }));
       const seenLatest = latestOf(current)?.versionNumber ?? 0;
       const plan = planUpload(current, mode, basedOn, await deps.repo.highestVersion(id));
       const uploadId = randomUUID();
@@ -128,7 +137,7 @@ export function makeFinalReportsRouter(deps: FinalReportDeps) {
         await deps.store.discard(blobPath).catch(() => undefined);
         throw err;
       }
-      const { saved, replaced, wasLocked } = result;
+      const { saved, replaced, superseded, wasLocked } = result;
       await deps.audit({
         req,
         category: 'web',
@@ -139,7 +148,10 @@ export function makeFinalReportsRouter(deps: FinalReportDeps) {
         message: replaced ? `Final report Version ${saved.versionNumber} replaced` : `Final report Version ${saved.versionNumber} uploaded`,
         before: replaced ? summary(replaced) : undefined,
         after: summary(saved),
-        metadata: { versionNumber: saved.versionNumber, bytes: saved.sizeBytes, note: saved.note, mode: plan.kind, ...(replaced ? { replacedUploadId: replaced.id } : {}) },
+        metadata: {
+          versionNumber: saved.versionNumber, bytes: saved.sizeBytes, note: saved.note, mode: plan.kind,
+          ...(replaced ? { replacedUploadId: replaced.id } : {}), ...(superseded ? { supersededVersion: superseded.versionNumber, supersededUploadId: superseded.id } : {}),
+        },
       });
       if (!wasLocked) {
         await deps.audit({
@@ -148,7 +160,7 @@ export function makeFinalReportsRouter(deps: FinalReportDeps) {
           metadata: { versionNumber: saved.versionNumber, finalVersionId: saved.id },
         });
       }
-      res.status(201).json({ version: serialize(saved, saved.versionNumber), replacedId: replaced?.id ?? null });
+      res.status(201).json({ version: serialize(saved), replacedId: replaced?.id ?? null, supersededId: superseded?.id ?? null });
     } finally {
       if (file) await unlink(file.path).catch(() => undefined);
     }
@@ -161,6 +173,8 @@ export function makeFinalReportsRouter(deps: FinalReportDeps) {
     const inspection = await deps.repo.assertCanView(id, req.user!);
     const version = await deps.repo.findVersion(id, versionId);
     if (!version) throw ApiError.notFound('That version was not found');
+    // Only the current final, for every role: superseded, replaced, deleted and expired versions are history only.
+    if (!isCurrentFinal(version)) throw new ApiError(410, SUPERSEDED_MESSAGE, 'VERSION_SUPERSEDED');
     const blob = await deps.store.get(version.blobPath);
     if (!blob) throw ApiError.notFound('The file for that version was not found in storage');
     await deps.audit({
@@ -186,21 +200,21 @@ export function makeFinalReportsRouter(deps: FinalReportDeps) {
     const versionId = req.params.versionId;
     if (!versionId || !UUID_RE.test(versionId)) throw ApiError.badRequest('Invalid version id');
     const inspection = await deps.repo.assertCanView(id, req.user!);
-    const { deleted, remaining } = await deps.repo.softDelete(id, versionId, req.user!.id);
+    const { deleted, wasCurrent, restored, locked } = await deps.repo.softDelete(id, versionId, req.user!.id);
     await deps.audit({
       req, category: 'web', action: 'report.final_version.delete', inspectionId: id, jobNo: inspection.jobNo,
       target: { type: 'ReportFinalVersion', id: deleted.id, label: `v${deleted.versionNumber} ${deleted.fileName}` },
-      message: `Final report Version ${deleted.versionNumber} deleted`, before: summary(deleted),
-      metadata: { versionNumber: deleted.versionNumber, remaining, fileKept: deleted.blobPath },
+      message: `Final report Version ${deleted.versionNumber} deleted${restored ? `; Version ${restored.versionNumber} is the current final again` : ''}`, before: summary(deleted),
+      metadata: { versionNumber: deleted.versionNumber, wasCurrent, restoredVersion: restored?.versionNumber ?? null, fileKept: deleted.fileExpiredAt ? null : deleted.blobPath },
     });
-    if (remaining === 0) {
+    if (wasCurrent && !locked) {
       await deps.audit({
         req, category: 'web', action: 'report.unlocked', inspectionId: id, jobNo: inspection.jobNo,
-        target: { type: 'Inspection', id, label: inspection.jobNo }, message: 'Generated report unlocked: every final version was deleted',
+        target: { type: 'Inspection', id, label: inspection.jobNo }, message: 'Generated report unlocked: no current final version is left',
         metadata: { lastDeletedVersion: deleted.versionNumber },
       });
     }
-    res.json({ deletedId: deleted.id, remaining });
+    res.json({ deletedId: deleted.id, restoredId: restored?.id ?? null, locked });
   }));
 
   return router;

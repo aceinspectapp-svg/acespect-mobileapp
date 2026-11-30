@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronDown, ChevronUp, Download, FileText, Lock, Trash2, Upload } from "lucide-react";
 import {
-  asksNewVersion, canDeleteFinalVersions, canSeeFinalVersions, deleteFinalVersion, downloadFinalVersion, fileProblem, formatMelbourne, formatSize,
+  asksNewVersion, canDeleteFinalVersions, canDownload, statusOf, canSeeFinalVersions, deleteFinalVersion, downloadFinalVersion, fileProblem, formatMelbourne, formatSize,
   latestVersionNumber, listFinalVersions, toggleLabel, uploadFinalVersion, visibleVersions, type FinalVersion,
 } from "../finalReports";
 import { reportTokens } from "./reportKit";
@@ -125,9 +125,9 @@ function FinalReportVersionsPanel({ inspectionId, canDelete, onDownloadLive, liv
     setError(null);
     setDone(null);
     try {
-      const { remaining } = await deleteFinalVersion(inspectionId, v.id);
+      const { locked } = await deleteFinalVersion(inspectionId, v.id);
       setConfirmDelete(null);
-      setDone(remaining === 0 ? `Version ${v.versionNumber} deleted. No uploaded versions are left, so the generated report is unlocked.` : `Version ${v.versionNumber} deleted.`);
+      setDone(!locked ? `Version ${v.versionNumber} deleted. No current final is left, so the generated report is unlocked.` : `Version ${v.versionNumber} deleted.`);
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "The delete failed");
@@ -182,7 +182,11 @@ function FinalReportVersionsPanel({ inspectionId, canDelete, onDownloadLive, liv
           <strong style={{ fontSize: "14px" }}>Delete Version {confirmDelete.versionNumber} ({confirmDelete.fileName})?</strong>
           <p style={{ margin: "6px 0 10px", fontSize: "13px", color: "#334155" }}>
             It is hidden from this list and its number is not used again. The file is kept in storage and the delete is recorded in the audit log.
-            {versions && versions.length === 1 ? " It is the only uploaded version, so the generated report will be unlocked." : ""}
+            {confirmDelete.current
+              ? (versions ?? []).some((x) => x.versionNumber < confirmDelete.versionNumber && statusOf(x) !== "expired")
+                ? " The newest earlier version whose file still exists becomes the current final again."
+                : " No earlier version's file is left, so the generated report will be unlocked."
+              : ""}
           </p>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
             <button type="button" data-final-delete-yes="" disabled={deleting} onClick={() => void remove(confirmDelete)} style={{ ...primary, background: "#b91c1c" }}>
@@ -214,6 +218,8 @@ function FinalReportVersionsPanel({ inspectionId, canDelete, onDownloadLive, liv
               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                 <strong style={{ fontSize: "13px" }}>Version {v.versionNumber}</strong>
                 {v.current && <span data-final-current="" style={badge}>Current final</span>}
+                {statusOf(v) === "superseded" && <span data-final-status="superseded" style={historyBadge}>Superseded</span>}
+                {statusOf(v) === "expired" && <span data-final-status="expired" style={{ ...historyBadge, color: "#92400e", background: "#fef3c7" }}>Expired</span>}
                 <span style={{ fontSize: "13px", color: "#334155", overflowWrap: "anywhere" }}>{v.fileName}</span>
                 <span style={{ fontSize: "12px", color: "#64748b" }}>{formatSize(v.sizeBytes)}</span>
               </div>
@@ -223,9 +229,12 @@ function FinalReportVersionsPanel({ inspectionId, canDelete, onDownloadLive, liv
               {v.note && <div style={{ fontSize: "12px", color: "#334155", marginTop: "3px" }}>Changes made: {v.note}</div>}
             </div>
             <div style={{ display: "flex", gap: "6px" }}>
-              <button type="button" onClick={() => void download(v)} disabled={downloading === v.id} style={secondary}>
-                <Download size={14} /> {downloading === v.id ? "Downloading…" : "Download"}
-              </button>
+              {/* Only the current final can be downloaded (the server answers 410 for any other version). */}
+              {canDownload(v) && (
+                <button type="button" data-final-download={v.versionNumber} onClick={() => void download(v)} disabled={downloading === v.id} style={secondary}>
+                  <Download size={14} /> {downloading === v.id ? "Downloading…" : "Download"}
+                </button>
+              )}
               {canDelete && (
                 <button type="button" data-final-delete={v.versionNumber} onClick={() => { setDone(null); setConfirmDelete(v); }} disabled={deleting || uploading} style={danger} title={`Delete Version ${v.versionNumber}`}>
                   <Trash2 size={14} /> Delete
@@ -272,5 +281,6 @@ const secondary: CSSProperties = { display: "inline-flex", alignItems: "center",
 const danger: CSSProperties = { ...secondary, border: "1.5px solid #fca5a5", color: "#b91c1c" };
 const ghost: CSSProperties = { ...secondary, border: "1px solid #e5e7eb", color: "#374151" };
 const row: CSSProperties = { display: "flex", alignItems: "center", gap: "12px", padding: "12px 0", borderBottom: "1px solid #f1f5f9", flexWrap: "wrap" };
+const historyBadge: CSSProperties = { fontSize: "11px", fontWeight: 700, color: "#475569", background: "#f1f5f9", borderRadius: "999px", padding: "2px 8px" };
 const badge: CSSProperties = { fontSize: "11px", fontWeight: 700, color: "#15803d", background: "#dcfce7", borderRadius: "999px", padding: "2px 8px" };
 const questionBox: CSSProperties = { marginTop: "12px", padding: "12px 14px", borderRadius: "8px", background: "#f8fafc", border: "1px solid #cbd5e1" };

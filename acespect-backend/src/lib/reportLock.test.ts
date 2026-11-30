@@ -92,7 +92,7 @@ test('the headless report printer is refused while the inspection is locked (bef
   assert.equal(used, false, 'the report page was never opened');
 });
 
-test('the lock counts listed versions only: replaced and deleted rows do not lock', async () => {
+test('the lock counts the current final only: replaced, deleted, superseded and expired rows do not lock', async () => {
   const src = (await import('node:fs')).readFileSync(require.resolve('./reportLock'), 'utf8');
-  assert.match(src, /count\(\{ where: \{ inspectionId, replacedAt: null, deletedAt: null \} \}\)/);
+  assert.match(src, /count\(\{ where: \{ inspectionId, replacedAt: null, deletedAt: null, supersededAt: null, fileExpiredAt: null \} \}\)/);
 });

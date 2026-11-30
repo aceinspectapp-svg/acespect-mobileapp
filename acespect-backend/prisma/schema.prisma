@@ -1448,6 +1448,12 @@ model ReportFinalVersion {
   deletedAt          DateTime?
   deletedBy          User?      @relation("FinalReportDeletedBy", fields: [deletedById], references: [id])
   deletedById        String?
+  /// Set when a newer version became the current final ("Save as a new version?" Yes); cleared if that newer one is deleted and this one
+  /// becomes current again. Only the current final (not replaced, deleted, superseded or expired) can be downloaded.
+  supersededAt       DateTime?
+  /// Set when the file was purged from storage (FINAL_REPORT_RETENTION_DAYS after it stopped being current). The row is kept; it can never
+  /// become current again.
+  fileExpiredAt      DateTime?
 
   @@index([inspectionId, versionNumber])
   @@map("report_final_versions")

@@ -17,6 +17,9 @@ export const MAX_FINAL_REPORT_BYTES = 50 * 1024 * 1024;
 export const DOCX_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 export const MAX_NOTE_LENGTH = 1000;
 
+/** GET /:versionId/file for anything but the current final (every role). */
+export const SUPERSEDED_MESSAGE = 'This version has been superseded. Only the current final report can be downloaded.';
+
 /** "new" = save as the next version number; "replace" = replace the latest uploaded version. */
 export type UploadMode = 'new' | 'replace';
 
@@ -47,11 +50,11 @@ export function parseBasedOn(raw: unknown): number | undefined {
 }
 
 /**
- * What an upload does, given the versions listed now (replaced and deleted rows excluded) and the highest version number this inspection has
- * ever used (deleted and replaced rows included -- a number is never used twice).
- *  - nothing listed: no question; the next unused number (Version 1 for an inspection's very first upload).
- *  - otherwise the person must have answered "Save as a new version?": Yes -> the next unused number, No -> replace the latest listed one.
- *  - `basedOn` must match the latest listed version now, so an upload never lands on a version someone else added in the meantime.
+ * What an upload does, given the current final now (0 or 1 entries: listed, not superseded, file not purged) and the highest version number
+ * this inspection has ever used (every row included -- a number is never used twice).
+ *  - no current final: no question; the next unused number (Version 1 for an inspection's very first upload).
+ *  - otherwise the person must have answered "Save as a new version?": Yes -> the next unused number, No -> replace the current final.
+ *  - `basedOn` must match the current final's number now, so an upload never lands on a version someone else added in the meantime.
  */
 export function planUpload(current: CurrentVersion[], mode: UploadMode | undefined, basedOn: number | undefined, highestEver = 0): UploadPlan {
   if (Number.isNaN(basedOn)) throw ApiError.badRequest('basedOn must be a whole number');
