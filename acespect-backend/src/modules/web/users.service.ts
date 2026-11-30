@@ -18,6 +18,7 @@ import { audit } from '../../lib/auditTrail';
 import { authService, revokeAllSessions } from '../auth/auth.service';
 import { clearAuthCache } from '../../middleware/auth';
 import { serializeUser } from './web.serializers';
+import { hasHouspectAccess } from '../../lib/apps';
 import type { CreateUserInput, DeactivateUserInput } from './web.schemas';
 
 export const HOUSPECT_ROLES: Role[] = ['INSPECTOR', 'REVIEWER', 'ADMIN'];
@@ -54,6 +55,8 @@ function view(u: UserRow, admin: boolean) {
     lastSignInAt: u.lastSignInAt?.toISOString() ?? null,
     twoStep: u.mfaEnabled,
     qcManaged: (u.qcMemberships?.length ?? 0) > 0,
+    // May use Houspect on the phone (lib/apps.ts). Without it the phone goes straight to QC. Admins and reviewers always have it.
+    houspectAccess: hasHouspectAccess(u),
     invitationExpired: statusOf(u) === 'invited' ? !invite || invite.expiresAt < new Date() : undefined,
     deactivatedAt: u.deactivatedAt?.toISOString() ?? null,
     deactivationReason: u.deactivationReason ?? null,
@@ -238,8 +241,29 @@ async function reactivate(id: string, actor: Actor) {
   return { user: view(await load(id), true), needsInvitation: !activated(u) };
 }
 
+/**
+ * Switches an inspector's Houspect access on or off (Admin -> Users). Without it the phone goes straight to QC and the Houspect inspection
+ * routes refuse the account. Allowed for inspectors who also hold a QC role too: that is exactly who it is for (a Houspect inspector who is
+ * also a QC private inspector, or a private inspector who should not have Houspect). Admins and reviewers always have Houspect.
+ * Their sessions end, so the phone opens the right screens at their next sign-in.
+ */
+async function setHouspectAccess(id: string, enabled: boolean) {
+  const u = await load(id);
+  if (u.role !== 'INSPECTOR') throw new ApiError(409, 'Admins and reviewers always have Houspect. Only an inspector can be given QC only.', 'ALWAYS_HOUSPECT');
+  if (u.houspectAccess === enabled) return { user: view(u, true) };
+  await prisma.user.update({ where: { id }, data: { houspectAccess: enabled } });
+  await revokeAllSessions(id, enabled ? 'Houspect access switched on by an administrator' : 'Houspect access switched off by an administrator');
+  clearAuthCache(id);
+  await audit({
+    category: 'admin', action: 'user.houspect_access', severity: 'notice', target: { type: 'User', id, label: u.email },
+    before: { houspectAccess: u.houspectAccess }, after: { houspectAccess: enabled },
+    message: `${enabled ? 'Gave' : 'Took away'} Houspect access ${enabled ? 'to' : 'from'} ${u.name ?? u.email}${enabled ? '' : '; they now use QC only'}`,
+  });
+  return { user: view(await load(id), true) };
+}
+
 async function getView(id: string) {
   return view(await load(id), true);
 }
 
-export const usersService = { getView, listUsers, createUser, resendInvitation, sendPasswordReset, cancelInvitation, changeRole, deactivate, reactivate };
+export const usersService = { getView, listUsers, createUser, resendInvitation, sendPasswordReset, cancelInvitation, changeRole, deactivate, reactivate, setHouspectAccess };

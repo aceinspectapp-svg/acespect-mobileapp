@@ -4,7 +4,7 @@ import multer from 'multer';
 import { inspectionsService } from './inspections.service';
 import { inspectionsController } from './inspections.controller';
 import { validate } from '../../middleware/validate';
-import { requireAuth } from '../../middleware/auth';
+import { requireAuth, requireHouspect } from '../../middleware/auth';
 import { requireReportUnlocked } from '../../lib/reportLock';
 import { stripSignedMediaLinks } from '../../middleware/stripMediaSignatures';
 import { makeOriginalPhotosZip, makeSectionPhotosZip } from './photosZip';
@@ -38,17 +38,18 @@ router.use(stripSignedMediaLinks);
 // In-memory upload (buffer forwarded to Egnyte); 40 MB cap per photo (a 50-megapixel phone photo can pass 20 MB).
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 40 * 1024 * 1024 } });
 
-router.post('/submit', requireAuth, validate(submitInspectionSchema), inspectionsController.submit);
+// The phone's Houspect inspection routes: a QC-only person (lib/apps.ts) is refused.
+router.post('/submit', requireAuth, requireHouspect, validate(submitInspectionSchema), inspectionsController.submit);
 router.post('/client-error', requireAuth, inspectionsController.clientError);
-router.put('/:id/sync', requireAuth, validate(syncSectionSchema), inspectionsController.syncSection);
-router.post('/photos', requireAuth, upload.single('photo'), rebindAuditContext, inspectionsController.uploadPhoto);
+router.put('/:id/sync', requireAuth, requireHouspect, validate(syncSectionSchema), inspectionsController.syncSection);
+router.post('/photos', requireAuth, requireHouspect, upload.single('photo'), rebindAuditContext, inspectionsController.uploadPhoto);
 // Post-Dilapidation jobs admin has pushed to the calling inspector, not yet
 // picked up -- must come before the /:id routes below.
-router.get('/assigned', requireAuth, inspectionsController.listAssigned);
+router.get('/assigned', requireAuth, requireHouspect, inspectionsController.listAssigned);
 // Draft editing + hand-off to review, both restricted to the owning inspector.
-router.patch('/:id', requireAuth, validate(updateInspectionSchema), inspectionsController.update);
-router.post('/:id/finalize', requireAuth, inspectionsController.finalize);
-router.get('/:id/baseline-sections', requireAuth, inspectionsController.getBaselineSections);
+router.patch('/:id', requireAuth, requireHouspect, validate(updateInspectionSchema), inspectionsController.update);
+router.post('/:id/finalize', requireAuth, requireHouspect, inspectionsController.finalize);
+router.get('/:id/baseline-sections', requireAuth, requireHouspect, inspectionsController.getBaselineSections);
 router.get('/:id/report.pdf', requireAuth, requireReportUnlocked, inspectionsController.downloadReportPdf);
 router.get('/:id/report.docx', requireAuth, requireReportUnlocked, inspectionsController.downloadReportDocx);
 // The same files made in the background, for large reports (lib/reportJobs.ts): start, ask how it is going, download.

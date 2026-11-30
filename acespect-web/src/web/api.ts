@@ -423,6 +423,9 @@ export const api = {
     deactivate: (id: string, body: { reason?: string; reassignToId?: string | null }) =>
       req<{ user: User; handedBack: number }>(`/web/users/${id}/deactivate`, { method: "POST", body: JSON.stringify(body) }),
     reactivate: (id: string) => req<{ user: User; needsInvitation: boolean }>(`/web/users/${id}/reactivate`, { method: "POST" }),
+    /** Inspectors only: Houspect and QC, or QC only (the phone then opens straight on QC). Ends their sessions. */
+    setHouspectAccess: (id: string, enabled: boolean) =>
+      req<{ user: User }>(`/web/users/${id}/houspect-access`, { method: "POST", body: JSON.stringify({ enabled }) }),
     resendInvitation: (id: string) => req<{ invitation: UserLink }>(`/web/users/${id}/invitation`, { method: "POST" }),
     sendReset: (id: string) => req<{ reset: UserLink & { expiresInMinutes: number } }>(`/web/users/${id}/password-reset`, { method: "POST" }),
     cancelInvitation: (id: string) => req<void>(`/web/users/${id}/invitation`, { method: "DELETE" }),

@@ -18,6 +18,8 @@ export interface User {
   twoStep?: boolean;
   /** Also holds a role in a QC client, so it is managed on the QC People page. */
   qcManaged?: boolean;
+  /** May use Houspect on the phone. Without it the phone goes straight to QC ("QC only"). Admins and reviewers always have it. */
+  houspectAccess?: boolean;
   invitationExpired?: boolean;
   deactivatedAt?: string | null;
   deactivationReason?: string | null;

@@ -13,6 +13,7 @@ import { logSecurityEvent } from '../../lib/securityLog';
 import { recordAudit } from '../../lib/audit';
 import { sendMail } from '../../lib/mailer';
 import { clearAuthCache } from '../../middleware/auth';
+import { AppName, appsFor } from '../../lib/apps';
 import { LoginInput, RegisterInput } from './auth.schemas';
 
 const MAX_FAILED_LOGINS = 5;
@@ -30,6 +31,8 @@ export interface PublicUser {
   role: string;
   createdAt: Date;
   mfaEnabled?: boolean;
+  /** The phone apps this person may use (lib/apps.ts): ['houspect', 'qc'] or ['qc']. */
+  apps: AppName[];
 }
 
 export interface AuthResult {
@@ -50,7 +53,7 @@ export interface RequestInfo {
 }
 
 function toPublicUser(user: User): PublicUser {
-  return { id: user.id, email: user.email, name: user.name, role: user.role, createdAt: user.createdAt, mfaEnabled: user.mfaEnabled };
+  return { id: user.id, email: user.email, name: user.name, role: user.role, createdAt: user.createdAt, mfaEnabled: user.mfaEnabled, apps: appsFor(user) };
 }
 
 const sha256 = (v: string) => crypto.createHash('sha256').update(v).digest('hex');

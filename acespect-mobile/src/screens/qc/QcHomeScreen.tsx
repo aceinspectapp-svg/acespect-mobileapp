@@ -93,7 +93,9 @@ export function QcHomeScreen({ navigation }: AppScreenProps<'QcHome'>) {
       <InspectionHeader
         title="QC"
         subtitle="Client & project defect tracking"
-        onBack={() => navigation.goBack()}
+        // Houspect staff came here from the "What are you working on?" choice and can go back to it. For a QC-only person this is the
+        // first screen (AppNavigator): no back arrow, and the phone's Back button leaves the app.
+        onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
         actions={[
           { icon: 'notifications-outline', onPress: () => navigation.navigate('QcNotifications'), accessibilityLabel: 'Notifications' },
           { icon: 'person-circle-outline', onPress: () => navigation.navigate('QcAccount'), accessibilityLabel: 'Account' },

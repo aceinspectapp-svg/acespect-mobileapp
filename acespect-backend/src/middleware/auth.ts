@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import { verifyAccessToken } from '../utils/jwt';
 import { ApiError } from '../utils/ApiError';
 import { prisma } from '../lib/prisma';
+import { hasHouspectAccess } from '../lib/apps';
 
 /**
  * Per-user revocation check cache. A deactivated user or a changed password
@@ -9,7 +10,7 @@ import { prisma } from '../lib/prisma';
  * seconds and is also cleared immediately in this process when access is revoked.
  */
 const CACHE_MS = 20_000;
-const cache = new Map<string, { isActive: boolean; tokenVersion: number; role: string; at: number }>();
+const cache = new Map<string, { isActive: boolean; tokenVersion: number; role: string; houspectAccess: boolean; at: number }>();
 
 export function clearAuthCache(userId?: string): void {
   if (userId) cache.delete(userId);
@@ -19,8 +20,8 @@ export function clearAuthCache(userId?: string): void {
 async function currentState(userId: string) {
   const hit = cache.get(userId);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit;
-  const u = await prisma.user.findUnique({ where: { id: userId }, select: { isActive: true, tokenVersion: true, role: true } });
-  const state = { isActive: !!u?.isActive, tokenVersion: u?.tokenVersion ?? 0, role: u?.role ?? '', at: Date.now() };
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { isActive: true, tokenVersion: true, role: true, houspectAccess: true } });
+  const state = { isActive: !!u?.isActive, tokenVersion: u?.tokenVersion ?? 0, role: u?.role ?? '', houspectAccess: u ? hasHouspectAccess(u) : false, at: Date.now() };
   cache.set(userId, state);
   return state;
 }
@@ -54,4 +55,16 @@ export function requireRole(...roles: string[]) {
     }
     next();
   };
+}
+
+/**
+ * Restricts a route to people who may use Houspect (lib/apps.ts). Must run after `requireAuth`. A QC-only person (added in QC) is
+ * taken straight to QC on the phone; this keeps them out of Houspect inspections and forms even if something calls these routes directly.
+ */
+export function requireHouspect(req: Request, _res: Response, next: NextFunction): void {
+  if (!req.user) throw ApiError.unauthorized();
+  currentState(req.user.id).then(
+    (state) => (state.houspectAccess ? next() : next(new ApiError(403, 'This account works in QC only. Ask your administrator if you need Houspect.', 'HOUSPECT_ACCESS_REQUIRED'))),
+    next,
+  );
 }
