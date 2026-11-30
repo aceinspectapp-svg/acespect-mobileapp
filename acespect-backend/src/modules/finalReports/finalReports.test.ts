@@ -34,7 +34,7 @@ async function docx(text: string): Promise<Buffer> {
 interface Row {
   id: string; inspectionId: string; versionNumber: number; blobPath: string; fileName: string; sizeBytes: number; contentType: string; note: string | null;
   uploadedById: string; uploadedAt: Date; replacedAt: Date | null; replacedById: string | null; replacedByUploadId: string | null;
-  deletedAt?: Date | null; deletedById?: string | null;
+  deletedAt?: Date | null; deletedById?: string | null; supersededAt?: Date | null; fileExpiredAt?: Date | null;
 }
 
 /** The real router and rules, with the database, storage, audit trail and sign-in replaced by in-memory fakes. */
@@ -48,9 +48,10 @@ async function start(inspection: { jobNo: string | null; inspectionType: string;
   const events: { action: string; inspectionId?: string | null; target?: { id?: string | null }; before?: unknown; after?: unknown; metadata?: unknown }[] = [];
   const view = (r: Row) => {
     const u = Object.values(USERS).find((x) => x.id === r.uploadedById)!;
-    return { ...r, uploadedBy: { id: u.id, name: u.name, email: u.email } };
+    return { ...r, deletedAt: r.deletedAt ?? null, supersededAt: r.supersededAt ?? null, fileExpiredAt: r.fileExpiredAt ?? null, uploadedBy: { id: u.id, name: u.name, email: u.email } };
   };
-  const current = (inspectionId: string) => rows.filter((r) => r.inspectionId === inspectionId && !r.replacedAt && !r.deletedAt);
+  const listed = (inspectionId: string) => rows.filter((r) => r.inspectionId === inspectionId && !r.replacedAt && !r.deletedAt);
+  const current = (inspectionId: string) => listed(inspectionId).filter((r) => !r.supersededAt && !r.fileExpiredAt);
   const highest = (inspectionId: string) => rows.filter((r) => r.inspectionId === inspectionId).reduce((n, r) => Math.max(n, r.versionNumber), 0);
   const uploadDir = mkdtempSync(join(tmpdir(), 'final-reports-test-'));
   const router = makeFinalReportsRouter({
@@ -66,29 +67,40 @@ async function start(inspection: { jobNo: string | null; inspectionType: string;
       put: async (path, filePath) => { blobs.set(path, await readFile(filePath)); },
       get: async (path) => (blobs.has(path) ? { stream: Readable.from(blobs.get(path)!), length: blobs.get(path)!.length } : null),
       discard: async (path) => { blobs.delete(path); },
+      remove: async (path) => { blobs.delete(path); },
     },
     repo: {
       assertCanView: async (id) => { if (id !== INSPECTION) throw ApiError.notFound('Inspection not found'); return inspection; },
-      listCurrent: async (id) => current(id).sort((a, b) => b.versionNumber - a.versionNumber).map(view),
+      listListed: async (id) => listed(id).sort((a, b) => b.versionNumber - a.versionNumber).map(view),
       highestVersion: async (id) => highest(id),
       softDelete: async (id, vid, actorId) => {
-        const r = current(id).find((x) => x.id === vid);
+        const r = listed(id).find((x) => x.id === vid);
         if (!r) throw ApiError.notFound('That version was not found');
+        const wasCurrent = current(id).includes(r);
         Object.assign(r, { deletedAt: new Date(), deletedById: actorId });
-        return { deleted: view(r), remaining: current(id).length };
+        let restored: Row | null = null;
+        if (wasCurrent) {
+          restored = listed(id).filter((x) => !x.fileExpiredAt && x.versionNumber < r.versionNumber).sort((a, b) => b.versionNumber - a.versionNumber)[0] ?? null;
+          if (restored) restored.supersededAt = null;
+        }
+        return { deleted: view(r), wasCurrent, restored: restored ? view(restored) : null, locked: current(id).length > 0 };
       },
-      findVersion: async (id, vid) => { const r = current(id).find((x) => x.id === vid); return r ? view(r) : null; },
+      findVersion: async (id, vid) => { const r = rows.find((x) => x.inspectionId === id && x.id === vid); return r ? view(r) : null; },
       commit: async ({ plan, mode, seenLatest, row }) => {
         const wasLocked = current(row.inspectionId).length > 0;
         if (!samePlan(plan, planUpload(current(row.inspectionId), mode, seenLatest, highest(row.inspectionId)))) throw new ApiError(409, 'changed', 'VERSIONS_CHANGED');
         let replaced: Row | null = null;
+        let superseded: Row | null = null;
         if (plan.kind === 'replace') {
           replaced = rows.find((r) => r.id === plan.replaces.id)!;
           Object.assign(replaced, { replacedAt: new Date(), replacedById: row.uploadedById, replacedByUploadId: row.id });
+        } else if (current(row.inspectionId)[0]) {
+          superseded = current(row.inspectionId)[0]!;
+          superseded.supersededAt = new Date();
         }
         const saved: Row = { ...row, versionNumber: plan.versionNumber, uploadedAt: new Date(), replacedAt: null, replacedById: null, replacedByUploadId: null };
         rows.push(saved);
-        return { saved: view(saved), replaced: replaced ? view(replaced) : null, wasLocked };
+        return { saved: view(saved), replaced: replaced ? view(replaced) : null, superseded: superseded ? view(superseded) : null, wasLocked };
       },
     },
   });
@@ -187,7 +199,7 @@ test('first upload is v1 without asking; "Yes" makes v2; "No" replaces v2, keeps
     assert.deepEqual(listed.versions.map((v) => [v.versionNumber, v.fileName, v.current]), [[2, 'v2-fixed.docx', true], [1, 'v1.docx', false]], 'newest first, replaced row hidden');
     assert.equal(listed.versions[0]!.note, 'Fixed typo');
     assert.deepEqual(listed.versions[0]!.uploadedBy, { id: USERS.ADMIN!.id, name: 'Ada Admin', email: 'ada@example.test' });
-    assert.equal((await fetch(`${s.base}/${v2.id}/file`, { headers: { 'x-test-role': 'ADMIN' } })).status, 404, 'a replaced version is not offered');
+    assert.equal((await fetch(`${s.base}/${v2.id}/file`, { headers: { 'x-test-role': 'ADMIN' } })).status, 410, 'a replaced version cannot be downloaded');
 
     const replace = s.events.find((e) => e.action === 'report.final_version.replace')!;
     assert.ok(replace, 'the replacement is audited');
@@ -237,9 +249,9 @@ test('a non-.docx file and a file over 50 MB are rejected with a clear message',
 test('each upload, replace and download writes one audit event', async () => {
   const s = await start();
   try {
-    const a = (await (await s.send('ADMIN', { bytes: await docx('v1'), name: 'v1.docx' })).json()) as { version: { id: string } };
+    await s.send('ADMIN', { bytes: await docx('v1'), name: 'v1.docx' });
     await s.send('ADMIN', { bytes: await docx('v2'), name: 'v2.docx' }, { mode: 'new', basedOn: '1' });
-    await s.send('REVIEWER', { bytes: await docx('v2b'), name: 'v2b.docx' }, { mode: 'replace', basedOn: '2' });
+    const a = (await (await s.send('REVIEWER', { bytes: await docx('v2b'), name: 'v2b.docx' }, { mode: 'replace', basedOn: '2' })).json()) as { version: { id: string } };
     await fetch(`${s.base}/${a.version.id}/file`, { headers: { 'x-test-role': 'REVIEWER' } }).then((r) => r.arrayBuffer());
     assert.deepEqual(s.events.map((e) => e.action), ['report.final_version.upload', 'report.locked', 'report.final_version.upload', 'report.final_version.replace', 'report.final_version.download']);
     assert.ok(s.events.every((e) => e.inspectionId === INSPECTION));
@@ -276,7 +288,8 @@ test('delete: hidden and marked deleted, the file stays, the next newest becomes
     const v2 = ((await (await s.send('ADMIN', { bytes: await docx('v2'), name: 'v2.docx' }, { mode: 'new', basedOn: '1' })).json()) as { version: { id: string } }).version;
     const res = await s.remove('ADMIN', v2.id);
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { deletedId: v2.id, remaining: 1 });
+    const v1Id = s.rows.find((r) => r.versionNumber === 1)!.id;
+    assert.deepEqual(await res.json(), { deletedId: v2.id, restoredId: v1Id, locked: true }, 'v1 is the current final again');
 
     const row = s.rows.find((r) => r.id === v2.id)!;
     assert.ok(row.deletedAt, 'marked deleted');
@@ -286,7 +299,7 @@ test('delete: hidden and marked deleted, the file stays, the next newest becomes
     const listed = (await (await s.list()).json()) as ListBody;
     assert.deepEqual(listed.versions.map((v) => [v.versionNumber, v.current]), [[1, true]], 'v2 hidden; v1 is now Current final');
     assert.equal(listed.latestVersion, 1);
-    assert.equal((await fetch(`${s.base}/${v2.id}/file`, { headers: { 'x-test-role': 'ADMIN' } })).status, 404, 'a deleted version is not offered');
+    assert.equal((await fetch(`${s.base}/${v2.id}/file`, { headers: { 'x-test-role': 'ADMIN' } })).status, 410, 'a deleted version cannot be downloaded');
     assert.equal((await s.remove('ADMIN', v2.id)).status, 404, 'cannot be deleted twice');
 
     // A new version after the delete is Version 3, never Version 2 again.
@@ -349,4 +362,102 @@ test('uploads are stored under the job number folder, or _Unassigned/<inspection
     assert.match(noJob.rows[0]!.blobPath, new RegExp(`^final-reports/_Unassigned/${INSPECTION}/Pre-Dilapidation-v1-[0-9a-f-]{36}\\.docx$`));
     assert.equal(((await (await noJob.list()).json()) as ListBody).unassigned, true);
   } finally { noJob.close(); }
+});
+
+test('only the current final can be downloaded: superseded, replaced, deleted and expired versions are 410 for every role', async () => {
+  const s = await start();
+  try {
+    const ids: Record<string, string> = {};
+    const id = async (res: globalThis.Response) => ((await res.json()) as { version: { id: string } }).version.id;
+    ids.superseded = await id(await s.send('ADMIN', { bytes: await docx('v1'), name: 'v1.docx' }));
+    ids.replaced = await id(await s.send('ADMIN', { bytes: await docx('v2'), name: 'v2.docx' }, { mode: 'new', basedOn: '1' }));
+    ids.deleted = await id(await s.send('ADMIN', { bytes: await docx('v2b'), name: 'v2b.docx' }, { mode: 'replace', basedOn: '2' }));
+    ids.expired = await id(await s.send('ADMIN', { bytes: await docx('v3'), name: 'v3.docx' }, { mode: 'new', basedOn: '2' }));
+    ids.current = await id(await s.send('ADMIN', { bytes: await docx('v4'), name: 'v4.docx' }, { mode: 'new', basedOn: '3' }));
+    // v2b (superseded by v3) deleted; v3 (superseded by v4) has had its file purged.
+    Object.assign(s.rows.find((r) => r.id === ids.deleted)!, { deletedAt: new Date() });
+    Object.assign(s.rows.find((r) => r.id === ids.expired)!, { fileExpiredAt: new Date() });
+
+    for (const role of ['ADMIN', 'REVIEWER']) {
+      const ok = await fetch(`${s.base}/${ids.current}/file`, { headers: { 'x-test-role': role } });
+      assert.equal(ok.status, 200, `${role} current`);
+      assert.deepEqual(Buffer.from(await ok.arrayBuffer()), await docx('v4'));
+      for (const kind of ['superseded', 'replaced', 'deleted', 'expired']) {
+        const res = await fetch(`${s.base}/${ids[kind]}/file`, { headers: { 'x-test-role': role } });
+        assert.equal(res.status, 410, `${role} ${kind}`);
+        const body = (await res.json()) as { error: { message: string; code: string } };
+        assert.equal(body.error.message, 'This version has been superseded. Only the current final report can be downloaded.');
+        assert.equal(body.error.code, 'VERSION_SUPERSEDED');
+      }
+    }
+    for (const role of ['INSPECTOR', 'CLIENT', 'FIELD_USER']) assert.equal((await fetch(`${s.base}/${ids.current}/file`, { headers: { 'x-test-role': role } })).status, 403, role);
+    assert.equal(s.events.filter((e) => e.action === 'report.final_version.download').length, 2, 'only the two current downloads are audited');
+
+    // The list keeps the history: status per row, the current one marked; replaced and deleted rows are not listed.
+    const listed = (await (await s.list()).json()) as { versions: { versionNumber: number; status: string; current: boolean }[]; latestVersion: number; locked: boolean };
+    assert.deepEqual(listed.versions.map((v) => [v.versionNumber, v.status]), [[4, 'current'], [3, 'expired'], [1, 'superseded']]);
+    assert.equal(listed.latestVersion, 4);
+    assert.equal(listed.locked, true);
+  } finally { s.close(); }
+});
+
+test('"Yes" marks the previous current final superseded; deleting the current final brings it back only if its file still exists', async () => {
+  const s = await start();
+  try {
+    const id = async (res: globalThis.Response) => ((await res.json()) as { version: { id: string } }).version.id;
+    const v1 = await id(await s.send('ADMIN', { bytes: await docx('v1'), name: 'v1.docx' }));
+    const v2 = await id(await s.send('ADMIN', { bytes: await docx('v2'), name: 'v2.docx' }, { mode: 'new', basedOn: '1' }));
+    assert.ok(s.rows.find((r) => r.id === v1)!.supersededAt, 'v1 superseded');
+    const v3 = await id(await s.send('ADMIN', { bytes: await docx('v3'), name: 'v3.docx' }, { mode: 'new', basedOn: '2' }));
+
+    // v2's file still exists: deleting v3 makes v2 the current final again (supersededAt cleared); still locked.
+    const back = (await (await s.remove('ADMIN', v3)).json()) as { restoredId: string | null; locked: boolean };
+    assert.deepEqual(back, { deletedId: v3, restoredId: v2, locked: true } as unknown as typeof back);
+    assert.equal(s.rows.find((r) => r.id === v2)!.supersededAt, null);
+    assert.equal((await fetch(`${s.base}/${v2}/file`, { headers: { 'x-test-role': 'ADMIN' } })).status, 200, 'v2 downloadable again');
+
+    // v1's file has been purged: deleting v2 does not bring v1 back -- the inspection unlocks.
+    Object.assign(s.rows.find((r) => r.id === v1)!, { fileExpiredAt: new Date() });
+    const none = (await (await s.remove('ADMIN', v2)).json()) as { restoredId: string | null; locked: boolean };
+    assert.equal(none.restoredId, null);
+    assert.equal(none.locked, false);
+    assert.ok(s.rows.find((r) => r.id === v1)!.supersededAt, 'an expired version never becomes current again');
+    assert.deepEqual(s.events.filter((e) => e.action === 'report.locked' || e.action === 'report.unlocked').map((e) => e.action), ['report.locked', 'report.unlocked']);
+    const listed = (await (await s.list()).json()) as { locked: boolean; latestVersion: number; versions: { versionNumber: number; status: string }[] };
+    assert.deepEqual(listed.versions.map((v) => [v.versionNumber, v.status]), [[1, 'expired']]);
+    assert.equal(listed.locked, false);
+    assert.equal(listed.latestVersion, 0);
+
+    // With no current final the next upload asks nothing and gets a new number (4), and locks again.
+    const next = await s.send('ADMIN', { bytes: await docx('v4'), name: 'v4.docx' });
+    assert.equal(next.status, 201);
+    assert.equal(((await next.json()) as { version: { versionNumber: number } }).version.versionNumber, 4);
+  } finally { s.close(); }
+});
+
+test('deleting a version that is not the current final leaves the current final and the lock alone', async () => {
+  const s = await start();
+  try {
+    const id = async (res: globalThis.Response) => ((await res.json()) as { version: { id: string } }).version.id;
+    const v1 = await id(await s.send('ADMIN', { bytes: await docx('v1'), name: 'v1.docx' }));
+    const v2 = await id(await s.send('ADMIN', { bytes: await docx('v2'), name: 'v2.docx' }, { mode: 'new', basedOn: '1' }));
+    const res = (await (await s.remove('ADMIN', v1)).json()) as { restoredId: string | null; locked: boolean };
+    assert.equal(res.restoredId, null);
+    assert.equal(res.locked, true);
+    assert.equal((await fetch(`${s.base}/${v2}/file`, { headers: { 'x-test-role': 'ADMIN' } })).status, 200);
+    assert.equal(s.events.filter((e) => e.action === 'report.unlocked').length, 0);
+  } finally { s.close(); }
+});
+
+test('the purge runs only in the 03:00 Melbourne hour (daylight saving included)', async () => {
+  const { dailyPurgeTick, melbourneHour } = await import('./finalReports.purge');
+  assert.equal(melbourneHour(new Date('2026-11-29T16:30:00Z')), 3, 'AEDT (UTC+11)');
+  assert.equal(melbourneHour(new Date('2026-07-01T17:30:00Z')), 3, 'AEST (UTC+10)');
+  const runs: unknown[] = [];
+  const fake = async (o: unknown) => { runs.push(o); return { skipped: false, apply: true, retentionDays: 30, cutoff: new Date(), files: [], failed: [] }; };
+  assert.equal(await dailyPurgeTick(new Date('2026-11-29T15:30:00Z'), fake), null, '02:30 Melbourne: nothing');
+  assert.equal(await dailyPurgeTick(new Date('2026-11-29T17:30:00Z'), fake), null, '04:30 Melbourne: nothing');
+  assert.ok(await dailyPurgeTick(new Date('2026-11-29T16:30:00Z'), fake), '03:30 Melbourne: runs');
+  assert.equal(runs.length, 1);
+  assert.equal((runs[0] as { apply: boolean }).apply, true);
 });

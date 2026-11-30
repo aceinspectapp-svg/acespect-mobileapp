@@ -112,3 +112,68 @@ test('final versions lock the generated report for every role until all are dele
     await prisma.$disconnect();
   }
 });
+
+test('purge: files not current for 31 days go, 29 days stay, the current final never goes; rows and audit remain; a second run purges nothing', { skip: url ? false : 'set TEST_DATABASE_URL to run' }, async () => {
+  if (!/^postgres(ql)?:\/\/([^@/]*@)?(localhost|127\.0\.0\.1)[:/]/.test(url!)) throw new Error('TEST_DATABASE_URL must be a local database');
+  process.env.DATABASE_URL = url;
+  process.env.JWT_ACCESS_SECRET ||= 'x'.repeat(32);
+  process.env.JWT_REFRESH_SECRET ||= 'y'.repeat(32);
+  const { prisma } = await import('../../lib/prisma');
+  const { drainAudit } = await import('../../lib/auditTrail');
+  const { purgeFinalReportVersions } = await import('./finalReports.purge');
+  const tag = `fp${Date.now()}`;
+  const day = 24 * 60 * 60 * 1000;
+  const now = new Date();
+  const ago = (d: number) => new Date(now.getTime() - d * day);
+  const admin = await prisma.user.create({ data: { email: `${tag}-admin@example.test`, name: `${tag} admin`, role: 'ADMIN', passwordHash: 'x' } });
+  const inspection = await prisma.inspection.create({ data: { inspectorId: admin.id, inspectionType: 'Dilapidation', propertyType: 'Residential House', jobNo: `VIC-${tag}`, status: 'IN_REVIEW' } });
+  const id = inspection.id;
+  const mk = async (name: string, versionNumber: number, extra: Record<string, Date>) =>
+    (await prisma.reportFinalVersion.create({ data: { inspectionId: id, versionNumber, blobPath: `final-reports/VIC-${tag}/${name}.docx`, fileName: `${name}.docx`, sizeBytes: 10, contentType: 'x', uploadedById: admin.id, uploadedAt: ago(60), ...extra } })).id;
+  const rows = {
+    superseded31: await mk('superseded31', 1, { supersededAt: ago(31) }),
+    superseded29: await mk('superseded29', 2, { supersededAt: ago(29) }),
+    current: await mk('current', 3, {}), // uploaded 60 days ago: still never purged
+    replaced31: await mk('replaced31', 1, { replacedAt: ago(31) }),
+    deleted45: await mk('deleted45', 4, { supersededAt: ago(50), deletedAt: ago(45) }),
+    deletedRecently: await mk('deletedRecently', 5, { supersededAt: ago(40), deletedAt: ago(10) }), // last change 10 days ago: stays
+  };
+  const removed: string[] = [];
+  const store = { put: async () => undefined, get: async () => null, discard: async () => undefined, remove: async (p: string) => { removed.push(p); } };
+  const mine = (names: { fileName: string }[]) => names.map((f) => f.fileName.replace('.docx', '')).sort();
+  try {
+    const dry = await purgeFinalReportVersions({ apply: false, now, retentionDays: 30, store });
+    assert.deepEqual(mine(dry.files.filter((f) => f.inspectionId === id)), ['deleted45', 'replaced31', 'superseded31']);
+    assert.equal(removed.length, 0, 'a dry run deletes nothing');
+    assert.equal(await prisma.reportFinalVersion.count({ where: { inspectionId: id, fileExpiredAt: { not: null } } }), 0);
+
+    const run = await purgeFinalReportVersions({ apply: true, now, retentionDays: 30, store });
+    assert.deepEqual(mine(run.files.filter((f) => f.inspectionId === id)), ['deleted45', 'replaced31', 'superseded31']);
+    assert.deepEqual(removed.filter((p) => p.includes(tag)).sort(), ['deleted45', 'replaced31', 'superseded31'].map((n) => `final-reports/VIC-${tag}/${n}.docx`));
+    const after = await prisma.reportFinalVersion.findMany({ where: { inspectionId: id } });
+    assert.equal(after.length, 6, 'every row is kept');
+    const expired = (k: keyof typeof rows) => !!after.find((r) => r.id === rows[k])!.fileExpiredAt;
+    assert.deepEqual(Object.keys(rows).filter((k) => expired(k as keyof typeof rows)).sort(), ['deleted45', 'replaced31', 'superseded31']);
+    assert.equal(expired('current'), false, 'the current final is never purged');
+    assert.equal(expired('superseded29'), false, 'nothing newer than 30 days');
+
+    await drainAudit(5000);
+    const events = await prisma.auditEvent.findMany({ where: { inspectionId: id, action: 'report.final_version.expired' }, select: { targetId: true, jobNo: true, metadata: true, actorType: true } });
+    assert.equal(events.length, 3, 'one audit event per purged file');
+    for (const e of events) {
+      assert.equal(e.jobNo, `VIC-${tag}`);
+      assert.equal(e.actorType, 'system');
+      assert.match(String((e.metadata as { path: string }).path), new RegExp(`^final-reports/VIC-${tag}/`));
+      assert.ok(typeof (e.metadata as { versionNumber: number }).versionNumber === 'number');
+    }
+
+    const again = await purgeFinalReportVersions({ apply: true, now, retentionDays: 30, store });
+    assert.equal(again.files.filter((f) => f.inspectionId === id).length, 0, 'a second run purges nothing');
+    assert.equal(removed.filter((p) => p.includes(tag)).length, 3);
+  } finally {
+    await prisma.reportFinalVersion.deleteMany({ where: { inspectionId: id } });
+    await prisma.inspection.delete({ where: { id } });
+    await prisma.user.deleteMany({ where: { email: { startsWith: `${tag}-` } } }).catch(() => undefined);
+    await prisma.$disconnect();
+  }
+});

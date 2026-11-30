@@ -14,6 +14,7 @@ import { anchorAudit, purgeExpiredAudit, verifyAudit } from '../../lib/auditTrai
 import { alertAdmins } from '../../lib/submissionAlerts';
 import { scanAuditAnomalies } from '../../lib/auditMonitor';
 import { requeueStrandedReviews } from '../../lib/queue';
+import { dailyPurgeTick } from '../finalReports/finalReports.purge';
 
 const MIN = 60_000;
 let registered = false;
@@ -43,6 +44,9 @@ export function registerQcJobs(): void {
   registerJob({ name: 'audit.retention', everyMs: 24 * 60 * MIN, run: async () => void (await purgeExpiredAudit()) });
   registerJob({ name: 'submissions.log-retention', everyMs: 24 * 60 * MIN, run: async () => void (await pruneSubmissionLog()) });
   registerJob({ name: 'qc.digests', everyMs: 15 * MIN, run: async () => void (await sendDigests()) });
+  // Final Report Versions: files no longer current for FINAL_REPORT_RETENTION_DAYS are purged, once a day around 03:00 Melbourne (an hourly tick
+  // that only acts in that hour; the purge holds its own advisory lock as well). finalReports.purge.ts.
+  registerJob({ name: 'final-reports.purge', everyMs: 60 * MIN, run: async () => void (await dailyPurgeTick()) });
 
   // Safety Hazards repeat until someone acknowledges them (REQ-NOT-003).
   registerJob({

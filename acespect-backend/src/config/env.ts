@@ -63,6 +63,8 @@ const schema = z.object({
   AZURE_STORAGE_ACCOUNT_NAME: z.string().default(''),
   AZURE_STORAGE_CONTAINER: z.string().regex(/^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){1,61}[a-z0-9]$/, 'AZURE_STORAGE_CONTAINER must be 3-63 lowercase letters, digits or hyphens').default('inspection-photos'),
   AZURE_STORAGE_CONNECTION_STRING: z.string().default(''),
+  // Final Report Versions: a version's file is purged from storage this many days after it stopped being the current final (the row is kept).
+  FINAL_REPORT_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
 
   // Egnyte-backed photo storage (see lib/storage.ts). Empty EGNYTE_DOMAIN/
   // EGNYTE_API_TOKEN means storage is unconfigured -- isStorageEnabled()
