@@ -153,7 +153,7 @@ async function sendPasswordReset(id: string, actor: Actor) {
   if (!activated(u)) throw new ApiError(409, `${u.name ?? u.email} has not activated their account yet. Send a new invitation instead.`, 'NOT_ACTIVATED');
   const r = await authService.issuePasswordReset(id);
   await audit({ category: 'admin', action: 'user.password_reset_sent', target: { type: 'User', id, label: u.email }, message: `Password reset link ${r.mail === 'SENT' ? 'emailed to' : 'created for'} ${u.name ?? u.email}` });
-  return { reset: { email: r.email, mail: r.mail, expiresInMinutes: 60, ...(r.mail === 'SENT' ? {} : { url: r.url }) } };
+  return { reset: { email: r.email, mail: r.mail, expiresInMinutes: r.expiresInMinutes, ...(r.mail === 'SENT' ? {} : { url: r.url }) } };
 }
 
 /** An invitation nobody used: remove the account. Anyone who has signed in, or has inspections on record, is switched off instead. */

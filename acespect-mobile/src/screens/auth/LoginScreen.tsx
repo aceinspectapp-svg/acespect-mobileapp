@@ -151,7 +151,12 @@ export function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
 
           <View style={styles.metaRow}>
             <Checkbox checked={remember} onChange={setRemember} label="Remember me" />
-            <Pressable hitSlop={6}>
+            <Pressable
+              hitSlop={6}
+              onPress={() => navigation.navigate('ForgotPassword', email.trim() ? { email: email.trim() } : undefined)}
+              accessibilityRole="button"
+              testID="login-forgot-password"
+            >
               <Text style={styles.forgot}>Forgot Password?</Text>
             </Pressable>
           </View>

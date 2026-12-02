@@ -8,7 +8,8 @@ export type AuthStackParamList = {
   SignUp: undefined;
   /** Activate an account an administrator created (a client, builder, trade or inspector invited to QC). */
   AcceptInvitation: { token?: string } | undefined;
-  // ForgotPassword lands here next.
+  /** Ask for a password reset link. `email`: what was typed on the Login screen, if anything. */
+  ForgotPassword: { email?: string } | undefined;
 };
 
 /** Screens available once authenticated. */

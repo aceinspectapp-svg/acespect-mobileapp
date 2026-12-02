@@ -126,7 +126,7 @@ export function ResetPassword() {
     <Frame title="Choose a new password">
       {ok ? (
         <>
-          <p style={{ fontSize: 13, color: "#374151" }}>Your password has been changed and your other sessions were signed out.</p>
+          <p role="status" data-reset-done="" style={{ fontSize: 13, color: "#374151" }}>Password changed. Go back to the ACESPECT app and sign in with your new password.</p>
           <Link to="/" style={{ color: "#2563eb", fontSize: 13 }}>Sign in</Link>
         </>
       ) : (

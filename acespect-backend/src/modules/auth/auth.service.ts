@@ -20,7 +20,9 @@ const MAX_FAILED_LOGINS = 5;
 const LOCK_MINUTES = 15;
 const FAIL_WINDOW_MINUTES = 15;
 const INVITATION_DAYS = 7;
-const RESET_MINUTES = 60;
+/** How long a password reset link works: one the person asks for themselves (Forgot password) 5 minutes; one an admin sends from Admin > Users 60. */
+export const SELF_RESET_MINUTES = 5;
+export const ADMIN_RESET_MINUTES = 60;
 export const MIN_PASSWORD_LENGTH = 12;
 
 /** Public user shape — never leaks the password hash or MFA secret. */
@@ -333,18 +335,21 @@ export const authService = {
   async requestPasswordReset(email: string): Promise<void> {
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user || !user.isActive) return;
-    await authService.issuePasswordReset(user.id);
+    await authService.issuePasswordReset(user.id, SELF_RESET_MINUTES);
   },
 
-  /** Make a one-time reset link for a user and email it. The link is returned too, so an admin can hand it over when email is not set up. */
-  async issuePasswordReset(userId: string): Promise<{ url: string; mail: string; email: string }> {
+  /**
+   * Make a one-time reset link for a user and email it. The link is returned too, so an admin can hand it over when email is not set up.
+   * `minutes`: how long it works (an admin's link 60, the default; a link the person asked for themselves 5). The email says the same.
+   */
+  async issuePasswordReset(userId: string, minutes: number = ADMIN_RESET_MINUTES): Promise<{ url: string; mail: string; email: string; expiresInMinutes: number }> {
     const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
     const token = crypto.randomBytes(32).toString('base64url');
     await prisma.qcPasswordReset.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } });
-    await prisma.qcPasswordReset.create({ data: { userId: user.id, tokenHash: sha256(token), expiresAt: new Date(Date.now() + RESET_MINUTES * 60_000) } });
+    await prisma.qcPasswordReset.create({ data: { userId: user.id, tokenHash: sha256(token), expiresAt: new Date(Date.now() + minutes * 60_000) } });
     const url = `${env.WEB_APP_URL.replace(/\/$/, '')}/reset/${token}`;
-    const mail = await sendMail(user.email, 'Reset your ACE SPECT password', `Use this link to choose a new password (single use, expires in ${RESET_MINUTES} minutes):\n${url}\n`);
-    return { url, mail, email: user.email };
+    const mail = await sendMail(user.email, 'Reset your ACE SPECT password', `Use this link to choose a new password (single use, expires in ${minutes} minutes):\n${url}\n`);
+    return { url, mail, email: user.email, expiresInMinutes: minutes };
   },
 
   async resetPassword(token: string, password: string): Promise<void> {
