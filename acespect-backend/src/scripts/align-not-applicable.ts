@@ -22,7 +22,8 @@
 import { runAlignment, type Field } from './lib/align-helpers';
 
 export const NA_VALUE = 'not_applicable_scope';
-export const NA_OPTION = { value: NA_VALUE, label: 'Not applicable (N/A)' };
+// Shown on the button. Short so Yes / No / N/A fit on one line on a phone (it was "Not applicable (N/A)", which wrapped to three).
+export const NA_OPTION = { value: NA_VALUE, label: 'N/A' };
 const YES_NO = [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }];
 
 /** Questions that ask whether something is there (or could be inspected) -- not what was observed on it. */
@@ -55,7 +56,13 @@ const SECTIONS = ['job-info', 'description', 'driveway', 'paving_paths', 'fences
 /** Gives a presence question its N/A answer (and Yes / No when it had no options of its own). */
 function addNotApplicable(f: Field): boolean {
   const options = (f.options as { value: string; label: string }[] | undefined)?.length ? [...(f.options as { value: string; label: string }[])] : [...YES_NO];
-  if (options.some((o) => o.value === NA_VALUE)) return false;
+  const existing = options.find((o) => o.value === NA_VALUE);
+  if (existing) {
+    // Forms published with the earlier, longer label get the current one.
+    if (existing.label === NA_OPTION.label) return false;
+    f.options = options.map((o) => (o.value === NA_VALUE ? { ...o, label: NA_OPTION.label } : o));
+    return true;
+  }
   f.options = [...options, NA_OPTION];
   return true;
 }

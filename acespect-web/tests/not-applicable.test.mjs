@@ -36,6 +36,11 @@ describe("the forms offer Yes / No / N/A on presence questions", () => {
     assert.deepEqual(sides.itemFields[0].options.map((o) => o.value), ["yes", "no", NA]);
     assert.ok(sides.itemFields.slice(1).every((f) => f.gate), "every other question in the tab opens on an answer");
   });
+  it("the button reads just N/A, so Yes / No / N/A fit on one line", () => {
+    const labels = snap.flatMap((t) => JSON.stringify(t.fields).match(/"label":"[^"]*","value":"not_applicable_scope"|"value":"not_applicable_scope","label":"[^"]*"/g) ?? []);
+    assert.ok(labels.length > 50);
+    assert.ok(labels.every((l) => l.includes('"label":"N/A"')), labels.find((l) => !l.includes('"label":"N/A"')));
+  });
   it("Dilapidation / Apartment keeps its Not inspected answer and adds N/A", () => assert.deepEqual(offers("dilapidation", "apartment", "fences", "items.present"), ["yes", "no", "not_inspected", NA]));
   it("observations are left alone: Is there visible significant damage?", () => {
     const g = tpl("dilapidation", "apartment", "garage_carport_sheds").fields.find((f) => f.key === "structures");

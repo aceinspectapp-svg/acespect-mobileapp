@@ -59794,7 +59794,7 @@
     "propertyType": "apartment",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "present",
@@ -59816,7 +59816,7 @@
           },
           {
             "value": "not_applicable_scope",
-            "label": "Not applicable (N/A)"
+            "label": "N/A"
           }
         ],
         "order": 0
@@ -60282,7 +60282,7 @@
     "propertyType": "apartment",
     "sectionKey": "elevations",
     "name": "Main structure (Elevations)",
-    "version": 12,
+    "version": 13,
     "fields": [
       {
         "key": "sides",
@@ -60328,7 +60328,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ]
           },
@@ -60822,7 +60822,7 @@
     "propertyType": "apartment",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "items",
@@ -60871,7 +60871,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "order": 0
@@ -61319,7 +61319,7 @@
     "propertyType": "apartment",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Loading Bay / Shed",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "structures",
@@ -61368,7 +61368,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "order": 0
@@ -61896,7 +61896,7 @@
     "propertyType": "apartment",
     "sectionKey": "internal_areas",
     "name": "Internal",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "rooms",
@@ -61998,7 +61998,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ]
           },
@@ -62642,7 +62642,7 @@
     "propertyType": "apartment",
     "sectionKey": "paving_paths",
     "name": "Paving / Parking areas / Basement car parks",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "areas",
@@ -62691,7 +62691,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "order": 0
@@ -63131,7 +63131,7 @@
     "propertyType": "apartment",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "items",
@@ -63172,7 +63172,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true
@@ -63817,7 +63817,7 @@
     "propertyType": "apartment",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "present",
@@ -63836,7 +63836,7 @@
           },
           {
             "value": "not_applicable_scope",
-            "label": "Not applicable (N/A)"
+            "label": "N/A"
           }
         ]
       },
@@ -64375,7 +64375,7 @@
     "propertyType": "apartment",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering and Chimney",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "status",
@@ -64571,7 +64571,7 @@
           },
           {
             "value": "not_applicable_scope",
-            "label": "Not applicable (N/A)"
+            "label": "N/A"
           }
         ]
       },
@@ -66255,7 +66255,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "present",
@@ -66274,7 +66274,7 @@
           },
           {
             "value": "not_applicable_scope",
-            "label": "Not applicable (N/A)"
+            "label": "N/A"
           }
         ]
       },
@@ -66880,7 +66880,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 11,
+    "version": 12,
     "fields": [
       {
         "key": "sides",
@@ -66936,7 +66936,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "order": 1
@@ -67738,7 +67738,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 11,
+    "version": 12,
     "fields": [
       {
         "key": "items",
@@ -67795,7 +67795,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ]
           },
@@ -68409,7 +68409,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage & Other Structures",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "structures",
@@ -68464,7 +68464,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ]
           },
@@ -72879,7 +72879,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "paving_paths",
     "name": "Paving / Car Park",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "areas",
@@ -72936,7 +72936,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ]
           },
@@ -73457,7 +73457,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "pool_spa",
     "name": "Offices & Staff Facilities",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "areas",
@@ -73540,7 +73540,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ]
           },
@@ -74088,7 +74088,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 11,
+    "version": 12,
     "fields": [
       {
         "key": "present",
@@ -74107,7 +74107,7 @@
           },
           {
             "value": "not_applicable_scope",
-            "label": "Not applicable (N/A)"
+            "label": "N/A"
           }
         ]
       },
@@ -84588,7 +84588,7 @@
     "propertyType": "public_assets",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "structures",
@@ -84630,7 +84630,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true,
@@ -85298,7 +85298,7 @@
     "propertyType": "public_assets",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "rooms",
@@ -85370,7 +85370,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true
@@ -86652,7 +86652,7 @@
     "propertyType": "public_assets",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "items",
@@ -86693,7 +86693,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true
@@ -87934,7 +87934,7 @@
     "propertyType": "public_assets",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering & Chimneys",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "sections",
@@ -87973,7 +87973,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true
@@ -89267,7 +89267,7 @@
     "propertyType": "residential_house",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "present",
@@ -89286,7 +89286,7 @@
           },
           {
             "value": "not_applicable_scope",
-            "label": "Not applicable (N/A)"
+            "label": "N/A"
           }
         ]
       },
@@ -89877,7 +89877,7 @@
     "propertyType": "residential_house",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "sides",
@@ -89923,7 +89923,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "order": 0
@@ -90724,7 +90724,7 @@
     "propertyType": "residential_house",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "items",
@@ -90771,7 +90771,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ]
           },
@@ -91366,7 +91366,7 @@
     "propertyType": "residential_house",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "structures",
@@ -91422,7 +91422,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ]
           },
@@ -92276,7 +92276,7 @@
     "propertyType": "residential_house",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 12,
+    "version": 13,
     "fields": [
       {
         "key": "renovationsInProgress",
@@ -92536,7 +92536,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ]
           },
@@ -93770,7 +93770,7 @@
     "propertyType": "residential_house",
     "sectionKey": "paving_paths",
     "name": "Paving & Paths",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "areas",
@@ -93817,7 +93817,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ]
           },
@@ -94340,7 +94340,7 @@
     "propertyType": "residential_house",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "present",
@@ -94359,7 +94359,7 @@
           },
           {
             "value": "not_applicable_scope",
-            "label": "Not applicable (N/A)"
+            "label": "N/A"
           }
         ]
       },
@@ -95125,7 +95125,7 @@
     "propertyType": "residential_house",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "present",
@@ -95144,7 +95144,7 @@
           },
           {
             "value": "not_applicable_scope",
-            "label": "Not applicable (N/A)"
+            "label": "N/A"
           }
         ]
       },
@@ -95712,7 +95712,7 @@
     "propertyType": "residential_house",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering & Chimneys",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "sections",
@@ -95750,7 +95750,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "order": 0
@@ -96983,7 +96983,7 @@
     "propertyType": "apartment",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "sides",
@@ -97030,7 +97030,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true
@@ -98220,7 +98220,7 @@
     "propertyType": "apartment",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "structures",
@@ -98262,7 +98262,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true,
@@ -98930,7 +98930,7 @@
     "propertyType": "apartment",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "rooms",
@@ -99002,7 +99002,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true
@@ -100791,7 +100791,7 @@
     "propertyType": "apartment",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "items",
@@ -100832,7 +100832,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true
@@ -102039,7 +102039,7 @@
     "propertyType": "apartment",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering & Chimneys",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "sections",
@@ -102078,7 +102078,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true
@@ -102828,7 +102828,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "sides",
@@ -102875,7 +102875,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true
@@ -104065,7 +104065,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "structures",
@@ -104107,7 +104107,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true,
@@ -104775,7 +104775,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "rooms",
@@ -104847,7 +104847,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true
@@ -106636,7 +106636,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "items",
@@ -106677,7 +106677,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true
@@ -107884,7 +107884,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering & Chimneys",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "sections",
@@ -107923,7 +107923,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true
@@ -108673,7 +108673,7 @@
     "propertyType": "residential_house",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "sides",
@@ -108720,7 +108720,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true
@@ -109910,7 +109910,7 @@
     "propertyType": "residential_house",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "structures",
@@ -109952,7 +109952,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true,
@@ -110620,7 +110620,7 @@
     "propertyType": "residential_house",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "rooms",
@@ -110692,7 +110692,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true
@@ -112481,7 +112481,7 @@
     "propertyType": "residential_house",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "items",
@@ -112522,7 +112522,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true
@@ -113729,7 +113729,7 @@
     "propertyType": "residential_house",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering & Chimneys",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "sections",
@@ -113768,7 +113768,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true
@@ -114518,7 +114518,7 @@
     "propertyType": "apartment",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "sides",
@@ -114565,7 +114565,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true
@@ -119918,7 +119918,7 @@
     "propertyType": "apartment",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "rooms",
@@ -120010,7 +120010,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true
@@ -126962,7 +126962,7 @@
     "propertyType": "apartment",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "items",
@@ -127003,7 +127003,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true
@@ -130638,7 +130638,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "sides",
@@ -130685,7 +130685,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true
@@ -140458,7 +140458,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "rooms",
@@ -140530,7 +140530,7 @@
               },
               {
                 "value": "not_applicable_scope",
-                "label": "Not applicable (N/A)"
+                "label": "N/A"
               }
             ],
             "required": true
@@ -153665,7 +153665,7 @@
     "propertyType": "residential_house",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "present",
@@ -153684,7 +153684,7 @@
           },
           {
             "value": "not_applicable_scope",
-            "label": "Not applicable (N/A)"
+            "label": "N/A"
           }
         ]
       },
@@ -161090,7 +161090,7 @@
     "propertyType": "residential_house",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "present",
@@ -161109,7 +161109,7 @@
           },
           {
             "value": "not_applicable_scope",
-            "label": "Not applicable (N/A)"
+            "label": "N/A"
           }
         ]
       },
@@ -170408,7 +170408,7 @@
     "propertyType": "residential_house",
     "sectionKey": "paving_paths",
     "name": "External Paving",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "present",
@@ -170427,7 +170427,7 @@
           },
           {
             "value": "not_applicable_scope",
-            "label": "Not applicable (N/A)"
+            "label": "N/A"
           }
         ]
       },
@@ -170952,7 +170952,7 @@
     "propertyType": "residential_house",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "present",
@@ -170971,7 +170971,7 @@
           },
           {
             "value": "not_applicable_scope",
-            "label": "Not applicable (N/A)"
+            "label": "N/A"
           }
         ]
       },
@@ -171136,7 +171136,7 @@
     "propertyType": "residential_house",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls & Trees",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "rwPresent",
@@ -171156,7 +171156,7 @@
           },
           {
             "value": "not_applicable_scope",
-            "label": "Not applicable (N/A)"
+            "label": "N/A"
           }
         ]
       },
@@ -171265,7 +171265,7 @@
           },
           {
             "value": "not_applicable_scope",
-            "label": "Not applicable (N/A)"
+            "label": "N/A"
           }
         ]
       },
