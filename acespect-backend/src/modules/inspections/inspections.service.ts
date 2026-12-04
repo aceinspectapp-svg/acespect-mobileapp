@@ -4,6 +4,7 @@ import { ApiError } from '../../utils/ApiError';
 import { audit, diffFields, firstWithin } from '../../lib/auditTrail';
 import { enqueueReview } from '../../lib/queue';
 import { signMediaLinks } from '../../lib/mediaLinks';
+import { noteResubmitted, storedRevisions } from '../web/returnToInspector.service';
 import { SubmitInspectionInput, SyncSectionInput, UpdateInspectionInput } from './inspections.schemas';
 
 const SEC_STATUS: Record<string, 'COMPLETE' | 'PARTIAL' | 'PENDING'> = {
@@ -294,11 +295,14 @@ async function finalize(id: string, inspectorId: string) {
   }
   await requireOwnDraft(id, inspectorId);
 
-  // Deliberately NOT given to a reviewer: it waits unassigned until a reviewer (or an admin) takes it.
+  // Deliberately NOT given to a reviewer: it waits unassigned until a reviewer (or an admin) takes it. One that its reviewer returned for
+  // changes still has that reviewer, so it goes straight back to them; the "returned" marks are cleared (the trail keeps them).
+  const before = await prisma.inspection.findUniqueOrThrow({ where: { id }, select: { returnedAt: true } });
   const inspection = await prisma.inspection.update({
     where: { id },
-    data: { status: 'SUBMITTED', submittedAt: new Date() },
+    data: { status: 'SUBMITTED', submittedAt: new Date(), ...(before.returnedAt ? { returnedAt: null, returnedById: null, returnReason: null, returnRevisions: Prisma.DbNull } : {}) },
   });
+  if (before.returnedAt) await noteResubmitted(id).catch(() => undefined);
 
   const reviewJob = await prisma.reviewJob.create({
     data: { inspectionId: inspection.id, version: inspection.version },
@@ -344,6 +348,87 @@ async function listAssigned(inspectorId: string) {
     baseline: r.baselineInspection,
   }));
 }
+
+/**
+ * Inspections the inspector's reviewer sent back to be corrected (drafts again, with a reason), newest first. The phone lists these under
+ * "Returned to you" and can open one for editing (getReturnedForEdit).
+ */
+async function listReturned(inspectorId: string) {
+  const rows = await prisma.inspection.findMany({
+    where: { inspectorId, status: 'DRAFT', returnedAt: { not: null } },
+    orderBy: { returnedAt: 'desc' },
+    select: { id: true, inspectionType: true, propertyType: true, jobNo: true, address: true, suburb: true, client: true, returnedAt: true, returnedById: true, returnReason: true, returnRevisions: true, returnCount: true, updatedAt: true },
+  });
+  const names = await returnerNames(rows.map((r) => r.returnedById));
+  return rows.map((r) => ({
+    id: r.id, inspectionType: r.inspectionType, propertyType: r.propertyType, jobNo: r.jobNo, address: r.address, suburb: r.suburb, client: r.client,
+    returnedAt: r.returnedAt!.toISOString(), returnedBy: r.returnedById ? names.get(r.returnedById) ?? null : null, reason: r.returnReason ?? '', returnCount: r.returnCount,
+    updatedAt: r.updatedAt.toISOString(), revisions: storedRevisions(r.returnRevisions),
+  }));
+}
+
+async function returnerNames(ids: (string | null)[]): Promise<Map<string, string>> {
+  const want = [...new Set(ids.filter((x): x is string => !!x))];
+  const users = want.length ? await prisma.user.findMany({ where: { id: { in: want } }, select: { id: true, name: true, email: true } }) : [];
+  return new Map(users.map((u) => [u.id, u.name ?? u.email]));
+}
+
+/** The number a photo was saved under in Egnyte ("…/12.jpg" or "…/12-ab12cd34.jpg"), if it has one. */
+export function photoNumberOfKey(storageKey: string | null | undefined): number | null {
+  const m = /(?:^|\/)(\d{1,5})(?:-[0-9a-f]{8})?\.[a-z0-9]+$/i.exec(storageKey ?? '');
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * Everything the phone needs to carry on editing a returned inspection: its top fields, every section with its raw answers, and photo links
+ * signed for long enough to download them all onto the phone. Only the inspector's own, and only while it is a returned draft. Also says
+ * which number the next new photo should get, so a photo taken now never reuses an existing photo's name.
+ */
+async function getReturnedForEdit(id: string, inspectorId: string) {
+  const row = await prisma.inspection.findUnique({
+    where: { id },
+    include: { sections: { orderBy: { order: 'asc' }, include: { damages: { orderBy: { order: 'asc' } } } } },
+  });
+  if (!row) throw ApiError.notFound('Inspection not found');
+  if (row.inspectorId !== inspectorId) throw ApiError.forbidden('You can only change your own inspections');
+  if (row.status !== 'DRAFT' || !row.returnedAt) throw new ApiError(409, 'This inspection is not waiting for your changes.', 'NOT_RETURNED');
+  const ids = referencedPhotoIds(row.sections);
+  let maxNumber = 0;
+  for (let i = 0; i < ids.length; i += 1000) {
+    const photos = await prisma.photo.findMany({ where: { id: { in: ids.slice(i, i + 1000) } }, select: { storageKey: true } });
+    for (const p of photos) maxNumber = Math.max(maxNumber, photoNumberOfKey(p.storageKey) ?? 0);
+  }
+  const names = await returnerNames([row.returnedById]);
+  return signMediaLinks({
+    id: row.id,
+    inspectionType: row.inspectionType,
+    propertyType: row.propertyType,
+    jobNo: row.jobNo,
+    address: row.address,
+    suburb: row.suburb,
+    client: row.client,
+    date: row.date.toISOString().slice(0, 10),
+    notes: row.notes,
+    overallProgress: row.overallProgress,
+    baselineInspectionId: row.baselineInspectionId,
+    payload: row.payload ?? null,
+    returnedAt: row.returnedAt.toISOString(),
+    returnedBy: row.returnedById ? names.get(row.returnedById) ?? null : null,
+    reason: row.returnReason ?? '',
+    revisions: storedRevisions(row.returnRevisions),
+    nextPhotoNumber: maxNumber + 1,
+    photoCount: ids.length,
+    sections: row.sections.map((s) => ({
+      key: s.key, name: s.name, icon: s.icon, order: s.order,
+      status: s.status === 'COMPLETE' ? 'complete' : s.status === 'PARTIAL' ? 'partial' : 'pending',
+      reportText: s.reportText, fields: s.fields ?? {}, answers: s.answers ?? null, photos: s.photos ?? [],
+      damages: s.damages.map((d) => ({ type: d.type, location: d.location, direction: d.direction, widthMm: d.widthMm, lengthMm: d.lengthMm, notes: d.notes, photos: d.photos ?? [] })),
+    })),
+  }, RETURNED_LINK_MINUTES);
+}
+
+/** Long enough for a phone on a slow connection to download every photo of a large inspection. */
+const RETURNED_LINK_MINUTES = 120;
 
 /**
  * Read-only reference data for a Post-Dilapidation job: every section of the
@@ -468,6 +553,8 @@ async function getInspectionPhotos(inspectionId: string): Promise<{ jobNo: strin
 }
 
 export const inspectionsService = {
+  listReturned,
+  getReturnedForEdit,
   syncSection,
   submit,
   update,

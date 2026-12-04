@@ -130,6 +130,18 @@ async function loadPhotoCache(): Promise<void> {
   }
 }
 
+/**
+ * Photos that are already on the server and were downloaded onto this phone (a returned inspection opened for changes): each local file is
+ * remembered as uploaded under its server link, so it is never sent again -- the saver and the submit swap the file back for that link.
+ */
+export function rememberUploadedPhotos(entries: { uri: string; url: string; sectionKey: string; inspectionId: string; jobNo?: string }[]): void {
+  for (const e of entries) {
+    photoCache.set(e.uri, e.url);
+    photoMeta.set(e.uri, { sectionKey: e.sectionKey, inspectionId: e.inspectionId, ...(e.jobNo ? { jobNo: e.jobNo } : {}) });
+  }
+  saveCacheSoon();
+}
+
 /** Photos being sent right now: the background saver and the final submit can reach the same photo together, and it must only be sent once. */
 const photoInFlight = new Map<string, Promise<string>>();
 

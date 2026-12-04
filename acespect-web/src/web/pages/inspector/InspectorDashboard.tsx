@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { Plus, Pencil, MessageSquare, Eye, X } from "lucide-react";
-import { STATUS_CONFIG } from "../../mockData";
+import { STATUS_CONFIG, statusConfigOf } from "../../mockData";
 import type { InspectionStatus } from "../../mockData";
 import { useAppData } from "../../data";
 import { PageShell, StatusBadge, TableCard, PrimaryBtn } from "../../components/WebLayout";
@@ -104,7 +104,7 @@ export function InspectorDashboard() {
           headers={["Job No.", "Address", "Client", "Date", "Type", "Progress", "Status", "Actions"]}
         >
           {filtered.map((ins, idx) => {
-            const cfg = STATUS_CONFIG[ins.status];
+            const cfg = statusConfigOf(ins);
             // Once submitted, the inspector's editing window is over -- only
             // a still-open draft can be edited from here.
             const canEdit = ins.status === "draft";
@@ -152,6 +152,11 @@ export function InspectorDashboard() {
                   <div style={{ fontSize: "12px", color: "#94a3b8", marginTop: "2px" }}>
                     {ins.suburb}
                   </div>
+                  {ins.status === "draft" && ins.returned && (
+                    <div data-returned-note="" style={{ fontSize: "12px", color: "#9a3412", marginTop: "4px", maxWidth: "360px" }}>
+                      Returned for changes{ins.returned.reason ? `: ${ins.returned.reason}` : ""}
+                    </div>
+                  )}
                 </td>
 
                 {/* Client */}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router";
 import { ArrowLeft, Plus, Camera, Save, Send, CheckCircle, MessageSquare } from "lucide-react";
-import { STATUS_CONFIG } from "../../mockData";
+import { STATUS_CONFIG, statusConfigOf } from "../../mockData";
 import { useAppData, useInspectionDetail } from "../../data";
 import { AuditHistoryButton } from "../../components/AuditHistoryButton";
 import { resolveMediaUrl } from "../../api";
@@ -166,7 +166,7 @@ export function InspectorFormEditor() {
     );
   }
 
-  const sc = STATUS_CONFIG[inspection.status];
+  const sc = statusConfigOf(inspection);
 
   function setAnswer(sectionKey: string, key: string, value: AnswerValue) {
     setAnswerEdits(prev => {
@@ -360,6 +360,21 @@ export function InspectorFormEditor() {
           </button>
         </div>
       </div>
+
+      {/* Sent back by the reviewer: what to fix. Submitting sends it straight back to the same reviewer. */}
+      {inspection.returned && isDraft && (
+        <div data-returned-banner="" role="status" style={{ background: "#fff7ed", borderBottom: "1px solid #fed7aa", color: "#7c2d12", padding: "10px 24px", fontSize: "13px", flexShrink: 0 }}>
+          <strong>Returned for changes</strong> by your reviewer
+          {` on ${new Date(inspection.returned.at).toLocaleString("en-AU", { timeZone: "Australia/Melbourne", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}.`}
+          {" "}Make the changes, then press Submit: it goes straight back to the same reviewer.
+          {inspection.returned.reason && <div style={{ marginTop: "6px" }}><b>Reason:</b> {inspection.returned.reason}</div>}
+          {(inspection.returned.revisions ?? []).length > 0 && (
+            <ul style={{ margin: "6px 0 0", paddingLeft: "18px" }}>
+              {(inspection.returned.revisions ?? []).map((r) => <li key={r.key || r.name}><b>{r.name}</b>{r.comment ? `: ${r.comment}` : ""}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
 
       {saveError && (
         <div style={{ background: "#fef2f2", borderBottom: "1px solid #fecaca", color: "#dc2626", padding: "10px 24px", fontSize: "13px", fontWeight: 600, flexShrink: 0 }}>

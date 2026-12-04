@@ -5,14 +5,17 @@ import {
   Image as ImageIcon, FileText, AlertTriangle, Layers, Save, X,
 } from "lucide-react";
 import {
-  STATUS_CONFIG,
+  statusConfigOf,
+  isReturned,
   REVIEW_STATUS_CONFIG,
   type FormSection,
   type Inspection,
   type SectionReviewStatus,
   type User,
 } from "../../mockData";
-import { canEditInspection } from "../../reviewerQueue";
+import { canEditInspection, canReturnToInspector } from "../../reviewerQueue";
+import { ReturnToInspectorDialog } from "../../components/ReturnToInspectorDialog";
+import { getReportLock } from "../../finalReports";
 import { useAppData, useInspectionDetail } from "../../data";
 import { AuditHistoryButton } from "../../components/AuditHistoryButton";
 import { StatusBadge } from "../../components/WebLayout";
@@ -825,8 +828,18 @@ function ResizeHandle({ width, onChange, min, max, grows, initial }: { width: nu
 export function ReviewerFormView() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
-  const { currentUser, loading, getUser, patchSection, patchDamage, patchInspection, refresh } = useAppData();
+  const { currentUser, loading, getUser, patchSection, patchDamage, patchInspection, reloadInspection, refresh } = useAppData();
   const [takeError, setTakeError] = useState<string | null>(null);
+  const [returning, setReturning] = useState(false);
+  const [returnNotice, setReturnNotice] = useState<string | null>(null);
+  // Whether a final report has been uploaded (the report is locked): an inspection can no longer be returned to its inspector then.
+  const [reportLocked, setReportLocked] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    getReportLock(id).then((l) => { if (live) setReportLocked(l); }).catch(() => { if (live) setReportLocked(null); });
+    return () => { live = false; };
+  }, [id]);
   const { inspection, loadingDetail } = useInspectionDetail(id);
   // The Construction Report as it will print (every section counted), so each section's "Report Content" matches the final report.
   const [areasW, setAreasW] = usePersistedWidth("reviewer.areasWidth", 220);
@@ -919,8 +932,12 @@ export function ReviewerFormView() {
 
   const sections = inspection.sections;
   const inspectorName = getUser(inspection.inspectorId)?.name ?? inspection.inspectorId;
-  const sc = STATUS_CONFIG[inspection.status];
-  const canEdit = canEditInspection(currentUser, inspection);
+  const sc = statusConfigOf(inspection);
+  // Returned to the inspector: they are correcting it, so it is read-only here until they send it for review again.
+  const returned = isReturned(inspection);
+  const canEdit = canEditInspection(currentUser, inspection) && !returned;
+  const canReturn = reportLocked === false && canReturnToInspector(currentUser, inspection, reportLocked);
+  const revisionNotes = inspection.sections.filter((s) => s.reviewStatus === "revision-requested").map((s) => ({ name: s.name, comment: s.reviewComment ?? "" }));
   // Read-only mode: swallow every attempt to click, type into or change a control, except in the areas list (data-readonly-ok), which only navigates.
   const blocked = (e: React.SyntheticEvent) => {
     const el = e.target as HTMLElement | null;
@@ -1359,6 +1376,18 @@ export function ReviewerFormView() {
 
         <AuditHistoryButton inspectionId={inspection.id} jobNo={inspection.jobNo} />
 
+        {canReturn && (
+          <button
+            data-return-open=""
+            onClick={() => { setReturnNotice(null); setReturning(true); }}
+            style={{ height: "32px", padding: "0 12px", borderRadius: "8px", background: "white", border: "1.5px solid #fdba74", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", color: "#c2410c", fontSize: "12px", fontWeight: 600, flexShrink: 0 }}
+            title="Send it back to the inspector to be corrected"
+          >
+            <RotateCcw size={14} />
+            Return to inspector
+          </button>
+        )}
+
         <button
           onClick={() => {
             // The report page in a new tab, where the report can be read and downloaded as a PDF or a Word file.
@@ -1416,8 +1445,38 @@ export function ReviewerFormView() {
         </div>
       )}
 
+      {returned && inspection.returned && (
+        <div data-returned-banner="" role="status" style={{ flexShrink: 0, background: "#fff7ed", borderBottom: "1px solid #fed7aa", padding: "8px 24px", display: "flex", alignItems: "flex-start", gap: "10px", fontSize: "12px", color: "#7c2d12" }}>
+          <RotateCcw size={14} style={{ marginTop: "1px", flexShrink: 0 }} />
+          <span style={{ flex: 1 }}>
+            <strong>Returned to {inspectorName}</strong>
+            {` on ${new Date(inspection.returned.at).toLocaleString("en-AU", { timeZone: "Australia/Melbourne", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}`}
+            {inspection.returned.byId ? ` by ${inspection.returned.byId === currentUser?.id ? "you" : getUser(inspection.returned.byId)?.name ?? "a reviewer"}` : ""}.
+            {" "}Read only until they send it for review again{inspection.reviewerId ? "; it then comes back to its reviewer" : ""}.
+            {inspection.returned.reason ? <><br /><b>Reason:</b> {inspection.returned.reason}</> : null}
+          </span>
+        </div>
+      )}
+      {returnNotice && !returned && (
+        <div role="alert" style={{ flexShrink: 0, background: "#fef2f2", borderBottom: "1px solid #fecaca", padding: "8px 24px", fontSize: "12px", color: "#991b1b" }}>{returnNotice}</div>
+      )}
+
+      {returning && (
+        <ReturnToInspectorDialog
+          jobNo={inspection.jobNo}
+          inspectorName={inspectorName}
+          revisions={revisionNotes}
+          onClose={() => setReturning(false)}
+          onConfirm={async (reason) => {
+            await api.returnToInspector(inspection.id, reason);
+            setReturning(false);
+            await Promise.all([refresh(), reloadInspection(inspection.id)]);
+          }}
+        />
+      )}
+
       {/* Only the assigned reviewer (or an admin) edits; anyone else reads. The server refuses the writes either way. */}
-      {!canEdit && (
+      {!canEdit && !returned && (
         <div role="status" style={{ flexShrink: 0, background: "#eff6ff", borderBottom: "1px solid #bfdbfe", padding: "8px 24px", display: "flex", alignItems: "center", gap: "12px", fontSize: "12px", color: "#1e3a8a" }}>
           <span style={{ flex: 1 }}>
             {inspection.reviewerId

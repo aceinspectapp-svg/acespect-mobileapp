@@ -59,6 +59,8 @@ interface AppData {
     patch: { excludedPhotoUrls?: string[]; photos?: string[] },
   ) => Promise<void>;
   patchInspection: (id: string, patch: { status?: Inspection["status"]; notes?: string }) => Promise<void>;
+  /** Fetches one inspection again (in full) without changing it -- after an action that changed it on the server. */
+  reloadInspection: (id: string) => Promise<void>;
   /** Inspector's own draft save -- replaces the section set. Refreshes the inspection on success. */
   saveInspectionDraft: (id: string, patch: Parameters<typeof api.updateInspectionDraft>[1]) => Promise<void>;
   /** Sends a draft for review -- one-way. Refreshes the inspection on success. */
@@ -443,6 +445,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     deleteSectionPhoto,
     patchDamage,
     patchInspection,
+    reloadInspection: replaceInspection,
     createInspection,
     saveInspectionDraft,
     finalizeInspection,
