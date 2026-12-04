@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { ChevronDown, ChevronUp, Download, FileText, Lock, Trash2, Upload } from "lucide-react";
+import { ChevronDown, ChevronUp, Download, Eye, FileText, Lock, Trash2, Upload } from "lucide-react";
 import {
-  asksNewVersion, canDeleteFinalVersions, canDownload, statusOf, canSeeFinalVersions, deleteFinalVersion, downloadFinalVersion, fileProblem, formatMelbourne, formatSize,
+  asksNewVersion, canDeleteFinalVersions, canDownload, canViewPdf, statusOf, canSeeFinalVersions, deleteFinalVersion, downloadFinalVersion, fileProblem, formatMelbourne, formatSize,
   latestVersionNumber, listFinalVersions, toggleLabel, uploadFinalVersion, visibleVersions, type FinalVersion,
 } from "../finalReports";
 import { reportTokens } from "./reportKit";
+import { FinalVersionPdfViewer } from "./FinalVersionPdfViewer";
 
 /**
  * "Final Report Versions" on the report page, beside its download buttons: the Word reports staff edited by hand and uploaded, newest first,
@@ -15,7 +16,8 @@ import { reportTokens } from "./reportKit";
  * current data -- until a version is uploaded: then the generated report is locked (for every role, on the server) and Version 0 says so.
  * The first upload is saved as Version 1; every later one asks "Save as a new version?" (Yes = the next number, No = replace the latest).
  * Collapsed by default to Version 0 and the Current final; "Show all versions (n)" opens the rest (remembered for this page only). An admin
- * can delete an uploaded version (soft delete: hidden, the file kept); deleting every one lifts the lock.
+ * can delete an uploaded version (soft delete: hidden, the file kept); deleting every one lifts the lock. "View" opens any version whose
+ * file still exists (current or superseded) as a read-only PDF made on the server; expired ones show "Expired" and have no View.
  */
 export function FinalReportVersions({ inspectionId, role, onDownloadLive, liveBusy, onLockChange }: {
   inspectionId: string;
@@ -53,6 +55,7 @@ function FinalReportVersionsPanel({ inspectionId, canDelete, onDownloadLive, liv
   const [expanded, setExpanded] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<FinalVersion | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [viewing, setViewing] = useState<FinalVersion | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const lockChange = useRef(onLockChange);
   lockChange.current = onLockChange;
@@ -229,6 +232,12 @@ function FinalReportVersionsPanel({ inspectionId, canDelete, onDownloadLive, liv
               {v.note && <div style={{ fontSize: "12px", color: "#334155", marginTop: "3px" }}>Changes made: {v.note}</div>}
             </div>
             <div style={{ display: "flex", gap: "6px" }}>
+              {/* Any version whose file still exists opens as a read-only PDF (made on the server; an older .docx never reaches the browser). */}
+              {canViewPdf(v) && (
+                <button type="button" data-final-view={v.versionNumber} onClick={() => setViewing(v)} style={secondary}>
+                  <Eye size={14} /> View
+                </button>
+              )}
               {/* Only the current final can be downloaded (the server answers 410 for any other version). */}
               {canDownload(v) && (
                 <button type="button" data-final-download={v.versionNumber} onClick={() => void download(v)} disabled={downloading === v.id} style={secondary}>
@@ -268,6 +277,7 @@ function FinalReportVersionsPanel({ inspectionId, canDelete, onDownloadLive, liv
           </button>
         </div>
       </div>
+      {viewing && <FinalVersionPdfViewer inspectionId={inspectionId} version={viewing} onClose={() => setViewing(null)} />}
     </section>
   );
 }

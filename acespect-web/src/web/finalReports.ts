@@ -174,3 +174,41 @@ export async function downloadFinalVersion(inspectionId: string, v: Pick<FinalVe
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+
+/**
+ * Every listed version whose file still exists can be viewed as a read-only PDF (the current final and superseded ones); an expired one
+ * cannot. The PDF is made on the server from the stored .docx -- an older version's .docx itself never reaches the browser.
+ */
+export const canViewPdf = (v: Pick<FinalVersion, "current" | "status">): boolean => statusOf(v) !== "expired";
+
+/** What the viewer says while the PDF is made (the first view of a version can take a few seconds). */
+export const PDF_LOADING_MESSAGE = "Preparing the PDF… The first view of a version can take a few seconds.";
+
+/** The PDF's download name, as the server names it: "<job number>-v<n>-superseded.pdf" or "-current.pdf". */
+export function pdfNameFrom(disposition: string | null, fallback: string): string {
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(disposition ?? "");
+  if (star) { try { return decodeURIComponent(star[1]!); } catch { /* fall through */ } }
+  return /filename="([^"]+)"/i.exec(disposition ?? "")?.[1] ?? fallback;
+}
+
+/** The version's PDF (view.pdf, shown inline) as a blob, fetched signed in; the server checks the role and audits the view. */
+export async function fetchFinalVersionPdf(inspectionId: string, versionId: string): Promise<Blob> {
+  const res = await fetchWithRefresh(`${base(inspectionId)}/${encodeURIComponent(versionId)}/view.pdf`, { headers: headers() });
+  if (!res.ok) throw await failure(res);
+  return new Blob([await res.blob()], { type: "application/pdf" });
+}
+
+/** "Download PDF": download.pdf (audited as a PDF download), saved under the server's name for it. */
+export async function downloadFinalVersionPdf(inspectionId: string, v: Pick<FinalVersion, "id" | "versionNumber">): Promise<void> {
+  const res = await fetchWithRefresh(`${base(inspectionId)}/${encodeURIComponent(v.id)}/download.pdf`, { headers: headers() });
+  if (!res.ok) throw await failure(res);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = pdfNameFrom(res.headers.get("Content-Disposition"), `final-report-v${v.versionNumber}.pdf`);
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}

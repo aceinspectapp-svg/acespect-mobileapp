@@ -16,6 +16,7 @@ const server = await createServer({ root: webRoot, server: { middlewareMode: tru
 after(() => server.close());
 const { FinalReportVersions } = await server.ssrLoadModule("/src/web/components/FinalReportVersions.tsx");
 const fr = await server.ssrLoadModule("/src/web/finalReports.ts");
+const viewerModule = await server.ssrLoadModule("/src/web/components/FinalVersionPdfViewer.tsx");
 
 const src = (p) => readFileSync(resolve(webRoot, p), "utf8");
 const component = src("src/web/components/FinalReportVersions.tsx");
@@ -218,5 +219,48 @@ describe("only the current final can be downloaded; older versions are history",
     assert.equal(fr.asksNewVersion([row(3, "current"), row(2, "superseded")]), true);
     assert.equal(fr.latestVersionNumber([row(2, "superseded"), row(1, "expired")]), 0);
     assert.equal(fr.latestVersionNumber([row(5, "current"), row(4, "superseded")]), 5);
+  });
+});
+
+describe("older versions open as a read-only PDF", () => {
+  const row = (n, status) => ({ ...version(n, status === "current"), status });
+  const viewerSrc = src("src/web/components/FinalVersionPdfViewer.tsx");
+  const { FinalVersionPdfViewer } = viewerModule;
+
+  it('"View" on the current final and superseded versions; none on an expired one', () => {
+    assert.equal(fr.canViewPdf(row(3, "current")), true);
+    assert.equal(fr.canViewPdf(row(2, "superseded")), true);
+    assert.equal(fr.canViewPdf(row(1, "expired")), false);
+    assert.match(component, /\{canViewPdf\(v\) && \(\s*<button type="button" data-final-view=\{v\.versionNumber\} onClick=\{\(\) => setViewing\(v\)\}[^>]*>\s*<Eye size=\{14\} \/> View/);
+    assert.match(component, /\{viewing && <FinalVersionPdfViewer inspectionId=\{inspectionId\} version=\{viewing\} onClose=\{\(\) => setViewing\(null\)\} \/>\}/);
+  });
+
+  it("the old .docx is still never downloadable (only the current final's Download)", () => {
+    assert.equal(fr.canDownload(row(2, "superseded")), false);
+    assert.doesNotMatch(viewerSrc, /\/file`/, "the viewer only asks for view.pdf / download.pdf");
+  });
+
+  it("shows view.pdf in the browser's PDF viewer, with Download PDF and Close", () => {
+    assert.match(src("src/web/finalReports.ts"), /\/view\.pdf`/);
+    assert.match(src("src/web/finalReports.ts"), /\/download\.pdf`/);
+    assert.match(viewerSrc, /<iframe title=\{`Version \$\{version\.versionNumber\} PDF`\} src=\{url\} data-final-pdf-frame=""/);
+    const html = renderToStaticMarkup(createElement(FinalVersionPdfViewer, { inspectionId: "i1", version: row(2, "superseded"), onClose: () => undefined }));
+    assert.match(html, /role="dialog"/);
+    assert.match(html, /data-final-pdf-download=""[^>]*>.*Download PDF/);
+    assert.match(html, /data-final-pdf-close=""[^>]*>.*Close/);
+    assert.match(html, /Superseded/);
+  });
+
+  it("a loading state while the PDF is made, and the server's message if it fails", () => {
+    const html = renderToStaticMarkup(createElement(FinalVersionPdfViewer, { inspectionId: "i1", version: row(3, "current"), onClose: () => undefined }));
+    assert.match(html, /data-final-pdf-loading=""[^>]*>Preparing the PDF… The first view of a version can take a few seconds\.</);
+    assert.match(viewerSrc, /\.catch\(\(e\) => \{ if \(!gone\) setError\(e instanceof Error \? e\.message : "The PDF could not be made"\); \}\)/);
+    assert.match(viewerSrc, /\{error && <p role="alert" data-final-pdf-error=""[^>]*>\{error\}<\/p>\}/);
+  });
+
+  it("Download PDF keeps the server's file name", () => {
+    assert.equal(fr.pdfNameFrom(`attachment; filename="VIC-1-v2-superseded.pdf"; filename*=UTF-8''VIC-1-v2-superseded.pdf`, "x.pdf"), "VIC-1-v2-superseded.pdf");
+    assert.equal(fr.pdfNameFrom('attachment; filename="VIC-1-v3-current.pdf"', "x.pdf"), "VIC-1-v3-current.pdf");
+    assert.equal(fr.pdfNameFrom(null, "final-report-v2.pdf"), "final-report-v2.pdf");
   });
 });

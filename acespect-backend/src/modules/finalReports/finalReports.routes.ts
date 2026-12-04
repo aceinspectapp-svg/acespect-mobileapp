@@ -9,9 +9,10 @@ import { requireAuth, requireRole } from '../../middleware/auth';
 import { audit, rebindAuditContext } from '../../lib/auditTrail';
 import { webService } from '../web/web.service';
 import { isReportLocked } from '../../lib/reportLock';
+import { renderDocxToPdf, type DocxPdfOptions } from '../../lib/docxPdf';
 import {
-  assertDocx, cleanFileName, cleanNote, DOCX_CONTENT_TYPE, FINAL_REPORT_ROLES, finalReportPath, jobFolder, latestOf, MAX_FINAL_REPORT_BYTES, parseBasedOn,
-  parseMode, planUpload, SUPERSEDED_MESSAGE, tooLarge,
+  assertDocx, cachedPdfPath, cleanFileName, cleanNote, DOCX_CONTENT_TYPE, EXPIRED_MESSAGE, FINAL_REPORT_ROLES, finalReportPath, jobFolder, latestOf,
+  MAX_FINAL_REPORT_BYTES, parseBasedOn, parseMode, pdfDownloadName, planUpload, SUPERSEDED_MESSAGE, supersededFooter, tooLarge,
 } from './finalReports.rules';
 import { defaultStore, isCurrentFinal, prismaRepo, type FinalReportRepo, type FinalReportStore, type FinalVersionRow } from './finalReports.service';
 
@@ -21,13 +22,16 @@ import { defaultStore, isCurrentFinal, prismaRepo, type FinalReportRepo, type Fi
  *   GET  /                    the uploaded versions, newest first (Version 0, the live generated report, is the existing report-jobs download)
  *   POST /                    upload a .docx (multipart: file, note?, mode = new | replace, basedOn = the latest version number seen)
  *   GET  /:versionId/file     download the current final, through the API (never a storage link); 410 for any other version, every role
+ *   GET  /:versionId/view.pdf      any listed version whose file still exists (current or superseded) as a read-only PDF, shown inline
+ *   GET  /:versionId/download.pdf  the same PDF as an attachment, "<job number>-v<n>-superseded.pdf" / "-current.pdf"
+ *                                  (410 once the file has expired; 404 for a replaced or deleted version, which stays hidden)
  *   DELETE /:versionId        soft delete (ADMIN only): hidden and marked deleted; the row and the file are kept; its number is never reused
  *
  * and /api/v1/inspections/:id/report-lock: whether the generated report is locked (anyone who may open the inspection; see lib/reportLock.ts).
  *
  * Every route checks the role on the server (403 for INSPECTOR, CLIENT and FIELD_USER) before anything else -- the upload is refused before
  * its body is read. A reviewer must also be allowed to open the inspection (the review page's rule). Each upload, replace and download is
- * written to the audit trail, as is the inspection becoming locked (its first listed version) and unlocked (its last one deleted).
+ * written to the audit trail (and each PDF view and PDF download), as is the inspection becoming locked (its first listed version) and unlocked (its last one deleted).
  */
 export interface FinalReportDeps {
   repo: FinalReportRepo;
@@ -36,6 +40,14 @@ export interface FinalReportDeps {
   requireAuth: RequestHandler;
   /** Where an upload is written while it is checked (on disk, so a 50 MB file is never held in memory). */
   uploadDir?: string;
+  /** Turns a stored .docx into a PDF (lib/docxPdf.ts: the report printer's headless Chrome, one at a time, 90 s limit). */
+  render?: (docx: Buffer, opts: DocxPdfOptions) => Promise<Buffer>;
+}
+
+async function readAll(stream: NodeJS.ReadableStream): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  for await (const c of stream) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c as string));
+  return Buffer.concat(chunks);
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -63,9 +75,9 @@ function serialize(v: FinalVersionRow) {
 const summary = (v: FinalVersionRow) => ({ id: v.id, versionNumber: v.versionNumber, fileName: v.fileName, sizeBytes: v.sizeBytes, blobPath: v.blobPath, uploadedById: v.uploadedBy.id, uploadedAt: v.uploadedAt.toISOString() });
 
 /** `filename` for old browsers (ASCII only) and `filename*` with the real name. */
-function contentDisposition(name: string): string {
+function contentDisposition(name: string, kind: 'attachment' | 'inline' = 'attachment'): string {
   const ascii = name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+  return `${kind}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
 }
 
 export function makeFinalReportsRouter(deps: FinalReportDeps) {
@@ -194,6 +206,66 @@ export function makeFinalReportsRouter(deps: FinalReportDeps) {
     blob.stream.on('error', (e) => res.destroy(e as Error));
     blob.stream.pipe(res);
   }));
+
+  /**
+   * The PDF of a version, from the cache next to its .docx or made now (and cached). Not the report printer and never behind the report
+   * lock: an inspection with versions is always locked, and its stored versions must still open.
+   */
+  const render = deps.render ?? renderDocxToPdf;
+  const making = new Map<string, Promise<Buffer>>();
+  const pdfOf = async (version: FinalVersionRow, superseded: boolean, jobNo: string | null): Promise<Buffer> => {
+    const path = cachedPdfPath(version.blobPath, superseded);
+    const cached = await deps.store.get(path);
+    if (cached) return readAll(cached.stream);
+    // Two people opening the same version at once share one render.
+    let job = making.get(path);
+    if (!job) {
+      job = (async () => {
+        const docx = await deps.store.get(version.blobPath);
+        if (!docx) throw ApiError.notFound('The file for that version was not found in storage');
+        const pdf = await render(await readAll(docx.stream), {
+          footer: superseded ? supersededFooter(version) : null,
+          title: `${jobNo ?? 'Final report'} \u2013 Version ${version.versionNumber}${superseded ? ' (superseded)' : ' (current final)'}`,
+        });
+        await deps.store.putBytes(path, pdf, 'application/pdf').catch((e) => console.error('[final-reports] could not cache the PDF:', e));
+        return pdf;
+      })().finally(() => making.delete(path));
+      making.set(path, job);
+    }
+    return job;
+  };
+
+  const servePdf = (disposition: 'inline' | 'attachment') => asyncHandler(async (req, res) => {
+    const id = inspectionIdOf(req);
+    const versionId = req.params.versionId;
+    if (!versionId || !UUID_RE.test(versionId)) throw ApiError.badRequest('Invalid version id');
+    const inspection = await deps.repo.assertCanView(id, req.user!);
+    const version = await deps.repo.findVersion(id, versionId);
+    // Replaced and deleted versions stay hidden, as in the list.
+    if (!version || version.replacedAt || version.deletedAt) throw ApiError.notFound('That version was not found');
+    if (version.fileExpiredAt) throw new ApiError(410, EXPIRED_MESSAGE, 'VERSION_EXPIRED');
+    const current = isCurrentFinal(version);
+    const pdf = await pdfOf(version, !current, inspection.jobNo);
+    await deps.audit({
+      req,
+      category: 'web',
+      action: disposition === 'inline' ? 'report.final_version.view' : 'report.final_version.download_pdf',
+      inspectionId: id,
+      jobNo: inspection.jobNo,
+      target: { type: 'ReportFinalVersion', id: version.id, label: `v${version.versionNumber} ${version.fileName}` },
+      message: `Final report Version ${version.versionNumber} ${disposition === 'inline' ? 'viewed as PDF' : 'downloaded as PDF'}`,
+      metadata: { versionNumber: version.versionNumber, versionId: version.id, status: current ? 'current' : 'superseded', bytes: pdf.length },
+    });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', contentDisposition(pdfDownloadName(inspection.jobNo, version.versionNumber, current), disposition));
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Length', String(pdf.length));
+    res.end(pdf);
+  });
+
+  router.get('/:versionId/view.pdf', deps.requireAuth, allowed, servePdf('inline'));
+  router.get('/:versionId/download.pdf', deps.requireAuth, allowed, servePdf('attachment'));
 
   router.delete('/:versionId', deps.requireAuth, adminOnly, asyncHandler(async (req, res) => {
     const id = inspectionIdOf(req);

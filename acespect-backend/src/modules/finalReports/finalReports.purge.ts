@@ -3,11 +3,12 @@ import { env } from '../../config/env';
 import { prisma } from '../../lib/prisma';
 import { audit } from '../../lib/auditTrail';
 import { defaultStore, type FinalReportStore } from './finalReports.service';
+import { cachedPdfPaths } from './finalReports.rules';
 
 /**
  * Final Report Versions retention: a version's file is deleted from storage FINAL_REPORT_RETENTION_DAYS (default 30) after it stopped being
  * the current final -- superseded by a newer version, replaced, or deleted. The database row is kept (fileExpiredAt set, shown as "Expired"),
- * and each purged file gets one audit event (report.final_version.expired). The current final is never purged, and nothing whose last change
+ * the version's cached PDFs (finalReports.pdf.ts) are deleted with it, and each purged file gets one audit event (report.final_version.expired). The current final is never purged, and nothing whose last change
  * (supersededAt / replacedAt / deletedAt, the latest of them) is within the retention period.
  *
  * Runs once a day inside the backend (around 03:00 Melbourne, qc.jobs.ts) and from src/scripts/purge-final-report-versions.ts. A Postgres
@@ -92,6 +93,8 @@ export async function purgeFinalReportVersions(opts: PurgeOptions): Promise<Purg
           const still = await findPurgeCandidates(tx, cutoff, c.id);
           if (!still.length) return false;
           await store.remove(c.blobPath);
+          // Its cached PDFs (made when it was viewed) go with it.
+          for (const pdf of cachedPdfPaths(c.blobPath)) await store.remove(pdf);
           await tx.reportFinalVersion.update({ where: { id: c.id }, data: { fileExpiredAt: now } });
           return true;
         });

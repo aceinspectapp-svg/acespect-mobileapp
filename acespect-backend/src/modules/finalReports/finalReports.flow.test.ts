@@ -139,7 +139,7 @@ test('purge: files not current for 31 days go, 29 days stay, the current final n
     deletedRecently: await mk('deletedRecently', 5, { supersededAt: ago(40), deletedAt: ago(10) }), // last change 10 days ago: stays
   };
   const removed: string[] = [];
-  const store = { put: async () => undefined, get: async () => null, discard: async () => undefined, remove: async (p: string) => { removed.push(p); } };
+  const store = { put: async () => undefined, putBytes: async () => undefined, get: async () => null, discard: async () => undefined, remove: async (p: string) => { removed.push(p); } };
   const mine = (names: { fileName: string }[]) => names.map((f) => f.fileName.replace('.docx', '')).sort();
   try {
     const dry = await purgeFinalReportVersions({ apply: false, now, retentionDays: 30, store });
@@ -149,7 +149,11 @@ test('purge: files not current for 31 days go, 29 days stay, the current final n
 
     const run = await purgeFinalReportVersions({ apply: true, now, retentionDays: 30, store });
     assert.deepEqual(mine(run.files.filter((f) => f.inspectionId === id)), ['deleted45', 'replaced31', 'superseded31']);
-    assert.deepEqual(removed.filter((p) => p.includes(tag)).sort(), ['deleted45', 'replaced31', 'superseded31'].map((n) => `final-reports/VIC-${tag}/${n}.docx`));
+    // Each purged .docx goes with both of its cached PDFs (current and superseded), next to it in the same folder.
+    assert.deepEqual(
+      removed.filter((p) => p.includes(tag)).sort(),
+      ['deleted45', 'replaced31', 'superseded31'].flatMap((n) => ['.docx', '.pdf', '-superseded.pdf'].map((x) => `final-reports/VIC-${tag}/${n}${x}`)).sort(),
+    );
     const after = await prisma.reportFinalVersion.findMany({ where: { inspectionId: id } });
     assert.equal(after.length, 6, 'every row is kept');
     const expired = (k: keyof typeof rows) => !!after.find((r) => r.id === rows[k])!.fileExpiredAt;
@@ -169,7 +173,7 @@ test('purge: files not current for 31 days go, 29 days stay, the current final n
 
     const again = await purgeFinalReportVersions({ apply: true, now, retentionDays: 30, store });
     assert.equal(again.files.filter((f) => f.inspectionId === id).length, 0, 'a second run purges nothing');
-    assert.equal(removed.filter((p) => p.includes(tag)).length, 3);
+    assert.equal(removed.filter((p) => p.includes(tag)).length, 9);
   } finally {
     await prisma.reportFinalVersion.deleteMany({ where: { inspectionId: id } });
     await prisma.inspection.delete({ where: { id } });

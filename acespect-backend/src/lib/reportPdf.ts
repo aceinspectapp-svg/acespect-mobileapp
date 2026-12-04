@@ -96,7 +96,7 @@ const MAX_RUNNING = Math.max(1, Number(process.env.REPORT_MAX_CONCURRENT ?? 2));
 const MAX_WAITING = Math.max(1, Number(process.env.REPORT_MAX_WAITING ?? 8));
 let running = 0;
 const waiting: (() => void)[] = [];
-async function takeTurn(): Promise<() => void> {
+export async function takeTurn(): Promise<() => void> {
   if (running >= MAX_RUNNING) {
     if (waiting.length >= MAX_WAITING) throw new ApiError(503, 'Reports are being prepared for other people right now. Please try again in a minute.', 'REPORT_BUSY');
     await new Promise<void>((resolve) => waiting.push(resolve));
@@ -195,20 +195,10 @@ function reportFailure(stage: string, message: string, cause: unknown): ApiError
   return new ApiError(502, reason ? `${message} Reason: ${reason}` : message, 'REPORT_FAILED', { stage });
 }
 
-async function withReportPageNow<T>(
-  inspectionId: string,
-  authToken: string,
-  use: (page: Page) => Promise<T>,
-  options: ReportPageOptions,
-  timer: ReportTimer,
-): Promise<T> {
-  if (reportPageMisconfigured()) {
-    console.error('[report] WEB_APP_URL is not set on this server (still ' + reportPageOrigin() + '), so the report page cannot be opened.');
-    throw new ApiError(503, 'Reports cannot be made yet: the server is not told where the web app is (WEB_APP_URL). Ask an administrator to set it.', 'REPORT_NOT_CONFIGURED');
-  }
-  let browser: Awaited<ReturnType<typeof puppeteer.launch>>;
+/** The report printer's headless Chrome (also used to turn a stored Word version into a PDF, lib/docxPdf.ts). Each caller closes its own. */
+export async function launchReportBrowser(): Promise<Awaited<ReturnType<typeof puppeteer.launch>>> {
   try {
-    browser = await puppeteer.launch({
+    return await puppeteer.launch({
       headless: true,
       // Chromium writes its profile and crash-reporter database under HOME / XDG folders. On a cloud container (Azure App Service)
       // those can be unset or read-only, and Chromium then exits at once ("chrome_crashpad_handler: --database is required"), so it is
@@ -230,6 +220,20 @@ async function withReportPageNow<T>(
   } catch (e) {
     throw reportFailure('browser', 'The server could not start its report printer (headless browser). Check the server log for "[report] browser".', e);
   }
+}
+
+async function withReportPageNow<T>(
+  inspectionId: string,
+  authToken: string,
+  use: (page: Page) => Promise<T>,
+  options: ReportPageOptions,
+  timer: ReportTimer,
+): Promise<T> {
+  if (reportPageMisconfigured()) {
+    console.error('[report] WEB_APP_URL is not set on this server (still ' + reportPageOrigin() + '), so the report page cannot be opened.');
+    throw new ApiError(503, 'Reports cannot be made yet: the server is not told where the web app is (WEB_APP_URL). Ask an administrator to set it.', 'REPORT_NOT_CONFIGURED');
+  }
+  const browser = await launchReportBrowser();
   timer.mark('launch');
   // This server's and the browser's memory, sampled while the report is made (for the timing line: how close a large report comes to the
   // plan's limit).

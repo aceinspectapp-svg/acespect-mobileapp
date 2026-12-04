@@ -148,3 +148,34 @@ export async function assertDocx(filePath: string, originalName: string, size: n
 }
 
 export const tooLarge = () => new ApiError(413, 'That file is larger than 50 MB. Final reports can be at most 50 MB.', 'FILE_TOO_LARGE');
+
+/**
+ * Where a version's PDF is cached, next to its .docx (same folder, same name, .pdf). A superseded version's PDF carries the "Superseded"
+ * footer and the current final's does not, so they are kept apart: <name>.pdf (current) and <name>-superseded.pdf.
+ */
+export function cachedPdfPath(blobPath: string, superseded: boolean): string {
+  return blobPath.replace(/\.docx$/i, '') + (superseded ? '-superseded.pdf' : '.pdf');
+}
+
+/** Both cached PDFs of a version (removed when its .docx is purged). */
+export const cachedPdfPaths = (blobPath: string): string[] => [cachedPdfPath(blobPath, false), cachedPdfPath(blobPath, true)];
+
+/** "27 Nov 2026, 3:05 pm" in Melbourne time, daylight saving included. */
+export function melbourneDateTime(d: Date): string {
+  return new Intl.DateTimeFormat('en-AU', {
+    timeZone: 'Australia/Melbourne', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true,
+  }).format(d).replace(/\u202f/g, ' ');
+}
+
+/** The footer on every page of a superseded version's PDF (the current final's PDF has none). */
+export function supersededFooter(v: { versionNumber: number; uploadedAt: Date; uploadedBy: { name: string | null; email: string } }): string {
+  return `Superseded version ${v.versionNumber} \u2013 uploaded by ${v.uploadedBy.name || v.uploadedBy.email} on ${melbourneDateTime(v.uploadedAt)} \u2013 not the current final report`;
+}
+
+/** The PDF's download name: "<job number>-v<n>-superseded.pdf" or "-current.pdf" ("final-report-..." when there is no job number). */
+export function pdfDownloadName(jobNo: string | null | undefined, versionNumber: number, current: boolean): string {
+  const job = jobFolder(jobNo).replace(/^-+|-+$/g, '') || 'final-report';
+  return `${job}-v${versionNumber}-${current ? 'current' : 'superseded'}.pdf`;
+}
+
+export const EXPIRED_MESSAGE = 'The file of this version has expired and been deleted, so it can no longer be viewed.';

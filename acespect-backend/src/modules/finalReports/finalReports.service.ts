@@ -1,11 +1,11 @@
 import { createReadStream, createWriteStream } from 'fs';
-import { mkdir, rm, stat } from 'fs/promises';
+import { mkdir, rm, stat, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { pipeline } from 'stream/promises';
 import { isProd } from '../../config/env';
 import { prisma } from '../../lib/prisma';
-import { azureConfigured, deleteBlob, getBlob, putBlobFile } from '../../lib/blobStorage';
+import { azureConfigured, deleteBlob, getBlob, putBlob, putBlobFile } from '../../lib/blobStorage';
 import { ApiError } from '../../utils/ApiError';
 import { planUpload, samePlan, type CurrentVersion, type UploadMode, type UploadPlan } from './finalReports.rules';
 
@@ -83,6 +83,8 @@ export interface FinalReportRepo {
 /** Where the files are kept, so a test can stand in for it. */
 export interface FinalReportStore {
   put(path: string, filePath: string, contentType: string): Promise<void>;
+  /** A version's cached PDF (made from its .docx on the first view; finalReports.pdf.ts). */
+  putBytes(path: string, bytes: Buffer, contentType: string): Promise<void>;
   get(path: string): Promise<{ stream: NodeJS.ReadableStream; length: number } | null>;
   /** Only for a file stored for an upload that was then not saved (never for a saved or replaced version). */
   discard(path: string): Promise<void>;
@@ -175,6 +177,7 @@ export function defaultStore(): FinalReportStore {
   if (azureConfigured()) {
     return {
       put: (path, filePath, contentType) => putBlobFile(path, filePath, contentType),
+      putBytes: (path, bytes, contentType) => putBlob(path, bytes, contentType),
       get: async (path) => {
         const b = await getBlob(path);
         return b ? { stream: b.stream, length: b.length } : null;
@@ -191,6 +194,11 @@ export function defaultStore(): FinalReportStore {
       if (isProd) throw unavailable();
       await mkdir(dirname(local(path)), { recursive: true });
       await pipeline(createReadStream(filePath), createWriteStream(local(path)));
+    },
+    putBytes: async (path, bytes) => {
+      if (isProd) throw unavailable();
+      await mkdir(dirname(local(path)), { recursive: true });
+      await writeFile(local(path), bytes);
     },
     get: async (path) => {
       if (isProd) throw unavailable();

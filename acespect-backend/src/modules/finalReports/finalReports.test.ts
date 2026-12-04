@@ -54,8 +54,14 @@ async function start(inspection: { jobNo: string | null; inspectionType: string;
   const current = (inspectionId: string) => listed(inspectionId).filter((r) => !r.supersededAt && !r.fileExpiredAt);
   const highest = (inspectionId: string) => rows.filter((r) => r.inspectionId === inspectionId).reduce((n, r) => Math.max(n, r.versionNumber), 0);
   const uploadDir = mkdtempSync(join(tmpdir(), 'final-reports-test-'));
+  // Stands in for the headless-Chrome render (lib/docxPdf.ts; its own test below): a PDF-looking answer naming the file and the footer.
+  const renders: { docx: Buffer; footer: string | null }[] = [];
   const router = makeFinalReportsRouter({
     uploadDir,
+    render: async (bytes, opts) => {
+      renders.push({ docx: bytes, footer: opts.footer ?? null });
+      return Buffer.from(`%PDF-1.7 fake of ${bytes.length} bytes; footer: ${opts.footer ?? 'none'}`);
+    },
     requireAuth: (req, _res, next) => {
       const role = String(req.headers['x-test-role'] ?? '');
       if (!USERS[role]) return next(ApiError.unauthorized());
@@ -65,6 +71,7 @@ async function start(inspection: { jobNo: string | null; inspectionType: string;
     audit: (async (e: (typeof events)[number]) => { events.push(e); return true; }) as never,
     store: {
       put: async (path, filePath) => { blobs.set(path, await readFile(filePath)); },
+      putBytes: async (path, bytes) => { blobs.set(path, bytes); },
       get: async (path) => (blobs.has(path) ? { stream: Readable.from(blobs.get(path)!), length: blobs.get(path)!.length } : null),
       discard: async (path) => { blobs.delete(path); },
       remove: async (path) => { blobs.delete(path); },
@@ -120,7 +127,7 @@ async function start(inspection: { jobNo: string | null; inspectionType: string;
   };
   const list = async (role = 'ADMIN') => fetch(base, { headers: { 'x-test-role': role } });
   const remove = async (role: string, versionId: string) => fetch(`${base}/${versionId}`, { method: 'DELETE', headers: { 'x-test-role': role } });
-  return { base, rows, blobs, events, send, list, remove, uploadDir, close: () => { server.close(); rmSync(uploadDir, { recursive: true, force: true }); } };
+  return { base, rows, blobs, events, renders, send, list, remove, uploadDir, close: () => { server.close(); rmSync(uploadDir, { recursive: true, force: true }); } };
 }
 
 type ListBody = { latestVersion: number; locked: boolean; unassigned: boolean; versions: { id: string; versionNumber: number; fileName: string; current: boolean; note: string | null; uploadedBy: { name: string; email: string } }[] };
@@ -460,4 +467,165 @@ test('the purge runs only in the 03:00 Melbourne hour (daylight saving included)
   assert.ok(await dailyPurgeTick(new Date('2026-11-29T16:30:00Z'), fake), '03:30 Melbourne: runs');
   assert.equal(runs.length, 1);
   assert.equal((runs[0] as { apply: boolean }).apply, true);
+});
+
+// ---- Read-only PDF of a version (view.pdf / download.pdf) ----
+
+/** v1 superseded, v2 current (job VIC-260105). */
+async function twoVersions(s: Awaited<ReturnType<typeof start>>) {
+  const id = async (res: globalThis.Response) => ((await res.json()) as { version: { id: string } }).version.id;
+  const v1 = await id(await s.send('ADMIN', { bytes: await docx('first'), name: 'first.docx' }));
+  const v2 = await id(await s.send('REVIEWER', { bytes: await docx('second'), name: 'second.docx' }, { mode: 'new', basedOn: '1' }));
+  return { v1, v2 };
+}
+const get = (url: string, role: string) => fetch(url, { headers: { 'x-test-role': role } });
+
+test('PDF view and download: ADMIN and REVIEWER get 200; INSPECTOR, CLIENT and FIELD_USER get 403 and nothing is made', async () => {
+  const s = await start();
+  try {
+    const { v1, v2 } = await twoVersions(s);
+    for (const role of ['ADMIN', 'REVIEWER']) {
+      for (const v of [v1, v2]) for (const route of ['view.pdf', 'download.pdf']) {
+        const res = await get(`${s.base}/${v}/${route}`, role);
+        assert.equal(res.status, 200, `${role} ${route}`);
+        assert.equal(res.headers.get('content-type'), 'application/pdf');
+      }
+    }
+    const before = { renders: s.renders.length, events: s.events.length };
+    for (const role of ['INSPECTOR', 'CLIENT', 'FIELD_USER']) {
+      for (const route of ['view.pdf', 'download.pdf']) assert.equal((await get(`${s.base}/${v1}/${route}`, role)).status, 403, `${role} ${route}`);
+    }
+    assert.deepEqual({ renders: s.renders.length, events: s.events.length }, before);
+  } finally { s.close(); }
+});
+
+test('an older version: its .docx is still 410, but view.pdf (inline) and download.pdf (attachment, named) are 200 application/pdf', async () => {
+  const s = await start();
+  try {
+    const { v1, v2 } = await twoVersions(s);
+    assert.equal((await get(`${s.base}/${v1}/file`, 'ADMIN')).status, 410, 'the old .docx never goes to the browser');
+    const view = await get(`${s.base}/${v1}/view.pdf`, 'ADMIN');
+    assert.equal(view.status, 200);
+    assert.equal(view.headers.get('content-type'), 'application/pdf');
+    assert.match(view.headers.get('content-disposition')!, /^inline; filename="VIC-260105-v1-superseded\.pdf"/);
+    assert.match(Buffer.from(await view.arrayBuffer()).toString(), /^%PDF/);
+    const dl = await get(`${s.base}/${v1}/download.pdf`, 'REVIEWER');
+    assert.equal(dl.status, 200);
+    assert.match(dl.headers.get('content-disposition')!, /^attachment; filename="VIC-260105-v1-superseded\.pdf"/);
+    const cur = await get(`${s.base}/${v2}/download.pdf`, 'ADMIN');
+    assert.match(cur.headers.get('content-disposition')!, /^attachment; filename="VIC-260105-v2-current\.pdf"/);
+    // The PDF is made from the stored .docx of that version.
+    assert.deepEqual(s.renders[0]!.docx, await docx('first'));
+  } finally { s.close(); }
+});
+
+test('PDF routes: an expired version is 410 on both; replaced and deleted versions stay hidden (404)', async () => {
+  const s = await start();
+  try {
+    const { v1, v2 } = await twoVersions(s);
+    Object.assign(s.rows.find((r) => r.id === v1)!, { fileExpiredAt: new Date() });
+    for (const route of ['view.pdf', 'download.pdf']) {
+      const res = await get(`${s.base}/${v1}/${route}`, 'ADMIN');
+      assert.equal(res.status, 410, route);
+      assert.equal(((await res.json()) as { error: { code: string } }).error.code, 'VERSION_EXPIRED');
+    }
+    const id = ((await (await s.send('ADMIN', { bytes: await docx('third'), name: 'third.docx' }, { mode: 'replace', basedOn: '2' })).json()) as { version: { id: string } }).version.id;
+    assert.equal((await get(`${s.base}/${v2}/view.pdf`, 'ADMIN')).status, 404, 'replaced');
+    await s.remove('ADMIN', id);
+    assert.equal((await get(`${s.base}/${id}/view.pdf`, 'ADMIN')).status, 404, 'deleted');
+    assert.equal(s.renders.length, 0);
+  } finally { s.close(); }
+});
+
+test('a locked inspection still serves the PDFs (they never go through the report lock)', async () => {
+  const { reportLock, isReportLocked } = await import('../../lib/reportLock');
+  const was = reportLock.countListed;
+  reportLock.countListed = async () => 1;
+  const s = await start();
+  try {
+    const { v1, v2 } = await twoVersions(s);
+    assert.equal(await isReportLocked(INSPECTION), true);
+    assert.equal(((await (await s.list()).json()) as ListBody).locked, true);
+    for (const v of [v1, v2]) for (const route of ['view.pdf', 'download.pdf']) assert.equal((await get(`${s.base}/${v}/${route}`, 'REVIEWER')).status, 200);
+    // The renderer is not the report printer: it neither calls withReportPage nor checks the lock.
+    const src = await readFile(join(__dirname, '../../lib/docxPdf.ts'), 'utf8');
+    assert.doesNotMatch(src, /withReportPage\(|assertReportUnlocked|requireReportUnlocked|isReportLocked/);
+    assert.match(src, /launchReportBrowser\(\)/);
+    assert.match(src, /takeTurn\(\)/);
+  } finally { s.close(); reportLock.countListed = was; }
+});
+
+test('the PDF is cached next to the .docx and reused; superseded and current are cached apart', async () => {
+  const { cachedPdfPath, cachedPdfPaths } = await import('./finalReports.rules');
+  const s = await start();
+  try {
+    const { v1, v2 } = await twoVersions(s);
+    const docxPath = s.rows.find((r) => r.id === v1)!.blobPath;
+    assert.equal(cachedPdfPath(docxPath, true), docxPath.replace(/\.docx$/, '-superseded.pdf'));
+    assert.equal(cachedPdfPath(docxPath, false), docxPath.replace(/\.docx$/, '.pdf'));
+    assert.deepEqual(cachedPdfPaths('final-reports/X/a-v1-u.docx'), ['final-reports/X/a-v1-u.pdf', 'final-reports/X/a-v1-u-superseded.pdf']);
+
+    const first = Buffer.from(await (await get(`${s.base}/${v1}/view.pdf`, 'ADMIN')).arrayBuffer());
+    assert.equal(s.renders.length, 1);
+    assert.deepEqual(s.blobs.get(cachedPdfPath(docxPath, true)), first, 'kept in storage, in the same folder as the .docx');
+    const again = Buffer.from(await (await get(`${s.base}/${v1}/download.pdf`, 'REVIEWER')).arrayBuffer());
+    assert.deepEqual(again, first);
+    assert.equal(s.renders.length, 1, 'reused, not made again');
+    // Two people at once share one render.
+    await Promise.all([get(`${s.base}/${v2}/view.pdf`, 'ADMIN'), get(`${s.base}/${v2}/view.pdf`, 'REVIEWER')]);
+    assert.equal(s.renders.length, 2);
+    assert.ok(s.blobs.has(cachedPdfPath(s.rows.find((r) => r.id === v2)!.blobPath, false)));
+  } finally { s.close(); }
+});
+
+test('the purge removes a version\'s cached PDFs with its .docx', async () => {
+  const src = await readFile(join(__dirname, 'finalReports.purge.ts'), 'utf8');
+  assert.match(src, /await store\.remove\(c\.blobPath\);\s*\/\/[^\n]*\n\s*for \(const pdf of cachedPdfPaths\(c\.blobPath\)\) await store\.remove\(pdf\);/);
+  // (finalReports.flow.test.ts runs the real purge against a database and checks all three paths are removed.)
+});
+
+test('the superseded footer is on old versions only', async () => {
+  const { supersededFooter } = await import('./finalReports.rules');
+  const { renderPageHtml } = await import('../../lib/docxPdf');
+  const s = await start();
+  try {
+    const { v1, v2 } = await twoVersions(s);
+    s.rows.find((r) => r.id === v1)!.uploadedAt = new Date('2026-11-30T00:49:00Z'); // 11:49 am in Melbourne (daylight saving)
+    await get(`${s.base}/${v1}/view.pdf`, 'ADMIN');
+    await get(`${s.base}/${v2}/view.pdf`, 'ADMIN');
+    assert.equal(s.renders[0]!.footer, 'Superseded version 1 \u2013 uploaded by Ada Admin on 30 Nov 2026, 11:49 am \u2013 not the current final report');
+    assert.equal(s.renders[1]!.footer, null, 'the current final has no footer');
+    assert.equal(supersededFooter({ versionNumber: 3, uploadedAt: new Date('2026-07-01T02:05:00Z'), uploadedBy: { name: null, email: 'x@example.test' } }),
+      'Superseded version 3 \u2013 uploaded by x@example.test on 1 July 2026, 12:05 pm \u2013 not the current final report');
+    // Printed by Chrome's own page footer on every printed page, in a strip kept free below the content (never over the report's text).
+    const { footerTemplate, FOOTER_MM } = await import('../../lib/docxPdf');
+    assert.match(footerTemplate('Superseded version 1 <x>'), /data-superseded-footer=""[^>]*>Superseded version 1 &lt;x&gt;<\/div>$/);
+    assert.match(renderPageHtml('Superseded version 1'), new RegExp(`min-height: ${297 - FOOTER_MM}mm`));
+    assert.doesNotMatch(renderPageHtml(null), /min-height/);
+    const src = await readFile(join(__dirname, '../../lib/docxPdf.ts'), 'utf8');
+    assert.match(src, /displayHeaderFooter: !!opts\.footer,/);
+    assert.match(renderPageHtml(null, 'VIC-1 <v2>'), /<title>VIC-1 &lt;v2&gt;<\/title>/);
+  } finally { s.close(); }
+});
+
+test('viewing and downloading a PDF are audited (version, inspection, user)', async () => {
+  const s = await start();
+  try {
+    const { v1 } = await twoVersions(s);
+    await get(`${s.base}/${v1}/view.pdf`, 'REVIEWER');
+    await get(`${s.base}/${v1}/download.pdf`, 'ADMIN');
+    const view = s.events.filter((e) => e.action === 'report.final_version.view');
+    const dl = s.events.filter((e) => e.action === 'report.final_version.download_pdf');
+    assert.equal(view.length, 1);
+    assert.equal(dl.length, 1);
+    for (const e of [...view, ...dl]) {
+      assert.equal(e.inspectionId, INSPECTION);
+      assert.equal(e.target?.id, v1);
+      assert.equal((e.metadata as { versionNumber: number }).versionNumber, 1);
+      // The user is taken from the request by the audit trail (req.user).
+      assert.ok((e as unknown as { req: { user: { id: string } } }).req.user.id);
+    }
+    assert.equal((view[0] as unknown as { req: { user: { id: string } } }).req.user.id, USERS.REVIEWER!.id);
+    assert.equal((dl[0] as unknown as { req: { user: { id: string } } }).req.user.id, USERS.ADMIN!.id);
+  } finally { s.close(); }
 });
