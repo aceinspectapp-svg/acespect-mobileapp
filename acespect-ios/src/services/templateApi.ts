@@ -31,6 +31,8 @@ export interface FieldGate {
   equals?: string;
   /** OR-of-many alternative to `equals` -- fires when the sibling's value is any one of these. One of equals/equalsAny is always set. */
   equalsAny?: string[];
+  /** A second condition that must hold too (e.g. a Left/Right-only question that also hides when the tab is answered N/A). */
+  also?: { fieldKey: string; equals?: string; equalsAny?: string[] };
 }
 
 export interface RepeatConfig {

@@ -4,6 +4,7 @@ import { toSlug, type ReportProfile } from "./wording/profile";
 import { wordingFor } from "./wording/registry";
 import { composeSection, composerFor, type ReportWording } from "./wording/types";
 import { gradeOf } from "./conditionGrades";
+import { isNotApplicable, isOutOfScope, withoutOutOfScope } from "./notApplicable";
 
 /**
  * Template/answer-tree types + pure logic, ported from the mobile app
@@ -37,6 +38,8 @@ export interface FieldGate {
   fieldKey: string;
   equals?: string;
   equalsAny?: string[];
+  /** A second condition that must hold too (e.g. a Left/Right-only question that also hides when the tab is answered N/A). */
+  also?: { fieldKey: string; equals?: string; equalsAny?: string[] };
 }
 
 export interface RepeatConfig {
@@ -126,8 +129,14 @@ export async function fetchActiveTemplate(
 
 export function isGateSatisfied(field: TemplateField, scope: AnswerTree): boolean {
   if (!field.gate) return true;
-  const { equals, equalsAny } = field.gate;
-  const val = scope[field.gate.fieldKey];
+  // `also`: a second condition that must hold too (a question shown only on some tabs that also hides when the tab is N/A).
+  // An app that predates it ignores it and keeps the first condition alone, as before.
+  return gateHolds(field.gate, scope) && (!field.gate.also || gateHolds(field.gate.also, scope));
+}
+
+function gateHolds(gate: { fieldKey: string; equals?: string; equalsAny?: string[] }, scope: AnswerTree): boolean {
+  const { equals, equalsAny } = gate;
+  const val = scope[gate.fieldKey];
   const matches = (target: string) => (Array.isArray(val) ? (val as unknown[]).includes(target) : val === target);
   if (equalsAny) return equalsAny.some(matches);
   return equals !== undefined && matches(equals);
@@ -568,8 +577,11 @@ export function flattenSectionToDraft(
   // The report type is resolved first; the sentences come from that report type's own wording, never from the section name alone.
   const wording = wordingFor(profile);
   const draft = walk(templateFields, answers, [], sectionKey, wording);
+  // A whole section answered "Not applicable (N/A)" (e.g. "Is there a pool or spa?") prints nothing of its own: the report lists it in the
+  // Scope of Inspection instead (notApplicable.ts).
+  if (isNotApplicable(answers)) return { ...draft, damages: [], reportText: "", fields: scrubMarks(draft.fields) as Record<string, unknown> };
   // A report type that writes the whole section itself (Pre-Purchase / Commercial) replaces only the text.
-  const own = sectionKey && wording.sectionText ? wording.sectionText(sectionKey, answers, templateFields, draft.damages) : undefined;
+  const own = sectionKey && wording.sectionText ? wording.sectionText(sectionKey, withoutOutOfScope(answers), templateFields, draft.damages) : undefined;
   // The wording marks the capitals of typed names and places so `lower` keeps them (wording/shared.ts); the finished text has no marks.
   const reportText = stripKeepMarks(own ?? draft.reportText);
   return { ...draft, reportText: wording.finish ? wording.finish(sectionKey ?? "", reportText) : reportText, fields: scrubMarks(draft.fields) as Record<string, unknown> };
@@ -641,7 +653,8 @@ function walk(
     }
 
     if (field.type === "repeating-group") {
-      let instances = resolveInstances(field, value);
+      // A tab or item answered N/A (or a tab the inspector marked not inspected) is left out of the text and the defect list.
+      let instances = resolveInstances(field, value).filter((item) => !isOutOfScope(item.scope));
       const labels: string[] = [];
       // Only the section's own top-level repeating field (not one nested
       // inside another repeating-group) stands for "this whole section is

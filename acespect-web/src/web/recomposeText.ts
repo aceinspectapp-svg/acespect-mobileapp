@@ -3,6 +3,7 @@ import type { FormSection, Inspection } from "./mockData";
 import { looksLikePhoneWording } from "./phoneWording";
 import { fetchActiveTemplate, flattenSectionToDraft, type AnswerTree } from "./templateFields";
 import { reportProfileOf } from "./wording/profile";
+import { hasNotApplicable } from "./notApplicable";
 
 /**
  * Sentences for the sections that came from the phone. The phone's own report text is a raw list of "Question?: answer" pairs with option
@@ -37,7 +38,9 @@ export async function composePhoneSections(inspection: Inspection): Promise<{ in
         continue;
       }
       const derived = flattenSectionToDraft(template.fields, section.answers as AnswerTree, key, profile);
-      if (!derived.reportText.trim() || derived.reportText === section.reportText) {
+      // An empty result keeps the phone's text -- except for a section answered "Not applicable (N/A)" (notApplicable.ts), whose text is
+      // empty on purpose: the phone's "Question?: not_applicable_scope" list must not reach the report.
+      if ((!derived.reportText.trim() && !hasNotApplicable(section.answers)) || derived.reportText === section.reportText) {
         sections.push(section);
         continue;
       }
