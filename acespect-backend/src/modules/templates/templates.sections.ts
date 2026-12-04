@@ -136,8 +136,14 @@ export const CONSTRUCTION_STAGE_SECTIONS: { key: string; name: string }[] = [
  * stage sections: the other eleven common sections (driveway, roof, internal ...) are never opened in a stage
  * inspection, so they are not offered for it.
  */
+/**
+ * The form behind "Add extra structure / room" on the phone (DynamicSectionScreen templateKey "custom_structure"). Every
+ * extra structure an inspector adds uses it, so it is listed for editing (and for template updates) like a section.
+ */
+export const CUSTOM_STRUCTURE_SECTION = { key: 'custom_structure', name: 'Extra structure / room' };
+
 export function templatableSectionsFor(inspectionType: string): { key: string; name: string }[] {
-  if (inspectionType !== 'construction_stage') return TEMPLATABLE_SECTIONS;
+  if (inspectionType !== 'construction_stage') return [...TEMPLATABLE_SECTIONS, CUSTOM_STRUCTURE_SECTION];
   return [...TEMPLATABLE_SECTIONS.filter((s) => s.key === 'job-info'), ...CONSTRUCTION_STAGE_SECTIONS];
 }
 export const templatableKeysFor = (inspectionType: string): string[] => templatableSectionsFor(inspectionType).map((s) => s.key);

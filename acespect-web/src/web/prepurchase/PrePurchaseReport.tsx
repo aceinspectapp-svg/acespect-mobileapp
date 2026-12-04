@@ -22,9 +22,10 @@ import { PrePurchaseSummary, type SummarySection } from "./PrePurchaseSummary";
 import { useOriginalPhotosLink } from "../components/OriginalPhotosLink";
 import { Back, Bullets, Heading, KeepTogether, PhotographsBlock, page } from "../construction/ConstructionReport";
 import { ScopeBlocks } from "./ScopeBlocks";
+import { notApplicableSentence } from "../notApplicable";
 import { siteAccessSentences } from "./siteAccess";
 import {
-  PPI_CONDITION_DEFINITIONS_BLOCKS, PPI_CONDITION_DEFINITIONS_TITLE, PPI_DEFECTS_BLOCKS, PPI_SCOPE_BLOCKS, PPI_SCOPE_TITLE, PPI_SITE_ACCESS_TITLE,
+  PPI_CONDITION_DEFINITIONS_BLOCKS, PPI_CONDITION_DEFINITIONS_TITLE, PPI_DEFECTS_BLOCKS, PPI_SCOPE_BLOCKS, PPI_SCOPE_TITLE, PPI_SITE_ACCESS_TITLE, type ScopeBlock,
 } from "./scopeText";
 import { PPI_GLOSSARY_BLOCKS, PPI_GLOSSARY_TITLE, PPI_MAINTENANCE_BLOCKS, PPI_MAINTENANCE_TITLE, PPI_TERMS_BLOCKS, PPI_TERMS_TITLE } from "./termsText";
 import { SubHeading } from "../construction/ConstructionReport";
@@ -37,6 +38,12 @@ import {
 import type { ConditionSummaryRow } from "../templateFields";
 
 /** True for the report this file lays out: Pre-Purchase / Apartment. */
+/** The SCOPE, ending with the items the inspector answered "Not applicable (N/A)" (notApplicable.ts), when there are any. */
+function withNotApplicable(blocks: ScopeBlock[], inspection: Pick<Inspection, "sections">): ScopeBlock[] {
+  const sentence = notApplicableSentence(inspection.sections ?? []);
+  return sentence ? [...blocks, { kind: "para", text: sentence }] : blocks;
+}
+
 export function isPrePurchaseApartment(inspection?: Pick<Inspection, "type" | "propertyType">): boolean {
   if (!inspection) return false;
   const p = reportProfileOf(inspection.type ?? "", inspection.propertyType ?? "");
@@ -233,7 +240,7 @@ export function PrePurchaseReportBody({ inspection, sections, header }: { inspec
           {/* SCOPE (1 Purpose of inspection, 2 Scope of inspection), 3 DEFECTS and the Condition Definitions: the template's own text. */}
           <div className="report-page-break" id="scope" data-ppi-title="SCOPE">
             <Heading>{PPI_SCOPE_TITLE}</Heading>
-            <ScopeBlocks blocks={PPI_SCOPE_BLOCKS} />
+            <ScopeBlocks blocks={withNotApplicable(PPI_SCOPE_BLOCKS, inspection)} />
           </div>
           <div className="report-page-break" id="defects" data-ppi-title="DEFECTS">
             <ScopeBlocks blocks={PPI_DEFECTS_BLOCKS} />
@@ -443,7 +450,7 @@ function PrePurchaseCommercialBody({ inspection, sections, header }: { inspectio
         <ReportWordingStyleContext.Provider value={{ nov2026: true }}>
           <div className="report-page-break" id="scope" data-ppi-title="SCOPE">
             <Heading>{PPI_SCOPE_TITLE}</Heading>
-            <ScopeBlocks blocks={PPI_SCOPE_BLOCKS} />
+            <ScopeBlocks blocks={withNotApplicable(PPI_SCOPE_BLOCKS, inspection)} />
           </div>
           <div className="report-page-break" id="defects" data-ppi-title="DEFECTS">
             <ScopeBlocks blocks={PPI_DEFECTS_BLOCKS} />

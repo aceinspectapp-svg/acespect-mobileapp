@@ -126,6 +126,8 @@ export interface TemplateFieldOption {
 export interface FieldGate {
   fieldKey: string;
   equals: string;
+  /** A second condition that must hold too (kept as is by the editor). */
+  also?: { fieldKey: string; equals?: string; equalsAny?: string[] };
 }
 
 export interface RepeatConfig {
@@ -155,6 +157,8 @@ export interface TemplateField {
   repeat?: RepeatConfig; // present only when type is repeating-group | damage-list
   itemFields?: TemplateField[]; // recursive sub-schema for one repeating instance
   sectionLetter?: string;
+  /** Answers (option values) that record a defect: on the phone they open the "Tell us about this defect" form under the row. */
+  defectOn?: string[];
 }
 
 export interface Template {
@@ -174,6 +178,8 @@ export interface Template {
 
 export interface TemplateSummaryRow {
   sectionKey: string;
+  /** The section's name, from the server's list of sections for the profile (older servers leave it out). */
+  name?: string;
   publishedVersion: number | null;
   publishedAt: string | null;
   hasDraft: boolean;

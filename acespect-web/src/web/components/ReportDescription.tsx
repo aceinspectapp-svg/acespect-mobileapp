@@ -10,6 +10,7 @@ import { scopeOfInspectionSentences } from "../descriptionScope";
 import { dilapidationMethodFor, printsAgreement } from "../reportAgreement";
 import { InlineText } from "./InlineText";
 import { EditableText, ReportEditContext } from "./EditableText";
+import { notApplicableSentence } from "../notApplicable";
 
 /** How many distinct photos the inspection has. A defect's photos are also in its section's photo list, so each photo is counted once (by its address, ignoring any signing query). */
 export function countReportPhotos(inspection: Inspection): number {
@@ -26,7 +27,7 @@ function str(v: unknown): string {
 
 /** One of the Description page's own sentences (not part of the section's report text), which a reviewer can retype for this inspection. */
 export interface DescriptionBlock {
-  key: "photographs" | "works" | "scope" | "method" | "displayed";
+  key: "photographs" | "works" | "scope" | "notApplicable" | "method" | "displayed";
   /** What the editor calls it. */
   label: string;
   /** The heading it prints under. */
@@ -91,6 +92,7 @@ export function useDescriptionContent(inspection: Inspection, reportText: string
 
   const count = fullDownloadCount > 0 ? ` of ${fullDownloadCount} photographs` : "";
   const overrides = ((description?.textEdits as TextEdits | null | undefined)?.blocks ?? {}) as Record<string, string>;
+  const naSentence = notApplicableSentence(inspection.sections ?? []);
   const block = (b: Omit<DescriptionBlock, "override">): DescriptionBlock => (b.key in overrides ? { ...b, override: overrides[b.key] } : b);
   const blocks: DescriptionBlock[] = [
     block({
@@ -107,6 +109,8 @@ export function useDescriptionContent(inspection: Inspection, reportText: string
       key: "scope", label: "Scope of the inspection", band: "Scope of Inspection and Comments", standard: scope ?? "",
       placeholder: "The scope for inspection is external and internal to all structures / external and internal to part of the property at / internal only to all areas / external only to all areas. OR insert description of scope.",
     }),
+    // Every item the inspector answered "Not applicable (N/A)", in one sentence (notApplicable.ts); none, no paragraph.
+    ...(naSentence ? [block({ key: "notApplicable", label: "Items not applicable to this inspection", band: "Scope of Inspection and Comments", standard: naSentence })] : []),
     ...(printsAgreement(reportProfileOf(inspection.type ?? "", inspection.propertyType ?? ""))
       ? [block({ key: "method", label: "How the inspection was done", band: "Scope of Inspection and Comments", standard: dilapidationMethodFor(reportProfileOf(inspection.type ?? "", inspection.propertyType ?? "")) })]
       : []),

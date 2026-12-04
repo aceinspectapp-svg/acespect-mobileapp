@@ -53,6 +53,9 @@ const fieldGateSchema = z.object({
   // when scope is "Internal only" OR "External only", but not the other two
   // options) -- one of `equals`/`equalsAny` must be set.
   equalsAny: z.array(z.string().max(200)).min(1).optional(),
+  // A second condition that must hold too: a question shown only on some tabs (gated on the tab) that also hides when the tab is
+  // answered N/A. Apps that predate it ignore it.
+  also: z.object({ fieldKey: z.string().min(1).max(120), equals: z.string().max(200).optional(), equalsAny: z.array(z.string().max(200)).min(1).optional() }).optional(),
 }).refine((g) => g.equals !== undefined || g.equalsAny !== undefined, {
   message: 'gate needs either equals or equalsAny',
 });

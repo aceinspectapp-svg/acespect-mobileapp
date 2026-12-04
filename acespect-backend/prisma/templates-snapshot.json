@@ -59794,7 +59794,7 @@
     "propertyType": "apartment",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "present",
@@ -59813,6 +59813,10 @@
           {
             "label": "Not inspected",
             "value": "not_inspected"
+          },
+          {
+            "value": "not_applicable_scope",
+            "label": "Not applicable (N/A)"
           }
         ],
         "order": 0
@@ -60278,7 +60282,7 @@
     "propertyType": "apartment",
     "sectionKey": "elevations",
     "name": "Main structure (Elevations)",
-    "version": 10,
+    "version": 12,
     "fields": [
       {
         "key": "sides",
@@ -60312,7 +60316,21 @@
             "type": "yesno",
             "label": "Was this elevation inspected?",
             "required": true,
-            "order": 0
+            "order": 0,
+            "options": [
+              {
+                "value": "yes",
+                "label": "Yes"
+              },
+              {
+                "value": "no",
+                "label": "No"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
+              }
+            ]
           },
           {
             "key": "orientation",
@@ -60370,7 +60388,11 @@
                 "left",
                 "rear",
                 "right"
-              ]
+              ],
+              "also": {
+                "fieldKey": "present",
+                "equals": "yes"
+              }
             },
             "order": 2
           },
@@ -60800,7 +60822,7 @@
     "propertyType": "apartment",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "items",
@@ -60846,6 +60868,10 @@
               {
                 "label": "Not inspected",
                 "value": "not_inspected"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "order": 0
@@ -61293,7 +61319,7 @@
     "propertyType": "apartment",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Loading Bay / Shed",
-    "version": 7,
+    "version": 9,
     "fields": [
       {
         "key": "structures",
@@ -61339,6 +61365,10 @@
               {
                 "label": "Not inspected",
                 "value": "not_inspected"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "order": 0
@@ -61490,7 +61520,11 @@
               "fieldKey": "__instanceKey",
               "equalsAny": [
                 "shed"
-              ]
+              ],
+              "also": {
+                "fieldKey": "present",
+                "equals": "yes"
+              }
             },
             "order": 5
           },
@@ -61862,7 +61896,7 @@
     "propertyType": "apartment",
     "sectionKey": "internal_areas",
     "name": "Internal",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "rooms",
@@ -61952,7 +61986,21 @@
             "type": "yesno",
             "label": "Present / inspected?",
             "required": true,
-            "order": 1
+            "order": 1,
+            "options": [
+              {
+                "value": "yes",
+                "label": "Yes"
+              },
+              {
+                "value": "no",
+                "label": "No"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
+              }
+            ]
           },
           {
             "key": "floorLevel",
@@ -62594,7 +62642,7 @@
     "propertyType": "apartment",
     "sectionKey": "paving_paths",
     "name": "Paving / Parking areas / Basement car parks",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "areas",
@@ -62640,6 +62688,10 @@
               {
                 "label": "Not inspected",
                 "value": "not_inspected"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "order": 0
@@ -63079,7 +63131,7 @@
     "propertyType": "apartment",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "items",
@@ -63098,7 +63150,11 @@
             "type": "text",
             "label": "Name",
             "order": 0,
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "available",
@@ -63113,6 +63169,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true
@@ -63137,7 +63197,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "construction",
@@ -63159,7 +63223,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "fenceType",
@@ -63181,7 +63249,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "fenceSafety",
@@ -63205,7 +63277,11 @@
                 "value": "not_observed"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "condition",
@@ -63234,7 +63310,11 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
@@ -63656,7 +63736,11 @@
                 "order": 17,
                 "required": false
               }
-            ]
+            ],
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "obstructions",
@@ -63674,7 +63758,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "hasDamage",
@@ -63691,7 +63779,11 @@
                 "value": "no"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -63699,14 +63791,22 @@
             "label": "Notes",
             "order": 10,
             "required": false,
-            "maxLength": 500
+            "maxLength": 500,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photos",
             "order": 11,
-            "required": false
+            "required": false,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -63717,14 +63817,28 @@
     "propertyType": "apartment",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "present",
         "type": "yesno",
         "label": "Are there any retaining walls?",
         "required": true,
-        "order": 0
+        "order": 0,
+        "options": [
+          {
+            "value": "yes",
+            "label": "Yes"
+          },
+          {
+            "value": "no",
+            "label": "No"
+          },
+          {
+            "value": "not_applicable_scope",
+            "label": "Not applicable (N/A)"
+          }
+        ]
       },
       {
         "key": "items",
@@ -64261,7 +64375,7 @@
     "propertyType": "apartment",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering and Chimney",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "status",
@@ -64445,7 +64559,21 @@
         "type": "yesno",
         "label": "Is there a chimney?",
         "required": true,
-        "order": 5
+        "order": 5,
+        "options": [
+          {
+            "value": "yes",
+            "label": "Yes"
+          },
+          {
+            "value": "no",
+            "label": "No"
+          },
+          {
+            "value": "not_applicable_scope",
+            "label": "Not applicable (N/A)"
+          }
+        ]
       },
       {
         "key": "chimneyMaterial",
@@ -66127,14 +66255,28 @@
     "propertyType": "commercial_properties",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "present",
         "type": "yesno",
         "label": "Is there a driveway?",
         "order": 0,
-        "required": true
+        "required": true,
+        "options": [
+          {
+            "value": "yes",
+            "label": "Yes"
+          },
+          {
+            "value": "no",
+            "label": "No"
+          },
+          {
+            "value": "not_applicable_scope",
+            "label": "Not applicable (N/A)"
+          }
+        ]
       },
       {
         "key": "locatedAt",
@@ -66738,7 +66880,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 9,
+    "version": 11,
     "fields": [
       {
         "key": "sides",
@@ -66779,10 +66921,31 @@
             "required": false
           },
           {
+            "key": "inScope",
+            "type": "yesno",
+            "label": "Was this elevation inspected?",
+            "required": true,
+            "options": [
+              {
+                "value": "yes",
+                "label": "Yes"
+              },
+              {
+                "value": "no",
+                "label": "No"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
+              }
+            ],
+            "order": 1
+          },
+          {
             "key": "orientation",
             "type": "pill-select",
             "label": "Orientation",
-            "order": 1,
+            "order": 2,
             "options": [
               {
                 "label": "North",
@@ -66802,7 +66965,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "orientationOther",
@@ -66814,14 +66981,14 @@
             },
             "type": "textarea",
             "label": "If Other — please specify",
-            "order": 2,
+            "order": 3,
             "required": true
           },
           {
             "key": "partyWall",
             "type": "yesno",
             "label": "Party wall abutting next property?",
-            "order": 3,
+            "order": 4,
             "required": true,
             "gate": {
               "fieldKey": "__instanceKey",
@@ -66829,7 +66996,11 @@
                 "left",
                 "rear",
                 "right"
-              ]
+              ],
+              "also": {
+                "fieldKey": "inScope",
+                "equals": "yes"
+              }
             }
           },
           {
@@ -66840,7 +67011,7 @@
             },
             "type": "text",
             "label": "Abutting property number — could not be inspected",
-            "order": 4,
+            "order": 5,
             "required": true
           },
           {
@@ -66871,13 +67042,13 @@
                 "value": "metal"
               }
             ],
-            "order": 5
+            "order": 6
           },
           {
             "key": "partialInspection",
             "type": "chip-multiselect",
             "label": "Could only be partly inspected to the",
-            "order": 6,
+            "order": 7,
             "options": [
               {
                 "label": "Front",
@@ -66897,7 +67068,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "partialInspectionOther",
@@ -66909,14 +67084,14 @@
             },
             "type": "textarea",
             "label": "If Other — please specify",
-            "order": 7,
+            "order": 8,
             "required": true
           },
           {
             "key": "condition",
             "type": "color-select",
             "label": "General condition",
-            "order": 8,
+            "order": 9,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -66939,13 +67114,17 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
             "type": "damage-list",
             "label": "Cracking / gaps / other deterioration — note the 2 or 3 most significant items",
-            "order": 9,
+            "order": 10,
             "repeat": {
               "addable": true,
               "requireWhen": {
@@ -67323,13 +67502,17 @@
                 "order": 16,
                 "required": false
               }
-            ]
+            ],
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "obscuredBy",
             "type": "chip-multiselect",
             "label": "Sections obscured by",
-            "order": 10,
+            "order": 11,
             "options": [
               {
                 "label": "Vegetation",
@@ -67357,7 +67540,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "obscuredByOther",
@@ -67369,14 +67556,14 @@
             },
             "type": "textarea",
             "label": "If Other — please specify",
-            "order": 11,
+            "order": 12,
             "required": true
           },
           {
             "key": "damageSummary",
             "type": "pill-select",
             "label": "Damage overview",
-            "order": 12,
+            "order": 13,
             "options": [
               {
                 "label": "No visible significant damage",
@@ -67391,20 +67578,28 @@
                 "value": "multiple_items_of_damage_throughout"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Pic seq",
-            "order": 13,
-            "required": false
+            "order": 14,
+            "required": false,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "cladding",
             "type": "chip-multiselect",
             "label": "Cladding",
-            "order": 14,
+            "order": 15,
             "options": [
               {
                 "label": "Paint is weathered",
@@ -67424,20 +67619,28 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "claddingPhotos",
             "type": "photos",
             "label": "Cladding pics",
-            "order": 15,
-            "required": true
+            "order": 16,
+            "required": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "windowsDoors",
             "type": "chip-multiselect",
             "label": "Windows / Doors",
-            "order": 16,
+            "order": 17,
             "options": [
               {
                 "label": "Paint flaking from timber",
@@ -67461,20 +67664,28 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "windowsDoorsPhotos",
             "type": "photos",
             "label": "Windows / Doors pics",
-            "order": 17,
-            "required": true
+            "order": 18,
+            "required": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "downpipesGutters",
             "type": "chip-multiselect",
             "label": "Downpipes / gutters",
-            "order": 18,
+            "order": 19,
             "options": [
               {
                 "label": "Rusted",
@@ -67490,21 +67701,33 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "downpipesGuttersPhotos",
             "type": "photos",
             "label": "Downpipes / gutters pics",
-            "order": 19,
-            "required": true
+            "order": 20,
+            "required": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
             "type": "textarea",
             "label": "Notes",
-            "order": 20,
-            "required": false
+            "order": 21,
+            "required": false,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -67515,7 +67738,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "items",
@@ -67560,7 +67783,21 @@
             "type": "yesno",
             "label": "Is there a fence to this side?",
             "order": 1,
-            "required": true
+            "required": true,
+            "options": [
+              {
+                "value": "yes",
+                "label": "Yes"
+              },
+              {
+                "value": "no",
+                "label": "No"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
+              }
+            ]
           },
           {
             "key": "material",
@@ -68172,7 +68409,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage & Other Structures",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "structures",
@@ -68215,7 +68452,21 @@
             "type": "yesno",
             "label": "Present on site?",
             "order": 1,
-            "required": true
+            "required": true,
+            "options": [
+              {
+                "value": "yes",
+                "label": "Yes"
+              },
+              {
+                "value": "no",
+                "label": "No"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
+              }
+            ]
           },
           {
             "key": "attachment",
@@ -72628,7 +72879,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "paving_paths",
     "name": "Paving / Car Park",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "areas",
@@ -72673,7 +72924,21 @@
             "type": "yesno",
             "label": "Is there paving / car park to this side?",
             "order": 1,
-            "required": true
+            "required": true,
+            "options": [
+              {
+                "value": "yes",
+                "label": "Yes"
+              },
+              {
+                "value": "no",
+                "label": "No"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
+              }
+            ]
           },
           {
             "key": "material",
@@ -73192,7 +73457,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "pool_spa",
     "name": "Offices & Staff Facilities",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "areas",
@@ -73263,7 +73528,21 @@
             "type": "yesno",
             "label": "Present / inspected?",
             "order": 1,
-            "required": true
+            "required": true,
+            "options": [
+              {
+                "value": "yes",
+                "label": "Yes"
+              },
+              {
+                "value": "no",
+                "label": "No"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
+              }
+            ]
           },
           {
             "key": "floorLevel",
@@ -73809,14 +74088,28 @@
     "propertyType": "commercial_properties",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "present",
         "type": "yesno",
         "label": "Are there any retaining walls?",
         "order": 0,
-        "required": true
+        "required": true,
+        "options": [
+          {
+            "value": "yes",
+            "label": "Yes"
+          },
+          {
+            "value": "no",
+            "label": "No"
+          },
+          {
+            "value": "not_applicable_scope",
+            "label": "Not applicable (N/A)"
+          }
+        ]
       },
       {
         "key": "items",
@@ -84295,7 +84588,7 @@
     "propertyType": "public_assets",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "structures",
@@ -84315,7 +84608,11 @@
             "label": "Name",
             "order": 0,
             "required": true,
-            "sectionLetter": "A"
+            "sectionLetter": "A",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "available",
@@ -84330,6 +84627,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true,
@@ -84351,7 +84652,11 @@
               }
             ],
             "required": true,
-            "sectionLetter": "B"
+            "sectionLetter": "B",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "position",
@@ -84377,7 +84682,11 @@
               }
             ],
             "required": true,
-            "sectionLetter": "B"
+            "sectionLetter": "B",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "wallConstruction",
@@ -84400,7 +84709,11 @@
             ],
             "required": true,
             "sectionLetter": "C",
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "roofConstruction",
@@ -84419,7 +84732,11 @@
             ],
             "required": true,
             "sectionLetter": "C",
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "floorType",
@@ -84438,7 +84755,11 @@
             ],
             "required": true,
             "sectionLetter": "C",
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "condition",
@@ -84468,7 +84789,11 @@
               }
             ],
             "required": true,
-            "sectionLetter": "D"
+            "sectionLetter": "D",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
@@ -84880,7 +85205,11 @@
                 "required": false
               }
             ],
-            "sectionLetter": "E"
+            "sectionLetter": "E",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "obstructions",
@@ -84907,7 +85236,11 @@
             ],
             "required": true,
             "allowOther": true,
-            "sectionLetter": "D"
+            "sectionLetter": "D",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "hasDamage",
@@ -84925,7 +85258,11 @@
               }
             ],
             "required": true,
-            "sectionLetter": "E"
+            "sectionLetter": "E",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -84934,7 +85271,11 @@
             "order": 11,
             "required": false,
             "maxLength": 500,
-            "sectionLetter": "F"
+            "sectionLetter": "F",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
@@ -84942,7 +85283,11 @@
             "label": "Photos",
             "order": 12,
             "required": false,
-            "sectionLetter": "F"
+            "sectionLetter": "F",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -84953,7 +85298,7 @@
     "propertyType": "public_assets",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "rooms",
@@ -85022,6 +85367,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true
@@ -85041,7 +85390,11 @@
                 "value": "upper"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "obstruction",
@@ -85059,7 +85412,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "generalCondition",
@@ -85088,7 +85445,11 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
@@ -85499,7 +85860,11 @@
                 "order": 16,
                 "required": false
               }
-            ]
+            ],
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "hasDamage",
@@ -85516,7 +85881,11 @@
                 "value": "no"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "moistureObservations",
@@ -85534,7 +85903,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -85542,14 +85915,22 @@
             "label": "Notes",
             "order": 7,
             "required": false,
-            "maxLength": 500
+            "maxLength": 500,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photos",
             "order": 8,
-            "required": false
+            "required": false,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -86271,7 +86652,7 @@
     "propertyType": "public_assets",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "items",
@@ -86290,7 +86671,11 @@
             "type": "text",
             "label": "Name",
             "order": 0,
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "available",
@@ -86305,6 +86690,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true
@@ -86329,7 +86718,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "construction",
@@ -86351,7 +86744,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "fenceType",
@@ -86373,7 +86770,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "fenceSafety",
@@ -86397,7 +86798,11 @@
                 "value": "not_observed"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "condition",
@@ -86426,7 +86831,11 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
@@ -86837,7 +87246,11 @@
                 "order": 16,
                 "required": false
               }
-            ]
+            ],
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "obstructions",
@@ -86855,7 +87268,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "hasDamage",
@@ -86872,7 +87289,11 @@
                 "value": "no"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -86880,14 +87301,22 @@
             "label": "Notes",
             "order": 10,
             "required": false,
-            "maxLength": 500
+            "maxLength": 500,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photos",
             "order": 11,
-            "required": false
+            "required": false,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -87505,7 +87934,7 @@
     "propertyType": "public_assets",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering & Chimneys",
-    "version": 4,
+    "version": 5,
     "fields": [
       {
         "key": "sections",
@@ -87541,6 +87970,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true
@@ -87565,7 +87998,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "coveringType",
@@ -87587,7 +88024,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "generalCondition",
@@ -87616,7 +88057,11 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "generalObservations",
@@ -87634,7 +88079,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -87642,14 +88091,22 @@
             "label": "Notes",
             "order": 5,
             "required": false,
-            "maxLength": 500
+            "maxLength": 500,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photos",
             "order": 6,
-            "required": false
+            "required": false,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -88810,14 +89267,28 @@
     "propertyType": "residential_house",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "present",
         "type": "yesno",
         "label": "Is there a driveway?",
         "order": 0,
-        "required": true
+        "required": true,
+        "options": [
+          {
+            "value": "yes",
+            "label": "Yes"
+          },
+          {
+            "value": "no",
+            "label": "No"
+          },
+          {
+            "value": "not_applicable_scope",
+            "label": "Not applicable (N/A)"
+          }
+        ]
       },
       {
         "key": "locatedAt",
@@ -89406,7 +89877,7 @@
     "propertyType": "residential_house",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 6,
+    "version": 8,
     "fields": [
       {
         "key": "sides",
@@ -89437,10 +89908,31 @@
         "required": true,
         "itemFields": [
           {
+            "key": "inScope",
+            "type": "yesno",
+            "label": "Was this elevation inspected?",
+            "required": true,
+            "options": [
+              {
+                "value": "yes",
+                "label": "Yes"
+              },
+              {
+                "value": "no",
+                "label": "No"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
+              }
+            ],
+            "order": 0
+          },
+          {
             "key": "orientation",
             "type": "pill-select",
             "label": "Orientation",
-            "order": 0,
+            "order": 1,
             "options": [
               {
                 "label": "North",
@@ -89460,7 +89952,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "orientationOther",
@@ -89472,21 +89968,25 @@
             },
             "type": "textarea",
             "label": "If Other — please specify",
-            "order": 1,
+            "order": 2,
             "required": true
           },
           {
             "key": "partyWall",
             "type": "yesno",
             "label": "Party wall abutting next property?",
-            "order": 2,
+            "order": 3,
             "required": true,
             "gate": {
               "fieldKey": "__instanceKey",
               "equalsAny": [
                 "left",
                 "right"
-              ]
+              ],
+              "also": {
+                "fieldKey": "inScope",
+                "equals": "yes"
+              }
             }
           },
           {
@@ -89497,14 +89997,14 @@
             },
             "type": "text",
             "label": "Abutting property number — could not be inspected",
-            "order": 3,
+            "order": 4,
             "required": true
           },
           {
             "key": "partialInspection",
             "type": "chip-multiselect",
             "label": "Could only be partly inspected to the",
-            "order": 4,
+            "order": 5,
             "options": [
               {
                 "label": "Front",
@@ -89524,7 +90024,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "partialInspectionOther",
@@ -89536,14 +90040,14 @@
             },
             "type": "textarea",
             "label": "If Other — please specify",
-            "order": 5,
+            "order": 6,
             "required": true
           },
           {
             "key": "condition",
             "type": "color-select",
             "label": "Condition",
-            "order": 6,
+            "order": 7,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -89566,13 +90070,17 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
             "type": "damage-list",
             "label": "Damages",
-            "order": 7,
+            "order": 8,
             "repeat": {
               "addable": true,
               "requireWhen": {
@@ -89939,13 +90447,17 @@
                 "order": 15,
                 "required": false
               }
-            ]
+            ],
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "obscuredBy",
             "type": "chip-multiselect",
             "label": "Sections obscured by",
-            "order": 8,
+            "order": 9,
             "options": [
               {
                 "label": "Vegetation",
@@ -89973,7 +90485,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "obscuredByOther",
@@ -89985,14 +90501,14 @@
             },
             "type": "textarea",
             "label": "If Other — please specify",
-            "order": 9,
+            "order": 10,
             "required": true
           },
           {
             "key": "damageSummary",
             "type": "pill-select",
             "label": "Damage overview",
-            "order": 10,
+            "order": 11,
             "options": [
               {
                 "label": "No visible significant damage",
@@ -90007,20 +90523,28 @@
                 "value": "multiple_items_of_damage_throughout"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Elevation pics",
-            "order": 11,
-            "required": false
+            "order": 12,
+            "required": false,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "cladding",
             "type": "chip-multiselect",
             "label": "Cladding",
-            "order": 12,
+            "order": 13,
             "options": [
               {
                 "label": "Paint is flaking from sections",
@@ -90036,20 +90560,28 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "claddingPhotos",
             "type": "photos",
             "label": "Cladding pics",
-            "order": 13,
-            "required": true
+            "order": 14,
+            "required": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "windowsDoors",
             "type": "chip-multiselect",
             "label": "Windows / Doors",
-            "order": 14,
+            "order": 15,
             "options": [
               {
                 "label": "Paint flaking from timber",
@@ -90073,20 +90605,28 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "windowsDoorsPhotos",
             "type": "photos",
             "label": "Windows / Doors pics",
-            "order": 15,
-            "required": true
+            "order": 16,
+            "required": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "eaves",
             "type": "chip-multiselect",
             "label": "Eaves",
-            "order": 16,
+            "order": 17,
             "options": [
               {
                 "label": "Water stains",
@@ -90110,20 +90650,28 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "eavesPhotos",
             "type": "photos",
             "label": "Eaves pics",
-            "order": 17,
-            "required": true
+            "order": 18,
+            "required": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "downpipesGutters",
             "type": "chip-multiselect",
             "label": "Downpipes / gutters",
-            "order": 18,
+            "order": 19,
             "options": [
               {
                 "label": "Rusted",
@@ -90139,21 +90687,33 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "downpipesGuttersPhotos",
             "type": "photos",
             "label": "Downpipes / gutters pics",
-            "order": 19,
-            "required": true
+            "order": 20,
+            "required": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
             "type": "textarea",
             "label": "Notes",
-            "order": 20,
-            "required": false
+            "order": 21,
+            "required": false,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -90164,7 +90724,7 @@
     "propertyType": "residential_house",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "items",
@@ -90199,7 +90759,21 @@
             "type": "yesno",
             "label": "Is there a fence to this side?",
             "order": 0,
-            "required": true
+            "required": true,
+            "options": [
+              {
+                "value": "yes",
+                "label": "Yes"
+              },
+              {
+                "value": "no",
+                "label": "No"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
+              }
+            ]
           },
           {
             "key": "material",
@@ -90792,7 +91366,7 @@
     "propertyType": "residential_house",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "structures",
@@ -90836,7 +91410,21 @@
             "type": "yesno",
             "label": "Present on site?",
             "order": 1,
-            "required": true
+            "required": true,
+            "options": [
+              {
+                "value": "yes",
+                "label": "Yes"
+              },
+              {
+                "value": "no",
+                "label": "No"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
+              }
+            ]
           },
           {
             "key": "attachment",
@@ -91688,7 +92276,7 @@
     "propertyType": "residential_house",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 10,
+    "version": 12,
     "fields": [
       {
         "key": "renovationsInProgress",
@@ -91936,7 +92524,21 @@
             "type": "yesno",
             "label": "Present / inspected?",
             "order": 1,
-            "required": true
+            "required": true,
+            "options": [
+              {
+                "value": "yes",
+                "label": "Yes"
+              },
+              {
+                "value": "no",
+                "label": "No"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
+              }
+            ]
           },
           {
             "key": "floorLevel",
@@ -91974,7 +92576,11 @@
               "equalsAny": [
                 "bedroom",
                 "bedroom_2"
-              ]
+              ],
+              "also": {
+                "fieldKey": "present",
+                "equals": "yes"
+              }
             }
           },
           {
@@ -93164,7 +93770,7 @@
     "propertyType": "residential_house",
     "sectionKey": "paving_paths",
     "name": "Paving & Paths",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "areas",
@@ -93199,7 +93805,21 @@
             "type": "yesno",
             "label": "Is there paving to this side?",
             "order": 0,
-            "required": true
+            "required": true,
+            "options": [
+              {
+                "value": "yes",
+                "label": "Yes"
+              },
+              {
+                "value": "no",
+                "label": "No"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
+              }
+            ]
           },
           {
             "key": "material",
@@ -93720,14 +94340,28 @@
     "propertyType": "residential_house",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "present",
         "type": "yesno",
         "label": "Is there a pool or spa?",
         "order": 0,
-        "required": true
+        "required": true,
+        "options": [
+          {
+            "value": "yes",
+            "label": "Yes"
+          },
+          {
+            "value": "no",
+            "label": "No"
+          },
+          {
+            "value": "not_applicable_scope",
+            "label": "Not applicable (N/A)"
+          }
+        ]
       },
       {
         "key": "poolKind",
@@ -94491,14 +95125,28 @@
     "propertyType": "residential_house",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "present",
         "type": "yesno",
         "label": "Are there any retaining walls?",
         "order": 0,
-        "required": true
+        "required": true,
+        "options": [
+          {
+            "value": "yes",
+            "label": "Yes"
+          },
+          {
+            "value": "no",
+            "label": "No"
+          },
+          {
+            "value": "not_applicable_scope",
+            "label": "Not applicable (N/A)"
+          }
+        ]
       },
       {
         "key": "items",
@@ -95064,7 +95712,7 @@
     "propertyType": "residential_house",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering & Chimneys",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "sections",
@@ -95087,10 +95735,31 @@
         "required": true,
         "itemFields": [
           {
+            "key": "inScope",
+            "type": "yesno",
+            "label": "Was this part of the roof inspected?",
+            "required": true,
+            "options": [
+              {
+                "value": "yes",
+                "label": "Yes"
+              },
+              {
+                "value": "no",
+                "label": "No"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
+              }
+            ],
+            "order": 0
+          },
+          {
             "key": "inspectionStatus",
             "type": "chip-multiselect",
             "label": "Inspection status / limitations",
-            "order": 0,
+            "order": 1,
             "options": [
               {
                 "label": "Not applicable as single storey",
@@ -95122,13 +95791,17 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "coveringType",
             "type": "chip-multiselect",
             "label": "Roof covering",
-            "order": 1,
+            "order": 2,
             "options": [
               {
                 "label": "Tile",
@@ -95156,13 +95829,17 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "condition",
             "type": "color-select",
             "label": "Condition",
-            "order": 2,
+            "order": 3,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -95185,13 +95862,17 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "generalCondition",
             "type": "chip-multiselect",
             "label": "General condition - what was noted",
-            "order": 3,
+            "order": 4,
             "required": false,
             "options": [
               {
@@ -95219,7 +95900,11 @@
                 "value": "chimney_appears_unstable"
               }
             ],
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "chimneyMaterial",
@@ -95245,7 +95930,11 @@
                 "value": "metal_flue"
               }
             ],
-            "order": 4
+            "order": 5,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "chimneyCondition",
@@ -95274,13 +95963,17 @@
                 "value": "new"
               }
             ],
-            "order": 5
+            "order": 6,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
             "type": "damage-list",
             "label": "Damages",
-            "order": 6,
+            "order": 7,
             "repeat": {
               "addable": true,
               "requireWhen": {
@@ -95647,21 +96340,33 @@
                 "order": 15,
                 "required": false
               }
-            ]
+            ],
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Pics",
-            "order": 7,
-            "required": false
+            "order": 8,
+            "required": false,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
             "type": "textarea",
             "label": "Notes",
-            "order": 8,
-            "required": false
+            "order": 9,
+            "required": false,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -96278,7 +96983,7 @@
     "propertyType": "apartment",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "sides",
@@ -96322,6 +97027,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true
@@ -96349,7 +97058,11 @@
                 "value": "west"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "condition",
@@ -96378,7 +97091,11 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
@@ -96789,7 +97506,11 @@
                 "value": "structural"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "claddingObs",
@@ -96807,7 +97528,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "windowDoorObs",
@@ -96825,7 +97550,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "hasDamage",
@@ -96842,7 +97571,11 @@
                 "value": "no"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -96850,14 +97583,22 @@
             "label": "Notes",
             "order": 8,
             "required": false,
-            "maxLength": 500
+            "maxLength": 500,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photos",
             "order": 9,
-            "required": false
+            "required": false,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -97479,7 +98220,7 @@
     "propertyType": "apartment",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "structures",
@@ -97499,7 +98240,11 @@
             "label": "Name",
             "order": 0,
             "required": true,
-            "sectionLetter": "A"
+            "sectionLetter": "A",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "available",
@@ -97514,6 +98259,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true,
@@ -97535,7 +98284,11 @@
               }
             ],
             "required": true,
-            "sectionLetter": "B"
+            "sectionLetter": "B",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "position",
@@ -97561,7 +98314,11 @@
               }
             ],
             "required": true,
-            "sectionLetter": "B"
+            "sectionLetter": "B",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "wallConstruction",
@@ -97584,7 +98341,11 @@
             ],
             "required": true,
             "sectionLetter": "C",
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "roofConstruction",
@@ -97603,7 +98364,11 @@
             ],
             "required": true,
             "sectionLetter": "C",
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "floorType",
@@ -97622,7 +98387,11 @@
             ],
             "required": true,
             "sectionLetter": "C",
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "condition",
@@ -97652,7 +98421,11 @@
               }
             ],
             "required": true,
-            "sectionLetter": "D"
+            "sectionLetter": "D",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
@@ -98095,7 +98868,11 @@
             ],
             "required": true,
             "allowOther": true,
-            "sectionLetter": "D"
+            "sectionLetter": "D",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "hasDamage",
@@ -98113,7 +98890,11 @@
               }
             ],
             "required": true,
-            "sectionLetter": "E"
+            "sectionLetter": "E",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -98122,7 +98903,11 @@
             "order": 11,
             "required": false,
             "maxLength": 500,
-            "sectionLetter": "F"
+            "sectionLetter": "F",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
@@ -98130,7 +98915,11 @@
             "label": "Photos",
             "order": 12,
             "required": false,
-            "sectionLetter": "F"
+            "sectionLetter": "F",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -98141,7 +98930,7 @@
     "propertyType": "apartment",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "rooms",
@@ -98210,6 +98999,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true
@@ -98229,7 +99022,11 @@
                 "value": "upper"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "obstruction",
@@ -98247,7 +99044,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "generalCondition",
@@ -98276,7 +99077,11 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
@@ -98708,7 +99513,11 @@
                 "value": "no"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "moistureObservations",
@@ -98726,7 +99535,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -98734,14 +99547,22 @@
             "label": "Notes",
             "order": 7,
             "required": false,
-            "maxLength": 500
+            "maxLength": 500,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photos",
             "order": 8,
-            "required": false
+            "required": false,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -99970,7 +100791,7 @@
     "propertyType": "apartment",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "items",
@@ -99989,7 +100810,11 @@
             "type": "text",
             "label": "Name",
             "order": 0,
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "available",
@@ -100004,6 +100829,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true
@@ -100028,7 +100857,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "construction",
@@ -100050,7 +100883,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "fenceType",
@@ -100072,7 +100909,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "fenceSafety",
@@ -100096,7 +100937,11 @@
                 "value": "not_observed"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "condition",
@@ -100125,7 +100970,11 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
@@ -100558,7 +101407,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "hasDamage",
@@ -100575,7 +101428,11 @@
                 "value": "no"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -100583,14 +101440,22 @@
             "label": "Notes",
             "order": 10,
             "required": false,
-            "maxLength": 500
+            "maxLength": 500,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photos",
             "order": 11,
-            "required": false
+            "required": false,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -101174,7 +102039,7 @@
     "propertyType": "apartment",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering & Chimneys",
-    "version": 4,
+    "version": 5,
     "fields": [
       {
         "key": "sections",
@@ -101210,6 +102075,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true
@@ -101234,7 +102103,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "coveringType",
@@ -101256,7 +102129,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "generalCondition",
@@ -101285,7 +102162,11 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "generalObservations",
@@ -101303,7 +102184,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -101311,14 +102196,22 @@
             "label": "Notes",
             "order": 5,
             "required": false,
-            "maxLength": 500
+            "maxLength": 500,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photos",
             "order": 6,
-            "required": false
+            "required": false,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -101935,7 +102828,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "sides",
@@ -101979,6 +102872,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true
@@ -102006,7 +102903,11 @@
                 "value": "west"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "condition",
@@ -102035,7 +102936,11 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
@@ -102446,7 +103351,11 @@
                 "value": "structural"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "claddingObs",
@@ -102464,7 +103373,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "windowDoorObs",
@@ -102482,7 +103395,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "hasDamage",
@@ -102499,7 +103416,11 @@
                 "value": "no"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -102507,14 +103428,22 @@
             "label": "Notes",
             "order": 8,
             "required": false,
-            "maxLength": 500
+            "maxLength": 500,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photos",
             "order": 9,
-            "required": false
+            "required": false,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -103136,7 +104065,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "structures",
@@ -103156,7 +104085,11 @@
             "label": "Name",
             "order": 0,
             "required": true,
-            "sectionLetter": "A"
+            "sectionLetter": "A",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "available",
@@ -103171,6 +104104,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true,
@@ -103192,7 +104129,11 @@
               }
             ],
             "required": true,
-            "sectionLetter": "B"
+            "sectionLetter": "B",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "position",
@@ -103218,7 +104159,11 @@
               }
             ],
             "required": true,
-            "sectionLetter": "B"
+            "sectionLetter": "B",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "wallConstruction",
@@ -103241,7 +104186,11 @@
             ],
             "required": true,
             "sectionLetter": "C",
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "roofConstruction",
@@ -103260,7 +104209,11 @@
             ],
             "required": true,
             "sectionLetter": "C",
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "floorType",
@@ -103279,7 +104232,11 @@
             ],
             "required": true,
             "sectionLetter": "C",
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "condition",
@@ -103309,7 +104266,11 @@
               }
             ],
             "required": true,
-            "sectionLetter": "D"
+            "sectionLetter": "D",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
@@ -103752,7 +104713,11 @@
             ],
             "required": true,
             "allowOther": true,
-            "sectionLetter": "D"
+            "sectionLetter": "D",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "hasDamage",
@@ -103770,7 +104735,11 @@
               }
             ],
             "required": true,
-            "sectionLetter": "E"
+            "sectionLetter": "E",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -103779,7 +104748,11 @@
             "order": 11,
             "required": false,
             "maxLength": 500,
-            "sectionLetter": "F"
+            "sectionLetter": "F",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
@@ -103787,7 +104760,11 @@
             "label": "Photos",
             "order": 12,
             "required": false,
-            "sectionLetter": "F"
+            "sectionLetter": "F",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -103798,7 +104775,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "rooms",
@@ -103867,6 +104844,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true
@@ -103886,7 +104867,11 @@
                 "value": "upper"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "obstruction",
@@ -103904,7 +104889,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "generalCondition",
@@ -103933,7 +104922,11 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
@@ -104365,7 +105358,11 @@
                 "value": "no"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "moistureObservations",
@@ -104383,7 +105380,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -104391,14 +105392,22 @@
             "label": "Notes",
             "order": 7,
             "required": false,
-            "maxLength": 500
+            "maxLength": 500,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photos",
             "order": 8,
-            "required": false
+            "required": false,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -105627,7 +106636,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "items",
@@ -105646,7 +106655,11 @@
             "type": "text",
             "label": "Name",
             "order": 0,
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "available",
@@ -105661,6 +106674,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true
@@ -105685,7 +106702,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "construction",
@@ -105707,7 +106728,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "fenceType",
@@ -105729,7 +106754,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "fenceSafety",
@@ -105753,7 +106782,11 @@
                 "value": "not_observed"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "condition",
@@ -105782,7 +106815,11 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
@@ -106215,7 +107252,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "hasDamage",
@@ -106232,7 +107273,11 @@
                 "value": "no"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -106240,14 +107285,22 @@
             "label": "Notes",
             "order": 10,
             "required": false,
-            "maxLength": 500
+            "maxLength": 500,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photos",
             "order": 11,
-            "required": false
+            "required": false,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -106831,7 +107884,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering & Chimneys",
-    "version": 4,
+    "version": 5,
     "fields": [
       {
         "key": "sections",
@@ -106867,6 +107920,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true
@@ -106891,7 +107948,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "coveringType",
@@ -106913,7 +107974,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "generalCondition",
@@ -106942,7 +108007,11 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "generalObservations",
@@ -106960,7 +108029,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -106968,14 +108041,22 @@
             "label": "Notes",
             "order": 5,
             "required": false,
-            "maxLength": 500
+            "maxLength": 500,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photos",
             "order": 6,
-            "required": false
+            "required": false,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -107592,7 +108673,7 @@
     "propertyType": "residential_house",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "sides",
@@ -107636,6 +108717,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true
@@ -107663,7 +108748,11 @@
                 "value": "west"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "condition",
@@ -107692,7 +108781,11 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
@@ -108103,7 +109196,11 @@
                 "value": "structural"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "claddingObs",
@@ -108121,7 +109218,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "windowDoorObs",
@@ -108139,7 +109240,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "hasDamage",
@@ -108156,7 +109261,11 @@
                 "value": "no"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -108164,14 +109273,22 @@
             "label": "Notes",
             "order": 8,
             "required": false,
-            "maxLength": 500
+            "maxLength": 500,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photos",
             "order": 9,
-            "required": false
+            "required": false,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -108793,7 +109910,7 @@
     "propertyType": "residential_house",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "structures",
@@ -108813,7 +109930,11 @@
             "label": "Name",
             "order": 0,
             "required": true,
-            "sectionLetter": "A"
+            "sectionLetter": "A",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "available",
@@ -108828,6 +109949,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true,
@@ -108849,7 +109974,11 @@
               }
             ],
             "required": true,
-            "sectionLetter": "B"
+            "sectionLetter": "B",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "position",
@@ -108875,7 +110004,11 @@
               }
             ],
             "required": true,
-            "sectionLetter": "B"
+            "sectionLetter": "B",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "wallConstruction",
@@ -108898,7 +110031,11 @@
             ],
             "required": true,
             "sectionLetter": "C",
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "roofConstruction",
@@ -108917,7 +110054,11 @@
             ],
             "required": true,
             "sectionLetter": "C",
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "floorType",
@@ -108936,7 +110077,11 @@
             ],
             "required": true,
             "sectionLetter": "C",
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "condition",
@@ -108966,7 +110111,11 @@
               }
             ],
             "required": true,
-            "sectionLetter": "D"
+            "sectionLetter": "D",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
@@ -109409,7 +110558,11 @@
             ],
             "required": true,
             "allowOther": true,
-            "sectionLetter": "D"
+            "sectionLetter": "D",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "hasDamage",
@@ -109427,7 +110580,11 @@
               }
             ],
             "required": true,
-            "sectionLetter": "E"
+            "sectionLetter": "E",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -109436,7 +110593,11 @@
             "order": 11,
             "required": false,
             "maxLength": 500,
-            "sectionLetter": "F"
+            "sectionLetter": "F",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
@@ -109444,7 +110605,11 @@
             "label": "Photos",
             "order": 12,
             "required": false,
-            "sectionLetter": "F"
+            "sectionLetter": "F",
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -109455,7 +110620,7 @@
     "propertyType": "residential_house",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "rooms",
@@ -109524,6 +110689,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true
@@ -109543,7 +110712,11 @@
                 "value": "upper"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "obstruction",
@@ -109561,7 +110734,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "generalCondition",
@@ -109590,7 +110767,11 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
@@ -110022,7 +111203,11 @@
                 "value": "no"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "moistureObservations",
@@ -110040,7 +111225,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -110048,14 +111237,22 @@
             "label": "Notes",
             "order": 7,
             "required": false,
-            "maxLength": 500
+            "maxLength": 500,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photos",
             "order": 8,
-            "required": false
+            "required": false,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -111284,7 +112481,7 @@
     "propertyType": "residential_house",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "items",
@@ -111303,7 +112500,11 @@
             "type": "text",
             "label": "Name",
             "order": 0,
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "available",
@@ -111318,6 +112519,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true
@@ -111342,7 +112547,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "construction",
@@ -111364,7 +112573,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "fenceType",
@@ -111386,7 +112599,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "fenceSafety",
@@ -111410,7 +112627,11 @@
                 "value": "not_observed"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "condition",
@@ -111439,7 +112660,11 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
@@ -111872,7 +113097,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "hasDamage",
@@ -111889,7 +113118,11 @@
                 "value": "no"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -111897,14 +113130,22 @@
             "label": "Notes",
             "order": 10,
             "required": false,
-            "maxLength": 500
+            "maxLength": 500,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photos",
             "order": 11,
-            "required": false
+            "required": false,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -112488,7 +113729,7 @@
     "propertyType": "residential_house",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering & Chimneys",
-    "version": 4,
+    "version": 5,
     "fields": [
       {
         "key": "sections",
@@ -112524,6 +113765,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true
@@ -112548,7 +113793,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "coveringType",
@@ -112570,7 +113819,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "generalCondition",
@@ -112599,7 +113852,11 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "generalObservations",
@@ -112617,7 +113874,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -112625,14 +113886,22 @@
             "label": "Notes",
             "order": 5,
             "required": false,
-            "maxLength": 500
+            "maxLength": 500,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photos",
             "order": 6,
-            "required": false
+            "required": false,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -113249,7 +114518,7 @@
     "propertyType": "apartment",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "sides",
@@ -113293,6 +114562,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true
@@ -118645,7 +119918,7 @@
     "propertyType": "apartment",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "rooms",
@@ -118734,6 +120007,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true
@@ -125685,7 +126962,7 @@
     "propertyType": "apartment",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "items",
@@ -125704,7 +126981,11 @@
             "type": "text",
             "label": "Name",
             "order": 0,
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "available",
@@ -125719,6 +127000,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true
@@ -125743,7 +127028,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "construction",
@@ -125765,7 +127054,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "fenceType",
@@ -125787,7 +127080,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "fenceSafety",
@@ -125811,7 +127108,11 @@
                 "value": "not_observed"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "condition",
@@ -125840,7 +127141,11 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
@@ -126273,7 +127578,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "hasDamage",
@@ -126290,7 +127599,11 @@
                 "value": "no"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -126298,14 +127611,22 @@
             "label": "Notes",
             "order": 10,
             "required": false,
-            "maxLength": 500
+            "maxLength": 500,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photos",
             "order": 11,
-            "required": false
+            "required": false,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       }
@@ -129317,7 +130638,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "sides",
@@ -129361,6 +130682,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true
@@ -129388,7 +130713,11 @@
                 "value": "west"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "condition",
@@ -129417,7 +130746,11 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
@@ -129828,7 +131161,11 @@
                 "value": "structural"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "claddingObs",
@@ -129846,7 +131183,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "windowDoorObs",
@@ -129864,7 +131205,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "hasDamage",
@@ -129881,7 +131226,11 @@
                 "value": "no"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -129889,14 +131238,22 @@
             "label": "Notes",
             "order": 8,
             "required": false,
-            "maxLength": 500
+            "maxLength": 500,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photos",
             "order": 9,
-            "required": false
+            "required": false,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       },
@@ -139101,7 +140458,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "rooms",
@@ -139170,6 +140527,10 @@
               {
                 "label": "No",
                 "value": "no"
+              },
+              {
+                "value": "not_applicable_scope",
+                "label": "Not applicable (N/A)"
               }
             ],
             "required": true
@@ -139189,7 +140550,11 @@
                 "value": "upper"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "obstruction",
@@ -139207,7 +140572,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "generalCondition",
@@ -139236,7 +140605,11 @@
                 "value": "new"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "general_damages",
@@ -139647,7 +141020,11 @@
                 "order": 16,
                 "required": false
               }
-            ]
+            ],
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "damages",
@@ -140079,7 +141456,11 @@
                 "value": "no"
               }
             ],
-            "required": true
+            "required": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "moistureObservations",
@@ -140097,7 +141478,11 @@
               }
             ],
             "required": true,
-            "allowOther": true
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "notes",
@@ -140105,14 +141490,22 @@
             "label": "Notes",
             "order": 8,
             "required": false,
-            "maxLength": 500
+            "maxLength": 500,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photos",
             "order": 9,
-            "required": false
+            "required": false,
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            }
           }
         ]
       },
@@ -152272,14 +153665,28 @@
     "propertyType": "residential_house",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "present",
         "type": "yesno",
         "label": "Is there a driveway?",
         "order": 0,
-        "required": true
+        "required": true,
+        "options": [
+          {
+            "value": "yes",
+            "label": "Yes"
+          },
+          {
+            "value": "no",
+            "label": "No"
+          },
+          {
+            "value": "not_applicable_scope",
+            "label": "Not applicable (N/A)"
+          }
+        ]
       },
       {
         "key": "construction",
@@ -159683,14 +161090,28 @@
     "propertyType": "residential_house",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "present",
         "type": "yesno",
         "label": "Are there fences?",
         "order": 0,
-        "required": true
+        "required": true,
+        "options": [
+          {
+            "value": "yes",
+            "label": "Yes"
+          },
+          {
+            "value": "no",
+            "label": "No"
+          },
+          {
+            "value": "not_applicable_scope",
+            "label": "Not applicable (N/A)"
+          }
+        ]
       },
       {
         "key": "construction",
@@ -168987,14 +170408,28 @@
     "propertyType": "residential_house",
     "sectionKey": "paving_paths",
     "name": "External Paving",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "present",
         "type": "yesno",
         "label": "Is there external paving?",
         "order": 0,
-        "required": true
+        "required": true,
+        "options": [
+          {
+            "value": "yes",
+            "label": "Yes"
+          },
+          {
+            "value": "no",
+            "label": "No"
+          },
+          {
+            "value": "not_applicable_scope",
+            "label": "Not applicable (N/A)"
+          }
+        ]
       },
       {
         "key": "construction",
@@ -169517,14 +170952,28 @@
     "propertyType": "residential_house",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 4,
+    "version": 5,
     "fields": [
       {
         "key": "present",
         "type": "yesno",
         "label": "Is there a pool or spa?",
         "order": 0,
-        "required": true
+        "required": true,
+        "options": [
+          {
+            "value": "yes",
+            "label": "Yes"
+          },
+          {
+            "value": "no",
+            "label": "No"
+          },
+          {
+            "value": "not_applicable_scope",
+            "label": "Not applicable (N/A)"
+          }
+        ]
       },
       {
         "key": "type",
@@ -169687,7 +171136,7 @@
     "propertyType": "residential_house",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls & Trees",
-    "version": 4,
+    "version": 5,
     "fields": [
       {
         "key": "rwPresent",
@@ -169695,7 +171144,21 @@
         "label": "Are there retaining walls?",
         "order": 0,
         "required": true,
-        "sectionLetter": "Retaining Walls"
+        "sectionLetter": "Retaining Walls",
+        "options": [
+          {
+            "value": "yes",
+            "label": "Yes"
+          },
+          {
+            "value": "no",
+            "label": "No"
+          },
+          {
+            "value": "not_applicable_scope",
+            "label": "Not applicable (N/A)"
+          }
+        ]
       },
       {
         "key": "rwLocation",
@@ -169790,7 +171253,21 @@
         "label": "Are there trees and/or vegetation?",
         "order": 7,
         "required": true,
-        "sectionLetter": "Trees"
+        "sectionLetter": "Trees",
+        "options": [
+          {
+            "value": "yes",
+            "label": "Yes"
+          },
+          {
+            "value": "no",
+            "label": "No"
+          },
+          {
+            "value": "not_applicable_scope",
+            "label": "Not applicable (N/A)"
+          }
+        ]
       },
       {
         "key": "treesAffectFoundations",
