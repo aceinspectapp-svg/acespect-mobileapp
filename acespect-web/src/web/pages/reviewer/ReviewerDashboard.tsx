@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { ClipboardList, Clock, CheckCircle, AlertCircle, Eye, Users, Lock } from "lucide-react";
-import { STATUS_CONFIG, type Inspection } from "../../mockData";
+import { STATUS_CONFIG, statusConfigOf, type Inspection } from "../../mockData";
 import { useAppData } from "../../data";
 import { api } from "../../api";
 import { splitReviewerQueue } from "../../reviewerQueue";
@@ -240,7 +240,7 @@ export function ReviewerDashboard() {
           <tr><td colSpan={7} style={{ padding: "32px", textAlign: "center", color: "#94a3b8", fontSize: "14px" }}>Nothing is assigned to other reviewers</td></tr>
         ) : (
           others.map((ins, idx) => {
-            const sc = STATUS_CONFIG[ins.status];
+            const sc = statusConfigOf(ins);
             const asked = pendingFor(ins.id);
             return (
               <tr key={ins.id} style={{ borderBottom: idx === others.length - 1 ? "none" : "1px solid #f1f5f9" }}>
@@ -292,7 +292,7 @@ function InspectionRow({
   reviewLabel?: string;
   handOver?: React.ReactNode;
 }) {
-  const sc = STATUS_CONFIG[inspection.status];
+  const sc = statusConfigOf(inspection);
   const isApproved = inspection.status === "approved";
 
   return (

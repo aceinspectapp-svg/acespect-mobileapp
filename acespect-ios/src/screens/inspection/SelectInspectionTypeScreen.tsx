@@ -16,7 +16,7 @@ import { ConfirmStartModal } from '../../components/inspection/ConfirmStartModal
 import { INSPECTION_TYPES, PROPERTY_TYPES } from '../../constants/inspectionData';
 import { ConstructionStageId, InspectionTypeId, PropertyTypeId } from '../../types/inspection';
 import { AppScreenProps } from '../../navigation/types';
-import { getAssignedJobs } from '../../services/inspectionApi';
+import { getAssignedJobs, getReturnedInspections } from '../../services/inspectionApi';
 import { useAuth } from '../../context/AuthContext';
 import { useInspectionDraft } from '../../context/InspectionDraftContext';
 import { loadDraftSnapshot, DraftSnapshot, QueuedSubmission } from '../../services/offlineStorage';
@@ -69,6 +69,16 @@ export function SelectInspectionTypeScreen({
       .then((jobs) => setAssignedCount(jobs.length))
       .catch(() => {});
   }, []);
+
+  // Inspections the reviewer sent back to be corrected. Checked each time this screen is shown; a failure just hides the banner.
+  const [returnedCount, setReturnedCount] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      getReturnedInspections()
+        .then((list) => setReturnedCount(list.length))
+        .catch(() => {});
+    }, []),
+  );
 
   // Pending offline submissions -- inspections finished with no signal,
   // waiting for the sync queue to upload them. See syncManager.ts.
@@ -435,6 +445,16 @@ export function SelectInspectionTypeScreen({
           </Pressable>
         )}
 
+        {returnedCount > 0 && (
+          <Pressable testID="returned-banner" style={[styles.assignedBanner, styles.returnedBanner]} onPress={() => navigation.navigate('ReturnedInspections')}>
+            <Ionicons name="arrow-undo-outline" size={20} color="#9a3412" />
+            <Text style={[styles.assignedBannerText, styles.returnedBannerText]}>
+              {returnedCount} inspection{returnedCount === 1 ? '' : 's'} returned for changes — tap to open
+            </Text>
+            <Ionicons name="chevron-forward" size={18} color="#9a3412" />
+          </Pressable>
+        )}
+
         {assignedCount > 0 && (
           <Pressable style={styles.assignedBanner} onPress={() => navigation.navigate('AssignedJobs')}>
             <Ionicons name="briefcase-outline" size={20} color={colors.accentBlueFg} />
@@ -571,6 +591,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   assignedBannerText: { ...typography.bodySm, fontWeight: '600', color: colors.accentBlueFg, flex: 1 },
+  returnedBanner: { backgroundColor: '#fff7ed', borderColor: '#fed7aa' },
+  returnedBannerText: { color: '#9a3412' },
   pendingBanner: {
     flexDirection: 'row',
     alignItems: 'center',

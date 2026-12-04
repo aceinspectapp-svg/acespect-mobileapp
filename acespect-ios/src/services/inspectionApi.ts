@@ -125,3 +125,58 @@ export async function getBaselineSections(assignedInspectionId: string): Promise
   const { data } = await api.get<{ sections: BaselineSection[] }>(`/inspections/${assignedInspectionId}/baseline-sections`);
   return data.sections;
 }
+
+/** A section the reviewer marked "Revision requested", with the reviewer's comment. */
+export interface ReturnRevision { key: string; name: string; comment: string }
+
+/** An inspection the reviewer sent back to this inspector to be corrected. */
+export interface ReturnedInspection {
+  id: string;
+  inspectionType: string;
+  propertyType: string;
+  jobNo: string | null;
+  address: string | null;
+  suburb: string | null;
+  client: string | null;
+  returnedAt: string;
+  returnedBy: string | null;
+  reason: string;
+  returnCount: number;
+  updatedAt: string;
+  revisions: ReturnRevision[];
+}
+
+export async function getReturnedInspections(): Promise<ReturnedInspection[]> {
+  const { data } = await api.get<{ inspections: ReturnedInspection[] }>('/inspections/returned');
+  return data.inspections;
+}
+
+/** One section of a returned inspection, as the server holds it (photo links signed for downloading). */
+export interface ReturnedSection {
+  key: string;
+  name: string;
+  icon: string;
+  order: number;
+  status: 'complete' | 'partial' | 'pending';
+  reportText: string;
+  fields: Record<string, unknown>;
+  answers: Record<string, unknown> | null;
+  photos: string[];
+  damages: { type: string; location: string; direction: string; widthMm: number; lengthMm: number; notes: string; photos: string[] }[];
+}
+
+export interface ReturnedInspectionFull extends Omit<ReturnedInspection, 'returnCount' | 'updatedAt'> {
+  date: string;
+  notes: string;
+  overallProgress: number;
+  baselineInspectionId: string | null;
+  nextPhotoNumber: number;
+  photoCount: number;
+  sections: ReturnedSection[];
+}
+
+/** Everything needed to carry on editing a returned inspection on this phone. */
+export async function getReturnedForEdit(id: string): Promise<ReturnedInspectionFull> {
+  const { data } = await api.get<{ inspection: ReturnedInspectionFull }>(`/inspections/${id}/returned-edit`, { timeout: 60000 });
+  return data.inspection;
+}

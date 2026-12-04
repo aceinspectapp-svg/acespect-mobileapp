@@ -56,3 +56,27 @@ export function canRespondToTransfer(actor: Actor, request: { fromReviewerId: st
 
 /** The fields a reviewer still sees on an inspection held by someone else; everything else is blanked by the serializer. */
 export const RESTRICTED_VISIBLE_FIELDS = ['id', 'jobNo', 'address', 'suburb', 'inspectorId', 'reviewerId', 'date', 'submittedAt', 'type', 'status', 'updatedAt'] as const;
+
+export type ReturnDenial = 'NOT_REVIEWER' | 'NOT_ASSIGNEE' | 'NOT_SUBMITTED' | 'REPORT_LOCKED';
+
+/**
+ * May `actor` send this inspection back to its inspector to be corrected? Only its assigned reviewer, or an admin; only once it has been
+ * sent for review (a draft is already with the inspector); and never once a final report has been uploaded (the report is locked).
+ */
+export function returnDenial(actor: Actor, insp: AssignableInspection & { locked: boolean }): ReturnDenial | null {
+  if (!isAdmin(actor) && !isReviewer(actor)) return 'NOT_REVIEWER';
+  if (insp.status === 'DRAFT') return 'NOT_SUBMITTED';
+  if (!canEdit(actor, insp)) return 'NOT_ASSIGNEE';
+  if (insp.locked) return 'REPORT_LOCKED';
+  return null;
+}
+
+/** A returned inspection is with its inspector: the reviewer reads it but cannot change it until it is sent for review again. */
+export const isWithInspector = (insp: { status: string; returnedAt?: Date | string | null }): boolean => insp.status === 'DRAFT' && !!insp.returnedAt;
+
+/** The revision notes saved when it was returned (see Inspection.returnRevisions). */
+export function storedRevisions(v: unknown): { key: string; name: string; comment: string }[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((r): r is { key: string; name: string; comment?: string } => !!r && typeof r === 'object' && typeof (r as { name?: unknown }).name === 'string')
+    .map((r) => ({ key: String(r.key ?? ''), name: r.name, comment: typeof r.comment === 'string' ? r.comment : '' }));
+}
