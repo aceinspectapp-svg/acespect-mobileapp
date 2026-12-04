@@ -21,6 +21,8 @@ const LEAF_FIELD_TYPES: { value: TemplateFieldType; label: string }[] = [
 ];
 
 const OPTION_TYPES: TemplateFieldType[] = ["pill-select", "select-tiles", "color-select", "chip-multiselect"];
+/** One-answer choices: an answer can be marked as a defect (`defectOn`), which opens the defect form on the phone. */
+const DEFECT_TYPES: TemplateFieldType[] = ["pill-select", "select-tiles", "color-select"];
 const NESTED_TYPES: TemplateFieldType[] = ["repeating-group", "damage-list"];
 
 export const inputStyle: React.CSSProperties = {
@@ -157,6 +159,15 @@ export function FieldListEditor({
     if (swap < 0 || swap >= fields.length) return;
     const next = [...fields];
     [next[idx], next[swap]] = [next[swap], next[idx]];
+    // A plain field that is alone in its Group (a new field added at the end, say) joins the Group of the field it now sits
+    // under, or above when it reaches the top -- so moving it into place never leaves a stray "SECTION B" heading in the
+    // middle of Group A on the phone. A field that shares its Group with others, and every repeating group, keeps its own.
+    if (!sharedGroupLetter) {
+      const moved = next[swap];
+      const alone = !!moved.sectionLetter && !NESTED_TYPES.includes(moved.type) && next.filter((f) => f.sectionLetter === moved.sectionLetter).length === 1;
+      const neighbour = (next[swap - 1] ?? next[swap + 1])?.sectionLetter;
+      if (alone && neighbour) next[swap] = { ...moved, sectionLetter: neighbour };
+    }
     onChange(next.map((f, i) => ({ ...f, order: i })));
     // The open/closed state belongs to the field, not the row position: swap it along with the fields.
     setExpanded((prev) => {
@@ -191,11 +202,26 @@ export function FieldListEditor({
     updateField(idx, { options: [...(fields[idx].options ?? []), { value: "", label: "" }] });
   }
   function updateOption(idx: number, optIdx: number, patch: Partial<{ value: string; label: string; icon: string; color: string }>) {
-    const options = (fields[idx].options ?? []).map((o, i) => (i === optIdx ? { ...o, ...patch } : o));
-    updateField(idx, { options });
+    const field = fields[idx];
+    const before = field.options?.[optIdx]?.value;
+    const options = (field.options ?? []).map((o, i) => (i === optIdx ? { ...o, ...patch } : o));
+    // A renamed value stays marked as a defect.
+    const defectOn = patch.value !== undefined && before !== undefined && field.defectOn?.includes(before)
+      ? field.defectOn.map((v) => (v === before ? patch.value! : v))
+      : field.defectOn;
+    updateField(idx, { options, defectOn });
   }
   function removeOption(idx: number, optIdx: number) {
-    updateField(idx, { options: (fields[idx].options ?? []).filter((_, i) => i !== optIdx) });
+    const field = fields[idx];
+    const gone = field.options?.[optIdx]?.value;
+    const defectOn = field.defectOn?.filter((v) => v !== gone);
+    updateField(idx, { options: (field.options ?? []).filter((_, i) => i !== optIdx), defectOn: defectOn?.length ? defectOn : undefined });
+  }
+  /** Marks an answer as recording a defect (or not). */
+  function toggleDefect(idx: number, value: string, on: boolean) {
+    const current = fields[idx].defectOn ?? [];
+    const defectOn = on ? [...new Set([...current, value])] : current.filter((v) => v !== value);
+    updateField(idx, { defectOn: defectOn.length ? defectOn : undefined });
   }
   function addFixedInstance(idx: number) {
     const repeat = fields[idx].repeat ?? { presentation: "strip" as const };
@@ -260,6 +286,8 @@ export function FieldListEditor({
                       type,
                       repeat: isNestedNow ? (field.repeat ?? { presentation: "strip" }) : undefined,
                       itemFields: isNestedNow ? field.itemFields ?? [] : undefined,
+                      // Only a one-answer choice can record a defect.
+                      defectOn: DEFECT_TYPES.includes(type) ? field.defectOn : undefined,
                       // A repeating group is its own container -- becoming one
                       // always claims a fresh Group letter, distinct from
                       // whatever this field shared before (e.g. as a plain
@@ -355,6 +383,20 @@ export function FieldListEditor({
                       )}
                       {field.type === "color-select" && (
                         <input placeholder="#hex color" value={opt.color ?? ""} disabled={disabled} onChange={(e) => updateOption(idx, optIdx, { color: e.target.value })} style={{ ...inputStyle, flex: "1 1 110px" }} />
+                      )}
+                      {DEFECT_TYPES.includes(field.type) && (
+                        <label
+                          title="Choosing this answer records a defect: the phone opens the defect details form (location, category, severity, photos) under the question."
+                          style={{ display: "flex", alignItems: "center", gap: "4px", fontSize: "11px", color: field.defectOn?.includes(opt.value) ? "#b91c1c" : "#64748b", whiteSpace: "nowrap" }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={!!opt.value && !!field.defectOn?.includes(opt.value)}
+                            disabled={disabled || !opt.value}
+                            onChange={(e) => toggleDefect(idx, opt.value, e.target.checked)}
+                          />
+                          Defect
+                        </label>
                       )}
                       {!disabled && <IconBtn onClick={() => removeOption(idx, optIdx)} danger><Trash2 size={12} /></IconBtn>}
                     </div>

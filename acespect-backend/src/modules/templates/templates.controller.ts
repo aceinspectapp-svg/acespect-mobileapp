@@ -4,7 +4,7 @@ import { ApiError } from '../../utils/ApiError';
 import { audit } from '../../lib/auditTrail';
 import { templatesService } from './templates.service';
 import { serializeTemplate } from './templates.serializers';
-import { templatableKeysFor } from './templates.sections';
+import { templatableSectionsFor } from './templates.sections';
 
 function requireLineage(req: Request): { inspectionType: string; propertyType: string; sectionKey: string } {
   const { inspectionType, propertyType, sectionKey } = req.params;
@@ -67,7 +67,7 @@ export const templatesController = {
     if (typeof inspectionType !== 'string' || typeof propertyType !== 'string') {
       throw ApiError.badRequest('inspectionType and propertyType query params are required');
     }
-    const summary = await templatesService.summary(inspectionType, propertyType, templatableKeysFor(inspectionType));
+    const summary = await templatesService.summary(inspectionType, propertyType, templatableSectionsFor(inspectionType));
     res.status(200).json({ summary });
   }),
 
