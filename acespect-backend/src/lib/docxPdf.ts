@@ -10,7 +10,7 @@ import { launchReportBrowser, takeTurn } from './reportPdf';
  * version being viewed never runs on top of reports beyond REPORT_MAX_CONCURRENT; on top of that only ONE of these renders runs at a time.
  * A blank page is opened on a made-up origin, every request it makes is answered here (nothing reaches the network: a link to an outside
  * image in the Word file is simply not loaded), the docx-preview library (with JSZip) is injected from node_modules, the file is drawn as
- * HTML pages, and page.pdf() prints it at A4 with backgrounds.
+ * HTML pages, its images are shrunk (SHRINK_IMAGES_IN_PAGE), and page.pdf() prints it at A4 with backgrounds.
  *
  * This is NOT the report printer (withReportPage): it never checks the report lock, because an inspection with versions is always locked.
  */
@@ -57,7 +57,7 @@ ${footer ? `.docx-wrapper > section.docx { min-height: ${297 - FOOTER_MM}mm !imp
 
 /** Chrome's page footer for a superseded version: one small line, centred, in the strip below the page. */
 export function footerTemplate(footer: string): string {
-  return `<div data-superseded-footer="" style="width:100%;text-align:center;font:7.5pt Arial,Helvetica,sans-serif;color:#7f1d1d;padding-bottom:1.5mm;-webkit-print-color-adjust:exact;">${escapeHtml(footer)}</div>`;
+  return `<div data-superseded-footer="" style="width:100%;text-align:center;font:7.5pt Arial,Helvetica,sans-serif;color:#7f1d1d;padding-bottom:0;-webkit-print-color-adjust:exact;">${escapeHtml(footer)}</div>`;
 }
 
 /** Runs inside the blank page (a string: this backend is compiled without the browser's types). Returns how many Word pages were drawn. */
@@ -70,6 +70,47 @@ const DRAW_IN_PAGE = `(async () => {
   await Promise.all([...document.images].map((img) => (img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; }))));
   await document.fonts.ready;
   return document.querySelectorAll('section.docx').length;
+})()`;
+
+/** Photos in the PDF: at most this many pixels on the long side, re-encoded as JPEG at this quality. */
+export const IMAGE_MAX_PX = 1600;
+export const JPEG_QUALITY = 0.8;
+/** A PNG under this size (a logo, a signature) is kept exactly as it is. */
+export const KEEP_PNG_UNDER_BYTES = 200 * 1024;
+
+/**
+ * Runs inside the page after drawing, before page.pdf(): every drawn image is scaled down to IMAGE_MAX_PX on its long side and re-encoded
+ * as JPEG (on white, so a transparent PNG doesn't turn black). Small PNGs stay as they are, and an image that would only grow is kept.
+ * The image keeps its size on the page (set by the Word file), so the layout doesn't move. Returns counts and bytes before/after.
+ */
+const SHRINK_IMAGES_IN_PAGE = `(async () => {
+  const MAX = ${IMAGE_MAX_PX}, Q = ${JPEG_QUALITY}, KEEP_PNG = ${KEEP_PNG_UNDER_BYTES};
+  const r = { shrunk: 0, kept: 0, before: 0, after: 0 };
+  for (const img of [...document.images]) {
+    try {
+      const src = img.currentSrc || img.src;
+      const w = img.naturalWidth, h = img.naturalHeight;
+      if (!src || !w || !h) continue;
+      const blob = await (await fetch(src)).blob();
+      r.before += blob.size;
+      const scale = Math.min(1, MAX / Math.max(w, h));
+      if (blob.type === 'image/png' && blob.size < KEEP_PNG) { r.kept++; r.after += blob.size; continue; }
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(w * scale));
+      canvas.height = Math.max(1, Math.round(h * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const out = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', Q));
+      if (!out || (scale === 1 && out.size >= blob.size)) { r.kept++; r.after += blob.size; continue; }
+      img.src = URL.createObjectURL(out);
+      await img.decode();
+      r.shrunk++; r.after += out.size;
+    } catch { /* an image that can't be read is printed as drawn */ }
+  }
+  return r;
 })()`;
 
 let chain: Promise<unknown> = Promise.resolve();
@@ -114,6 +155,7 @@ async function renderNow(docx: Buffer, opts: DocxPdfOptions): Promise<Buffer> {
     await page.addScriptTag({ content: docxPreview });
     const pages = Number(await page.evaluate(DRAW_IN_PAGE));
     if (!pages) throw new Error('the Word file has no pages to show');
+    const img = (await page.evaluate(SHRINK_IMAGES_IN_PAGE)) as { shrunk: number; kept: number; before: number; after: number };
     const pdf = Buffer.from(await page.pdf({
       format: 'A4',
       printBackground: true,
@@ -124,7 +166,7 @@ async function renderNow(docx: Buffer, opts: DocxPdfOptions): Promise<Buffer> {
       timeout: timeoutMs,
     }));
     // eslint-disable-next-line no-console
-    console.log(`[report] docx->pdf: ${pages} page(s) in ${((Date.now() - started) / 1000).toFixed(1)}s, ${(docx.length / 1048576).toFixed(1)} MB -> ${(pdf.length / 1048576).toFixed(1)} MB`);
+    console.log(`[report] docx->pdf: ${pages} page(s) in ${((Date.now() - started) / 1000).toFixed(1)}s, ${(docx.length / 1048576).toFixed(1)} MB -> ${(pdf.length / 1048576).toFixed(1)} MB; images: ${img.shrunk} shrunk, ${img.kept} kept, ${(img.before / 1048576).toFixed(1)} -> ${(img.after / 1048576).toFixed(1)} MB`);
     return pdf;
   } catch (e) {
     if (timedOut) {
