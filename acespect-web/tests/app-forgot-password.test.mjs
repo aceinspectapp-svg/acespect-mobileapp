@@ -108,10 +108,18 @@ describe("the Android and iOS copies are the same", () => {
 });
 
 describe("web: the page the reset link opens", () => {
-  it("after a successful reset says to go back to the app and sign in", () => {
-    const pages = readFileSync(resolve(webRoot, "src/web/pages/AuthPages.tsx"), "utf8");
-    const reset = pages.slice(pages.indexOf("export function ResetPassword"));
-    assert.match(reset, /\{ok \? \(\s*<>\s*<p role="status" data-reset-done="" [^>]*>Password changed\. Go back to the ACESPECT app and sign in with your new password\.<\/p>/);
+  const pages = readFileSync(resolve(webRoot, "src/web/pages/AuthPages.tsx"), "utf8");
+  const forgot = pages.slice(pages.indexOf("export function ForgotPassword"), pages.indexOf("export function ResetPassword"));
+  const reset = pages.slice(pages.indexOf("export function ResetPassword"));
+
+  it("the web Forgot Password page says the link expires in 5 minutes (as the server sets it)", () => {
+    assert.match(forgot, /we have emailed a link to choose a new password\. It works once and expires in 5 minutes\.<\/p>/);
+    assert.doesNotMatch(pages, /expires in an hour/);
+  });
+
+  it("after a successful reset says to sign in in the app or on this site, that other sessions were signed out, and keeps the Sign in link", () => {
+    assert.match(reset, /\{ok \? \(\s*<>\s*<p role="status" data-reset-done="" [^>]*>Password changed\. Sign in with your new password in the ACESPECT app or on this site\. Your other sessions were signed out\.<\/p>\s*<Link to="\/" [^>]*>Sign in<\/Link>/);
+    assert.doesNotMatch(reset, /Go back to the ACESPECT app/);
     assert.match(reset, /api\.auth\.reset\(token, password\)\.then\(\(\) => setOk\(true\)\)/, "the reset itself is unchanged");
   });
 });
