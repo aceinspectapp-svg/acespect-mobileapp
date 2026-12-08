@@ -32,6 +32,10 @@ export const authApi = {
   acceptInvitation: (token: string, password: string): Promise<LoginResult> =>
     bare.post<LoginResult>(`/auth/invitations/${encodeURIComponent(token)}/accept`, { password, acceptTerms: true }).then((r) => r.data),
 
+  /** Asks for a password reset link (the server answers the same whether or not the account exists). */
+  forgotPassword: (email: string): Promise<void> =>
+    bare.post('/auth/password/forgot', { email }).then(() => undefined),
+
   google: (idToken: string): Promise<AuthResponse> =>
     bare.post<AuthResponse>('/auth/google', { idToken }).then((r) => r.data),
 

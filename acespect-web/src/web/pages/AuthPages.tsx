@@ -101,7 +101,7 @@ export function ForgotPassword() {
   return (
     <Frame title="Reset your password">
       {sent ? (
-        <p style={{ fontSize: 13, color: "#374151", lineHeight: 1.5 }}>If an account exists for <b>{email}</b>, we have emailed a link to choose a new password. It works once and expires in an hour.</p>
+        <p style={{ fontSize: 13, color: "#374151", lineHeight: 1.5 }}>If an account exists for <b>{email}</b>, we have emailed a link to choose a new password. It works once and expires in 5 minutes.</p>
       ) : (
         <>
           <p style={{ fontSize: 13, color: "#64748b", margin: 0 }}>Enter your email and we will send you a link.</p>
@@ -126,7 +126,7 @@ export function ResetPassword() {
     <Frame title="Choose a new password">
       {ok ? (
         <>
-          <p style={{ fontSize: 13, color: "#374151" }}>Your password has been changed and your other sessions were signed out.</p>
+          <p role="status" data-reset-done="" style={{ fontSize: 13, color: "#374151" }}>Password changed. Sign in with your new password in the ACESPECT app or on this site. Your other sessions were signed out.</p>
           <Link to="/" style={{ color: "#2563eb", fontSize: 13 }}>Sign in</Link>
         </>
       ) : (
