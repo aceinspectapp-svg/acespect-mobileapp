@@ -205,18 +205,21 @@ async function list({ inspectionType, propertyType, sectionKey }: Lineage) {
  * page can render its whole board with a single request instead of one
  * round trip per section.
  */
-async function summary(inspectionType: string, propertyType: string, sectionKeys: string[]) {
+/** One row per section the profile carries (templates.sections.ts), in that order, with its name for the admin's list. */
+async function summary(inspectionType: string, propertyType: string, sections: { key: string; name: string }[]) {
+  const sectionKeys = sections.map((s) => s.key);
   const rows = await prisma.inspectionTemplate.findMany({
     where: { inspectionType, propertyType, sectionKey: { in: sectionKeys } },
     orderBy: { version: 'desc' },
     select: { id: true, sectionKey: true, version: true, status: true, publishedAt: true },
   });
-  return sectionKeys.map((sectionKey) => {
+  return sections.map(({ key: sectionKey, name }) => {
     const forSection = rows.filter((r) => r.sectionKey === sectionKey);
     const published = forSection.find((r) => r.status === 'PUBLISHED');
     const draft = forSection.find((r) => r.status === 'DRAFT');
     return {
       sectionKey,
+      name,
       publishedVersion: published?.version ?? null,
       publishedAt: published?.publishedAt ?? null,
       hasDraft: !!draft,

@@ -484,6 +484,9 @@ export const api = {
     req<{ damage: unknown }>(`/web/damages/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
 
   /** Approve every section of an inspection in one request (the reviewer's "Approve All"). */
+  /** Sends the inspection back to its inspector to be corrected, with a reason (the assigned reviewer or an admin). */
+  returnToInspector: (id: string, reason: string) =>
+    req<{ inspection: Inspection; revisions: { key: string; name: string; comment: string }[] }>(`/web/inspections/${id}/return-to-inspector`, { method: "POST", body: JSON.stringify({ reason }) }),
   approveAllSections: (id: string) => req<{ inspection: Inspection }>(`/web/inspections/${id}/approve-all`, { method: "POST" }).then((d) => d.inspection),
 
   /** Re-run the Egnyte folder placement for one inspection (after a failure, or once its job number was corrected). */

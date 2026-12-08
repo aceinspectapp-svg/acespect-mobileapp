@@ -239,6 +239,17 @@ model Inspection {
   egnyteMessage   String?
   egnyteCheckedAt DateTime?
 
+  /// Sent back to the inspector by its reviewer (or an admin) to be corrected: the inspection is a DRAFT again, its reviewer is kept, and
+  /// these say when, by whom and why. Cleared when the inspector sends it for review again (it then goes straight back to that reviewer).
+  returnedAt      DateTime?
+  returnedById    String?
+  returnReason    String?
+  /// The sections the reviewer had marked "Revision requested" when it was returned, with their comments ([{ key, name, comment }]): kept
+  /// here because the inspector's next save rebuilds the sections (and their review marks).
+  returnRevisions Json?
+  /// How many times it has been sent back.
+  returnCount     Int              @default(0)
+
   /// Set only on a Post-Dilapidation job: the earlier, already-submitted
   /// inspection this one is being assessed against. Its presence (not a
   /// separate inspectionType) is what makes an inspection "post-dilap" --

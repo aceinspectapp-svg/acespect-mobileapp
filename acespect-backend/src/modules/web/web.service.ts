@@ -11,7 +11,7 @@ import {
   WEB_TO_INS_STATUS,
   WEB_TO_REV_STATUS,
 } from './web.serializers';
-import { Actor, canEdit, canViewDetail, isAdmin } from './assignment.rules';
+import { Actor, canEdit, canViewDetail, isAdmin, isWithInspector } from './assignment.rules';
 import { assignmentService } from './assignment.service';
 import { DamageUpdateInput, InspectionUpdateInput, SectionUpdateInput, UserUpdateInput } from './web.schemas';
 
@@ -29,7 +29,8 @@ const SECTIONS_INCLUDE = {
  */
 function scopeFor(user: { id: string; role: string }): Prisma.InspectionWhereInput {
   if (user.role === 'ADMIN') return {};
-  if (user.role === 'REVIEWER') return { status: { not: 'DRAFT' } };
+  // ...and the ones it returned to their inspector (back to draft), so a reviewer can still find them while they are being corrected.
+  if (user.role === 'REVIEWER') return { OR: [{ status: { not: 'DRAFT' } }, { returnedAt: { not: null } }] };
   return { inspectorId: user.id };
 }
 
@@ -40,11 +41,13 @@ function shape<T extends ReturnType<typeof serializeInspection>>(user: { id: str
 
 /** Throws unless `actor` may change this inspection (its assigned reviewer, or an admin). Used by every reviewer write. */
 async function requireCanEdit(inspectionId: string, actor: Actor) {
-  const row = await prisma.inspection.findUnique({ where: { id: inspectionId }, select: { reviewerId: true, status: true } });
+  const row = await prisma.inspection.findUnique({ where: { id: inspectionId }, select: { reviewerId: true, status: true, returnedAt: true } });
   if (!row) throw ApiError.notFound('Inspection not found');
   if (!canEdit(actor, row)) {
     throw new ApiError(403, row.reviewerId ? 'This inspection is assigned to another reviewer, so only they (or an admin) can change it.' : 'Assign this inspection to yourself before editing it.', 'NOT_ASSIGNEE');
   }
+  // Returned to the inspector: they are changing it now, so the review side waits until it is sent for review again.
+  if (isWithInspector(row)) throw new ApiError(409, 'This inspection has been returned to the inspector. It can be changed again once they send it back for review.', 'WITH_INSPECTOR');
 }
 
 const SECTION_SUMMARY_SELECT = { id: true, key: true, name: true, icon: true, status: true, reviewStatus: true, reviewComment: true, updatedAt: true, order: true } as const;
@@ -345,6 +348,8 @@ async function updateInspection(id: string, input: InspectionUpdateInput, actor:
   const exists = await prisma.inspection.findUnique({ where: { id }, select: { id: true, jobNo: true, status: true, notes: true, reviewerId: true } });
   if (!exists) throw ApiError.notFound('Inspection not found');
   await requireCanEdit(id, actor);
+  // Back to draft only through "Return to inspector" (it needs a reason, tells the inspector and keeps the reviewer).
+  if (input.status === 'draft') throw new ApiError(400, 'Use "Return to inspector" to send an inspection back to its inspector.', 'USE_RETURN');
   // Changing who holds an inspection goes through the assignment rules (consent, email, audit), never a plain field write.
   if (input.reviewerId !== undefined) {
     if (!isAdmin(actor)) throw ApiError.forbidden('Use the assign / transfer request actions to change the reviewer');

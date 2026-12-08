@@ -11,7 +11,11 @@ function formatDate(iso: string | null): string {
   return new Date(iso).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-/** Step 2: all 12 templatable sections for one profile (inspection type + property type). */
+/**
+ * Step 2: every section that carries a template for one profile (inspection type + property type), as the server lists
+ * them: the 12 house sections plus "Extra structure / room", or for Construction Stage, Job Information and each stage's
+ * sections. An older server that sends no names gets the fixed 12-section list, as before.
+ */
 export function AdminTemplateSections() {
   const navigate = useNavigate();
   const { inspectionType, propertyType } = useParams<{ inspectionType: string; propertyType: string }>();
@@ -27,6 +31,10 @@ export function AdminTemplateSections() {
   if (!inspectionType || !propertyType) return null;
 
   const byKey = new Map(summary.map((s) => [s.sectionKey, s]));
+  const fixedName = new Map(TEMPLATABLE_SECTIONS.map((s) => [s.key, s.name]));
+  const sections: { key: string; name: string }[] = summary.some((s) => s.name)
+    ? summary.map((s) => ({ key: s.sectionKey, name: s.name || fixedName.get(s.sectionKey) || s.sectionKey }))
+    : TEMPLATABLE_SECTIONS;
 
   async function editSection(sectionKey: string, sectionName: string) {
     const row = byKey.get(sectionKey);
@@ -102,7 +110,7 @@ export function AdminTemplateSections() {
             </td>
           </tr>
         ) : (
-          TEMPLATABLE_SECTIONS.map(({ key, name }, idx) => {
+          sections.map(({ key, name }, idx) => {
             const row = byKey.get(key);
             const hasPublished = !!row?.publishedVersion;
             const sc = row?.hasDraft
@@ -111,7 +119,7 @@ export function AdminTemplateSections() {
                 ? TEMPLATE_STATUS_CONFIG.published
                 : { label: "None", color: "#94a3b8", bg: "#f8fafc" };
             return (
-              <tr key={key} style={{ borderBottom: idx < TEMPLATABLE_SECTIONS.length - 1 ? "1px solid #f1f5f9" : "none" }}>
+              <tr key={key} style={{ borderBottom: idx < sections.length - 1 ? "1px solid #f1f5f9" : "none" }}>
                 <td style={{ padding: "13px 16px", fontSize: "13px", fontWeight: 700, color: "#1a2a4a", display: "flex", alignItems: "center", gap: "8px" }}>
                   <FileText size={13} color="#94a3b8" /> {name}
                 </td>

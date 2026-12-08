@@ -88,7 +88,7 @@ async function resolveRecipient(userId: string, clientId: string | null | undefi
   return fallbacks.map((f) => ({ id: f.userId, fallbackFor: userId }));
 }
 
-async function sendPush(userId: string, title: string, body: string, data: Record<string, unknown>): Promise<void> {
+export async function sendPush(userId: string, title: string, body: string, data: Record<string, unknown>): Promise<void> {
   const tokens = await prisma.qcPushToken.findMany({ where: { userId }, select: { token: true } });
   if (tokens.length === 0) return;
   try {

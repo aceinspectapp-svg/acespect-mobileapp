@@ -230,10 +230,12 @@ describe("House form: the real inspector template's choices and fields", () => {
     const ensuite = rooms.itemFields.find((f) => f.key === "withEnsuite");
     assert.equal(ensuite.type, "yesno");
     assert.equal(ensuite.required, false);
-    assert.deepEqual(ensuite.gate, { fieldKey: "__instanceKey", equalsAny: ["bedroom", "bedroom_2"] });
-    // what the room editor shows, room by room
-    const shownIn = resolveInstances(rooms, {}).filter((r) => isGateSatisfied(ensuite, r.scope)).map((r) => r.label);
+    // ... and, like every question in a room, only once the room is present: a room answered No or N/A hides it (gate.also).
+    assert.deepEqual(ensuite.gate, { fieldKey: "__instanceKey", equalsAny: ["bedroom", "bedroom_2"], also: { fieldKey: "present", equals: "yes" } });
+    // what the room editor shows, room by room, for rooms that are present
+    const shownIn = resolveInstances(rooms, {}).filter((r) => isGateSatisfied(ensuite, { ...r.scope, present: "yes" })).map((r) => r.label);
     assert.deepEqual(shownIn, ["Bedroom 1", "Bedroom 2"]);
+    assert.equal(resolveInstances(rooms, {}).some((r) => isGateSatisfied(ensuite, { ...r.scope, present: "not_applicable_scope" })), false);
     // no other section or report type has it
     const holders = snapshot.filter((t) => JSON.stringify(t.fields).includes('"withEnsuite"')).map((t) => `${t.propertyType}/${t.sectionKey}`);
     assert.deepEqual(holders, ["residential_house/internal_areas"]);
@@ -242,7 +244,9 @@ describe("House form: the real inspector template's choices and fields", () => {
   it("shows the party-wall question on the left and right elevations only", () => {
     const sides = fieldOf("elevations", "sides");
     const partyWall = sides.itemFields.find((f) => f.key === "partyWall");
-    assert.deepEqual(resolveInstances(sides, {}).filter((r) => isGateSatisfied(partyWall, r.scope)).map((r) => r.key), ["left", "right"]);
+    // ... on an elevation that was inspected: an elevation answered No or N/A hides it (gate.also).
+    assert.deepEqual(resolveInstances(sides, {}).filter((r) => isGateSatisfied(partyWall, { ...r.scope, inScope: "yes" })).map((r) => r.key), ["left", "right"]);
+    assert.equal(resolveInstances(sides, {}).some((r) => isGateSatisfied(partyWall, { ...r.scope, inScope: "not_applicable_scope" })), false);
   });
 
   it("words a bedroom ticked 'with ensuite' as the real report does", () => {

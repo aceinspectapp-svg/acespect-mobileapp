@@ -58,8 +58,14 @@ export interface FieldRendererProps {
  */
 export function isGateSatisfied(field: TemplateField, scope: AnswerTree): boolean {
   if (!field.gate) return true;
-  const { equals, equalsAny } = field.gate;
-  const val = scope[field.gate.fieldKey];
+  // `also`: a second condition that must hold too (a question shown only on some tabs that also hides when the tab is N/A).
+  // An app that predates it ignores it and keeps the first condition alone, as before.
+  return gateHolds(field.gate, scope) && (!field.gate.also || gateHolds(field.gate.also, scope));
+}
+
+function gateHolds(gate: { fieldKey: string; equals?: string; equalsAny?: string[] }, scope: AnswerTree): boolean {
+  const { equals, equalsAny } = gate;
+  const val = scope[gate.fieldKey];
   const matches = (target: string) => (Array.isArray(val) ? (val as unknown[]).includes(target) : val === target);
   if (equalsAny) return equalsAny.some(matches);
   return equals !== undefined && matches(equals);

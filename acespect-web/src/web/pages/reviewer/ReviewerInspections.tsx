@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { Search, Eye, Filter } from "lucide-react";
-import { STATUS_CONFIG } from "../../mockData";
+import { STATUS_CONFIG, statusConfigOf } from "../../mockData";
 import type { InspectionStatus } from "../../mockData";
 import { useAppData } from "../../data";
 import { PageShell, StatusBadge, TableCard } from "../../components/WebLayout";
@@ -169,7 +169,7 @@ export function ReviewerInspections() {
           </tr>
         ) : (
           filtered.map((ins, idx) => {
-            const sc = STATUS_CONFIG[ins.status];
+            const sc = statusConfigOf(ins);
             const inspectorName = getInspectorName(ins.inspectorId);
             const initials = inspectorName
               .split(" ")

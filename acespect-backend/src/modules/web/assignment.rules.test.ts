@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assignDenial, canEdit, canRespondToTransfer, canViewDetail, transferRequestDenial } from './assignment.rules';
+import { assignDenial, canEdit, canRespondToTransfer, canViewDetail, isWithInspector, returnDenial, transferRequestDenial } from './assignment.rules';
 
 const admin = { id: 'a', role: 'ADMIN' };
 const rev1 = { id: 'r1', role: 'REVIEWER' };
@@ -52,4 +52,25 @@ test('responding: only the holder named on the request, or an admin', () => {
   assert.equal(canRespondToTransfer(rev1, req), true);
   assert.equal(canRespondToTransfer(rev2, req), false);
   assert.equal(canRespondToTransfer(admin, req), true);
+});
+
+test('return to inspector: the assigned reviewer or an admin, once submitted, never once the final report is uploaded', () => {
+  const open = { ...mine, locked: false };
+  assert.equal(returnDenial(rev1, open), null);
+  assert.equal(returnDenial(admin, open), null);
+  assert.equal(returnDenial(admin, { ...unassigned, locked: false }), null);
+  assert.equal(returnDenial(rev2, open), 'NOT_ASSIGNEE');
+  assert.equal(returnDenial(rev1, { ...unassigned, locked: false }), 'NOT_ASSIGNEE', 'an unassigned one must be taken first');
+  assert.equal(returnDenial(inspector, open), 'NOT_REVIEWER');
+  assert.equal(returnDenial({ id: 'f', role: 'FIELD_USER' }, open), 'NOT_REVIEWER');
+  assert.equal(returnDenial(rev1, { reviewerId: 'r1', status: 'DRAFT', locked: false }), 'NOT_SUBMITTED');
+  assert.equal(returnDenial(rev1, { ...mine, locked: true }), 'REPORT_LOCKED');
+  assert.equal(returnDenial(admin, { ...mine, locked: true }), 'REPORT_LOCKED');
+  for (const status of ['SUBMITTED', 'IN_REVIEW', 'APPROVED', 'REJECTED']) assert.equal(returnDenial(rev1, { reviewerId: 'r1', status, locked: false }), null, status);
+});
+
+test('a returned inspection is with its inspector only while it is a draft', () => {
+  assert.equal(isWithInspector({ status: 'DRAFT', returnedAt: new Date() }), true);
+  assert.equal(isWithInspector({ status: 'DRAFT', returnedAt: null }), false);
+  assert.equal(isWithInspector({ status: 'SUBMITTED', returnedAt: new Date() }), false);
 });

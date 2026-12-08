@@ -13,6 +13,7 @@ function actorOf(req: Request) {
   return { id: req.user.id, role: req.user.role };
 }
 import { assignmentService } from './assignment.service';
+import { returnToInspector } from './returnToInspector.service';
 
 export const webController = {
   listInspections: asyncHandler(async (req: Request, res: Response) => {
@@ -140,6 +141,15 @@ export const webController = {
 
   submissionHealth: asyncHandler(async (_req: Request, res: Response) => {
     res.status(200).json(await webService.getSubmissionHealth());
+  }),
+
+  /** The reviewer (or an admin) sends the inspection back to its inspector to be corrected, with a reason. */
+  returnToInspector: asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    if (!id) throw ApiError.badRequest('Inspection id is required');
+    const reason = typeof (req.body as { reason?: unknown })?.reason === 'string' ? (req.body as { reason: string }).reason : '';
+    const result = await returnToInspector(id, actorOf(req), reason);
+    res.status(200).json({ ...result, inspection: await webService.getInspection(id, actorOf(req)) });
   }),
 
   approveAll: asyncHandler(async (req: Request, res: Response) => {

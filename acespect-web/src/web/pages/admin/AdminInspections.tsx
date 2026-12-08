@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { Search, Eye } from "lucide-react";
-import { STATUS_CONFIG } from "../../mockData";
+import { STATUS_CONFIG, statusConfigOf } from "../../mockData";
 import type { InspectionStatus } from "../../mockData";
 import { useAppData } from "../../data";
 import { useAssignments } from "../../useAssignments";
@@ -229,7 +229,7 @@ export function AdminInspections() {
           </tr>
         ) : (
           filtered.map((ins, idx) => {
-            const sc = STATUS_CONFIG[ins.status];
+            const sc = statusConfigOf(ins);
             const inspectorName = resolveUserName(ins.inspectorId);
             const reviewerName  = resolveUserName(ins.reviewerId);
             const inspectorInitials = getUserInitials(ins.inspectorId);

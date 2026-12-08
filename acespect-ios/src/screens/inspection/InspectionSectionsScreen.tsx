@@ -40,7 +40,7 @@ export function InspectionSectionsScreen({
   const draft = useInspectionDraft();
   const [backup, setBackup] = useState<LiveSyncStatus>(getLiveSyncStatus());
   useEffect(() => subscribeLiveSync(setBackup), []);
-  const { propertyTypeId, inspectionTypeId, stageId } = draft.getTop();
+  const { propertyTypeId, inspectionTypeId, stageId, returned } = draft.getTop();
 
   // `route.params.data` has arrived here undefined in practice -- some path
   // reaches this hub without ever merging it in (`navigate({..., merge:
@@ -196,6 +196,16 @@ export function InspectionSectionsScreen({
         contentContainerStyle={styles.bodyContent}
         showsVerticalScrollIndicator={false}
       >
+        {/* Sent back by the reviewer: what to fix. Submitting sends it back to the same reviewer. */}
+        {returned && (
+          <View testID="returned-reason" style={styles.returnedBox}>
+            <Text style={styles.returnedTitle}>Returned for changes{returned.returnedBy ? ` by ${returned.returnedBy}` : ''}</Text>
+            {!!returned.reason && <Text style={styles.returnedText}>{returned.reason}</Text>}
+            {returned.revisions.map((r) => (
+              <Text key={r.key || r.name} style={styles.returnedItem}>• {r.name}{r.comment ? `: ${r.comment}` : ''}</Text>
+            ))}
+          </View>
+        )}
         {sectionGroups.map((group) => (
           <View key={group.title}>
             <Text style={styles.groupTitle}>{group.title.toUpperCase()}</Text>
@@ -282,6 +292,10 @@ export function InspectionSectionsScreen({
 }
 
 const styles = StyleSheet.create({
+  returnedBox: { backgroundColor: '#fff7ed', borderColor: '#fed7aa', borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 12 },
+  returnedTitle: { fontSize: 14, fontWeight: '700', color: '#9a3412' },
+  returnedText: { fontSize: 14, color: '#431407', marginTop: 4 },
+  returnedItem: { fontSize: 13, color: '#7c2d12', marginTop: 2 },
   root: { flex: 1, backgroundColor: colors.background },
 
   progressCard: {
