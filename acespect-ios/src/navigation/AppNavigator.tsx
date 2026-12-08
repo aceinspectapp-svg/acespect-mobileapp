@@ -9,6 +9,7 @@ import { DynamicSectionScreen } from '../screens/inspection/DynamicSectionScreen
 import { ReportSummaryScreen } from '../screens/inspection/ReportSummaryScreen';
 import { AddCustomSectionScreen } from '../screens/inspection/AddCustomSectionScreen';
 import { AssignedJobsScreen } from '../screens/inspection/AssignedJobsScreen';
+import { ReturnedInspectionsScreen } from '../screens/inspection/ReturnedInspectionsScreen';
 import { SettingsScreen } from '../screens/inspection/SettingsScreen';
 import { TemplateUpdatesScreen } from '../screens/inspection/TemplateUpdatesScreen';
 import { SelectPurposeScreen } from '../screens/SelectPurposeScreen';
@@ -101,6 +102,7 @@ export function AppNavigator() {
       <Stack.Screen name="Settings" component={SettingsScreen} />
       <Stack.Screen name="TemplateUpdates" component={TemplateUpdatesScreen} />
       <Stack.Screen name="AssignedJobs" component={AssignedJobsScreen} />
+      <Stack.Screen name="ReturnedInspections" component={ReturnedInspectionsScreen} />
       <Stack.Screen name="JobInformation" component={JobInformationScreen} />
       <Stack.Screen name="InspectionSetupStep2" component={InspectionSetupStep2Screen} />
       <Stack.Screen name="InspectionSections" component={InspectionSectionsScreen} />

@@ -100,6 +100,10 @@ export interface Inspection {
   restricted?: boolean;
   /** The latest change to the inspection or any of its sections (ISO time). */
   updatedAt?: string;
+  /** Sent back to the inspector to be corrected (a draft again; the reviewer is kept): when, by whom and why. Null otherwise. */
+  returned?: { at: string; byId: string | null; reason: string; revisions?: { key: string; name: string; comment: string }[] } | null;
+  /** How many times it has been sent back. */
+  returnCount?: number;
 }
 
 /* ─── Inspection templates (admin-defined form structure) ──────────── */
@@ -658,6 +662,17 @@ export const STATUS_CONFIG: Record<InspectionStatus, { label: string; color: str
   approved:   { label: "Approved",   color: "#16a34a", bg: "#dcfce7" },
   rejected:   { label: "Rejected",   color: "#dc2626", bg: "#fee2e2" },
 };
+
+/** A draft its reviewer sent back to the inspector to be corrected. */
+export const RETURNED_STATUS = { label: "Returned to inspector", color: "#9a3412", bg: "#ffedd5" } as const;
+
+/** True while a returned inspection is with its inspector (back to draft, waiting to be sent for review again). */
+export const isReturned = (i: Pick<Inspection, "status" | "returned">): boolean => i.status === "draft" && !!i.returned;
+
+/** The status badge for an inspection: "Returned to inspector" for a returned draft, otherwise its status. */
+export function statusConfigOf(i: Pick<Inspection, "status" | "returned">): { label: string; color: string; bg: string } {
+  return isReturned(i) ? RETURNED_STATUS : STATUS_CONFIG[i.status];
+}
 
 export const REVIEW_STATUS_CONFIG: Record<SectionReviewStatus, { label: string; color: string; bg: string }> = {
   pending:             { label: "Pending",          color: "#64748b", bg: "#f1f5f9" },

@@ -12,7 +12,7 @@ import { ApiError } from '../../utils/ApiError';
 import { audit } from '../../lib/auditTrail';
 import { fetchPhotoStream } from '../../lib/storage';
 import { inspectionsService } from '../inspections/inspections.service';
-import { canEdit, type Actor } from './assignment.rules';
+import { canEdit, isWithInspector, type Actor } from './assignment.rules';
 import { serializeSection } from './web.serializers';
 import sharp from 'sharp';
 import { applyPhotoEdit, mediaIdOf, needsOptimizing, optimizePhoto, removeMediaId, swapMediaId, type PhotoEdit } from './photoEdit';
@@ -20,11 +20,12 @@ import { applyPhotoEdit, mediaIdOf, needsOptimizing, optimizePhoto, removeMediaI
 const json = (v: unknown) => v as Prisma.InputJsonValue;
 
 async function loadSection(sectionId: string, actor: Actor) {
-  const section = await prisma.section.findUnique({ where: { id: sectionId }, include: { damages: { orderBy: { order: 'asc' } }, inspection: { select: { id: true, jobNo: true, reviewerId: true, status: true } } } });
+  const section = await prisma.section.findUnique({ where: { id: sectionId }, include: { damages: { orderBy: { order: 'asc' } }, inspection: { select: { id: true, jobNo: true, reviewerId: true, status: true, returnedAt: true } } } });
   if (!section) throw ApiError.notFound('Section not found');
   if (!canEdit(actor, section.inspection)) {
     throw new ApiError(403, section.inspection.reviewerId ? 'This inspection is assigned to another reviewer, so only they (or an admin) can change it.' : 'Assign this inspection to yourself before editing it.', 'NOT_ASSIGNEE');
   }
+  if (isWithInspector(section.inspection)) throw new ApiError(409, 'This inspection has been returned to the inspector. It can be changed again once they send it back for review.', 'WITH_INSPECTOR');
   if (section.reviewStatus === 'APPROVED') throw new ApiError(409, 'This section is approved. Reopen it before changing its photos.', 'SECTION_APPROVED');
   return section;
 }

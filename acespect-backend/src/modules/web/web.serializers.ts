@@ -2,6 +2,7 @@
 // (camelCase fields, lowercase-hyphen enum strings from mockData.ts).
 import { inspectionFolderUrl } from '../../lib/storage';
 import { signMediaLinks } from '../../lib/mediaLinks';
+import { storedRevisions } from './assignment.rules';
 import type { Damage, Inspection, Section, User } from '@prisma/client';
 
 export const INS_STATUS_TO_WEB = {
@@ -162,6 +163,8 @@ export function restrictSerialized<T extends ReturnType<typeof serializeInspecti
     type: s.type,
     propertyType: '',
     status: s.status,
+    returned: s.returned ? { at: s.returned.at, byId: s.returned.byId, reason: '', revisions: [] } : null,
+    returnCount: s.returnCount,
     overallProgress: 0,
     notes: '',
     photoArchiveUrl: '',
@@ -196,6 +199,9 @@ export function serializeInspection(i: InspectionWithSections, withSections = tr
       ? { status: i.egnyteStatus, path: i.egnytePath ?? null, message: i.egnyteMessage ?? null, checkedAt: i.egnyteCheckedAt ? i.egnyteCheckedAt.toISOString() : null }
       : null,
     sections: withSections ? i.sections.map(serializeSection) : [],
+    // Sent back to the inspector to be corrected (a draft again, with its reviewer kept); null otherwise.
+    returned: i.returnedAt ? { at: i.returnedAt.toISOString(), byId: i.returnedById ?? null, reason: i.returnReason ?? '', revisions: storedRevisions(i.returnRevisions) } : null,
+    returnCount: i.returnCount ?? 0,
     // True when the sections above are complete (see serializeInspectionSummary for the list form).
     detail: withSections,
     updatedAt: lastChange(i, withSections ? i.sections : []),

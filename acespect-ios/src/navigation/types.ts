@@ -24,6 +24,8 @@ export type AppStackParamList = {
   TemplateUpdates: undefined;
   // Post-Dilapidation jobs admin has pushed to the signed-in inspector.
   AssignedJobs: undefined;
+  // Inspections the reviewer sent back to this inspector to be corrected.
+  ReturnedInspections: undefined;
   // Inspection Setup · Step 1 of 2 — receives the wizard's selection.
   // `fromHub`: opened from the Inspection Sections hub to review/edit an
   // already-started inspection, rather than as the first screen of a brand

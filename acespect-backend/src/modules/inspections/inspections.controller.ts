@@ -203,6 +203,22 @@ export const inspectionsController = {
     });
   }),
 
+  /** Inspections the reviewer sent back to this inspector to be corrected. */
+  listReturned: asyncHandler(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    res.status(200).json({ inspections: await inspectionsService.listReturned(req.user.id) });
+  }),
+
+  /** One returned inspection, in full, for the phone to carry on editing it. */
+  getReturnedForEdit: asyncHandler(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    const { id } = req.params;
+    if (!id) throw ApiError.badRequest('Inspection id is required');
+    const inspection = await inspectionsService.getReturnedForEdit(id, req.user.id);
+    await audit({ category: 'mobile', action: 'inspection.returned_opened', inspectionId: id, jobNo: inspection.jobNo, target: { type: 'Inspection', id, label: inspection.jobNo }, message: 'Returned inspection opened on the phone for changes', metadata: { sections: inspection.sections.length, photos: inspection.photoCount } });
+    res.status(200).json({ inspection });
+  }),
+
   listAssigned: asyncHandler(async (req: Request, res: Response) => {
     if (!req.user) throw ApiError.unauthorized();
     const jobs = await inspectionsService.listAssigned(req.user.id);

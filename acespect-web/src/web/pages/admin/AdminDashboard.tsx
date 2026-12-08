@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router";
 import { FileText, Clock, Eye, CheckCircle } from "lucide-react";
-import { STATUS_CONFIG } from "../../mockData";
+import { STATUS_CONFIG, statusConfigOf } from "../../mockData";
 import type { InspectionStatus } from "../../mockData";
 import { useAppData } from "../../data";
 import { PageShell, StatCard, StatusBadge, Card } from "../../components/WebLayout";
@@ -101,7 +101,7 @@ export function AdminDashboard() {
           </div>
           <div>
             {recent.map((ins, idx) => {
-              const cfg = STATUS_CONFIG[ins.status];
+              const cfg = statusConfigOf(ins);
               const inspector = getUser(ins.inspectorId);
               return (
                 <div

@@ -74,6 +74,11 @@ export interface DraftTop {
    */
   assignmentId?: string;
   baselineInspectionId?: string;
+  /**
+   * Set when this draft is an inspection the reviewer sent back to be corrected (opened from "Returned to you"): why, and which sections
+   * the reviewer marked for revision. Shown on the sections screen. The server ignores it in the submit payload.
+   */
+  returned?: { reason: string; returnedAt: string; returnedBy: string | null; revisions: { key: string; name: string; comment: string }[] };
 }
 
 export interface SubmitPayload extends DraftTop {
