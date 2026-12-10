@@ -88117,7 +88117,7 @@
     "propertyType": "residential_house",
     "sectionKey": "custom_structure",
     "name": "Additional Structure / Room",
-    "version": 3,
+    "version": 4,
     "fields": [
       {
         "key": "description",
@@ -88206,10 +88206,34 @@
         "required": true
       },
       {
+        "key": "noDefects",
+        "type": "yesno",
+        "label": "No defects observed?",
+        "order": 5,
+        "required": false,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ],
+        "gate": {
+          "fieldKey": "condition",
+          "equalsAny": [
+            "satisfactory_with_typical_wear_and_tear",
+            "new"
+          ]
+        }
+      },
+      {
         "key": "damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 5,
+        "order": 6,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -88620,7 +88644,7 @@
         "key": "notes",
         "type": "textarea",
         "label": "Notes",
-        "order": 6,
+        "order": 7,
         "required": false
       }
     ]
@@ -89267,7 +89291,7 @@
     "propertyType": "residential_house",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "present",
@@ -89411,6 +89435,30 @@
         "required": true
       },
       {
+        "key": "noDefects",
+        "type": "yesno",
+        "label": "No defects observed?",
+        "order": 6,
+        "required": false,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ],
+        "gate": {
+          "fieldKey": "condition",
+          "equalsAny": [
+            "satisfactory_with_typical_wear_and_tear",
+            "new"
+          ]
+        }
+      },
+      {
         "key": "damages",
         "gate": {
           "equals": "yes",
@@ -89418,7 +89466,7 @@
         },
         "type": "damage-list",
         "label": "Cracking / gaps / other deterioration — note the 2 or 3 most significant items",
-        "order": 6,
+        "order": 7,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -89795,7 +89843,7 @@
         },
         "type": "pill-select",
         "label": "Cracking overview",
-        "order": 7,
+        "order": 8,
         "options": [
           {
             "label": "No visible significant cracking",
@@ -89820,7 +89868,7 @@
         },
         "type": "chip-multiselect",
         "label": "Sections obscured by",
-        "order": 8,
+        "order": 9,
         "options": [
           {
             "label": "Vegetation",
@@ -89856,7 +89904,7 @@
         },
         "type": "textarea",
         "label": "If Other — please specify",
-        "order": 9,
+        "order": 10,
         "required": true
       },
       {
@@ -89867,7 +89915,7 @@
         },
         "type": "textarea",
         "label": "Notes",
-        "order": 10,
+        "order": 11,
         "required": false
       }
     ]
@@ -89877,7 +89925,7 @@
     "propertyType": "residential_house",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "sides",
@@ -90044,10 +90092,21 @@
             "required": true
           },
           {
+            "key": "photos",
+            "type": "photos",
+            "label": "Elevation pics",
+            "order": 7,
+            "required": false,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
+          },
+          {
             "key": "condition",
             "type": "color-select",
             "label": "Condition",
-            "order": 7,
+            "order": 8,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -90077,10 +90136,34 @@
             }
           },
           {
+            "key": "noDefects",
+            "type": "yesno",
+            "label": "No defects observed?",
+            "order": 9,
+            "required": false,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "gate": {
+              "fieldKey": "condition",
+              "equalsAny": [
+                "satisfactory_with_typical_wear_and_tear",
+                "new"
+              ]
+            }
+          },
+          {
             "key": "damages",
             "type": "damage-list",
             "label": "Damages",
-            "order": 8,
+            "order": 10,
             "repeat": {
               "addable": true,
               "requireWhen": {
@@ -90457,7 +90540,7 @@
             "key": "obscuredBy",
             "type": "chip-multiselect",
             "label": "Sections obscured by",
-            "order": 9,
+            "order": 11,
             "options": [
               {
                 "label": "Vegetation",
@@ -90501,14 +90584,14 @@
             },
             "type": "textarea",
             "label": "If Other — please specify",
-            "order": 10,
+            "order": 12,
             "required": true
           },
           {
             "key": "damageSummary",
             "type": "pill-select",
             "label": "Damage overview",
-            "order": 11,
+            "order": 13,
             "options": [
               {
                 "label": "No visible significant damage",
@@ -90530,148 +90613,10 @@
             }
           },
           {
-            "key": "photos",
-            "type": "photos",
-            "label": "Elevation pics",
-            "order": 12,
-            "required": false,
-            "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
-            }
-          },
-          {
-            "key": "cladding",
-            "type": "chip-multiselect",
-            "label": "Cladding",
-            "order": 13,
-            "options": [
-              {
-                "label": "Paint is flaking from sections",
-                "value": "paint_is_flaking_from_sections"
-              },
-              {
-                "label": "Timber is cracked",
-                "value": "timber_is_cracked"
-              },
-              {
-                "label": "Decay to some boards",
-                "value": "decay_to_some_boards"
-              }
-            ],
-            "required": true,
-            "allowOther": true,
-            "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
-            }
-          },
-          {
-            "key": "claddingPhotos",
-            "type": "photos",
-            "label": "Cladding pics",
-            "order": 14,
-            "required": true,
-            "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
-            }
-          },
-          {
-            "key": "windowsDoors",
-            "type": "chip-multiselect",
-            "label": "Windows / Doors",
-            "order": 15,
-            "options": [
-              {
-                "label": "Paint flaking from timber",
-                "value": "paint_flaking_from_timber"
-              },
-              {
-                "label": "Gaps at windows & cladding",
-                "value": "gaps_at_windows_cladding"
-              },
-              {
-                "label": "Broken glazing",
-                "value": "broken_glazing"
-              },
-              {
-                "label": "Decay to some frames or sashes",
-                "value": "decay_to_some_frames_or_sashes"
-              },
-              {
-                "label": "Door delaminating",
-                "value": "door_delaminating"
-              }
-            ],
-            "required": true,
-            "allowOther": true,
-            "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
-            }
-          },
-          {
-            "key": "windowsDoorsPhotos",
-            "type": "photos",
-            "label": "Windows / Doors pics",
-            "order": 16,
-            "required": true,
-            "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
-            }
-          },
-          {
-            "key": "eaves",
-            "type": "chip-multiselect",
-            "label": "Eaves",
-            "order": 17,
-            "options": [
-              {
-                "label": "Water stains",
-                "value": "water_stains"
-              },
-              {
-                "label": "Dark mould",
-                "value": "dark_mould"
-              },
-              {
-                "label": "Gaps at sheet joins",
-                "value": "gaps_at_sheet_joins"
-              },
-              {
-                "label": "Gaps at quads",
-                "value": "gaps_at_quads"
-              },
-              {
-                "label": "Cracked",
-                "value": "cracked"
-              }
-            ],
-            "required": true,
-            "allowOther": true,
-            "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
-            }
-          },
-          {
-            "key": "eavesPhotos",
-            "type": "photos",
-            "label": "Eaves pics",
-            "order": 18,
-            "required": true,
-            "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
-            }
-          },
-          {
             "key": "downpipesGutters",
             "type": "chip-multiselect",
             "label": "Downpipes / gutters",
-            "order": 19,
+            "order": 14,
             "options": [
               {
                 "label": "Rusted",
@@ -90697,7 +90642,7 @@
             "key": "downpipesGuttersPhotos",
             "type": "photos",
             "label": "Downpipes / gutters pics",
-            "order": 20,
+            "order": 15,
             "required": true,
             "gate": {
               "fieldKey": "inScope",
@@ -90708,7 +90653,7 @@
             "key": "notes",
             "type": "textarea",
             "label": "Notes",
-            "order": 21,
+            "order": 16,
             "required": false,
             "gate": {
               "fieldKey": "inScope",
@@ -90724,7 +90669,7 @@
     "propertyType": "residential_house",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 11,
+    "version": 12,
     "fields": [
       {
         "key": "items",
@@ -90804,6 +90749,10 @@
               {
                 "label": "Metal sheets",
                 "value": "metal_sheets"
+              },
+              {
+                "label": "Colorbond",
+                "value": "colorbond"
               }
             ],
             "required": true,
@@ -90823,6 +90772,17 @@
             "required": true
           },
           {
+            "key": "photos",
+            "gate": {
+              "equals": "yes",
+              "fieldKey": "present"
+            },
+            "type": "photos",
+            "label": "Pics",
+            "order": 3,
+            "required": false
+          },
+          {
             "key": "condition",
             "gate": {
               "equals": "yes",
@@ -90830,7 +90790,7 @@
             },
             "type": "color-select",
             "label": "Condition",
-            "order": 3,
+            "order": 4,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -90856,10 +90816,34 @@
             "required": true
           },
           {
+            "key": "noDefects",
+            "type": "yesno",
+            "label": "No defects observed?",
+            "order": 5,
+            "required": false,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "gate": {
+              "fieldKey": "condition",
+              "equalsAny": [
+                "satisfactory_with_typical_wear_and_tear",
+                "new"
+              ]
+            }
+          },
+          {
             "key": "conditionDetails",
             "type": "chip-multiselect",
             "label": "Condition - what was noted",
-            "order": 4,
+            "order": 6,
             "required": false,
             "options": [
               {
@@ -90893,7 +90877,7 @@
             },
             "type": "damage-list",
             "label": "Damages",
-            "order": 5,
+            "order": 7,
             "repeat": {
               "addable": true,
               "requireWhen": {
@@ -91308,7 +91292,7 @@
             },
             "type": "chip-multiselect",
             "label": "Sections obscured by",
-            "order": 6,
+            "order": 8,
             "options": [
               {
                 "label": "Vegetation",
@@ -91332,19 +91316,8 @@
             },
             "type": "textarea",
             "label": "If Other — please specify",
-            "order": 7,
+            "order": 9,
             "required": true
-          },
-          {
-            "key": "photos",
-            "gate": {
-              "equals": "yes",
-              "fieldKey": "present"
-            },
-            "type": "photos",
-            "label": "Pics",
-            "order": 8,
-            "required": false
           },
           {
             "key": "notes",
@@ -91354,7 +91327,7 @@
             },
             "type": "textarea",
             "label": "Notes",
-            "order": 9,
+            "order": 10,
             "required": false
           }
         ]
@@ -91366,7 +91339,7 @@
     "propertyType": "residential_house",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 11,
+    "version": 12,
     "fields": [
       {
         "key": "structures",
@@ -91523,6 +91496,17 @@
             "allowOther": true
           },
           {
+            "key": "photos",
+            "gate": {
+              "equals": "yes",
+              "fieldKey": "present"
+            },
+            "type": "photos",
+            "label": "Pics",
+            "order": 5,
+            "required": false
+          },
+          {
             "key": "wallsCondition",
             "gate": {
               "equals": "yes",
@@ -91530,7 +91514,7 @@
             },
             "type": "color-select",
             "label": "Condition",
-            "order": 5,
+            "order": 6,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -91556,6 +91540,30 @@
             "required": true
           },
           {
+            "key": "noDefects",
+            "type": "yesno",
+            "label": "No defects observed?",
+            "order": 7,
+            "required": false,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "gate": {
+              "fieldKey": "wallsCondition",
+              "equalsAny": [
+                "satisfactory_with_typical_wear_and_tear",
+                "new"
+              ]
+            }
+          },
+          {
             "key": "damages",
             "gate": {
               "equals": "yes",
@@ -91563,7 +91571,7 @@
             },
             "type": "damage-list",
             "label": "Cracking / gaps / other deterioration — note the 2 or 3 most significant items",
-            "order": 6,
+            "order": 8,
             "repeat": {
               "addable": true,
               "requireWhen": {
@@ -91978,7 +91986,7 @@
             },
             "type": "chip-multiselect",
             "label": "Roof",
-            "order": 7,
+            "order": 9,
             "options": [
               {
                 "label": "Metal",
@@ -92008,7 +92016,7 @@
             },
             "type": "chip-multiselect",
             "label": "Floor",
-            "order": 8,
+            "order": 10,
             "options": [
               {
                 "label": "Concrete hardstand",
@@ -92046,7 +92054,7 @@
             },
             "type": "chip-multiselect",
             "label": "Sections of walls and floor obscured by",
-            "order": 9,
+            "order": 11,
             "options": [
               {
                 "label": "Shelving",
@@ -92074,19 +92082,8 @@
             },
             "type": "textarea",
             "label": "If Other — specify",
-            "order": 10,
+            "order": 12,
             "required": true
-          },
-          {
-            "key": "photos",
-            "gate": {
-              "equals": "yes",
-              "fieldKey": "present"
-            },
-            "type": "photos",
-            "label": "Pics",
-            "order": 11,
-            "required": false
           },
           {
             "key": "cladding",
@@ -92096,7 +92093,7 @@
             },
             "type": "chip-multiselect",
             "label": "Cladding",
-            "order": 12,
+            "order": 13,
             "options": [
               {
                 "label": "Paint is weathered",
@@ -92126,7 +92123,7 @@
             },
             "type": "photos",
             "label": "Cladding pics",
-            "order": 13,
+            "order": 14,
             "required": true
           },
           {
@@ -92137,7 +92134,7 @@
             },
             "type": "chip-multiselect",
             "label": "Windows / Doors",
-            "order": 14,
+            "order": 15,
             "options": [
               {
                 "label": "Paint flaking from timber",
@@ -92171,7 +92168,7 @@
             },
             "type": "photos",
             "label": "Windows / Doors pics",
-            "order": 15,
+            "order": 16,
             "required": true
           },
           {
@@ -92182,7 +92179,7 @@
             },
             "type": "chip-multiselect",
             "label": "Eaves",
-            "order": 16,
+            "order": 17,
             "options": [
               {
                 "label": "Water stains",
@@ -92216,7 +92213,7 @@
             },
             "type": "photos",
             "label": "Eaves pics",
-            "order": 17,
+            "order": 18,
             "required": true
           },
           {
@@ -92227,7 +92224,7 @@
             },
             "type": "chip-multiselect",
             "label": "Downpipes / gutters",
-            "order": 18,
+            "order": 19,
             "options": [
               {
                 "label": "Sagging or loose",
@@ -92253,7 +92250,7 @@
             },
             "type": "photos",
             "label": "Downpipes / gutters pics",
-            "order": 19,
+            "order": 20,
             "required": true
           },
           {
@@ -92264,7 +92261,7 @@
             },
             "type": "textarea",
             "label": "Notes",
-            "order": 20,
+            "order": 21,
             "required": false
           }
         ]
@@ -92276,7 +92273,7 @@
     "propertyType": "residential_house",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 13,
+    "version": 14,
     "fields": [
       {
         "key": "renovationsInProgress",
@@ -92619,6 +92616,17 @@
             "required": true
           },
           {
+            "key": "photos",
+            "gate": {
+              "equals": "yes",
+              "fieldKey": "present"
+            },
+            "type": "photos",
+            "label": "Pics (typically 8–12: walls, windows, ceiling & cornices, floor coverings, skirts, doors & architraves)",
+            "order": 6,
+            "required": false
+          },
+          {
             "key": "generalCondition",
             "gate": {
               "equals": "yes",
@@ -92626,7 +92634,7 @@
             },
             "type": "color-select",
             "label": "General condition",
-            "order": 6,
+            "order": 7,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -92652,6 +92660,30 @@
             "required": true
           },
           {
+            "key": "noDefects",
+            "type": "yesno",
+            "label": "No defects observed?",
+            "order": 8,
+            "required": false,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "gate": {
+              "fieldKey": "generalCondition",
+              "equalsAny": [
+                "satisfactory_with_typical_wear_and_tear",
+                "new"
+              ]
+            }
+          },
+          {
             "key": "damages",
             "gate": {
               "equals": "yes",
@@ -92659,7 +92691,7 @@
             },
             "type": "damage-list",
             "label": "Cracks / gaps / defects",
-            "order": 7,
+            "order": 9,
             "repeat": {
               "addable": true,
               "requireWhen": {
@@ -93074,7 +93106,7 @@
             },
             "type": "pill-select",
             "label": "Damage overview",
-            "order": 8,
+            "order": 10,
             "options": [
               {
                 "label": "No visible significant damage",
@@ -93092,17 +93124,6 @@
             "required": true
           },
           {
-            "key": "photos",
-            "gate": {
-              "equals": "yes",
-              "fieldKey": "present"
-            },
-            "type": "photos",
-            "label": "Pics (typically 8–12: walls, windows, ceiling & cornices, floor coverings, skirts, doors & architraves)",
-            "order": 9,
-            "required": false
-          },
-          {
             "key": "notes",
             "gate": {
               "equals": "yes",
@@ -93110,7 +93131,7 @@
             },
             "type": "textarea",
             "label": "Notes",
-            "order": 10,
+            "order": 11,
             "required": false
           }
         ],
@@ -93770,7 +93791,7 @@
     "propertyType": "residential_house",
     "sectionKey": "paving_paths",
     "name": "Paving & Paths",
-    "version": 11,
+    "version": 12,
     "fields": [
       {
         "key": "areas",
@@ -93865,6 +93886,17 @@
             "required": true
           },
           {
+            "key": "photos",
+            "gate": {
+              "equals": "yes",
+              "fieldKey": "present"
+            },
+            "type": "photos",
+            "label": "Pics",
+            "order": 3,
+            "required": false
+          },
+          {
             "key": "condition",
             "gate": {
               "equals": "yes",
@@ -93872,7 +93904,7 @@
             },
             "type": "color-select",
             "label": "Condition",
-            "order": 3,
+            "order": 4,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -93898,6 +93930,30 @@
             "required": true
           },
           {
+            "key": "noDefects",
+            "type": "yesno",
+            "label": "No defects observed?",
+            "order": 5,
+            "required": false,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "gate": {
+              "fieldKey": "condition",
+              "equalsAny": [
+                "satisfactory_with_typical_wear_and_tear",
+                "new"
+              ]
+            }
+          },
+          {
             "key": "damages",
             "gate": {
               "equals": "yes",
@@ -93905,7 +93961,7 @@
             },
             "type": "damage-list",
             "label": "Damages",
-            "order": 4,
+            "order": 6,
             "repeat": {
               "addable": true,
               "requireWhen": {
@@ -94282,7 +94338,7 @@
             },
             "type": "chip-multiselect",
             "label": "Sections obscured by",
-            "order": 5,
+            "order": 7,
             "options": [
               {
                 "label": "Vegetation",
@@ -94306,19 +94362,8 @@
             },
             "type": "textarea",
             "label": "If Other — please specify",
-            "order": 6,
+            "order": 8,
             "required": true
-          },
-          {
-            "key": "photos",
-            "gate": {
-              "equals": "yes",
-              "fieldKey": "present"
-            },
-            "type": "photos",
-            "label": "Pics",
-            "order": 7,
-            "required": false
           },
           {
             "key": "notes",
@@ -94328,7 +94373,7 @@
             },
             "type": "textarea",
             "label": "Notes",
-            "order": 8,
+            "order": 9,
             "required": false
           }
         ]
@@ -94340,7 +94385,7 @@
     "propertyType": "residential_house",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "present",
@@ -94662,10 +94707,34 @@
         "required": true
       },
       {
+        "key": "noDefects",
+        "type": "yesno",
+        "label": "No defects observed?",
+        "order": 14,
+        "required": false,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ],
+        "gate": {
+          "fieldKey": "condition",
+          "equalsAny": [
+            "satisfactory_with_typical_wear_and_tear",
+            "new"
+          ]
+        }
+      },
+      {
         "key": "damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 14,
+        "order": 15,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -95080,7 +95149,7 @@
         },
         "type": "chip-multiselect",
         "label": "Sections obscured by",
-        "order": 15,
+        "order": 16,
         "options": [
           {
             "label": "Vegetation",
@@ -95104,7 +95173,7 @@
         },
         "type": "textarea",
         "label": "If Other — specify",
-        "order": 16,
+        "order": 17,
         "required": true
       },
       {
@@ -95115,7 +95184,7 @@
         },
         "type": "textarea",
         "label": "Notes",
-        "order": 17,
+        "order": 18,
         "required": false
       }
     ]
@@ -95125,7 +95194,7 @@
     "propertyType": "residential_house",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "present",
@@ -95225,10 +95294,17 @@
             "required": true
           },
           {
+            "key": "photos",
+            "type": "photos",
+            "label": "Pics",
+            "order": 3,
+            "required": false
+          },
+          {
             "key": "condition",
             "type": "color-select",
             "label": "Condition",
-            "order": 3,
+            "order": 4,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -95254,10 +95330,34 @@
             "required": true
           },
           {
+            "key": "noDefects",
+            "type": "yesno",
+            "label": "No defects observed?",
+            "order": 5,
+            "required": false,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "gate": {
+              "fieldKey": "condition",
+              "equalsAny": [
+                "satisfactory_with_typical_wear_and_tear",
+                "new"
+              ]
+            }
+          },
+          {
             "key": "conditionDetails",
             "type": "chip-multiselect",
             "label": "Condition - what was noted",
-            "order": 4,
+            "order": 6,
             "required": false,
             "options": [
               {
@@ -95291,7 +95391,7 @@
             },
             "type": "damage-list",
             "label": "Damages",
-            "order": 5,
+            "order": 7,
             "repeat": {
               "addable": true,
               "requireWhen": {
@@ -95664,7 +95764,7 @@
             "key": "obscuredBy",
             "type": "chip-multiselect",
             "label": "Sections obscured by",
-            "order": 6,
+            "order": 8,
             "options": [
               {
                 "label": "Vegetation",
@@ -95686,21 +95786,14 @@
             },
             "type": "textarea",
             "label": "If Other — specify",
-            "order": 7,
+            "order": 9,
             "required": true
-          },
-          {
-            "key": "photos",
-            "type": "photos",
-            "label": "Pics",
-            "order": 8,
-            "required": false
           },
           {
             "key": "notes",
             "type": "textarea",
             "label": "Notes",
-            "order": 9,
+            "order": 10,
             "required": false
           }
         ]
@@ -95712,7 +95805,7 @@
     "propertyType": "residential_house",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering & Chimneys",
-    "version": 11,
+    "version": 12,
     "fields": [
       {
         "key": "sections",
@@ -95836,10 +95929,21 @@
             }
           },
           {
+            "key": "photos",
+            "type": "photos",
+            "label": "Pics",
+            "order": 3,
+            "required": false,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
+          },
+          {
             "key": "condition",
             "type": "color-select",
             "label": "Condition",
-            "order": 3,
+            "order": 4,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -95869,10 +95973,34 @@
             }
           },
           {
+            "key": "noDefects",
+            "type": "yesno",
+            "label": "No defects observed?",
+            "order": 5,
+            "required": false,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "gate": {
+              "fieldKey": "condition",
+              "equalsAny": [
+                "satisfactory_with_typical_wear_and_tear",
+                "new"
+              ]
+            }
+          },
+          {
             "key": "generalCondition",
             "type": "chip-multiselect",
             "label": "General condition - what was noted",
-            "order": 4,
+            "order": 6,
             "required": false,
             "options": [
               {
@@ -95930,7 +96058,7 @@
                 "value": "metal_flue"
               }
             ],
-            "order": 5,
+            "order": 7,
             "gate": {
               "fieldKey": "inScope",
               "equals": "yes"
@@ -95963,7 +96091,7 @@
                 "value": "new"
               }
             ],
-            "order": 6,
+            "order": 8,
             "gate": {
               "fieldKey": "inScope",
               "equals": "yes"
@@ -95973,7 +96101,7 @@
             "key": "damages",
             "type": "damage-list",
             "label": "Damages",
-            "order": 7,
+            "order": 9,
             "repeat": {
               "addable": true,
               "requireWhen": {
@@ -96347,21 +96475,10 @@
             }
           },
           {
-            "key": "photos",
-            "type": "photos",
-            "label": "Pics",
-            "order": 8,
-            "required": false,
-            "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
-            }
-          },
-          {
             "key": "notes",
             "type": "textarea",
             "label": "Notes",
-            "order": 9,
+            "order": 10,
             "required": false,
             "gate": {
               "fieldKey": "inScope",

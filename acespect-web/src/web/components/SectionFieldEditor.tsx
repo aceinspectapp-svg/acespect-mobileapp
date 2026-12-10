@@ -14,6 +14,7 @@ import {
 } from "../templateFields";
 import { api, resolveMediaUrl } from "../api";
 import { DEFECT_DETAIL_FIELDS, defectKey, defectScope, isDefectAnswer } from "../construction/defectDetail";
+import { showRetired } from "../retiredFields";
 
 /**
  * Which inspection/section a "photos" field's uploads belong to, so an
@@ -63,7 +64,8 @@ export function SectionFieldEditor({
    */
   disablePhotoEditing?: boolean;
 }) {
-  const visible = [...fields].filter((f) => isGateSatisfied(f, withoutHiddenAnswers(fields, scope))).sort((a, b) => a.order - b.order);
+  // A question removed from the form (retiredFields.ts) shows only where this inspection answered it.
+  const visible = [...fields].filter((f) => isGateSatisfied(f, withoutHiddenAnswers(fields, scope)) && showRetired(f, scope)).sort((a, b) => a.order - b.order);
   let lastLetter: string | undefined;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>

@@ -70,6 +70,12 @@ async function printAll(webRoot, server) {
     return a;
   }
 
+  // Dilapidation / House answers are made from the form as it was before the December 2026 changes (Elevations' cladding / windows /
+  // eaves questions removed, photos moved above condition, "No defects observed?" and a Colorbond fence added): those are the
+  // answers old inspections hold, and they must still print exactly as main did with the current templates.
+  const PRE_DEC2026 = JSON.parse(readFileSync(resolve(webRoot, "tests/fixtures/dilap-house-templates-pre-dec2026.json"), "utf8")).sections;
+  const answerFields = (p, key, fields) => (p === "dilapidation|residential_house" && PRE_DEC2026[key] ? PRE_DEC2026[key].fields : fields);
+
   const out = {};
 
   // Construction Stage: every stage's whole report, house and apartment.
@@ -105,7 +111,7 @@ async function printAll(webRoot, server) {
       const parts = [];
       const sections = keys.map((key, i) => {
         const t = latest.get(`${p}|${key}`);
-        const answers = answersFor(t.fields, v);
+        const answers = answersFor(answerFields(p, key, t.fields), v);
         const d = key === "job-info" ? { reportText: "", damages: [], fields: answers } : flattenSectionToDraft(t.fields, answers, key, profile);
         parts.push(JSON.stringify({ key, reportText: d.reportText, damages: d.damages, fields: d.fields }));
         const photos = Object.values(answers).flat().filter((x) => typeof x === "string" && x.startsWith("/api/v1/media/"));
