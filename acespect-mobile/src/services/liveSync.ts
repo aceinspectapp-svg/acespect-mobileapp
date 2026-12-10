@@ -27,6 +27,9 @@ let access: DraftAccess | null = null;
 const dirty = new Set<string>();
 const sent = new Map<string, string>(); // section key -> what the server last received
 let running = false;
+/** Which draft the saver is working for: bumped whenever the draft changes, so a save already on its way for the last one is not counted
+ *  for the next (and the next one's saving never starts on the last one's list). */
+let generation = 0;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let failures = 0;
 /** Sections the server refused as invalid: not retried until that section is saved again, so one bad section never holds up the rest. */
@@ -51,6 +54,7 @@ export function attachDraft(a: DraftAccess | null): void {
 
 /** A new inspection (or the end of this one): forget what was sent. */
 export function resetLiveSync(): void {
+  generation += 1;
   dirty.clear();
   sent.clear();
   refused.clear();
@@ -70,10 +74,17 @@ export function scheduleSectionSync(key: string): void {
   timer = setTimeout(() => void run(), 1500);
 }
 
+/** Resolves once no save is on its way to the server (at most a minute): a discard waits for this before asking the server to remove it. */
+export async function liveSyncIdle(maxMs = 60_000): Promise<void> {
+  const until = Date.now() + maxMs;
+  while (running && Date.now() < until) await new Promise((r) => setTimeout(r, 200));
+}
+
 async function run(): Promise<void> {
   if (running || !access) return;
   running = true;
   timer = null;
+  const gen = generation;
   setStatus({ state: 'saving' });
   try {
     while (dirty.size > 0 && access) {
@@ -92,6 +103,7 @@ async function run(): Promise<void> {
       let resolved: DraftSection & { answers?: unknown };
       try {
         resolved = await resolveSectionForServer(section as DraftSection & { answers?: unknown }, id, jobNo);
+        if (gen !== generation) return; // switched away or discarded while its photos were going up: never send it
         await api.put(`/inspections/${id}/sync`, {
         inspectionType: top.inspectionType,
         propertyType: top.propertyType,
@@ -106,7 +118,9 @@ async function run(): Promise<void> {
           damages: (resolved.damages ?? []).map((d, i) => ({ type: d.type || 'Defect', location: d.location ?? '', direction: d.direction ?? '', widthMm: d.widthMm ?? 0, lengthMm: d.lengthMm ?? 0, notes: d.notes ?? '', photos: d.photos ?? [], order: i })),
         },
       }, { timeout: 60000 });
+        if (gen !== generation) return; // the draft changed while this was on its way
       } catch (err) {
+        if (gen !== generation) return;
         // The server judged THIS section invalid (400/413/422): skip it, carry on with the others, and say so.
         const st = (err as { response?: { status?: number } }).response?.status;
         if (st === 400 || st === 413 || st === 422) {
@@ -126,6 +140,7 @@ async function run(): Promise<void> {
       ? { state: 'waiting', lastError: `${refused.size} section(s) could not be backed up: ${[...refused.values()][0]}` }
       : { state: sent.size > 0 ? 'saved' : 'idle' });
   } catch (err) {
+    if (gen !== generation) return;
     failures += 1;
     const e = err as { response?: { status?: number; data?: { error?: { message?: string; code?: string } } }; message?: string };
     // The inspection was already sent for review (or belongs to someone else): saving more sections can never work.

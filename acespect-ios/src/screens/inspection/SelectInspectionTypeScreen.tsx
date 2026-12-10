@@ -19,7 +19,8 @@ import { AppScreenProps } from '../../navigation/types';
 import { getAssignedJobs, getReturnedInspections } from '../../services/inspectionApi';
 import { useAuth } from '../../context/AuthContext';
 import { useInspectionDraft } from '../../context/InspectionDraftContext';
-import { loadDraftSnapshot, DraftSnapshot, QueuedSubmission } from '../../services/offlineStorage';
+import type { DraftSnapshot, QueuedSubmission } from '../../services/offlineStorage';
+import { UnfinishedInspections } from '../../components/inspection/UnfinishedInspections';
 import {
   subscribe as subscribeSyncQueue,
   subscribeProcessing,
@@ -172,22 +173,12 @@ export function SelectInspectionTypeScreen({
     }, []),
   );
 
-  // A draft left mid-inspection from a killed/crashed app session (not yet
-  // submitted or queued) -- offered here rather than silently discarded, so
-  // starting a fresh inspection is a deliberate choice, not an accident.
+  // Unfinished inspections on this phone (components/inspection/UnfinishedInspections.tsx): resuming one keeps whichever was open on the list.
   const draft = useInspectionDraft();
-  const [resumableDraft, setResumableDraft] = useState<DraftSnapshot | null>(null);
-  useFocusEffect(
-    useCallback(() => {
-      loadDraftSnapshot().then(setResumableDraft).catch(() => {});
-    }, []),
-  );
-
-  const onResumeDraft = () => {
-    if (!resumableDraft) return;
-    draft.hydrateFromSnapshot(resumableDraft);
-    const data = buildJobSetupDataFromDraft(resumableDraft.top, resumableDraft.answers['job-info']);
-    navigation.navigate('InspectionSections', { data });
+  const onResumeDraft = (snapshot: DraftSnapshot) => {
+    draft.hydrateFromSnapshot(snapshot);
+    // Read back from the draft: resuming the one already open keeps its newest copy in memory.
+    navigation.navigate('InspectionSections', { data: buildJobSetupDataFromDraft(draft.getTop(), draft.getAnswers('job-info')) });
   };
 
   // Auto-scroll to the Property Type section once an inspection type is picked.
@@ -234,44 +225,18 @@ export function SelectInspectionTypeScreen({
     if (needsStage) setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, stageY.current - 16), animated: true }), 180);
   };
 
-  // Inspector has acknowledged the pre-start checklist — proceed into setup.
-  // The draft (sections/answers/photos/templates) lives in a handful of
-  // module-level refs keyed only by section key ("job-info", "driveway", ...)
-  // -- NOT by inspection/property type -- so without an explicit reset here,
-  // starting a genuinely new inspection while an unfinished one is still in
-  // memory (app backgrounded rather than force-quit, not resumed via the
-  // banner below) would silently carry its answers into the new one, since
-  // both use the exact same section keys. A resumable draft still gets a
-  // heads-up before it's discarded -- resuming it is what the banner's for.
+  // Inspector has acknowledged the pre-start checklist — proceed into setup. The inspection open until now (if any) is kept, exactly as
+  // it is, on the list of unfinished inspections and nothing of it carries into the new one (InspectionDraftContext.startNew).
   const onConfirmStart = () => {
     setConfirmVisible(false);
-    const proceed = async () => {
+    void (async () => {
       // Start on the newest Construction Stage forms (Job Information carries each stage's own Stage choices).
       if (typeId === 'construction_stage' && propertyId) await acceptProfileTemplateUpdates('construction_stage', propertyId).catch(() => undefined);
-      draft.reset();
+      draft.startNew();
       navigation.navigate('JobInformation', {
         selection: { inspectionTypeId: typeId!, propertyTypeId: propertyId!, ...(needsStage && stageId ? { stageId } : {}) },
       });
-    };
-    if (resumableDraft) {
-      Alert.alert(
-        'Discard unfinished inspection?',
-        `You have an unfinished ${resumableDraft.top.inspectionType} (${resumableDraft.top.propertyType}) inspection from last session. Starting a new one will discard it — this can't be undone.`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Discard & Start New',
-            style: 'destructive',
-            onPress: () => {
-              setResumableDraft(null);
-              void proceed();
-            },
-          },
-        ],
-      );
-      return;
-    }
-    void proceed();
+    })();
   };
 
   const { signOut } = useAuth();
@@ -339,15 +304,7 @@ export function SelectInspectionTypeScreen({
         contentContainerStyle={styles.bodyContent}
         showsVerticalScrollIndicator={false}
       >
-        {resumableDraft && (
-          <Pressable style={styles.assignedBanner} onPress={onResumeDraft}>
-            <Ionicons name="time-outline" size={20} color={colors.accentBlueFg} />
-            <Text style={styles.assignedBannerText}>
-              Unfinished inspection from last session — tap to resume
-            </Text>
-            <Ionicons name="chevron-forward" size={18} color={colors.accentBlueFg} />
-          </Pressable>
-        )}
+        <UnfinishedInspections onResume={onResumeDraft} />
 
         {pendingQueue.length > 0 && (
           <Pressable

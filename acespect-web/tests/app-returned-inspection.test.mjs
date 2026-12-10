@@ -96,11 +96,13 @@ for (const a of APPS) {
       assert.match(src("services/syncManager.ts"), /export function rememberUploadedPhotos[\s\S]*photoCache\.set\(e\.uri, e\.url\)/);
     });
 
-    it("the list, its banner, the reason on the sections screen, and no overwriting of an unfinished inspection", () => {
+    it("the list, its banner, the reason on the sections screen, and an unfinished inspection kept (never overwritten, never blocking)", () => {
       const screen = src("screens/inspection/ReturnedInspectionsScreen.tsx");
       assert.match(screen, /getReturnedInspections\(\)/);
-      assert.match(screen, /current\?\.top\.draftId === item\.id/, "an already-open one is resumed, not downloaded again");
-      assert.match(screen, /if \(hasWork\(current\)\)[\s\S]*Finish the inspection in progress first/);
+      assert.match(screen, /if \(draft\.getTop\(\)\.draftId === item\.id\)/, "the open one is carried on, not downloaded again");
+      assert.match(screen, /if \(onPhone\) \{\n\s*goToSections\(onPhone\);/, "one already on the phone is reopened from its own copy");
+      // Another unfinished inspection no longer blocks (tests/app-multiple-drafts.test.mjs): it stays on the list of unfinished inspections.
+      assert.doesNotMatch(screen, /Finish the inspection in progress first/);
       assert.match(src("navigation/AppNavigator.tsx"), /name="ReturnedInspections" component=\{ReturnedInspectionsScreen\}/);
       assert.match(src("screens/inspection/SelectInspectionTypeScreen.tsx"), /returned for changes — tap to open[\s\S]*|navigate\('ReturnedInspections'\)/);
       assert.match(src("screens/inspection/InspectionSectionsScreen.tsx"), /testID="returned-reason"[\s\S]*returned\.reason/);

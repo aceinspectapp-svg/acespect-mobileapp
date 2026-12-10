@@ -42,6 +42,7 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 40 
 router.post('/submit', requireAuth, requireHouspect, validate(submitInspectionSchema), inspectionsController.submit);
 router.post('/client-error', requireAuth, inspectionsController.clientError);
 router.put('/:id/sync', requireAuth, requireHouspect, validate(syncSectionSchema), inspectionsController.syncSection);
+router.post('/:id/discard', requireAuth, requireHouspect, inspectionsController.discard);
 router.post('/photos', requireAuth, requireHouspect, upload.single('photo'), rebindAuditContext, inspectionsController.uploadPhoto);
 // Post-Dilapidation jobs admin has pushed to the calling inspector, not yet
 // picked up -- must come before the /:id routes below.

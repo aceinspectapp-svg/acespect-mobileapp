@@ -3,7 +3,6 @@ import type { DraftSection, DraftTop, SubmitPayload } from '../context/Inspectio
 import type { AnswerTree } from '../components/inspection/fieldRenderers/types';
 import type { ActiveTemplate } from './templateApi';
 
-const DRAFT_KEY = 'offline:draft:current';
 const TEMPLATE_CACHE_KEY = 'offline:templates:cache';
 const SYNC_QUEUE_KEY = 'offline:sync:queue';
 const WIFI_ONLY_SYNC_KEY = 'offline:settings:wifiOnlySync';
@@ -52,21 +51,7 @@ async function writeJson(key: string, value: unknown): Promise<void> {
   }
 }
 
-export async function loadDraftSnapshot(): Promise<DraftSnapshot | null> {
-  return readJson<DraftSnapshot>(DRAFT_KEY);
-}
-
-export async function saveDraftSnapshot(snapshot: DraftSnapshot): Promise<void> {
-  await writeJson(DRAFT_KEY, snapshot);
-}
-
-export async function clearDraftSnapshot(): Promise<void> {
-  try {
-    await AsyncStorage.removeItem(DRAFT_KEY);
-  } catch {
-    // Ignore — worst case a stale snapshot lingers until the next successful write.
-  }
-}
+// The unfinished inspections themselves (any number of them) are kept by services/drafts.ts.
 
 /** Opportunistic template cache: written on every successful live fetch, read as a fallback when offline. */
 export async function getCachedTemplate(pinKey: string): Promise<ActiveTemplate | null> {

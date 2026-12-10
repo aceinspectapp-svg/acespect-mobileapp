@@ -15,6 +15,7 @@ import { getReportJob, jobStatus, startReportJob, type ReportFormat } from '../.
 import { reportFileNameFor, reportKind, reportKindTitle } from '../../lib/reportKind';
 import { signAccessToken, verifyAccessToken } from '../../utils/jwt';
 import { canViewDetail } from '../web/assignment.rules';
+import { discardDraft } from './discardDraft';
 
 /** A reviewer may open (and download the report of) an inspection that is theirs or unassigned, not one another reviewer holds. */
 function assertReviewerMayOpen(user: { id: string; role: string }, inspection: { reviewerId: string | null; status: string }) {
@@ -166,6 +167,14 @@ export const inspectionsController = {
     if (!id) throw ApiError.badRequest('Inspection id is required');
     const result = await inspectionsService.syncSection(req.user.id, id, req.body);
     res.status(200).json(result);
+  }),
+
+  // The inspector discarded an unfinished inspection on the phone: its server copy goes too, when it is only the phone's (discardDraft.ts).
+  discard: asyncHandler(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    const { id } = req.params;
+    if (!id) throw ApiError.badRequest('Inspection id is required');
+    res.status(200).json(await discardDraft(req.user.id, id));
   }),
 
   update: asyncHandler(async (req: Request, res: Response) => {
