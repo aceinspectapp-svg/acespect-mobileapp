@@ -1,5 +1,5 @@
 {
- "note": "sha256 of every report type except Pre-Purchase / Apartment and Pre-Purchase / Commercial as main 1dc7a6b printed it (updated for fix/commercial-report-wording: Commercial layout, Numerous cracks, the repeated Apartment heading, the Fixing fit-out Other name, and the form updates), printed as of 1 Nov 2026 in UTC (the Construction cover prints the day it is made). Made by tests/fixtures/render-other-reports.mjs; only Pre-Purchase / Apartment may differ. Pre-Purchase / Commercial left out for fix/ppi-commercial-layout (it is laid out as its own template now); nothing else changed. Updated for fix/item-photos-under-item (from main 524169e): Dilapidation / Residential House, Dilapidation / Public Assets and the three Investigations types print each item's photos under that item -- the text, every paragraph and the photos are unchanged; Pre-Purchase / House and every other type unchanged.",
+ "note": "sha256 of every report type except Pre-Purchase / Apartment and Pre-Purchase / Commercial as main 1dc7a6b printed it (updated for fix/commercial-report-wording: Commercial layout, Numerous cracks, the repeated Apartment heading, the Fixing fit-out Other name, and the form updates), printed as of 1 Nov 2026 in UTC (the Construction cover prints the day it is made). Made by tests/fixtures/render-other-reports.mjs; only Pre-Purchase / Apartment may differ. Pre-Purchase / Commercial left out for fix/ppi-commercial-layout (it is laid out as its own template now); nothing else changed. Updated for fix/item-photos-under-item (from main 524169e): Dilapidation / Residential House, Dilapidation / Public Assets and the three Investigations types print each item's photos under that item -- the text, every paragraph and the photos are unchanged; Pre-Purchase / House and every other type unchanged. Updated for feat/dilap-form-dec2026-2 (pool subsidence fix): Pre-Purchase / Residential House v1 only -- its Pool section now says the subsidence answer (\"There are no signs of subsidence around the pool/spa.\"); nothing else changed.",
  "hashes": {
   "construction_stage|apartment|fr|v0": "f73296dd783296f51a64defb39d1952b063129b9a4c1dd3500b765135ff347bd",
   "construction_stage|apartment|fr|v1": "c36f2980f4d877f5e101554b264693b4fb4d3dfaf579f426dcd1a52e0ee0f584",
@@ -71,7 +71,7 @@
   "investigations|residential_house|v1": "be73d7988320dbfea2a459105aaa056cdf5a8823b27201abfb88fde6e300fba7",
   "investigations|residential_house|v2": "f3ef174fdd45da3a02f15ab5288d91f8842c71b8e279fdf00adc7c6a90948261",
   "pre_purchase|residential_house|v0": "3defd1e8fb11b516ae10e304a6d05fd470a4f2d8c35b2658661a7a8af8dd9aa2",
-  "pre_purchase|residential_house|v1": "e44db153e00683d48d2c1c30b308b49134db78ae780a328f8f0a8f46177a61a3",
+  "pre_purchase|residential_house|v1": "207082f7a7d3a8b21f980a00b9f0e38ecfef381dee1f3f4dd7e443c4c9a68b2c",
   "pre_purchase|residential_house|v2": "eafdec14079c64f518c33e7d66af419384638969691a798e1a164fe9d2632b17"
  }
 }

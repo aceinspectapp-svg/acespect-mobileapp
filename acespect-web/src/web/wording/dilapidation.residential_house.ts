@@ -575,6 +575,9 @@ const make_poolSpa = (nov: boolean, extra: DefectStyle = {}): Composer => (inst,
       nov && /pool|spa/i.test(lowerPoolName) ? ` Observations of the structure were obscured or limited by water in the ${lowerPoolName}.` : ""
     }${paving.length ? ` The ${nov ? `${lowerPoolName} ` : ""}surrounds are paved with ${joinList(paving)}.` : ""}${obstructionsSentence(itemFields, inst, "pool/spa area")}`,
   );
+  // PPI House asks "There are signs of subsidence?" (no other report type's pool / spa form here does): said after the pool itself.
+  const subsidence = itemFields.some((f) => f.key === "subsidence") ? poolSubsidenceSentence(asString(inst.subsidence), lowerPoolName) : "";
+  if (subsidence) parts.push(subsidence);
   if (fenceType.length || fenceSafety) {
     // "Compliant" needs "appears to be ___"; the published templates' own options are already full phrases ("Appears to be okay", "No, does not appear to be safe").
     const safetyPhrase = /^appears/.test(fenceSafety)
@@ -591,6 +594,16 @@ const make_poolSpa = (nov: boolean, extra: DefectStyle = {}): Composer => (inst,
   }
   return houseTail(parts, itemFields, inst, nov ? { ...NOV2026, ...extra } : undefined);
 };
+
+/** "There are signs of subsidence?" -- Yes / No, and No access / Not in scope / Other where the form has them. Unanswered: nothing. */
+function poolSubsidenceSentence(raw: string, name: string): string {
+  if (raw === "yes") return `There are signs of subsidence around the ${name}.`;
+  if (raw === "no") return `There are no signs of subsidence around the ${name}.`;
+  if (raw === "no_access") return `The ${name} could not be checked for subsidence as there was no access.`;
+  if (raw === "not_in_scope") return `Checking the ${name} for subsidence was not within the scope of this inspection.`;
+  const typed = otherAnswerText(raw)?.trim();
+  return typed ? `Subsidence: ${withPeriod(typed)}` : "";
+}
 
 /**
  * The Nov 2026 template's pool:
