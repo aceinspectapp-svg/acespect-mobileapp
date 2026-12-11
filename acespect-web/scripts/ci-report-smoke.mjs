@@ -311,6 +311,10 @@ async function runCase(c) {
   process.stdout.write(regen.stdout ?? "");
   if (regen.status !== 0) { process.stderr.write(regen.stderr ?? ""); throw new Error("regenerate-report-text.mjs failed"); }
   const { inspection } = await (await api(`/web/inspections/${id}`, {}, token)).json();
+  // Not reviewed yet: no report (409 REPORT_NOT_REVIEWED, lib/reportReviewGuard.ts) until every section except Job Information is approved.
+  const early = await fetch(`${API}/inspections/${id}/report.pdf`, { headers: { Authorization: `Bearer ${token}` } });
+  const earlyBody = await early.json().catch(() => ({}));
+  expect(early.status === 409 && earlyBody?.error?.code === "REPORT_NOT_REVIEWED", `report.pdf is refused before the review (got ${early.status} ${earlyBody?.error?.code ?? ""})`);
   for (const s of inspection.sections) {
     if (["job-info"].includes(s.key)) continue;
     await api(`/web/sections/${s.id}`, { method: "PATCH", body: JSON.stringify({ reviewStatus: "approved" }) }, token);

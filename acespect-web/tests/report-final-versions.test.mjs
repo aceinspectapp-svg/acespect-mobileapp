@@ -168,12 +168,14 @@ describe("the generated report is locked once a final version exists", () => {
   });
 
   it("hides Download PDF / Download Word / Print while locked", () => {
-    const start = reportView.indexOf('{reportLock === "unlocked" && (<>');
+    // showReport is "unlocked" and also reviewed (report-requires-review.test.mjs), so locked still hides them.
+    assert.match(reportView, /const showReport = reportLock === "unlocked" && /);
+    const start = reportView.indexOf('{showReport && (<>');
     const end = reportView.indexOf("</>)}", start);
     assert.ok(start > 0 && end > start);
     const guarded = reportView.slice(start, end);
     for (const b of ['handleDownload("pdf")', 'handleDownload("docx")', "window.print()"]) assert.ok(guarded.includes(b), b);
-    assert.match(reportView, /if \(!id \|\| reportLock !== "unlocked"\) return;/, "and the download itself refuses");
+    assert.match(reportView, /if \(!id \|\| reportLock !== "unlocked" \|\| /, "and the download itself refuses");
   });
 
   it("shows the lock message and does not render the report body", () => {
@@ -181,7 +183,7 @@ describe("the generated report is locked once a final version exists", () => {
     assert.match(reportView, /data-report-locked-message="" [^>]*>\{REPORT_LOCKED_MESSAGE\}/);
     assert.equal(fr.REPORT_LOCKED_MESSAGE, "A final report has been uploaded for this inspection. Download it from Final Report Versions.");
     const body = reportView.indexOf('className="report-page"');
-    const guard = reportView.lastIndexOf('{reportLock === "unlocked" && (', body);
+    const guard = reportView.lastIndexOf('{showReport && (', body);
     assert.ok(guard > 0 && body - guard < 200, "the document page is inside the unlocked guard");
   });
 

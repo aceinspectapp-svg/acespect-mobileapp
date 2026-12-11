@@ -12,6 +12,8 @@ import { reportBackAction, reviewPagePath } from "../reportPage";
 import { ReportCover } from "../components/ReportCover";
 import { FinalReportVersions } from "../components/FinalReportVersions";
 import { getReportLock, REPORT_LOCKED_MESSAGE } from "../finalReports";
+import { reportReview } from "../reportReview";
+import { ReportNotReviewedNotice } from "../components/ReportNotReviewed";
 import { sectionPhotoArchiveUrl } from "../photoArchive";
 import { ReportDescription } from "../components/ReportDescription";
 import { ReportScope } from "../components/ReportScope";
@@ -83,7 +85,7 @@ export function ReportView() {
   // browser cannot show) is saved from that tab under its proper name. If the browser blocks new tabs, the file downloads here as before.
   // (the body is openReportFile in reportFile.ts)
   async function handleDownload(format: "pdf" | "docx") {
-    if (!id || reportLock !== "unlocked") return;
+    if (!id || reportLock !== "unlocked" || (inspection && !printer && !reportReview(inspection).reviewed)) return;
     setDownloading(true);
     setDownloadError(null);
     setReady(null);
@@ -161,6 +163,12 @@ export function ReportView() {
     }))
     .filter((c) => c.rows.length > 0);
 
+  // Not reviewed yet (a section other than Job Information not approved -- reportReview.ts, the rule the server applies too): no report body
+  // and no download buttons, the message instead. The report printer (headless) is only ever sent here once the server has checked, so it
+  // does not ask (the same as the final-version lock above); the report it prints is unchanged.
+  const review = printer ? null : reportReview(inspection);
+  const showReport = reportLock === "unlocked" && !review?.notApproved.length;
+
   return (
     <div
       className="report-scroll"
@@ -210,7 +218,7 @@ export function ReportView() {
           {signInAgain && (
             <a href={signInAgainHref()} data-report-sign-in="" style={{ fontSize: "12px", fontWeight: 700, color: reportTokens.accent }}>Sign in again</a>
           )}
-          {ready && !downloading && reportLock === "unlocked" && (
+          {ready && !downloading && showReport && (
             <button
               type="button"
               onClick={() => ready.open()}
@@ -224,7 +232,7 @@ export function ReportView() {
           {downloading && progress && (
             <span role="status" data-report-progress="" style={{ fontSize: "12px", color: "#475569", fontWeight: 600 }}>{progress}</span>
           )}
-          {reportLock === "unlocked" && (<>
+          {showReport && (<>
           <button
             onClick={() => handleDownload("pdf")}
             disabled={downloading}
@@ -314,8 +322,10 @@ export function ReportView() {
         </div>
       )}
 
-      {/* The document page (not rendered while the report is locked, or until that is known) */}
-      {reportLock === "unlocked" && (
+      {reportLock === "unlocked" && review && !review.reviewed && <ReportNotReviewedNotice notApproved={review.notApproved} />}
+
+      {/* The document page (not rendered while the report is locked or not reviewed yet, or until that is known) */}
+      {showReport && (
       <div
         className="report-page"
         style={{
