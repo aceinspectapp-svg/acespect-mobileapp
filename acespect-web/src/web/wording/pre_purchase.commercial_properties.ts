@@ -1209,6 +1209,8 @@ const { driveway: _driveway, pool_spa: _poolSpa, ...composers } = base.composers
 
 export const prePurchaseCommercialProperties: ReportWording = {
   ...base,
+  // Already prints every element's and room's photos under its own sentence (its own PHOTOS marks): left as it is.
+  itemPhotos: false,
   composers,
   // Only the Description is written in one go by a composer; every other section is written from the template by `sectionText`.
   isFlatComposed: (sectionKey) => sectionKey === "description" || sectionKey.startsWith("custom_"),

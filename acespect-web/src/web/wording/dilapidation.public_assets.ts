@@ -222,6 +222,20 @@ function summaryText(label: string): string {
 /** The defects, as the Public Assets template words them (see templateDamage.ts). */
 const paDamageSentences = templateDamageSentences({ approximately: false });
 
+/** These answers' photos, printed here (a PHOTOS mark; see reportParts.ts), or nothing when none were taken. */
+function photosHere(inst: AnswerTree, ...keys: string[]): string {
+  const urls = keys
+    .flatMap((k) => (Array.isArray(inst[k]) ? (inst[k] as unknown[]) : []))
+    .filter((u): u is string => typeof u === "string" && u.length > 0)
+    .map((u) => u.split("?")[0] ?? u);
+  return urls.length ? `PHOTOS::${[...new Set(urls)].join(",")}` : "";
+}
+
+/**
+ * One survey part. Its photos print where they belong: the part's start and end photos under its opening sentences, each category's wide
+ * photos under that category's sentence (before its defects, each printed with its own photos), each street asset's photos under it, and
+ * the guard rails', retaining walls' and bridges' photos under theirs.
+ */
 const surveyPart: Composer = (inst, itemFields, label) => {
   const offsets = defectOffsets(itemFields, inst);
   const defects = (key: string): string => paDamageSentences(inst, itemFields, { key, indexOffset: offsets[key] ?? 0 });
@@ -250,6 +264,7 @@ const surveyPart: Composer = (inst, itemFields, label) => {
   const proceeded = [heading ? `proceeded ${lower(heading)}` : to ? "proceeded" : "", to ? `to ${to}` : ""].filter(Boolean).join(" ");
   if (proceeded) walkPieces.push(proceeded);
   if (walkPieces.length) blocks.push(`The following observations ${walkPieces.join(" and ")}.`);
+  blocks.push(photosHere(inst, "startEndPhotos", "endPhotos"));
 
   let lastHeading = "";
   for (const category of CATEGORIES) {
@@ -278,6 +293,7 @@ const surveyPart: Composer = (inst, itemFields, label) => {
       .filter(Boolean)
       .join(" ");
     if (paragraph) blocks.push(paragraph);
+    blocks.push(photosHere(inst, `${p}_widePhotos`));
 
     // Cracking / deterioration overview, then the most significant defects, each with its own photos.
     const summary = clean(one(itemFields, inst, [`${p}_summary`])).replace(/\s*\/\s*/g, " or ");
@@ -295,17 +311,19 @@ const surveyPart: Composer = (inst, itemFields, label) => {
     for (const asset of assetList) {
       const sentence = assetSentence(assetsField?.itemFields ?? [], asset);
       if (sentence) blocks.push(sentence);
+      blocks.push(photosHere(asset, "photos"));
     }
 
     // The road also carries guard rails, retaining walls and bridges, each with its own defect list, and a free-text "other".
     if (p === "roadsurface") {
-      for (const [flag, listKey, present] of [
-        ["guardRails", "guardRailsDamages", "Guard rails are present along the roadway."],
-        ["retainingWalls", "retainingWallsDamages", "Retaining walls are present."],
-        ["bridges", "bridgesDamages", "Bridges are present."],
+      for (const [flag, listKey, present, photosKey] of [
+        ["guardRails", "guardRailsDamages", "Guard rails are present along the roadway.", "guardRailsPhotos"],
+        ["retainingWalls", "retainingWallsDamages", "Retaining walls are present.", "retainingWallsPhotos"],
+        ["bridges", "bridgesDamages", "Bridges are present.", "bridgesPhotos"],
       ] as const) {
         if (asString(inst[flag]) !== "yes") continue;
         blocks.push(present);
+        blocks.push(photosHere(inst, photosKey));
         const text = defects(listKey);
         if (text) blocks.push(text);
       }
@@ -324,7 +342,7 @@ const surveyPart: Composer = (inst, itemFields, label) => {
 
   const otherDescription = asString(inst.otherDescription).trim();
   if (otherDescription) blocks.push(withPeriod(otherDescription));
-  return blocks.join("\n\n");
+  return blocks.filter(Boolean).join("\n\n");
 };
 
 /** One Condition Summary row per category the Part covers: "Part A: Frontage — Footpaths and Crossovers: Fair, cracking outside no. 7". */
@@ -352,6 +370,8 @@ function summaryRows(sectionKey: string, inst: AnswerTree, itemFields: TemplateF
 export const dilapidationPublicAssets: ReportWording = {
   profile: { inspectionType: "dilapidation", propertyType: "public_assets" },
   status: "final",
+  // Each item's photos under the item (the survey parts place their own; see surveyPart).
+  itemPhotos: true,
   // A Public Assets report has no building, so only the description and the survey parts (the template's "elevations" section) are worded.
   composers: { description, elevations: surveyPart, custom_structure: house.custom_structure! },
   absence: {},
