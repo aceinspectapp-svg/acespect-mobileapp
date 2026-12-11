@@ -38,7 +38,8 @@ import { ActiveTemplate, AnswerTree, AnswerValue, TemplateFieldOption, flattenSe
 import { inspectionIdFromTitle, propertyIdFromTitle } from "../../constants/inspectionData";
 import { reportProfileOf } from "../../wording/profile";
 import { api, resolveMediaUrl } from "../../api";
-import { openReportPage, reportPagePath } from "../../reportPage";
+import { openReportPage, reportPagePath, requestReport } from "../../reportPage";
+import { ReportNotReviewedDialog, type NotReviewed } from "../../components/ReportNotReviewed";
 import { anatomy, applyEdits, diffEdits, hasEdits, joinLines, splitLines, type TextEdits } from "../../textEdits";
 import { EditableText, ReportEditContext, type ReportEditApi } from "../../components/EditableText";
 import { ReportTextEditor } from "../../components/ReportTextEditor";
@@ -831,6 +832,8 @@ export function ReviewerFormView() {
   const { currentUser, loading, getUser, patchSection, patchDamage, patchInspection, reloadInspection, refresh } = useAppData();
   const [takeError, setTakeError] = useState<string | null>(null);
   const [returning, setReturning] = useState(false);
+  // The Report button on an inspection that is not reviewed yet (with the inspector, or sections not approved): the "can't be generated yet" dialog.
+  const [notReviewed, setNotReviewed] = useState<NotReviewed | null>(null);
   const [returnNotice, setReturnNotice] = useState<string | null>(null);
   // Whether a final report has been uploaded (the report is locked): an inspection can no longer be returned to its inspector then.
   const [reportLocked, setReportLocked] = useState<boolean | null>(null);
@@ -1392,7 +1395,12 @@ export function ReviewerFormView() {
           onClick={() => {
             // The report page in a new tab, where the report can be read and downloaded as a PDF or a Word file.
             // If the browser blocks the new tab, the report page opens here instead.
-            if (!openReportPage(inspection.id)) navigate(reportPagePath(inspection.id));
+            // Not reviewed yet (back with the inspector, or a section other than Job Information not approved): the report is not opened;
+            // the dialog says why.
+            requestReport(inspection, {
+              open: (id) => { if (!openReportPage(id)) navigate(reportPagePath(id)); },
+              blocked: setNotReviewed,
+            });
           }}
           style={{
             height: "32px",
@@ -1460,6 +1468,8 @@ export function ReviewerFormView() {
       {returnNotice && !returned && (
         <div role="alert" style={{ flexShrink: 0, background: "#fef2f2", borderBottom: "1px solid #fecaca", padding: "8px 24px", fontSize: "12px", color: "#991b1b" }}>{returnNotice}</div>
       )}
+
+      {notReviewed && <ReportNotReviewedDialog review={notReviewed} onClose={() => setNotReviewed(null)} />}
 
       {returning && (
         <ReturnToInspectorDialog

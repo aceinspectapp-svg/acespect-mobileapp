@@ -1,3 +1,4 @@
+import { reportReview, type ReportReview, type ReviewableSection } from "./reportReview";
 /**
  * The report page (/report/:id): the generated report on screen, with Download PDF and Download Word. The review page's Report
  * button opens it in a new tab, so the review stays open behind it.
@@ -27,4 +28,22 @@ export function reviewPagePath(role: string | undefined, id: string): string {
   if (role === "admin") return `/admin/inspections/${encodeURIComponent(id)}`;
   if (role === "reviewer") return `/reviewer/review/${encodeURIComponent(id)}`;
   return role ? `/${role}/dashboard` : "/";
+}
+
+/**
+ * The review page's Report button. Opens the report page only for an inspection that has been reviewed (reportReview.ts, the same rule the
+ * server applies); otherwise the page is never opened and `blocked` is given the reason -- back with the inspector, or the sections not
+ * approved yet -- for the "Report can't be generated yet" dialog. No override. Returns whether the report was opened.
+ */
+export function requestReport(
+  inspection: { id: string; status?: string | null; sections?: readonly ReviewableSection[] | null },
+  actions: { open: (id: string) => void; blocked: (review: ReportReview) => void },
+): boolean {
+  const review = reportReview(inspection);
+  if (!review.reviewed) {
+    actions.blocked(review);
+    return false;
+  }
+  actions.open(inspection.id);
+  return true;
 }

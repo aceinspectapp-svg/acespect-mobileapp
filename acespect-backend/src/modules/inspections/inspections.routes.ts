@@ -6,6 +6,7 @@ import { inspectionsController } from './inspections.controller';
 import { validate } from '../../middleware/validate';
 import { requireAuth, requireHouspect } from '../../middleware/auth';
 import { requireReportUnlocked } from '../../lib/reportLock';
+import { requireReportReviewed } from '../../lib/reportReviewGuard';
 import { stripSignedMediaLinks } from '../../middleware/stripMediaSignatures';
 import { makeOriginalPhotosZip, makeSectionPhotosZip } from './photosZip';
 import { webService } from '../web/web.service';
@@ -53,13 +54,14 @@ router.get('/:id/returned-edit', requireAuth, requireHouspect, inspectionsContro
 router.patch('/:id', requireAuth, requireHouspect, validate(updateInspectionSchema), inspectionsController.update);
 router.post('/:id/finalize', requireAuth, requireHouspect, inspectionsController.finalize);
 router.get('/:id/baseline-sections', requireAuth, requireHouspect, inspectionsController.getBaselineSections);
-router.get('/:id/report.pdf', requireAuth, requireReportUnlocked, inspectionsController.downloadReportPdf);
-router.get('/:id/report.docx', requireAuth, requireReportUnlocked, inspectionsController.downloadReportDocx);
+router.get('/:id/report.pdf', requireAuth, requireReportUnlocked, requireReportReviewed, inspectionsController.downloadReportPdf);
+router.get('/:id/report.docx', requireAuth, requireReportUnlocked, requireReportReviewed, inspectionsController.downloadReportDocx);
 // The same files made in the background, for large reports (lib/reportJobs.ts): start, ask how it is going, download.
-// Every route that makes or hands out the generated report answers 423 once a final version is uploaded (lib/reportLock.ts).
-router.post('/:id/report-jobs', requireAuth, requireReportUnlocked, inspectionsController.createReportJob);
+// Every route that makes or hands out the generated report answers 423 once a final version is uploaded (lib/reportLock.ts), and 409
+// REPORT_NOT_REVIEWED while any section other than Job Information is not approved yet (lib/reportReviewGuard.ts).
+router.post('/:id/report-jobs', requireAuth, requireReportUnlocked, requireReportReviewed, inspectionsController.createReportJob);
 router.get('/:id/report-jobs/:jobId', requireAuth, inspectionsController.getReportJob);
-router.get('/:id/report-jobs/:jobId/file', requireAuth, requireReportUnlocked, inspectionsController.downloadReportJob);
+router.get('/:id/report-jobs/:jobId/file', requireAuth, requireReportUnlocked, requireReportReviewed, inspectionsController.downloadReportJob);
 // "Download all photos": signed-in and allowed to see the inspection, or a short-lived signed link from /photos-link. Never public.
 router.get('/sections/:sectionId/photos-link', requireAuth, sectionPhotosZip.link);
 router.get('/sections/:sectionId/photos.zip', sectionPhotosZip.access, sectionPhotosZip.download);

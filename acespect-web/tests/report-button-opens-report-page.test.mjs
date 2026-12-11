@@ -35,7 +35,8 @@ describe("Report button opens the report page in a new tab", () => {
 
   it("says so when the browser blocks the new tab, so the button can show the page in this tab", () => {
     assert.equal(openReportPage("abc-123", () => null), false);
-    assert.match(reportButton, /if \(!openReportPage\(inspection\.id\)\) navigate\(reportPagePath\(inspection\.id\)\)/);
+    // (opened through requestReport, only once the inspection is reviewed -- report-requires-review.test.mjs)
+    assert.match(reportButton, /open: \(id\) => \{ if \(!openReportPage\(id\)\) navigate\(reportPagePath\(id\)\); \}/);
   });
 
   it("no longer opens or downloads the PDF itself", () => {

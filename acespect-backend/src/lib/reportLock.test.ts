@@ -45,7 +45,8 @@ test('the four report routes are guarded by the lock in the real inspections rou
     const handles = layer!.route!.stack.map((h) => h.handle);
     assert.equal(handles[0], requireAuth, `${path}: sign-in first`);
     assert.equal(handles[1], requireReportUnlocked, `${path}: then the lock`);
-    assert.equal(handles.length, 3, `${path}: then the report handler`);
+    // (then the review check, lib/reportReviewGuard.ts -- tested in reportReviewGuard.test.ts)
+    assert.equal(handles.length, 4, `${path}: then the review check and the report handler`);
   }
   // The job's progress (not the file) and every other route stay as they were.
   const progress = stack.find((l) => l.route?.path === '/:id/report-jobs/:jobId' && l.route.methods.get)!;
