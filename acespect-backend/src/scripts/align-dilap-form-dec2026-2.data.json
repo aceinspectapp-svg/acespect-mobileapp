@@ -1,0 +1,1095 @@
+{
+ "profiles": {
+  "dilapidation/residential_house": {
+   "orders": {
+    "elevations": {
+     "sides": [
+      "inScope",
+      "orientation",
+      "orientationOther",
+      "partyWall",
+      "partyWallNumber",
+      "partialInspection",
+      "partialInspectionOther",
+      "photos",
+      "condition",
+      "noDefects",
+      "damages",
+      "damageSummary",
+      "obscuredBy",
+      "obscuredByOther",
+      "downpipesGutters",
+      "downpipesGuttersPhotos",
+      "notes"
+     ]
+    },
+    "fences": {
+     "items": [
+      "present",
+      "material",
+      "materialOther",
+      "photos",
+      "condition",
+      "noDefects",
+      "damages",
+      "conditionDetails",
+      "obscuredBy",
+      "obscuredByOther",
+      "notes"
+     ]
+    },
+    "garage_carport_sheds": {
+     "structures": [
+      "structureName",
+      "present",
+      "attachment",
+      "position",
+      "walls",
+      "roof",
+      "floor",
+      "photos",
+      "wallsCondition",
+      "noDefects",
+      "damages",
+      "obscuredBy",
+      "obscuredByOther",
+      "cladding",
+      "claddingPhotos",
+      "windowsDoors",
+      "windowsDoorsPhotos",
+      "eaves",
+      "eavesPhotos",
+      "downpipesGutters",
+      "downpipesGuttersPhotos",
+      "notes"
+     ]
+    },
+    "internal_areas": {
+     "": [
+      "rooms",
+      "renovationsInProgress",
+      "renovationsRooms",
+      "renovationsPhotos",
+      "safetyAdvisories",
+      "safetyAdvisoryTypes",
+      "safetyAdvisoryTypesOther",
+      "safetyAdvisoryNotes",
+      "roomsNotAccessed",
+      "bouncyFloors",
+      "bouncyFloorsWhere",
+      "slopingFloors",
+      "slopingFloorsWhere",
+      "bindingDoors",
+      "bindingDoorsWhere",
+      "bindingWindows",
+      "bindingWindowsWhere",
+      "generalConditionComments",
+      "generalConditionCommentsOther"
+     ],
+     "rooms": [
+      "roomName",
+      "present",
+      "floorLevel",
+      "withEnsuite",
+      "photos",
+      "generalCondition",
+      "noDefects",
+      "damages",
+      "damageSummary",
+      "obscuredBy",
+      "obscuredByOther",
+      "notes"
+     ]
+    },
+    "pool_spa": {
+     "": [
+      "present",
+      "poolKind",
+      "position",
+      "constructed",
+      "constructedOther",
+      "photos",
+      "condition",
+      "noDefects",
+      "damages",
+      "obscuredBy",
+      "obscuredByOther",
+      "paving",
+      "pavingOther",
+      "pavingCondition",
+      "poolFence",
+      "poolFenceOther",
+      "fenceSafety",
+      "fenceCondition",
+      "notes"
+     ]
+    },
+    "retaining_walls": {
+     "items": [
+      "location",
+      "materials",
+      "materialsOther",
+      "photos",
+      "condition",
+      "noDefects",
+      "damages",
+      "conditionDetails",
+      "obscuredBy",
+      "obscuredByOther",
+      "notes"
+     ]
+    },
+    "roof_chimneys": {
+     "sections": [
+      "inScope",
+      "inspectionStatus",
+      "coveringType",
+      "photos",
+      "condition",
+      "noDefects",
+      "damages",
+      "generalCondition",
+      "chimneyMaterial",
+      "chimneyCondition",
+      "notes"
+     ]
+    }
+   },
+   "movementPrefix": "",
+   "noVisibleDamage": {
+    "garage_carport_sheds": {
+     "structures": [
+      "cladding",
+      "windowsDoors",
+      "eaves",
+      "downpipesGutters"
+     ]
+    },
+    "elevations": {
+     "sides": [
+      "downpipesGutters"
+     ]
+    }
+   }
+  },
+  "dilapidation/commercial_properties": {
+   "orders": {
+    "elevations": {
+     "sides": [
+      "elevationName",
+      "inScope",
+      "orientation",
+      "orientationOther",
+      "partyWall",
+      "partyWallNumber",
+      "partyWallConstruction",
+      "partialInspection",
+      "partialInspectionOther",
+      "photos",
+      "condition",
+      "damages",
+      "damageSummary",
+      "obscuredBy",
+      "obscuredByOther",
+      "cladding",
+      "claddingPhotos",
+      "windowsDoors",
+      "windowsDoorsPhotos",
+      "downpipesGutters",
+      "downpipesGuttersPhotos",
+      "notes"
+     ]
+    },
+    "fences": {
+     "items": [
+      "fenceName",
+      "present",
+      "material",
+      "materialOther",
+      "photos",
+      "condition",
+      "damages",
+      "conditionDetails",
+      "obscuredBy",
+      "obscuredByOther",
+      "worstItem"
+     ]
+    },
+    "garage_carport_sheds": {
+     "structures": [
+      "structureName",
+      "present",
+      "attachment",
+      "position",
+      "walls",
+      "roof",
+      "floor",
+      "photos",
+      "wallsCondition",
+      "damages",
+      "obscuredBy",
+      "obscuredByOther",
+      "cladding",
+      "claddingPhotos",
+      "windowsDoors",
+      "windowsDoorsPhotos",
+      "downpipesGutters",
+      "downpipesGuttersPhotos",
+      "notes"
+     ]
+    },
+    "internal_areas": {
+     "": [
+      "gen_renovationsInProgress",
+      "gen_renovationsRooms",
+      "gen_renovationsPhotos",
+      "gen_safetyAdvisories",
+      "gen_safetyAdvisoryTypes",
+      "gen_safetyAdvisoryTypesOther",
+      "gen_safetyAdvisoryNotes",
+      "gen_roomsNotAccessed",
+      "gen_bouncyFloors",
+      "gen_bouncyFloorsWhere",
+      "gen_slopingFloors",
+      "gen_slopingFloorsWhere",
+      "gen_bindingDoors",
+      "gen_bindingDoorsWhere",
+      "gen_bindingWindows",
+      "gen_bindingWindowsWhere",
+      "wh_floorLevel",
+      "wh_photos",
+      "wh_generalCondition",
+      "wh_damages",
+      "wh_damageSummary",
+      "wh_obscuredBy",
+      "wh_obscuredByOther",
+      "wh_notes",
+      "prod_floorLevel",
+      "prod_photos",
+      "prod_generalCondition",
+      "prod_damages",
+      "prod_damageSummary",
+      "prod_obscuredBy",
+      "prod_obscuredByOther",
+      "prod_notes",
+      "hard_floorLevel",
+      "hard_photos",
+      "hard_generalCondition",
+      "hard_damages",
+      "hard_damageSummary",
+      "hard_obscuredBy",
+      "hard_obscuredByOther",
+      "hard_scuffMarks",
+      "hard_lineMarkings",
+      "hard_notes",
+      "pfl_floorLevel",
+      "pfl_photos",
+      "pfl_generalCondition",
+      "pfl_damages",
+      "pfl_damageSummary",
+      "pfl_obscuredBy",
+      "pfl_obscuredByOther",
+      "pfl_scuffMarks",
+      "pfl_lineMarkings",
+      "pfl_notes",
+      "roofin_coveringOf",
+      "roofin_coveringOfOther",
+      "roofin_sarking",
+      "roofin_frameOf",
+      "roofin_photos",
+      "roofin_generalCondition",
+      "roofin_damages",
+      "roofin_damageSummary",
+      "roofin_notes"
+     ]
+    },
+    "paving_paths": {
+     "areas": [
+      "areaName",
+      "present",
+      "material",
+      "photos",
+      "condition",
+      "damages",
+      "obscuredBy",
+      "obscuredByOther",
+      "notes"
+     ]
+    },
+    "pool_spa": {
+     "areas": [
+      "areaName",
+      "present",
+      "floorLevel",
+      "photos",
+      "generalCondition",
+      "damages",
+      "damageSummary",
+      "notes"
+     ]
+    },
+    "retaining_walls": {
+     "items": [
+      "wallName",
+      "location",
+      "materials",
+      "materialsOther",
+      "photos",
+      "condition",
+      "damages",
+      "conditionDetails",
+      "obscuredBy",
+      "obscuredByOther",
+      "worstItem"
+     ]
+    },
+    "roof_chimneys": {
+     "": [
+      "inspectionStatus",
+      "coveringType",
+      "photos",
+      "generalCondition",
+      "damages",
+      "generalObservations",
+      "notes"
+     ]
+    }
+   },
+   "movementPrefix": "gen_",
+   "noVisibleDamage": {
+    "garage_carport_sheds": {
+     "structures": [
+      "cladding",
+      "windowsDoors",
+      "downpipesGutters"
+     ]
+    },
+    "elevations": {
+     "sides": [
+      "cladding",
+      "windowsDoors",
+      "downpipesGutters"
+     ]
+    }
+   }
+  },
+  "dilapidation/apartment": {
+   "orders": {
+    "custom_structure": {
+     "": [
+      "description",
+      "locatedAt",
+      "material",
+      "materialOther",
+      "photos",
+      "condition",
+      "damages",
+      "significantDamage"
+     ]
+    },
+    "driveway": {
+     "": [
+      "present",
+      "location",
+      "material",
+      "photos",
+      "condition",
+      "damages",
+      "obscuredBy"
+     ]
+    },
+    "elevations": {
+     "sides": [
+      "present",
+      "orientation",
+      "partyWall",
+      "partyWallNo",
+      "partyWallMaterial",
+      "photos",
+      "condition",
+      "damages",
+      "alsoNoted"
+     ]
+    },
+    "fences": {
+     "items": [
+      "present",
+      "material",
+      "photos",
+      "condition",
+      "damages",
+      "obscuredBy"
+     ]
+    },
+    "garage_carport_sheds": {
+     "structures": [
+      "present",
+      "locatedAt",
+      "walls",
+      "roof",
+      "photos",
+      "condition",
+      "damages",
+      "significantDamage",
+      "obscuredBy"
+     ]
+    },
+    "internal_areas": {
+     "rooms": [
+      "roomName",
+      "present",
+      "floorLevel",
+      "photos",
+      "condition",
+      "damages",
+      "obscuredBy"
+     ]
+    },
+    "paving_paths": {
+     "areas": [
+      "present",
+      "material",
+      "photos",
+      "condition",
+      "damages",
+      "obscuredBy"
+     ]
+    },
+    "pool_spa": {
+     "items": [
+      "name",
+      "available",
+      "poolType",
+      "construction",
+      "fenceType",
+      "fenceSafety",
+      "photos",
+      "condition",
+      "damages",
+      "hasDamage",
+      "obstructions",
+      "notes"
+     ]
+    },
+    "retaining_walls": {
+     "items": [
+      "side",
+      "of",
+      "runningFrom",
+      "runningTo",
+      "material",
+      "photos",
+      "condition",
+      "damages",
+      "details"
+     ]
+    },
+    "roof_chimneys": {
+     "": [
+      "status",
+      "covering",
+      "photos",
+      "condition",
+      "damages",
+      "with",
+      "lowerCondition",
+      "chimney",
+      "chimneyMaterial",
+      "chimneyCondition",
+      "chimneyWith"
+     ]
+    }
+   }
+  },
+  "dilapidation/public_assets": {
+   "orders": {
+    "driveway": {
+     "items": [
+      "location",
+      "material",
+      "photos",
+      "condition",
+      "damages",
+      "notableDamage",
+      "safetyHazard",
+      "obstructions",
+      "notes"
+     ]
+    },
+    "elevations": {
+     "parts": [
+      "partName",
+      "roadName",
+      "startEndPhotos",
+      "runsDirection",
+      "surveyStart",
+      "startRef",
+      "surveyDirection",
+      "surveyEnd",
+      "endRef",
+      "endPhotos",
+      "otherDescription",
+      "itemsPresent",
+      "footpaths_material",
+      "footpaths_widePhotos",
+      "footpaths_condition",
+      "footpaths_damages",
+      "footpaths_summary",
+      "footpaths_summaryOther",
+      "footpaths_obscuredBy",
+      "footpaths_assets",
+      "naturestrip_material",
+      "naturestrip_widePhotos",
+      "naturestrip_condition",
+      "naturestrip_damages",
+      "naturestrip_summary",
+      "naturestrip_summaryOther",
+      "naturestrip_obscuredBy",
+      "naturestrip_assets",
+      "kerbs_material",
+      "kerbs_widePhotos",
+      "kerbs_condition",
+      "kerbs_damages",
+      "kerbs_summary",
+      "kerbs_summaryOther",
+      "kerbs_obscuredBy",
+      "kerbs_assets",
+      "roadsurface_material",
+      "roadsurface_widePhotos",
+      "roadsurface_condition",
+      "roadsurface_damages",
+      "roadsurface_summary",
+      "roadsurface_summaryOther",
+      "roadsurface_assets",
+      "roadsurface_lineMarkings",
+      "guardRails",
+      "guardRailsDamages",
+      "guardRailsPhotos",
+      "retainingWalls",
+      "retainingWallsDamages",
+      "retainingWallsPhotos",
+      "bridges",
+      "bridgesDamages",
+      "bridgesPhotos",
+      "other",
+      "roadsurface_obscuredBy",
+      "fenceleft_material",
+      "fenceleft_widePhotos",
+      "fenceleft_condition",
+      "fenceleft_damages",
+      "fenceleft_summary",
+      "fenceleft_summaryOther",
+      "fenceleft_obscuredBy",
+      "fenceleft_assets",
+      "fenceright_material",
+      "fenceright_widePhotos",
+      "fenceright_condition",
+      "fenceright_damages",
+      "fenceright_summary",
+      "fenceright_summaryOther",
+      "fenceright_obscuredBy",
+      "fenceright_assets",
+      "lanesurface_material",
+      "lanesurface_widePhotos",
+      "lanesurface_condition",
+      "lanesurface_damages",
+      "lanesurface_summary",
+      "lanesurface_summaryOther",
+      "lanesurface_obscuredBy",
+      "lanesurface_assets",
+      "lanesurface_lineMarkings"
+     ]
+    },
+    "fences": {
+     "items": [
+      "location",
+      "structureType",
+      "material",
+      "photos",
+      "condition",
+      "cracks",
+      "notableDamage",
+      "notableCracking",
+      "obstructions",
+      "notes"
+     ]
+    },
+    "garage_carport_sheds": {
+     "structures": [
+      "name",
+      "available",
+      "attachment",
+      "position",
+      "wallConstruction",
+      "roofConstruction",
+      "floorType",
+      "photos",
+      "condition",
+      "damages",
+      "hasDamage",
+      "obstructions",
+      "notes"
+     ]
+    },
+    "internal_areas": {
+     "rooms": [
+      "available",
+      "floorLevel",
+      "photos",
+      "generalCondition",
+      "damages",
+      "hasDamage",
+      "moistureObservations",
+      "obstruction",
+      "notes"
+     ]
+    },
+    "paving_paths": {
+     "areas": [
+      "name",
+      "pathType",
+      "photos",
+      "condition",
+      "cracks",
+      "defects",
+      "notableCracking",
+      "drainage",
+      "drainageNote",
+      "notes"
+     ]
+    },
+    "pool_spa": {
+     "items": [
+      "name",
+      "available",
+      "poolType",
+      "construction",
+      "fenceType",
+      "fenceSafety",
+      "photos",
+      "condition",
+      "damages",
+      "hasDamage",
+      "obstructions",
+      "notes"
+     ]
+    },
+    "retaining_walls": {
+     "items": [
+      "location",
+      "structureType",
+      "material",
+      "photos",
+      "condition",
+      "cracks",
+      "notableDamage",
+      "notableCracking",
+      "obstructions",
+      "notes"
+     ]
+    },
+    "roof_chimneys": {
+     "sections": [
+      "available",
+      "accessibility",
+      "coveringType",
+      "photos",
+      "generalCondition",
+      "generalObservations",
+      "notes"
+     ]
+    }
+   }
+  },
+  "investigations/residential_house": {
+   "orders": {
+    "driveway": {
+     "items": [
+      "location",
+      "material",
+      "photos",
+      "condition",
+      "damages",
+      "notableDamage",
+      "safetyHazard",
+      "obstructions",
+      "notes"
+     ]
+    },
+    "elevations": {
+     "sides": [
+      "available",
+      "orientation",
+      "photos",
+      "condition",
+      "damages",
+      "generalDamage",
+      "hasDamage",
+      "claddingObs",
+      "windowDoorObs",
+      "notes"
+     ]
+    },
+    "fences": {
+     "items": [
+      "location",
+      "structureType",
+      "material",
+      "photos",
+      "condition",
+      "cracks",
+      "notableDamage",
+      "notableCracking",
+      "obstructions",
+      "notes"
+     ]
+    },
+    "garage_carport_sheds": {
+     "structures": [
+      "name",
+      "available",
+      "attachment",
+      "position",
+      "wallConstruction",
+      "roofConstruction",
+      "floorType",
+      "photos",
+      "condition",
+      "damages",
+      "hasDamage",
+      "obstructions",
+      "notes"
+     ]
+    },
+    "internal_areas": {
+     "rooms": [
+      "available",
+      "floorLevel",
+      "photos",
+      "generalCondition",
+      "damages",
+      "hasDamage",
+      "moistureObservations",
+      "obstruction",
+      "notes"
+     ]
+    },
+    "paving_paths": {
+     "areas": [
+      "name",
+      "pathType",
+      "photos",
+      "condition",
+      "cracks",
+      "defects",
+      "notableCracking",
+      "drainage",
+      "drainageNote",
+      "notes"
+     ]
+    },
+    "pool_spa": {
+     "items": [
+      "name",
+      "available",
+      "poolType",
+      "construction",
+      "fenceType",
+      "fenceSafety",
+      "photos",
+      "condition",
+      "damages",
+      "hasDamage",
+      "obstructions",
+      "notes"
+     ]
+    },
+    "retaining_walls": {
+     "items": [
+      "location",
+      "structureType",
+      "material",
+      "photos",
+      "condition",
+      "cracks",
+      "notableDamage",
+      "notableCracking",
+      "obstructions",
+      "notes"
+     ]
+    },
+    "roof_chimneys": {
+     "sections": [
+      "available",
+      "accessibility",
+      "coveringType",
+      "photos",
+      "generalCondition",
+      "generalObservations",
+      "notes"
+     ]
+    }
+   }
+  },
+  "investigations/apartment": {
+   "orders": {
+    "driveway": {
+     "items": [
+      "location",
+      "material",
+      "photos",
+      "condition",
+      "damages",
+      "notableDamage",
+      "safetyHazard",
+      "obstructions",
+      "notes"
+     ]
+    },
+    "elevations": {
+     "sides": [
+      "available",
+      "orientation",
+      "photos",
+      "condition",
+      "damages",
+      "generalDamage",
+      "hasDamage",
+      "claddingObs",
+      "windowDoorObs",
+      "notes"
+     ]
+    },
+    "fences": {
+     "items": [
+      "location",
+      "structureType",
+      "material",
+      "photos",
+      "condition",
+      "cracks",
+      "notableDamage",
+      "notableCracking",
+      "obstructions",
+      "notes"
+     ]
+    },
+    "garage_carport_sheds": {
+     "structures": [
+      "name",
+      "available",
+      "attachment",
+      "position",
+      "wallConstruction",
+      "roofConstruction",
+      "floorType",
+      "photos",
+      "condition",
+      "damages",
+      "hasDamage",
+      "obstructions",
+      "notes"
+     ]
+    },
+    "internal_areas": {
+     "rooms": [
+      "available",
+      "floorLevel",
+      "photos",
+      "generalCondition",
+      "damages",
+      "hasDamage",
+      "moistureObservations",
+      "obstruction",
+      "notes"
+     ]
+    },
+    "paving_paths": {
+     "areas": [
+      "name",
+      "pathType",
+      "photos",
+      "condition",
+      "cracks",
+      "defects",
+      "notableCracking",
+      "drainage",
+      "drainageNote",
+      "notes"
+     ]
+    },
+    "pool_spa": {
+     "items": [
+      "name",
+      "available",
+      "poolType",
+      "construction",
+      "fenceType",
+      "fenceSafety",
+      "photos",
+      "condition",
+      "damages",
+      "hasDamage",
+      "obstructions",
+      "notes"
+     ]
+    },
+    "retaining_walls": {
+     "items": [
+      "location",
+      "structureType",
+      "material",
+      "photos",
+      "condition",
+      "cracks",
+      "notableDamage",
+      "notableCracking",
+      "obstructions",
+      "notes"
+     ]
+    },
+    "roof_chimneys": {
+     "sections": [
+      "available",
+      "accessibility",
+      "coveringType",
+      "photos",
+      "generalCondition",
+      "generalObservations",
+      "notes"
+     ]
+    }
+   }
+  },
+  "investigations/commercial_properties": {
+   "orders": {
+    "driveway": {
+     "items": [
+      "location",
+      "material",
+      "photos",
+      "condition",
+      "damages",
+      "notableDamage",
+      "safetyHazard",
+      "obstructions",
+      "notes"
+     ]
+    },
+    "elevations": {
+     "sides": [
+      "available",
+      "orientation",
+      "photos",
+      "condition",
+      "damages",
+      "generalDamage",
+      "hasDamage",
+      "claddingObs",
+      "windowDoorObs",
+      "notes"
+     ]
+    },
+    "fences": {
+     "items": [
+      "location",
+      "structureType",
+      "material",
+      "photos",
+      "condition",
+      "cracks",
+      "notableDamage",
+      "notableCracking",
+      "obstructions",
+      "notes"
+     ]
+    },
+    "garage_carport_sheds": {
+     "structures": [
+      "name",
+      "available",
+      "attachment",
+      "position",
+      "wallConstruction",
+      "roofConstruction",
+      "floorType",
+      "photos",
+      "condition",
+      "damages",
+      "hasDamage",
+      "obstructions",
+      "notes"
+     ]
+    },
+    "internal_areas": {
+     "rooms": [
+      "available",
+      "floorLevel",
+      "photos",
+      "generalCondition",
+      "damages",
+      "hasDamage",
+      "moistureObservations",
+      "obstruction",
+      "notes"
+     ]
+    },
+    "paving_paths": {
+     "areas": [
+      "name",
+      "pathType",
+      "photos",
+      "condition",
+      "cracks",
+      "defects",
+      "notableCracking",
+      "drainage",
+      "drainageNote",
+      "notes"
+     ]
+    },
+    "pool_spa": {
+     "items": [
+      "name",
+      "available",
+      "poolType",
+      "construction",
+      "fenceType",
+      "fenceSafety",
+      "photos",
+      "condition",
+      "damages",
+      "hasDamage",
+      "obstructions",
+      "notes"
+     ]
+    },
+    "retaining_walls": {
+     "items": [
+      "location",
+      "structureType",
+      "material",
+      "photos",
+      "condition",
+      "cracks",
+      "notableDamage",
+      "notableCracking",
+      "obstructions",
+      "notes"
+     ]
+    },
+    "roof_chimneys": {
+     "sections": [
+      "available",
+      "accessibility",
+      "coveringType",
+      "photos",
+      "generalCondition",
+      "generalObservations",
+      "notes"
+     ]
+    }
+   }
+  }
+ }
+}

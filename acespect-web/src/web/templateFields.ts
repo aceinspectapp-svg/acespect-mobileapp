@@ -2,6 +2,7 @@ import { API_BASE, fetchWithRefresh, getToken } from "./api";
 import { atLocation, damageSentences, isNotPresent, stripKeepMarks } from "./wording/shared";
 import { toSlug, type ReportProfile } from "./wording/profile";
 import { withRetiredFields } from "./retiredFields";
+import { inReportOrder } from "./reportFieldOrder";
 import { withItemPhotoMarks } from "./reportParts";
 import { wordingFor } from "./wording/registry";
 import { composeSection, composerFor, type ReportWording } from "./wording/types";
@@ -582,6 +583,8 @@ export function flattenSectionToDraft(
   const wording = wordingFor(profile);
   // Questions since removed from the form still print for an inspection that answered them (retiredFields.ts).
   templateFields = withRetiredFields(profile, sectionKey, templateFields);
+  // The report reads the questions in their old form order, so moving a question on the form never moves report text (reportFieldOrder.ts).
+  templateFields = inReportOrder(profile, sectionKey, templateFields);
   const draft = walk(templateFields, answers, [], sectionKey, wording);
   // A whole section answered "Not applicable (N/A)" (e.g. "Is there a pool or spa?") prints nothing of its own: the report lists it in the
   // Scope of Inspection instead (notApplicable.ts).

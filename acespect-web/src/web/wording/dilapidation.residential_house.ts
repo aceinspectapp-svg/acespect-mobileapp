@@ -6,6 +6,8 @@ import type { Composer } from "./shared";
 import {
   DAMAGE_TYPE_PHRASES,
   DIRECTION_ADVERBS,
+  movementChecks,
+  movementChecksAnswered,
   LOCATION_STARTS_WITH_PREPOSITION_RE,
   article,
   atLocation,
@@ -901,6 +903,15 @@ const INTERNAL_AREAS_LEAD_IN_KEYS = new Set([
   "roomsNotAccessed",
   "movementObserved",
   "movementWhere",
+  // The four movement questions (shared.ts MOVEMENT_CHECKS; listed here, as this set is built while shared.ts may still be loading).
+  "bouncyFloors",
+  "bouncyFloorsWhere",
+  "slopingFloors",
+  "slopingFloorsWhere",
+  "bindingDoors",
+  "bindingDoorsWhere",
+  "bindingWindows",
+  "bindingWindowsWhere",
   "generalConditionComments",
   "generalConditionCommentsOther",
 ]);
@@ -930,7 +941,9 @@ function composeInternalAreasLeadIn(scope: AnswerTree, templateFields: TemplateF
       `${generalCond.word ? `There are other general condition issues in the internal areas, which are in ${generalCond.word} condition.` : "There are other general condition issues in the internal areas."}${generalNote ? ` ${capitalize(withPeriod(generalNote))}` : ""}`,
     );
   }
-  if (yesNo(scope, "movementObserved")) {
+  // The four movement questions (December 2026); an inspection made before them prints its one movement answer as it always did.
+  if (movementChecksAnswered(scope, "")) parts.push(movementChecks(scope, ""));
+  else if (yesNo(scope, "movementObserved")) {
     const where = asString(scope.movementWhere).trim();
     parts.push(`Movement was observed in the internal areas${where ? `, at ${midSentence(where).replace(/[.\s]+$/, "")}` : ""}.`);
   }

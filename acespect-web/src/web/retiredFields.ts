@@ -9,9 +9,20 @@ import { toSlug, type ReportProfile } from "./wording/profile";
  *
  * Dilapidation / Residential House, December 2026: Elevations no longer asks about cladding, windows & doors or eaves
  * (acespect-backend/src/scripts/align-dilap-house-dec2026.ts). Garage, Carport & Sheds still asks them.
+ *
+ * Dilapidation / Residential House and Commercial, December 2026 (round 2): Internal Areas' single "Bouncy floors / sloping floors / binding
+ * doors & windows" question became four questions (align-dilap-form-dec2026-2.ts).
  */
 const inScope = { fieldKey: "inScope", equals: "yes" };
-const RETIRED: Record<string, { group: string; before: string; fields: TemplateField[] }[]> = {
+/** The old combined movement question, as it was (`prefix` "" for House, "gen_" for Commercial). */
+const oldMovement = (prefix: string, whereLabel: string): TemplateField[] => [
+  { key: `${prefix}movementObserved`, type: "yesno", label: "Bouncy floors / sloping floors / binding doors & windows \u2014 anything indicating movement?", order: 8, sectionLetter: "General" } as TemplateField,
+  { key: `${prefix}movementWhere`, type: "textarea", label: whereLabel, order: 9, gate: { fieldKey: `${prefix}movementObserved`, equals: "yes" }, sectionLetter: "General" } as TemplateField,
+];
+/** `group` null: the section's own questions; otherwise a repeating group's. */
+const RETIRED: Record<string, { group: string | null; before: string; fields: TemplateField[] }[]> = {
+  "dilapidation|residential_house|internal_areas": [{ group: null, before: "bouncyFloors", fields: oldMovement("", "Where? Describe") }],
+  "dilapidation|commercial_properties|internal_areas": [{ group: null, before: "gen_bouncyFloors", fields: oldMovement("gen_", "Where? Describe issues") }],
   "dilapidation|residential_house|elevations": [
     {
       group: "sides",
@@ -84,9 +95,9 @@ export function withRetiredFields(profile: ReportProfile, sectionKey: string | u
   if (!entries) return fields;
   let out = fields;
   for (const { group, before, fields: retired } of entries) {
-    const g = out.find((f) => f.key === group);
-    const inner = g?.itemFields;
-    if (!g || !inner) continue;
+    const g = group === null ? undefined : out.find((f) => f.key === group);
+    const inner = group === null ? out : g?.itemFields;
+    if ((group !== null && !g) || !inner) continue;
     const missing = retired.filter((r) => !inner.some((f) => f.key === r.key));
     if (!missing.length) continue;
     // Put them back just above `before` (or last), keeping the current fields' own order.
@@ -95,7 +106,7 @@ export function withRetiredFields(profile: ReportProfile, sectionKey: string | u
     const merged = [...sorted];
     merged.splice(at < 0 ? merged.length : at, 0, ...missing.map((r) => ({ ...r, required: false, [RETIRED_FLAG]: true })));
     const itemFields = merged.map((f, i) => ({ ...f, order: i }));
-    out = out.map((f) => (f === g ? { ...g, itemFields } : f));
+    out = group === null ? itemFields : out.map((f) => (f === g ? { ...g!, itemFields } : f));
   }
   return out;
 }

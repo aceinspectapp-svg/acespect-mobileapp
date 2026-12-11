@@ -13,6 +13,7 @@ const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const server = await createServer({ root: webRoot, server: { middlewareMode: true }, logLevel: "error" });
 after(() => server.close());
 const { flattenSectionToDraft } = await server.ssrLoadModule("/src/web/templateFields.ts");
+const { withRetiredFields } = await server.ssrLoadModule("/src/web/retiredFields.ts");
 
 const COMMERCIAL = { inspectionType: "dilapidation", propertyType: "commercial_properties" };
 const snapshot = JSON.parse(readFileSync(resolve(webRoot, "../acespect-backend/prisma/templates-snapshot.json"), "utf8"));
@@ -39,7 +40,8 @@ function convert(fields, a) {
   }
   return out;
 }
-const draft = (key, answers) => flattenSectionToDraft(fieldsOf(key), convert(fieldsOf(key), answers), key, COMMERCIAL);
+// Answers to a question since removed (an older inspection) are matched against the form with it put back, as the website does.
+const draft = (key, answers) => flattenSectionToDraft(fieldsOf(key), convert(withRetiredFields(COMMERCIAL, key, fieldsOf(key)), answers), key, COMMERCIAL);
 const paras = (d) => d.reportText.split("\n\n");
 const crack = (location, extra = {}) => ({ location, damageType: "Cracking", sub_cracking: "Fine", direction: "Vertical", widthMm: 3, lengthMm: 500, ...extra });
 const SAT = "Satisfactory with typical wear and tear";
