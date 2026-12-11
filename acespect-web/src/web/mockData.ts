@@ -108,6 +108,10 @@ export interface Inspection {
   returned?: { at: string; byId: string | null; reason: string; revisions?: { key: string; name: string; comment: string }[] } | null;
   /** How many times it has been sent back. */
   returnCount?: number;
+  /** Passed to another inspector with "Send to…": who holds it while it is a draft (null = the inspector who did it, `inspectorId`). */
+  withInspectorId?: string | null;
+  /** The first reviewer it was given to. */
+  originalReviewerId?: string | null;
 }
 
 /* ─── Inspection templates (admin-defined form structure) ──────────── */

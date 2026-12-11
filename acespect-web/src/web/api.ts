@@ -487,6 +487,10 @@ export const api = {
   /** Sends the inspection back to its inspector to be corrected, with a reason (the assigned reviewer or an admin). */
   returnToInspector: (id: string, reason: string) =>
     req<{ inspection: Inspection; revisions: { key: string; name: string; comment: string }[] }>(`/web/inspections/${id}/return-to-inspector`, { method: "POST", body: JSON.stringify({ reason }) }),
+  /** "Send to…": who it can be sent to (active inspectors and reviewers), and sending it with a reason. */
+  sendTargets: (id: string) => req<{ targets: import("./components/SendToDialog").SendTarget[] }>(`/web/inspections/${id}/send-targets`).then((d) => d.targets),
+  sendTo: (id: string, userId: string, reason: string) =>
+    req<{ inspection: Inspection | null; to: import("./components/SendToDialog").SendTarget }>(`/web/inspections/${id}/send-to`, { method: "POST", body: JSON.stringify({ userId, reason }) }),
   /** Returned / sent back for review, with the sections that changed in each round (admins and reviewers). */
   inspectionHistory: (id: string) => req<import("./reviewRound").InspectionHistory>(`/web/inspections/${id}/history`),
   approveAllSections: (id: string) => req<{ inspection: Inspection }>(`/web/inspections/${id}/approve-all`, { method: "POST" }).then((d) => d.inspection),

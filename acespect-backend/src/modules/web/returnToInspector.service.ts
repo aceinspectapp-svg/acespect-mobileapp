@@ -55,7 +55,8 @@ export async function returnToInspector(inspectionId: string, actor: Actor, rawR
     // Conditional on what was read: if it was returned (or reassigned) a moment ago by someone else, this one does nothing.
     const done = await tx.inspection.updateMany({
       where: { id: inspectionId, status: insp.status, reviewerId: insp.reviewerId },
-      data: { status: 'DRAFT', returnedAt: now, returnedById: actor.id, returnReason: reason, returnRevisions: revisions, returnCount: { increment: 1 } },
+      // Always to the inspector who did it (withInspectorId cleared), never to someone it was passed to before.
+      data: { status: 'DRAFT', returnedAt: now, returnedById: actor.id, returnReason: reason, returnRevisions: revisions, returnCount: { increment: 1 }, withInspectorId: null },
     });
     if (done.count === 0) return null;
     // The round this return starts (returnCount after it), for the history panel and the "changed in round N" marks.

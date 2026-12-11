@@ -249,6 +249,11 @@ model Inspection {
   returnRevisions Json?
   /// How many times it has been sent back.
   returnCount     Int              @default(0)
+  /// "Send to…" another inspector: who holds it now while it is a draft again (null = the inspector who did it, `inspectorId`). The report
+  /// always names `inspectorId`. Cleared when it is sent for review again or returned to the original inspector.
+  withInspectorId String?
+  /// The first reviewer it was given to, kept when it is passed to another reviewer (set by a database trigger whenever reviewerId is set).
+  originalReviewerId String?
 
   /// Set only on a Post-Dilapidation job: the earlier, already-submitted
   /// inspection this one is being assessed against. Its presence (not a
@@ -267,6 +272,8 @@ model Inspection {
   reviewSummary    ReviewSummary?
   transferRequests InspectionTransferRequest[]
   history          InspectionHistory[]
+
+  @@index([withInspectorId])
   finalVersions    ReportFinalVersion[]
 
   @@index([inspectorId])
@@ -1481,7 +1488,9 @@ model ReportFinalVersion {
 }
 
 /// What happened to an inspection between its inspector and its reviewers, one row per event: returned to the inspector (RETURNED), a
-/// section added or removed by the inspector during a round (SECTION_ADDED / SECTION_REMOVED), sent for review again (RESUBMITTED, with the sections that changed,
+/// section added or removed by the inspector during a round (SECTION_ADDED / SECTION_REMOVED), sent to another inspector (SENT_TO_INSPECTOR,
+/// which starts a round like a return) or reviewer (SENT_TO_REVIEWER), handed back to the original inspector when the one holding it was
+/// switched off (HANDED_BACK), sent for review again (RESUBMITTED, with the sections that changed,
 /// were added or were removed in that round and what the reviewer had on them). `round` is inspections.returnCount at the time.
 model InspectionHistory {
   id           String     @id @default(uuid())

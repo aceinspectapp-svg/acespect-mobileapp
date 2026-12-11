@@ -172,7 +172,10 @@ export function InspectionSectionsScreen({
           {completedCount} of {totalSections} sections completed
           {partialCount > 0 ? ` · ${partialCount} partially done` : ''}
         </Text>
-        {backup.state !== 'idle' && (
+        {backup.state === 'stopped' && (
+          <Text testID="backup-stopped" style={[styles.progressMeta, { color: colors.warning }]}>{backup.lastError}</Text>
+        )}
+        {backup.state !== 'idle' && backup.state !== 'stopped' && (
           <Text style={[styles.progressMeta, { color: backup.state === 'waiting' ? colors.warning : colors.success }]}>
             {backup.state === 'saving'
               ? '☁ Backing up to the office…'

@@ -36,6 +36,8 @@ router.patch(
   webController.updateInspection,
 );
 router.get('/inspections/:id/history', requireAuth, reviewers, webController.history);
+router.get('/inspections/:id/send-targets', requireAuth, reviewers, webController.sendTargets);
+router.post('/inspections/:id/send-to', requireAuth, reviewers, webController.sendTo);
 router.post('/inspections/:id/return-to-inspector', requireAuth, reviewers, webController.returnToInspector);
 router.post('/inspections/:id/approve-all', requireAuth, reviewers, webController.approveAll);
 router.post('/inspections/:id/egnyte/resolve', requireAuth, reviewers, webController.resolveEgnyte);

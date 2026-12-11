@@ -107,7 +107,8 @@ export function InspectorDashboard() {
             const cfg = statusConfigOf(ins);
             // Once submitted, the inspector's editing window is over -- only
             // a still-open draft can be edited from here.
-            const canEdit = ins.status === "draft";
+            // ...and one passed to another inspector ("Send to…") is theirs to change meanwhile, not this inspector's.
+            const canEdit = ins.status === "draft" && (!ins.withInspectorId || ins.withInspectorId === currentUser?.id);
             return (
               <tr
                 key={ins.id}
@@ -154,7 +155,7 @@ export function InspectorDashboard() {
                   </div>
                   {ins.status === "draft" && ins.returned && (
                     <div data-returned-note="" style={{ fontSize: "12px", color: "#9a3412", marginTop: "4px", maxWidth: "360px" }}>
-                      Returned for changes{ins.returned.reason ? `: ${ins.returned.reason}` : ""}
+                      {passedNote(ins, currentUser?.id)}{ins.returned.reason ? `: ${ins.returned.reason}` : ""}
                     </div>
                   )}
                 </td>
@@ -535,4 +536,11 @@ function NewInspectionModal({ onClose }: { onClose: () => void }) {
       </div>
     </div>
   );
+}
+
+
+/** The dashboard note on a draft back from review: returned to you, sent to you by "Send to…", or passed from you to someone else. */
+function passedNote(ins: { withInspectorId?: string | null; inspectorId: string }, me: string | undefined): string {
+  if (!ins.withInspectorId) return "Returned for changes";
+  return ins.withInspectorId === me ? "Sent to you to change" : "Passed to another inspector (read only)";
 }

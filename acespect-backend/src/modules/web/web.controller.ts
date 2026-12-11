@@ -14,6 +14,7 @@ function actorOf(req: Request) {
 }
 import { assignmentService } from './assignment.service';
 import { returnToInspector } from './returnToInspector.service';
+import { sendTargets, sendTo } from './sendTo.service';
 
 export const webController = {
   listInspections: asyncHandler(async (req: Request, res: Response) => {
@@ -60,7 +61,7 @@ export const webController = {
     res.status(200).json(await usersService.deactivate(String(req.params.id), req.body, actorOf(req)));
   }),
   setUserHouspectAccess: asyncHandler(async (req: Request, res: Response) => {
-    res.status(200).json(await usersService.setHouspectAccess(String(req.params.id), req.body.enabled === true));
+    res.status(200).json(await usersService.setHouspectAccess(String(req.params.id), req.body.enabled === true, actorOf(req)));
   }),
   reactivateUser: asyncHandler(async (req: Request, res: Response) => {
     res.status(200).json(await usersService.reactivate(String(req.params.id), actorOf(req)));
@@ -144,6 +145,24 @@ export const webController = {
   }),
 
   /** The reviewer (or an admin) sends the inspection back to its inspector to be corrected, with a reason. */
+  sendTargets: asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    if (!id) throw ApiError.badRequest('Inspection id is required');
+    await webService.getInspection(id, actorOf(req)); // same visibility as the inspection
+    res.json({ targets: await sendTargets(id) });
+  }),
+
+  sendTo: asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    if (!id) throw ApiError.badRequest('Inspection id is required');
+    const body = (req.body ?? {}) as { userId?: unknown; reason?: unknown };
+    if (typeof body.userId !== 'string' || !body.userId) throw new ApiError(400, 'Choose who to send it to.', 'TARGET_REQUIRED');
+    const result = await sendTo(id, actorOf(req), body.userId, typeof body.reason === 'string' ? body.reason : '');
+    // A reviewer who sent it to another reviewer can no longer open it: answer without the inspection then.
+    const inspection = await webService.getInspection(id, actorOf(req)).catch(() => null);
+    res.status(200).json({ ...result, inspection });
+  }),
+
   history: asyncHandler(async (req: Request, res: Response) => {
     if (!req.user) throw ApiError.unauthorized();
     const { id } = req.params;
