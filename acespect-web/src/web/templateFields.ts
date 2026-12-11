@@ -819,6 +819,8 @@ function walk(
       const typed = otherAnswerText(raw);
       if (typed !== undefined) return typed;
       if (raw === "other" && !hasOtherOption) return "";
+      const own = wording.answerLabel?.(sectionKey ?? "", field.key, raw);
+      if (own !== undefined) return own;
       return field.options?.find((o) => o.value === raw)?.label ?? raw;
     };
     const strValue = Array.isArray(value)

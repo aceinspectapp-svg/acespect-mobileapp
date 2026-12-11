@@ -154638,7 +154638,7 @@
     "propertyType": "residential_house",
     "sectionKey": "elevations",
     "name": "External — Building",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "walls_construction",
@@ -154657,10 +154657,18 @@
         "sectionLetter": "Walls"
       },
       {
+        "key": "walls_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 2,
+        "required": true,
+        "sectionLetter": "Walls"
+      },
+      {
         "key": "walls_condition",
         "type": "color-select",
         "label": "Condition in relation to its age is",
-        "order": 2,
+        "order": 3,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -154690,7 +154698,7 @@
         "key": "walls_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 3,
+        "order": 4,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -155101,7 +155109,7 @@
         "key": "walls_majorCracking",
         "type": "yesno",
         "label": "There are signs of major cracking",
-        "order": 4,
+        "order": 5,
         "required": true,
         "sectionLetter": "Walls"
       },
@@ -155109,7 +155117,7 @@
         "key": "walls_significantWeathering",
         "type": "yesno",
         "label": "There are signs of significant weathering",
-        "order": 5,
+        "order": 6,
         "required": true,
         "sectionLetter": "Walls"
       },
@@ -155117,7 +155125,7 @@
         "key": "walls_generallyStable",
         "type": "yesno",
         "label": "Walls are generally stable",
-        "order": 6,
+        "order": 7,
         "required": true,
         "sectionLetter": "Walls"
       },
@@ -155125,7 +155133,7 @@
         "key": "walls_checks",
         "type": "chip-multiselect",
         "label": "Cracking assessment",
-        "order": 7,
+        "order": 8,
         "options": [
           {
             "label": "Minor cracking visible consistent with age, not of a structural nature",
@@ -155152,7 +155160,7 @@
         "key": "walls_checks1",
         "type": "chip-multiselect",
         "label": "Defect items",
-        "order": 8,
+        "order": 9,
         "options": [
           {
             "label": "Loose bricks",
@@ -155203,14 +155211,6 @@
         "key": "walls_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 9,
-        "required": true,
-        "sectionLetter": "Walls"
-      },
-      {
-        "key": "walls_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 10,
         "required": true,
         "sectionLetter": "Walls"
@@ -155266,6 +155266,14 @@
         "sectionLetter": "Cladding"
       },
       {
+        "key": "cladding_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 15,
+        "required": true,
+        "sectionLetter": "Cladding"
+      },
+      {
         "key": "cladding_condition",
         "gate": {
           "equals": "yes",
@@ -155273,7 +155281,7 @@
         },
         "type": "color-select",
         "label": "Condition in relation to age is",
-        "order": 15,
+        "order": 16,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -155303,7 +155311,7 @@
         "key": "cladding_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 16,
+        "order": 17,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -155718,7 +155726,7 @@
         },
         "type": "yesno",
         "label": "There are signs of significant weathering",
-        "order": 17,
+        "order": 18,
         "required": true,
         "sectionLetter": "Cladding"
       },
@@ -155730,7 +155738,7 @@
         },
         "type": "pill-select",
         "label": "Cladding requires",
-        "order": 18,
+        "order": 19,
         "options": [
           {
             "label": "Normal maintenance",
@@ -155757,8 +155765,13 @@
         },
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 19,
+        "order": 20,
         "options": [
+          {
+            "label": "No visible significant damage",
+            "value": "no_visible_significant_damage",
+            "exclusive": true
+          },
           {
             "label": "Some weathering visible, requires maintenance or replacement",
             "value": "some_weathering_visible_requires_maintenance_or_replacement"
@@ -155780,14 +155793,6 @@
         "key": "cladding_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 20,
-        "required": true,
-        "sectionLetter": "Cladding"
-      },
-      {
-        "key": "cladding_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 21,
         "required": true,
         "sectionLetter": "Cladding"
@@ -155868,6 +155873,14 @@
         "sectionLetter": "Sub-Floor"
       },
       {
+        "key": "subfloor_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 26,
+        "required": true,
+        "sectionLetter": "Sub-Floor"
+      },
+      {
         "key": "subfloor_condition",
         "gate": {
           "equals": "yes",
@@ -155875,7 +155888,7 @@
         },
         "type": "color-select",
         "label": "Condition",
-        "order": 26,
+        "order": 27,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -155905,7 +155918,7 @@
         "key": "subfloor_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 27,
+        "order": 28,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -156320,7 +156333,7 @@
         },
         "type": "yesno",
         "label": "It provides adequate support?",
-        "order": 28,
+        "order": 29,
         "required": true,
         "sectionLetter": "Sub-Floor"
       },
@@ -156332,7 +156345,7 @@
         },
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 29,
+        "order": 30,
         "options": [
           {
             "label": "Stumps have subsided",
@@ -156371,14 +156384,6 @@
         "key": "subfloor_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 30,
-        "required": true,
-        "sectionLetter": "Sub-Floor"
-      },
-      {
-        "key": "subfloor_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 31,
         "required": true,
         "sectionLetter": "Sub-Floor"
@@ -156411,10 +156416,18 @@
         "allowOther": true
       },
       {
+        "key": "lintels_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 33,
+        "required": true,
+        "sectionLetter": "Lintels"
+      },
+      {
         "key": "lintels_condition",
         "type": "color-select",
         "label": "Condition",
-        "order": 33,
+        "order": 34,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -156444,7 +156457,7 @@
         "key": "lintels_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 34,
+        "order": 35,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -156855,7 +156868,7 @@
         "key": "lintels_signsOfFailure",
         "type": "pill-select",
         "label": "Any signs of failure?",
-        "order": 35,
+        "order": 36,
         "options": [
           {
             "label": "No and okay",
@@ -156885,7 +156898,7 @@
         "key": "lintels_checks",
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 36,
+        "order": 37,
         "options": [
           {
             "label": "The lintel/s require replacement and the brick work above should be repaired",
@@ -156908,14 +156921,6 @@
         "key": "lintels_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 37,
-        "required": true,
-        "sectionLetter": "Lintels"
-      },
-      {
-        "key": "lintels_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 38,
         "required": true,
         "sectionLetter": "Lintels"
@@ -156956,10 +156961,18 @@
         "allowOther": true
       },
       {
+        "key": "windows_ext_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 40,
+        "required": true,
+        "sectionLetter": "Windows / Window Frames"
+      },
+      {
         "key": "windows_ext_condition",
         "type": "color-select",
         "label": "Condition",
-        "order": 40,
+        "order": 41,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -156989,7 +157002,7 @@
         "key": "windows_ext_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 41,
+        "order": 42,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -157400,7 +157413,7 @@
         "key": "windows_ext_requires",
         "type": "pill-select",
         "label": "Require",
-        "order": 42,
+        "order": 43,
         "options": [
           {
             "label": "Normal maintenance",
@@ -157423,7 +157436,7 @@
         "key": "windows_ext_glazingBeads",
         "type": "pill-select",
         "label": "Glazing beads appear",
-        "order": 43,
+        "order": 44,
         "options": [
           {
             "label": "Sound",
@@ -157445,7 +157458,7 @@
         "key": "windows_ext_securityScreens",
         "type": "yesno",
         "label": "Security screens installed?",
-        "order": 44,
+        "order": 45,
         "required": true,
         "sectionLetter": "Windows / Window Frames"
       },
@@ -157453,7 +157466,7 @@
         "key": "windows_ext_rollerShutters",
         "type": "yesno",
         "label": "Roller shutters installed?",
-        "order": 45,
+        "order": 46,
         "required": true,
         "sectionLetter": "Windows / Window Frames"
       },
@@ -157461,8 +157474,13 @@
         "key": "windows_ext_checks",
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 46,
+        "order": 47,
         "options": [
+          {
+            "label": "No visible significant damage",
+            "value": "no_visible_significant_damage",
+            "exclusive": true
+          },
           {
             "label": "Broken glazed pane",
             "value": "broken_glazed_pane"
@@ -157496,14 +157514,6 @@
         "key": "windows_ext_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 47,
-        "required": true,
-        "sectionLetter": "Windows / Window Frames"
-      },
-      {
-        "key": "windows_ext_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 48,
         "required": true,
         "sectionLetter": "Windows / Window Frames"
@@ -157546,10 +157556,18 @@
         "sectionLetter": "Front Door/s & Frames"
       },
       {
+        "key": "front_door_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 51,
+        "required": true,
+        "sectionLetter": "Front Door/s & Frames"
+      },
+      {
         "key": "front_door_condition",
         "type": "color-select",
         "label": "Condition",
-        "order": 51,
+        "order": 52,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -157579,7 +157597,7 @@
         "key": "front_door_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 52,
+        "order": 53,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -157990,7 +158008,7 @@
         "key": "front_door_requires",
         "type": "pill-select",
         "label": "Require",
-        "order": 53,
+        "order": 54,
         "options": [
           {
             "label": "No repairs",
@@ -158013,7 +158031,7 @@
         "key": "front_door_securityScreen",
         "type": "yesno",
         "label": "Front door security screen",
-        "order": 54,
+        "order": 55,
         "required": true,
         "sectionLetter": "Front Door/s & Frames"
       },
@@ -158021,7 +158039,7 @@
         "key": "front_door_deadlocks",
         "type": "yesno",
         "label": "Deadlocks fitted",
-        "order": 55,
+        "order": 56,
         "required": true,
         "sectionLetter": "Front Door/s & Frames"
       },
@@ -158029,7 +158047,7 @@
         "key": "front_door_doorCloser",
         "type": "pill-select",
         "label": "Door closer working",
-        "order": 56,
+        "order": 57,
         "options": [
           {
             "label": "Not applicable",
@@ -158051,14 +158069,6 @@
         "key": "front_door_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 57,
-        "required": true,
-        "sectionLetter": "Front Door/s & Frames"
-      },
-      {
-        "key": "front_door_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 58,
         "required": true,
         "sectionLetter": "Front Door/s & Frames"
@@ -158099,10 +158109,18 @@
         "allowOther": true
       },
       {
+        "key": "other_doors_ext_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 60,
+        "required": true,
+        "sectionLetter": "Other External Doors"
+      },
+      {
         "key": "other_doors_ext_condition",
         "type": "color-select",
         "label": "Condition is generally",
-        "order": 60,
+        "order": 61,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -158132,7 +158150,7 @@
         "key": "other_doors_ext_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 61,
+        "order": 62,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -158543,7 +158561,7 @@
         "key": "other_doors_ext_requires",
         "type": "pill-select",
         "label": "Generally require",
-        "order": 62,
+        "order": 63,
         "options": [
           {
             "label": "No repairs",
@@ -158566,8 +158584,13 @@
         "key": "other_doors_ext_checks",
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 63,
+        "order": 64,
         "options": [
+          {
+            "label": "No visible significant damage",
+            "value": "no_visible_significant_damage",
+            "exclusive": true
+          },
           {
             "label": "Doors are delaminating",
             "value": "doors_are_delaminating"
@@ -158593,7 +158616,7 @@
         "key": "other_doors_ext_whichDoors",
         "type": "text",
         "label": "Which doors?",
-        "order": 64,
+        "order": 65,
         "required": true,
         "sectionLetter": "Other External Doors"
       },
@@ -158601,14 +158624,6 @@
         "key": "other_doors_ext_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 65,
-        "required": true,
-        "sectionLetter": "Other External Doors"
-      },
-      {
-        "key": "other_doors_ext_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 66,
         "required": true,
         "sectionLetter": "Other External Doors"
@@ -158685,6 +158700,14 @@
         "sectionLetter": "External Stairs"
       },
       {
+        "key": "ext_stairs_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 71,
+        "required": true,
+        "sectionLetter": "External Stairs"
+      },
+      {
         "key": "ext_stairs_condition",
         "gate": {
           "equals": "yes",
@@ -158692,7 +158715,7 @@
         },
         "type": "color-select",
         "label": "Condition",
-        "order": 71,
+        "order": 72,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -158722,7 +158745,7 @@
         "key": "ext_stairs_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 72,
+        "order": 73,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -159137,7 +159160,7 @@
         },
         "type": "yesno",
         "label": "Hand rails required?",
-        "order": 73,
+        "order": 74,
         "required": true,
         "sectionLetter": "External Stairs"
       },
@@ -159149,7 +159172,7 @@
         },
         "type": "yesno",
         "label": "Hand rails adequate? (measure the heights)",
-        "order": 74,
+        "order": 75,
         "required": true,
         "sectionLetter": "External Stairs"
       },
@@ -159161,7 +159184,7 @@
         },
         "type": "yesno",
         "label": "The rise and tread are adequate? (show measurements)",
-        "order": 75,
+        "order": 76,
         "required": true,
         "sectionLetter": "External Stairs"
       },
@@ -159173,7 +159196,7 @@
         },
         "type": "chip-multiselect",
         "label": "Compliance & safety",
-        "order": 76,
+        "order": 77,
         "options": [
           {
             "label": "Handrail / balustrade height is less than 1000mm and does not comply with Aust Standards",
@@ -159204,14 +159227,6 @@
         "key": "ext_stairs_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 77,
-        "required": true,
-        "sectionLetter": "External Stairs"
-      },
-      {
-        "key": "ext_stairs_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 78,
         "required": true,
         "sectionLetter": "External Stairs"
@@ -159284,6 +159299,14 @@
         "sectionLetter": "Balconies"
       },
       {
+        "key": "balconies_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 83,
+        "required": true,
+        "sectionLetter": "Balconies"
+      },
+      {
         "key": "balconies_condition",
         "gate": {
           "equals": "yes",
@@ -159291,7 +159314,7 @@
         },
         "type": "color-select",
         "label": "Condition",
-        "order": 83,
+        "order": 84,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -159321,7 +159344,7 @@
         "key": "balconies_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 84,
+        "order": 85,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -159736,7 +159759,7 @@
         },
         "type": "yesno",
         "label": "Appear to be adequately fixed to building?",
-        "order": 85,
+        "order": 86,
         "required": true,
         "sectionLetter": "Balconies"
       },
@@ -159748,7 +159771,7 @@
         },
         "type": "yesno",
         "label": "Hand rails required?",
-        "order": 86,
+        "order": 87,
         "required": true,
         "sectionLetter": "Balconies"
       },
@@ -159760,7 +159783,7 @@
         },
         "type": "yesno",
         "label": "Hand rails adequate? (measure the heights)",
-        "order": 87,
+        "order": 88,
         "required": true,
         "sectionLetter": "Balconies"
       },
@@ -159772,7 +159795,7 @@
         },
         "type": "color-select",
         "label": "Condition of hand rails",
-        "order": 88,
+        "order": 89,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -159802,7 +159825,7 @@
         "key": "balconies_handRail_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 89,
+        "order": 90,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -160217,7 +160240,7 @@
         },
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 90,
+        "order": 91,
         "options": [
           {
             "label": "There is decay",
@@ -160256,14 +160279,6 @@
         "key": "balconies_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 91,
-        "required": true,
-        "sectionLetter": "Balconies"
-      },
-      {
-        "key": "balconies_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 92,
         "required": true,
         "sectionLetter": "Balconies"
@@ -160336,6 +160351,14 @@
         "sectionLetter": "Verandah / Front Porch / Decking"
       },
       {
+        "key": "verandah_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 97,
+        "required": true,
+        "sectionLetter": "Verandah / Front Porch / Decking"
+      },
+      {
         "key": "verandah_condition",
         "gate": {
           "equals": "yes",
@@ -160343,7 +160366,7 @@
         },
         "type": "color-select",
         "label": "Condition",
-        "order": 97,
+        "order": 98,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -160373,7 +160396,7 @@
         "key": "verandah_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 98,
+        "order": 99,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -160788,7 +160811,7 @@
         },
         "type": "yesno",
         "label": "Appears adequately fixed to the building?",
-        "order": 99,
+        "order": 100,
         "required": true,
         "sectionLetter": "Verandah / Front Porch / Decking"
       },
@@ -160800,7 +160823,7 @@
         },
         "type": "yesno",
         "label": "Hand rails required?",
-        "order": 100,
+        "order": 101,
         "required": true,
         "sectionLetter": "Verandah / Front Porch / Decking"
       },
@@ -160812,7 +160835,7 @@
         },
         "type": "yesno",
         "label": "Hand rails adequate? (measure the heights)",
-        "order": 101,
+        "order": 102,
         "required": true,
         "sectionLetter": "Verandah / Front Porch / Decking"
       },
@@ -160824,7 +160847,7 @@
         },
         "type": "color-select",
         "label": "Condition of hand rails",
-        "order": 102,
+        "order": 103,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -160854,7 +160877,7 @@
         "key": "verandah_handRail_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 103,
+        "order": 104,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -161269,7 +161292,7 @@
         },
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 104,
+        "order": 105,
         "options": [
           {
             "label": "There is decay",
@@ -161292,14 +161315,6 @@
         "key": "verandah_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 105,
-        "required": true,
-        "sectionLetter": "Verandah / Front Porch / Decking"
-      },
-      {
-        "key": "verandah_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 106,
         "required": true,
         "sectionLetter": "Verandah / Front Porch / Decking"
@@ -161470,11 +161485,30 @@
           "equals": "yes",
           "fieldKey": "alfresco_applicable"
         },
-        "type": "yesno",
+        "type": "pill-select",
         "label": "There are signs of sagging and movement?",
         "order": 117,
         "required": true,
-        "sectionLetter": "Alfresco / Pergola"
+        "sectionLetter": "Alfresco / Pergola",
+        "allowOther": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          },
+          {
+            "label": "No access",
+            "value": "no_access"
+          },
+          {
+            "label": "Not in scope",
+            "value": "not_in_scope"
+          }
+        ]
       },
       {
         "key": "alfresco_checks",
@@ -161512,17 +161546,17 @@
         "allowOther": true
       },
       {
-        "key": "alfresco_comments",
-        "type": "textarea",
-        "label": "Comments",
+        "key": "alfresco_photos",
+        "type": "photos",
+        "label": "Photo Nos",
         "order": 119,
         "required": true,
         "sectionLetter": "Alfresco / Pergola"
       },
       {
-        "key": "alfresco_photos",
-        "type": "photos",
-        "label": "Photo Nos",
+        "key": "alfresco_comments",
+        "type": "textarea",
+        "label": "Comments",
         "order": 120,
         "required": true,
         "sectionLetter": "Alfresco / Pergola"
@@ -162137,7 +162171,7 @@
     "propertyType": "residential_house",
     "sectionKey": "garage_carport_sheds",
     "name": "Outbuildings",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "garage_applicable",
@@ -162325,6 +162359,14 @@
         "sectionLetter": "Garage"
       },
       {
+        "key": "garage_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 9,
+        "required": true,
+        "sectionLetter": "Garage"
+      },
+      {
         "key": "garage_condition",
         "gate": {
           "equals": "yes",
@@ -162332,7 +162374,7 @@
         },
         "type": "color-select",
         "label": "General condition",
-        "order": 9,
+        "order": 10,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -162362,7 +162404,7 @@
         "key": "garage_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 10,
+        "order": 11,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -162777,7 +162819,7 @@
         },
         "type": "yesno",
         "label": "Requires attention?",
-        "order": 11,
+        "order": 12,
         "required": true,
         "sectionLetter": "Garage"
       },
@@ -162789,7 +162831,7 @@
         },
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 12,
+        "order": 13,
         "options": [
           {
             "label": "Cracking to walls",
@@ -162836,14 +162878,6 @@
         "key": "garage_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 13,
-        "required": true,
-        "sectionLetter": "Garage"
-      },
-      {
-        "key": "garage_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 14,
         "required": true,
         "sectionLetter": "Garage"
@@ -163014,6 +163048,14 @@
         "sectionLetter": "Carport"
       },
       {
+        "key": "carport_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 24,
+        "required": true,
+        "sectionLetter": "Carport"
+      },
+      {
         "key": "carport_condition",
         "gate": {
           "equals": "yes",
@@ -163021,7 +163063,7 @@
         },
         "type": "color-select",
         "label": "General condition",
-        "order": 24,
+        "order": 25,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -163051,7 +163093,7 @@
         "key": "carport_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 25,
+        "order": 26,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -163466,7 +163508,7 @@
         },
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 26,
+        "order": 27,
         "options": [
           {
             "label": "Roof is leaking",
@@ -163493,14 +163535,6 @@
         "key": "carport_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 27,
-        "required": true,
-        "sectionLetter": "Carport"
-      },
-      {
-        "key": "carport_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 28,
         "required": true,
         "sectionLetter": "Carport"
@@ -163585,6 +163619,14 @@
         "sectionLetter": "Sheds"
       },
       {
+        "key": "sheds_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 34,
+        "required": true,
+        "sectionLetter": "Sheds"
+      },
+      {
         "key": "sheds_condition",
         "gate": {
           "equals": "yes",
@@ -163592,7 +163634,7 @@
         },
         "type": "color-select",
         "label": "Condition",
-        "order": 34,
+        "order": 35,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -163622,7 +163664,7 @@
         "key": "sheds_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 35,
+        "order": 36,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -164037,7 +164079,7 @@
         },
         "type": "yesno",
         "label": "Require attention?",
-        "order": 36,
+        "order": 37,
         "required": true,
         "sectionLetter": "Sheds"
       },
@@ -164045,14 +164087,6 @@
         "key": "sheds_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 37,
-        "required": true,
-        "sectionLetter": "Sheds"
-      },
-      {
-        "key": "sheds_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 38,
         "required": true,
         "sectionLetter": "Sheds"
@@ -164096,6 +164130,14 @@
         "sectionLetter": "Studio"
       },
       {
+        "key": "studio_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 42,
+        "required": true,
+        "sectionLetter": "Studio"
+      },
+      {
         "key": "studio_condition",
         "gate": {
           "equals": "yes",
@@ -164103,7 +164145,7 @@
         },
         "type": "color-select",
         "label": "General condition",
-        "order": 42,
+        "order": 43,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -164133,7 +164175,7 @@
         "key": "studio_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 43,
+        "order": 44,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -164548,7 +164590,7 @@
         },
         "type": "yesno",
         "label": "It requires attention?",
-        "order": 44,
+        "order": 45,
         "required": true,
         "sectionLetter": "Studio"
       },
@@ -164556,14 +164598,6 @@
         "key": "studio_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 45,
-        "required": true,
-        "sectionLetter": "Studio"
-      },
-      {
-        "key": "studio_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 46,
         "required": true,
         "sectionLetter": "Studio"
@@ -164631,6 +164665,14 @@
         "sectionLetter": "Granny Flat"
       },
       {
+        "key": "granny_flat_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 52,
+        "required": true,
+        "sectionLetter": "Granny Flat"
+      },
+      {
         "key": "granny_flat_condition",
         "gate": {
           "equals": "yes",
@@ -164638,7 +164680,7 @@
         },
         "type": "color-select",
         "label": "General condition",
-        "order": 52,
+        "order": 53,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -164668,7 +164710,7 @@
         "key": "granny_flat_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 53,
+        "order": 54,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -165083,7 +165125,7 @@
         },
         "type": "yesno",
         "label": "It requires attention?",
-        "order": 54,
+        "order": 55,
         "required": true,
         "sectionLetter": "Granny Flat"
       },
@@ -165091,14 +165133,6 @@
         "key": "granny_flat_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 55,
-        "required": true,
-        "sectionLetter": "Granny Flat"
-      },
-      {
-        "key": "granny_flat_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 56,
         "required": true,
         "sectionLetter": "Granny Flat"
@@ -165110,7 +165144,7 @@
     "propertyType": "residential_house",
     "sectionKey": "internal_areas",
     "name": "Internal",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "roof_cavity_applicable",
@@ -165171,6 +165205,14 @@
         "sectionLetter": "Roof Cavity"
       },
       {
+        "key": "roof_cavity_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 4,
+        "required": true,
+        "sectionLetter": "Roof Cavity"
+      },
+      {
         "key": "roof_cavity_undersideCondition",
         "gate": {
           "equals": "yes",
@@ -165178,7 +165220,7 @@
         },
         "type": "color-select",
         "label": "Condition of roof covering underside",
-        "order": 4,
+        "order": 5,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -165208,7 +165250,7 @@
         "key": "roof_cavity_underside_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 5,
+        "order": 6,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -165623,7 +165665,7 @@
         },
         "type": "yesno",
         "label": "Indications of failure of roof covering?",
-        "order": 6,
+        "order": 7,
         "required": true,
         "sectionLetter": "Roof Cavity"
       },
@@ -165635,7 +165677,7 @@
         },
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 7,
+        "order": 8,
         "options": [
           {
             "label": "Evidence of staining",
@@ -165670,7 +165712,7 @@
         },
         "type": "pill-select",
         "label": "Re-coating of roof tiles may need to be considered in the next",
-        "order": 8,
+        "order": 9,
         "options": [
           {
             "label": "1 to 2 years",
@@ -165689,14 +165731,6 @@
         "key": "roof_cavity_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 9,
-        "required": true,
-        "sectionLetter": "Roof Cavity"
-      },
-      {
-        "key": "roof_cavity_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 10,
         "required": true,
         "sectionLetter": "Roof Cavity"
@@ -165744,17 +165778,17 @@
         "sectionLetter": "Sarking"
       },
       {
-        "key": "sarking_comments",
-        "type": "textarea",
-        "label": "Comments",
+        "key": "sarking_photos",
+        "type": "photos",
+        "label": "Photo Nos",
         "order": 14,
         "required": true,
         "sectionLetter": "Sarking"
       },
       {
-        "key": "sarking_photos",
-        "type": "photos",
-        "label": "Photo Nos",
+        "key": "sarking_comments",
+        "type": "textarea",
+        "label": "Comments",
         "order": 15,
         "required": true,
         "sectionLetter": "Sarking"
@@ -165911,17 +165945,17 @@
         "sectionLetter": "Roof Frame"
       },
       {
-        "key": "roof_frame_comments",
-        "type": "textarea",
-        "label": "Comments",
+        "key": "roof_frame_photos",
+        "type": "photos",
+        "label": "Photo Nos",
         "order": 23,
         "required": true,
         "sectionLetter": "Roof Frame"
       },
       {
-        "key": "roof_frame_photos",
-        "type": "photos",
-        "label": "Photo Nos",
+        "key": "roof_frame_comments",
+        "type": "textarea",
+        "label": "Comments",
         "order": 24,
         "required": true,
         "sectionLetter": "Roof Frame"
@@ -166019,17 +166053,17 @@
         "allowOther": true
       },
       {
-        "key": "insulation_comments",
-        "type": "textarea",
-        "label": "Comments",
+        "key": "insulation_photos",
+        "type": "photos",
+        "label": "Photo Nos",
         "order": 30,
         "required": true,
         "sectionLetter": "Insulation"
       },
       {
-        "key": "insulation_photos",
-        "type": "photos",
-        "label": "Photo Nos",
+        "key": "insulation_comments",
+        "type": "textarea",
+        "label": "Comments",
         "order": 31,
         "required": true,
         "sectionLetter": "Insulation"
@@ -166116,17 +166150,17 @@
         "allowOther": true
       },
       {
-        "key": "party_walls_comments",
-        "type": "textarea",
-        "label": "Comments",
+        "key": "party_walls_photos",
+        "type": "photos",
+        "label": "Photo Nos",
         "order": 38,
         "required": true,
         "sectionLetter": "Party Walls"
       },
       {
-        "key": "party_walls_photos",
-        "type": "photos",
-        "label": "Photo Nos",
+        "key": "party_walls_comments",
+        "type": "textarea",
+        "label": "Comments",
         "order": 39,
         "required": true,
         "sectionLetter": "Party Walls"
@@ -166204,10 +166238,18 @@
         "allowOther": true
       },
       {
+        "key": "ceilings_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 43,
+        "required": true,
+        "sectionLetter": "Ceilings"
+      },
+      {
         "key": "ceilings_condition",
         "type": "color-select",
         "label": "Condition is",
-        "order": 43,
+        "order": 44,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -166237,7 +166279,7 @@
         "key": "ceilings_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 44,
+        "order": 45,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -166648,7 +166690,7 @@
         "key": "ceilings_adequatelyFixed",
         "type": "yesno",
         "label": "Generally, adequately fixed?",
-        "order": 45,
+        "order": 46,
         "required": true,
         "sectionLetter": "Ceilings"
       },
@@ -166656,7 +166698,7 @@
         "key": "ceilings_checks",
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 46,
+        "order": 47,
         "options": [
           {
             "label": "Ceiling is not adequately attached to ceiling frame and has deflected significantly",
@@ -166691,14 +166733,6 @@
         "key": "ceilings_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 47,
-        "required": true,
-        "sectionLetter": "Ceilings"
-      },
-      {
-        "key": "ceilings_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 48,
         "required": true,
         "sectionLetter": "Ceilings"
@@ -166731,10 +166765,18 @@
         "allowOther": true
       },
       {
+        "key": "int_walls_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 50,
+        "required": true,
+        "sectionLetter": "Walls"
+      },
+      {
         "key": "int_walls_condition",
         "type": "color-select",
         "label": "Condition",
-        "order": 50,
+        "order": 51,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -166764,7 +166806,7 @@
         "key": "int_walls_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 51,
+        "order": 52,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -167175,7 +167217,7 @@
         "key": "int_walls_checks",
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 52,
+        "order": 53,
         "options": [
           {
             "label": "There is no major cracking nor other signs of significant movement",
@@ -167218,14 +167260,6 @@
         "key": "int_walls_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 53,
-        "required": true,
-        "sectionLetter": "Walls"
-      },
-      {
-        "key": "int_walls_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 54,
         "required": true,
         "sectionLetter": "Walls"
@@ -167342,17 +167376,17 @@
         "allowOther": true
       },
       {
-        "key": "floors_comments",
-        "type": "textarea",
-        "label": "Comments",
+        "key": "floors_photos",
+        "type": "photos",
+        "label": "Photo Nos",
         "order": 59,
         "required": true,
         "sectionLetter": "Floors"
       },
       {
-        "key": "floors_photos",
-        "type": "photos",
-        "label": "Photo Nos",
+        "key": "floors_comments",
+        "type": "textarea",
+        "label": "Comments",
         "order": 60,
         "required": true,
         "sectionLetter": "Floors"
@@ -167425,6 +167459,14 @@
         "sectionLetter": "Internal Stairs"
       },
       {
+        "key": "int_stairs_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 65,
+        "required": true,
+        "sectionLetter": "Internal Stairs"
+      },
+      {
         "key": "int_stairs_condition",
         "gate": {
           "equals": "yes",
@@ -167432,7 +167474,7 @@
         },
         "type": "color-select",
         "label": "Condition",
-        "order": 65,
+        "order": 66,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -167462,7 +167504,7 @@
         "key": "int_stairs_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 66,
+        "order": 67,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -167877,7 +167919,7 @@
         },
         "type": "yesno",
         "label": "Hand rails required?",
-        "order": 67,
+        "order": 68,
         "required": true,
         "sectionLetter": "Internal Stairs"
       },
@@ -167889,7 +167931,7 @@
         },
         "type": "yesno",
         "label": "Hand rails adequate? (measure the heights)",
-        "order": 68,
+        "order": 69,
         "required": true,
         "sectionLetter": "Internal Stairs"
       },
@@ -167901,7 +167943,7 @@
         },
         "type": "chip-multiselect",
         "label": "Compliance & safety",
-        "order": 69,
+        "order": 70,
         "options": [
           {
             "label": "Handrail / balustrade height is less than 1000mm and does not comply with Aust Standards",
@@ -167936,23 +167978,23 @@
         "key": "int_stairs_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 70,
-        "required": true,
-        "sectionLetter": "Internal Stairs"
-      },
-      {
-        "key": "int_stairs_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 71,
         "required": true,
         "sectionLetter": "Internal Stairs"
       },
       {
+        "key": "int_windows_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 72,
+        "required": true,
+        "sectionLetter": "Windows"
+      },
+      {
         "key": "int_windows_condition",
         "type": "color-select",
         "label": "Internal condition",
-        "order": 72,
+        "order": 73,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -167982,7 +168024,7 @@
         "key": "int_windows_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 73,
+        "order": 74,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -168393,7 +168435,7 @@
         "key": "int_windows_locksFitted",
         "type": "yesno",
         "label": "Generally locks are fitted?",
-        "order": 74,
+        "order": 75,
         "required": true,
         "sectionLetter": "Windows"
       },
@@ -168401,7 +168443,7 @@
         "key": "int_windows_flywireFitted",
         "type": "pill-select",
         "label": "Flywire screens are fitted to",
-        "order": 75,
+        "order": 76,
         "options": [
           {
             "label": "Some windows",
@@ -168428,7 +168470,7 @@
         "key": "int_windows_flywireCondition",
         "type": "color-select",
         "label": "Flywire condition",
-        "order": 76,
+        "order": 77,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -168458,7 +168500,7 @@
         "key": "int_windows_flywire_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 77,
+        "order": 78,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -168869,8 +168911,13 @@
         "key": "int_windows_checks",
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 78,
+        "order": 79,
         "options": [
+          {
+            "label": "No visible significant damage",
+            "value": "no_visible_significant_damage",
+            "exclusive": true
+          },
           {
             "label": "Windows are difficult to open and need servicing and maintenance",
             "value": "windows_are_difficult_to_open_and_need_servicing_and_mainten"
@@ -168892,14 +168939,6 @@
         "key": "int_windows_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 79,
-        "required": true,
-        "sectionLetter": "Windows"
-      },
-      {
-        "key": "int_windows_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 80,
         "required": true,
         "sectionLetter": "Windows"
@@ -168928,10 +168967,18 @@
         "allowOther": true
       },
       {
+        "key": "int_doors_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 82,
+        "required": true,
+        "sectionLetter": "Internal Doors"
+      },
+      {
         "key": "int_doors_condition",
         "type": "color-select",
         "label": "Condition",
-        "order": 82,
+        "order": 83,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -168961,7 +169008,7 @@
         "key": "int_doors_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 83,
+        "order": 84,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -169372,8 +169419,13 @@
         "key": "int_doors_checks",
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 84,
+        "order": 85,
         "options": [
+          {
+            "label": "No visible significant damage",
+            "value": "no_visible_significant_damage",
+            "exclusive": true
+          },
           {
             "label": "Doors are binding and need maintenance",
             "value": "doors_are_binding_and_need_maintenance"
@@ -169391,7 +169443,7 @@
         "key": "int_doors_whereBinding",
         "type": "text",
         "label": "Where?",
-        "order": 85,
+        "order": 86,
         "required": true,
         "sectionLetter": "Internal Doors"
       },
@@ -169399,23 +169451,23 @@
         "key": "int_doors_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 86,
-        "required": true,
-        "sectionLetter": "Internal Doors"
-      },
-      {
-        "key": "int_doors_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 87,
         "required": true,
         "sectionLetter": "Internal Doors"
       },
       {
+        "key": "cabinets_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 88,
+        "required": true,
+        "sectionLetter": "Cabinets"
+      },
+      {
         "key": "cabinets_condition",
         "type": "color-select",
         "label": "General condition",
-        "order": 88,
+        "order": 89,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -169445,7 +169497,7 @@
         "key": "cabinets_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 89,
+        "order": 90,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -169856,7 +169908,7 @@
         "key": "cabinets_checks",
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 90,
+        "order": 91,
         "options": [
           {
             "label": "Cabinet drawers are binding and need adjustment",
@@ -169883,7 +169935,7 @@
         "key": "cabinets_whereDamage",
         "type": "text",
         "label": "Where?",
-        "order": 91,
+        "order": 92,
         "required": true,
         "sectionLetter": "Cabinets"
       },
@@ -169891,14 +169943,6 @@
         "key": "cabinets_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 92,
-        "required": true,
-        "sectionLetter": "Cabinets"
-      },
-      {
-        "key": "cabinets_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 93,
         "required": true,
         "sectionLetter": "Cabinets"
@@ -169976,17 +170020,17 @@
         "sectionLetter": "Plumbing"
       },
       {
-        "key": "plumbing_comments",
-        "type": "textarea",
-        "label": "Comments",
+        "key": "plumbing_photos",
+        "type": "photos",
+        "label": "Photo Nos",
         "order": 103,
         "required": true,
         "sectionLetter": "Plumbing"
       },
       {
-        "key": "plumbing_photos",
-        "type": "photos",
-        "label": "Photo Nos",
+        "key": "plumbing_comments",
+        "type": "textarea",
+        "label": "Comments",
         "order": 104,
         "required": true,
         "sectionLetter": "Plumbing"
@@ -170123,17 +170167,17 @@
         "allowOther": true
       },
       {
-        "key": "gas_comments",
-        "type": "textarea",
-        "label": "Comments",
+        "key": "gas_photos",
+        "type": "photos",
+        "label": "Photo Nos",
         "order": 114,
         "required": true,
         "sectionLetter": "Gas"
       },
       {
-        "key": "gas_photos",
-        "type": "photos",
-        "label": "Photo Nos",
+        "key": "gas_comments",
+        "type": "textarea",
+        "label": "Comments",
         "order": 115,
         "required": true,
         "sectionLetter": "Gas"
@@ -170329,17 +170373,17 @@
         "allowOther": true
       },
       {
-        "key": "electrical_comments",
-        "type": "textarea",
-        "label": "Comments",
+        "key": "electrical_photos",
+        "type": "photos",
+        "label": "Photo Nos",
         "order": 129,
         "required": true,
         "sectionLetter": "Electrical"
       },
       {
-        "key": "electrical_photos",
-        "type": "photos",
-        "label": "Photo Nos",
+        "key": "electrical_comments",
+        "type": "textarea",
+        "label": "Comments",
         "order": 130,
         "required": true,
         "sectionLetter": "Electrical"
@@ -170455,17 +170499,17 @@
         "allowOther": true
       },
       {
-        "key": "fireplace_comments",
-        "type": "textarea",
-        "label": "Comments",
+        "key": "fireplace_photos",
+        "type": "photos",
+        "label": "Photo Nos",
         "order": 137,
         "required": true,
         "sectionLetter": "Fireplace / Heater Insert"
       },
       {
-        "key": "fireplace_photos",
-        "type": "photos",
-        "label": "Photo Nos",
+        "key": "fireplace_comments",
+        "type": "textarea",
+        "label": "Comments",
         "order": 138,
         "required": true,
         "sectionLetter": "Fireplace / Heater Insert"
@@ -171396,7 +171440,7 @@
     "propertyType": "residential_house",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "present",
@@ -171505,10 +171549,29 @@
           "equals": "yes",
           "fieldKey": "present"
         },
-        "type": "yesno",
+        "type": "pill-select",
         "label": "There are signs of subsidence?",
         "order": 5,
-        "required": true
+        "required": true,
+        "allowOther": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          },
+          {
+            "label": "No access",
+            "value": "no_access"
+          },
+          {
+            "label": "Not in scope",
+            "value": "not_in_scope"
+          }
+        ]
       },
       {
         "key": "fencingAdequate",
@@ -171783,7 +171846,7 @@
     "propertyType": "residential_house",
     "sectionKey": "roof_chimneys",
     "name": "Roof",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "roof_covering_applicable",
@@ -171906,6 +171969,14 @@
         "sectionLetter": "Roof Covering"
       },
       {
+        "key": "roof_covering_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 6,
+        "required": true,
+        "sectionLetter": "Roof Covering"
+      },
+      {
         "key": "roof_covering_condition",
         "gate": {
           "equals": "yes",
@@ -171913,7 +171984,7 @@
         },
         "type": "color-select",
         "label": "Condition",
-        "order": 6,
+        "order": 7,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -171943,7 +172014,7 @@
         "key": "roof_covering_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 7,
+        "order": 8,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -172358,7 +172429,7 @@
         },
         "type": "pill-select",
         "label": "Generally requires",
-        "order": 8,
+        "order": 9,
         "options": [
           {
             "label": "No repairs",
@@ -172385,7 +172456,7 @@
         },
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 9,
+        "order": 10,
         "options": [
           {
             "label": "Minimal fall to the metal roof sheeting less than the required pitch — overflows may occur during heavy rains",
@@ -172416,7 +172487,7 @@
         },
         "type": "pill-select",
         "label": "If recoating required, within",
-        "order": 10,
+        "order": 11,
         "options": [
           {
             "label": "1 to 2 years",
@@ -172435,14 +172506,6 @@
         "key": "roof_covering_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 11,
-        "required": true,
-        "sectionLetter": "Roof Covering"
-      },
-      {
-        "key": "roof_covering_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 12,
         "required": true,
         "sectionLetter": "Roof Covering"
@@ -172519,6 +172582,14 @@
         "sectionLetter": "Eaves / Soffits"
       },
       {
+        "key": "eaves_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 17,
+        "required": true,
+        "sectionLetter": "Eaves / Soffits"
+      },
+      {
         "key": "eaves_condition",
         "gate": {
           "equals": "yes",
@@ -172526,7 +172597,7 @@
         },
         "type": "color-select",
         "label": "Condition",
-        "order": 17,
+        "order": 18,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -172556,7 +172627,7 @@
         "key": "eaves_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 18,
+        "order": 19,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -172971,7 +173042,7 @@
         },
         "type": "pill-select",
         "label": "Require",
-        "order": 19,
+        "order": 20,
         "options": [
           {
             "label": "Maintenance",
@@ -173002,8 +173073,13 @@
         },
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 20,
+        "order": 21,
         "options": [
+          {
+            "label": "No visible significant damage",
+            "value": "no_visible_significant_damage",
+            "exclusive": true
+          },
           {
             "label": "Water stains indicating regularly overflowing gutters",
             "value": "water_stains_indicating_regularly_overflowing_gutters"
@@ -173025,14 +173101,6 @@
         "key": "eaves_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 21,
-        "required": true,
-        "sectionLetter": "Eaves / Soffits"
-      },
-      {
-        "key": "eaves_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 22,
         "required": true,
         "sectionLetter": "Eaves / Soffits"
@@ -173118,6 +173186,14 @@
         "allowOther": true
       },
       {
+        "key": "fascia_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 27,
+        "required": true,
+        "sectionLetter": "Fascia"
+      },
+      {
         "key": "fascia_condition",
         "gate": {
           "equals": "yes",
@@ -173125,7 +173201,7 @@
         },
         "type": "color-select",
         "label": "Condition is",
-        "order": 27,
+        "order": 28,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -173155,7 +173231,7 @@
         "key": "fascia_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 28,
+        "order": 29,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -173570,7 +173646,7 @@
         },
         "type": "yesno",
         "label": "They require attention?",
-        "order": 29,
+        "order": 30,
         "required": true,
         "sectionLetter": "Fascia"
       },
@@ -173582,7 +173658,7 @@
         },
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 30,
+        "order": 31,
         "options": [
           {
             "label": "Timber is weathered requiring maintenance",
@@ -173605,14 +173681,6 @@
         "key": "fascia_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 31,
-        "required": true,
-        "sectionLetter": "Fascia"
-      },
-      {
-        "key": "fascia_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 32,
         "required": true,
         "sectionLetter": "Fascia"
@@ -173668,6 +173736,14 @@
         "sectionLetter": "Gables"
       },
       {
+        "key": "gables_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 37,
+        "required": true,
+        "sectionLetter": "Gables"
+      },
+      {
         "key": "gables_condition",
         "gate": {
           "equals": "yes",
@@ -173675,7 +173751,7 @@
         },
         "type": "color-select",
         "label": "Condition is",
-        "order": 37,
+        "order": 38,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -173705,7 +173781,7 @@
         "key": "gables_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 38,
+        "order": 39,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -174120,7 +174196,7 @@
         },
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 39,
+        "order": 40,
         "options": [
           {
             "label": "Timber is weathered requiring maintenance",
@@ -174147,14 +174223,6 @@
         "key": "gables_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 40,
-        "required": true,
-        "sectionLetter": "Gables"
-      },
-      {
-        "key": "gables_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 41,
         "required": true,
         "sectionLetter": "Gables"
@@ -174233,6 +174301,14 @@
         "sectionLetter": "Flashings"
       },
       {
+        "key": "flashings_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 46,
+        "required": true,
+        "sectionLetter": "Flashings"
+      },
+      {
         "key": "flashings_condition",
         "gate": {
           "equals": "yes",
@@ -174240,7 +174316,7 @@
         },
         "type": "color-select",
         "label": "Condition is",
-        "order": 46,
+        "order": 47,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -174270,7 +174346,7 @@
         "key": "flashings_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 47,
+        "order": 48,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -174685,7 +174761,7 @@
         },
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 48,
+        "order": 49,
         "options": [
           {
             "label": "Gaps seen between walls and flashing requires sealant",
@@ -174708,14 +174784,6 @@
         "key": "flashings_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 49,
-        "required": true,
-        "sectionLetter": "Flashings"
-      },
-      {
-        "key": "flashings_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 50,
         "required": true,
         "sectionLetter": "Flashings"
@@ -174811,6 +174879,14 @@
         "sectionLetter": "Gutters & Valleys"
       },
       {
+        "key": "gutters_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 56,
+        "required": true,
+        "sectionLetter": "Gutters & Valleys"
+      },
+      {
         "key": "gutters_gutterCondition",
         "gate": {
           "equals": "yes",
@@ -174818,7 +174894,7 @@
         },
         "type": "color-select",
         "label": "Condition in relation to their age is",
-        "order": 56,
+        "order": 57,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -174848,7 +174924,7 @@
         "key": "gutters_gutter_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 57,
+        "order": 58,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -175263,7 +175339,7 @@
         },
         "type": "pill-select",
         "label": "Require",
-        "order": 58,
+        "order": 59,
         "options": [
           {
             "label": "Repair",
@@ -175294,7 +175370,7 @@
         },
         "type": "yesno",
         "label": "Gutters need to be cleaned?",
-        "order": 59,
+        "order": 60,
         "required": true,
         "sectionLetter": "Gutters & Valleys"
       },
@@ -175306,8 +175382,13 @@
         },
         "type": "chip-multiselect",
         "label": "Gutter defects",
-        "order": 60,
+        "order": 61,
         "options": [
+          {
+            "label": "No visible significant damage",
+            "value": "no_visible_significant_damage",
+            "exclusive": true
+          },
           {
             "label": "Gutters are holding water and have inadequate falls to downpipes — consult a licensed plumber",
             "value": "gutters_are_holding_water_and_have_inadequate_falls_to_downp"
@@ -175337,7 +175418,7 @@
         },
         "type": "yesno",
         "label": "Are there valleys?",
-        "order": 61,
+        "order": 62,
         "required": true,
         "sectionLetter": "Gutters & Valleys"
       },
@@ -175349,7 +175430,7 @@
         },
         "type": "pill-select",
         "label": "Valleys fabricated of",
-        "order": 62,
+        "order": 63,
         "options": [
           {
             "label": "Galvanised iron",
@@ -175376,7 +175457,7 @@
         },
         "type": "color-select",
         "label": "Valleys — general condition",
-        "order": 63,
+        "order": 64,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -175406,7 +175487,7 @@
         "key": "gutters_valley_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 64,
+        "order": 65,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -175821,7 +175902,7 @@
         },
         "type": "yesno",
         "label": "Valleys need to be cleaned?",
-        "order": 65,
+        "order": 66,
         "required": true,
         "sectionLetter": "Gutters & Valleys"
       },
@@ -175833,7 +175914,7 @@
         },
         "type": "pill-select",
         "label": "The valley irons are rusted and need",
-        "order": 66,
+        "order": 67,
         "options": [
           {
             "label": "No attention",
@@ -175856,14 +175937,6 @@
         "key": "gutters_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 67,
-        "required": true,
-        "sectionLetter": "Gutters & Valleys"
-      },
-      {
-        "key": "gutters_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 68,
         "required": true,
         "sectionLetter": "Gutters & Valleys"
@@ -175906,10 +175979,18 @@
         "sectionLetter": "Downpipes"
       },
       {
+        "key": "downpipes_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 71,
+        "required": true,
+        "sectionLetter": "Downpipes"
+      },
+      {
         "key": "downpipes_condition",
         "type": "color-select",
         "label": "Condition",
-        "order": 71,
+        "order": 72,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -175939,7 +176020,7 @@
         "key": "downpipes_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 72,
+        "order": 73,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -176350,7 +176431,7 @@
         "key": "downpipes_requires",
         "type": "pill-select",
         "label": "They require",
-        "order": 73,
+        "order": 74,
         "options": [
           {
             "label": "Repairs",
@@ -176381,8 +176462,13 @@
         "key": "downpipes_checks",
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 74,
+        "order": 75,
         "options": [
+          {
+            "label": "No visible significant damage",
+            "value": "no_visible_significant_damage",
+            "exclusive": true
+          },
           {
             "label": "The downpipes are leaking — engage a licensed plumber to assess and rectify",
             "value": "the_downpipes_are_leaking_engage_a_licensed_plumber_to_asses"
@@ -176404,14 +176490,6 @@
         "key": "downpipes_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 75,
-        "required": true,
-        "sectionLetter": "Downpipes"
-      },
-      {
-        "key": "downpipes_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 76,
         "required": true,
         "sectionLetter": "Downpipes"
@@ -176482,6 +176560,14 @@
         "allowOther": true
       },
       {
+        "key": "chimneys_photos",
+        "type": "photos",
+        "label": "Photo Nos",
+        "order": 81,
+        "required": true,
+        "sectionLetter": "Chimneys / Flue"
+      },
+      {
         "key": "chimneys_condition",
         "gate": {
           "equals": "yes",
@@ -176489,7 +176575,7 @@
         },
         "type": "color-select",
         "label": "Condition is",
-        "order": 81,
+        "order": 82,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -176519,7 +176605,7 @@
         "key": "chimneys_damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 82,
+        "order": 83,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -176934,7 +177020,7 @@
         },
         "type": "yesno",
         "label": "Operating at time of inspection?",
-        "order": 83,
+        "order": 84,
         "required": true,
         "sectionLetter": "Chimneys / Flue"
       },
@@ -176946,7 +177032,7 @@
         },
         "type": "chip-multiselect",
         "label": "Observations & defects (select all that apply)",
-        "order": 84,
+        "order": 85,
         "options": [
           {
             "label": "Flashing around chimney needs attention — consult a plumber",
@@ -176965,14 +177051,6 @@
         "key": "chimneys_comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 85,
-        "required": true,
-        "sectionLetter": "Chimneys / Flue"
-      },
-      {
-        "key": "chimneys_photos",
-        "type": "photos",
-        "label": "Photo Nos",
         "order": 86,
         "required": true,
         "sectionLetter": "Chimneys / Flue"

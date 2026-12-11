@@ -5,6 +5,8 @@
 //   2. "No visible significant damage" is an answer to the element questions that have their own photos (cladding, windows / doors,
 //      eaves, downpipes / gutters), exclusive of the defects listed with it.
 //   3. Dilapidation House Internal Areas: the rooms come first, then the general questions.
+//   PPI House (Pre-Purchase / Residential House): two yes/no checks (alfresco sagging and movement, pool subsidence) get No access /
+//      Not in scope / Other; "No visible significant damage" on its element checklists; each group's photos move above its condition.
 //   4. One order inside every section / repeated item: description and material -> photos -> condition -> no defects observed? ->
 //      defects -> overview -> sections obscured by -> element questions (each with its photos) -> notes.
 // The target order of every list is in align-dilap-form-dec2026-2.data.json. The report keeps its own order (acespect-web
@@ -32,6 +34,8 @@ interface ProfilePlan {
   movementPrefix?: string;
   /** section -> list path -> the element questions that get "No visible significant damage". */
   noVisibleDamage?: Record<string, Record<string, string[]>>;
+  /** section -> list path -> yes/no checks that also get No access / Not in scope / Other (PPI House). Values yes / no are kept. */
+  moreAnswers?: Record<string, Record<string, string[]>>;
 }
 export const DATA: { profiles: Record<string, ProfilePlan> } = JSON.parse(readFileSync(join(__dirname, 'align-dilap-form-dec2026-2.data.json'), 'utf-8'));
 export const PROFILES = Object.keys(DATA.profiles);
@@ -135,6 +139,33 @@ function addNoVisibleDamage(sectionKey: string, fields: Field[], plan: Record<st
   }
 }
 
+/** 1 (PPI House). A yes/no check -> Yes / No / No access / Not in scope / Other, same key, so old "yes" / "no" answers still read. */
+function addMoreAnswers(sectionKey: string, fields: Field[], plan: Record<string, string[]>, out: SectionResult): void {
+  for (const [path, fieldKeys] of Object.entries(plan)) {
+    const list = listAt(fields, path);
+    for (const key of fieldKeys) {
+      const where = `${sectionKey}.${path ? `${path}.` : ''}${key}`;
+      const f = list?.find((x) => x.key === key);
+      if (!f) {
+        out.skipped.push(`${where}: not found: extra answers skipped`);
+        continue;
+      }
+      if (f.type === 'pill-select' && f.options?.some((o) => o.value === 'no_access')) {
+        out.skipped.push(`${where}: already has the extra answers`);
+        continue;
+      }
+      if (f.type !== 'yesno') {
+        out.skipped.push(`${where}: is ${f.type}, not yes/no: extra answers skipped`);
+        continue;
+      }
+      f.type = 'pill-select';
+      f.allowOther = true;
+      f.options = MOVEMENT_ANSWERS.map((o) => ({ ...o }));
+      out.changes.push(`~ ${where} yes/no -> Yes / No / No access / Not in scope / Other (typed)`);
+    }
+  }
+}
+
 /**
  * 3 / 4. `list` in the target order. Fields the target doesn't name stay right after the field they follow now; target keys that
  * aren't there are listed as skipped.
@@ -163,6 +194,8 @@ export function alignSection(profile: string, sectionKey: string, fields: Field[
   if (!plan) throw new Error(`refusing to touch ${profile}: not one of ${PROFILES.join(', ')}`);
   const out: SectionResult = { changes: [], skipped: [] };
   if (sectionKey === 'internal_areas' && plan.movementPrefix !== undefined) splitMovement(fields, plan.movementPrefix, out);
+  const more = plan.moreAnswers?.[sectionKey];
+  if (more) addMoreAnswers(sectionKey, fields, more, out);
   const nv = plan.noVisibleDamage?.[sectionKey];
   if (nv) addNoVisibleDamage(sectionKey, fields, nv, out);
   for (const [path, target] of Object.entries(plan.orders[sectionKey] ?? {})) {
@@ -180,7 +213,7 @@ export function alignSection(profile: string, sectionKey: string, fields: Field[
 /** The sections a report type's changes touch. */
 export function sectionsOf(profile: string): string[] {
   const plan = DATA.profiles[profile]!;
-  return [...new Set([...Object.keys(plan.orders), ...Object.keys(plan.noVisibleDamage ?? {}), ...(plan.movementPrefix !== undefined ? ['internal_areas'] : [])])];
+  return [...new Set([...Object.keys(plan.orders), ...Object.keys(plan.noVisibleDamage ?? {}), ...Object.keys(plan.moreAnswers ?? {}), ...(plan.movementPrefix !== undefined ? ['internal_areas'] : [])])];
 }
 
 export function assertProfile(row: { inspectionType: string; propertyType: string }): void {

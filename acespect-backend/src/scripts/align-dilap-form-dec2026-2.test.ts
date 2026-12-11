@@ -93,3 +93,32 @@ test('a question the target order does not name (added later in the template edi
 test('the data names every report type it changes, and no other', () => {
   assert.deepEqual(Object.keys(DATA.profiles).sort(), PROFILES.slice().sort());
 });
+
+test('PPI House: the two yes/no checks keep their key and yes / no, and gain No access / Not in scope / Other', () => {
+  for (const [s, k] of [['elevations', 'alfresco_saggingMovement'], ['pool_spa', 'subsidence']] as const) {
+    const f = row('pre_purchase/residential_house', s).fields.find((x) => x.key === k)!;
+    assert.equal(f.type, 'pill-select', k);
+    assert.equal(f.allowOther, true, k);
+    assert.deepEqual(f.options!.map((o) => o.value), ['yes', 'no', 'no_access', 'not_in_scope'], k);
+  }
+});
+
+test('PPI House: each group\'s photos come before its condition (or before its comments), comments last; "No visible significant damage" first and exclusive', () => {
+  for (const s of ['elevations', 'garage_carport_sheds', 'internal_areas', 'roof_chimneys']) {
+    const fields = row('pre_purchase/residential_house', s).fields;
+    const keys = ordered(fields);
+    for (const photos of keys.filter((k) => k.endsWith('_photos'))) {
+      const pre = photos.slice(0, -'photos'.length);
+      const cond = [...fields].sort((a, b) => a.order - b.order).find((x) => x.key.startsWith(pre) && x.type === 'color-select');
+      const anchor = cond?.key ?? (keys.includes(`${pre}comments`) ? `${pre}comments` : undefined);
+      if (anchor) assert.equal(keys.indexOf(photos) + 1, keys.indexOf(anchor), `${s} ${photos}`);
+      if (keys.includes(`${pre}comments`)) assert.ok(keys.indexOf(`${pre}comments`) > keys.indexOf(photos), `${s} ${pre}comments`);
+    }
+  }
+  for (const [s, ks] of Object.entries(DATA.profiles['pre_purchase/residential_house']!.noVisibleDamage!)) {
+    for (const k of ks['']!) {
+      const o = row('pre_purchase/residential_house', s).fields.find((x) => x.key === k)!.options![0]!;
+      assert.deepEqual(o, { label: 'No visible significant damage', value: 'no_visible_significant_damage', exclusive: true }, `${s} ${k}`);
+    }
+  }
+});

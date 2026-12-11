@@ -18,7 +18,24 @@ export function provisionalWording(profile: ReportProfile): ReportWording {
     descriptionBlocks,
     profile,
     status: "provisional",
-    // Pre-Purchase / Residential House (PPI House) is frozen exactly as it prints today: its photos stay at the end of each section.
-    itemPhotos: !(profile.inspectionType === "pre_purchase" && profile.propertyType === "residential_house"),
+    // Each repeated item's photos print under it (PPI House has no repeated items, so its report is unchanged by this).
+    itemPhotos: true,
+    ...(profile.inspectionType === "pre_purchase" && profile.propertyType === "residential_house" ? { answerLabel: ppiHouseAnswerLabel } : {}),
   };
+}
+
+/** PPI House's yes/no checks that gained No access / Not in scope / Other (Dec 2026): "yes" / "no" print as they always did. */
+const PPI_HOUSE_CHECKS: Record<string, string[]> = { elevations: ["alfresco_saggingMovement"], pool_spa: ["subsidence"] };
+const PPI_HOUSE_CHECK_ANSWERS: Record<string, string> = { yes: "yes", no: "no", no_access: "no access", not_in_scope: "not in scope" };
+/** PPI House's element checklists with "No visible significant damage" (Dec 2026): the line says which element it is. */
+const PPI_HOUSE_NO_VISIBLE_DAMAGE: Record<string, Record<string, string>> = {
+  elevations: { cladding_checks: "cladding", windows_ext_checks: "external windows", other_doors_ext_checks: "external doors" },
+  internal_areas: { int_windows_checks: "internal windows", int_doors_checks: "internal doors" },
+  roof_chimneys: { eaves_checks: "eaves", gutters_checks: "gutters", downpipes_checks: "downpipes" },
+};
+function ppiHouseAnswerLabel(sectionKey: string, fieldKey: string, raw: string): string | undefined {
+  if (PPI_HOUSE_CHECKS[sectionKey]?.includes(fieldKey)) return PPI_HOUSE_CHECK_ANSWERS[raw];
+  const element = PPI_HOUSE_NO_VISIBLE_DAMAGE[sectionKey]?.[fieldKey];
+  if (element && raw === "no_visible_significant_damage") return `There is no visible significant damage to the ${element}`;
+  return undefined;
 }
