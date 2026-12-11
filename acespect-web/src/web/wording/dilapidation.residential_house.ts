@@ -1186,6 +1186,8 @@ export function derivedFields(sectionKey: string, scope: AnswerTree, templateFie
 }
 
 export const dilapidationResidentialHouse: ReportWording = {
+  // Each side's, fence's, room's, ... photos under that item, then its elements' photos, then its defects (reportParts.ts).
+  itemPhotos: true,
   profile: { inspectionType: "dilapidation", propertyType: "residential_house" },
   status: "final",
   composers: residentialHouseComposersNov2026,

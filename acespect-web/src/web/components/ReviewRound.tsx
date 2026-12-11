@@ -1,4 +1,4 @@
-import { plainText, splitLines } from "../textEdits";
+import { anatomy, plainText, splitLines } from "../textEdits";
 import { changeLabel, resubmissionText, REVIEW_STATUS_WORDS, type PreviousReview, type Resubmission } from "../reviewRound";
 
 /** The review page's banner when the inspector has sent a returned inspection back: who, which round, what changed. */
@@ -33,7 +33,12 @@ export function ChangedCount({ count }: { count: number }) {
 }
 
 function TextColumn({ title, text, testId }: { title: string; text: string; testId: string }) {
-  const lines = splitLines(text);
+  // Read as the editor reads it: the words of each sentence; a condition or heading by its name; where photos print is not text.
+  const lines = splitLines(text)
+    .map((l) => anatomy(l))
+    .filter((a) => a.kind !== "photos")
+    .map((a) => (a.editable ? a.text : a.label ?? ""))
+    .filter(Boolean);
   return (
     <div data-compare-column={testId} style={{ flex: 1, minWidth: 0, background: "white", border: "1px solid #e5e7eb", borderRadius: "8px", padding: "10px 12px" }}>
       <p style={{ margin: "0 0 6px", fontSize: "11px", fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.04em" }}>{title}</p>

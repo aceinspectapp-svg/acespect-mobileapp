@@ -11,5 +11,14 @@ import { descriptionBlocks, dilapidationResidentialHouse, houseDamageSentences, 
  */
 export function provisionalWording(profile: ReportProfile): ReportWording {
   // The house sentences as they were before the Nov 2026 Residential template (that wording is for Dilapidation / Residential House only).
-  return { ...dilapidationResidentialHouse, composers: residentialHouseComposers, damageSentences: houseDamageSentences, descriptionBlocks, profile, status: "provisional" };
+  return {
+    ...dilapidationResidentialHouse,
+    composers: residentialHouseComposers,
+    damageSentences: houseDamageSentences,
+    descriptionBlocks,
+    profile,
+    status: "provisional",
+    // Pre-Purchase / Residential House (PPI House) is frozen exactly as it prints today: its photos stay at the end of each section.
+    itemPhotos: !(profile.inspectionType === "pre_purchase" && profile.propertyType === "residential_house"),
+  };
 }

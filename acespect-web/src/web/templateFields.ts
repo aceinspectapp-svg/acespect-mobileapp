@@ -2,6 +2,7 @@ import { API_BASE, fetchWithRefresh, getToken } from "./api";
 import { atLocation, damageSentences, isNotPresent, stripKeepMarks } from "./wording/shared";
 import { toSlug, type ReportProfile } from "./wording/profile";
 import { withRetiredFields } from "./retiredFields";
+import { withItemPhotoMarks } from "./reportParts";
 import { wordingFor } from "./wording/registry";
 import { composeSection, composerFor, type ReportWording } from "./wording/types";
 import { gradeOf } from "./conditionGrades";
@@ -757,11 +758,14 @@ function walk(
               }
             }
             // Defect paragraphs are tagged with their position in this instance's list; make that the section-wide position.
-            textParts.push(composedSentence.replace(/DEFECT::(\d+)::/g, (_m, n) => `DEFECT::${damageBase + Number(n)}::`));
+            // A report type that prints each item's photos under the item marks them here, before the defects are renumbered section-wide.
+            const placed = wording.itemPhotos ? withItemPhotoMarks(composedSentence, field.itemFields ?? [], inst) : composedSentence;
+            textParts.push(placed.replace(/DEFECT::(\d+)::/g, (_m, n) => `DEFECT::${damageBase + Number(n)}::`));
             composedCount += 1;
           }
         } else if (sub.reportText) {
-          textParts.push(`${label}: ${sub.reportText}`.trim());
+          const line = `${label}: ${sub.reportText}`.trim();
+          textParts.push(wording.itemPhotos ? withItemPhotoMarks(line, field.itemFields ?? [], inst) : line);
         }
       }
       // Nothing to say for a composed section that can legitimately not exist

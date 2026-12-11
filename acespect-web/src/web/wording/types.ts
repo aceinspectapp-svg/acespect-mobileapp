@@ -71,6 +71,13 @@ export interface ReportWording {
    * long. Please refer to Photographs 9 to 12."), the photos under it, instead of a separate "Please refer to Photographs" line.
    */
   photoRefsInline?: boolean;
+  /**
+   * True: each repeated item's photos (a side, a fence, a room, a paving area, a retaining wall, a roof section, a garage structure, ...)
+   * print straight under that item's text -- its own photos, then its elements' photos (cladding, windows, eaves, downpipes), then its
+   * defects, each with its own photos -- instead of all together at the end of the section (PHOTOS marks; reportParts.ts
+   * withItemPhotoMarks). A composer that places its own photos is left as it is. Undefined: the photos print at the end of the section.
+   */
+  itemPhotos?: boolean;
   /** False for a report type whose template has no Condition Summary page. */
   conditionSummary?: boolean;
   /**

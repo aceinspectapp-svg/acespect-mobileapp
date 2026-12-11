@@ -1,6 +1,6 @@
 import type { FormSection } from "./mockData";
 import type { ReportWording } from "./wording/types";
-import type { AnswerTree } from "./templateFields";
+import type { AnswerTree, TemplateField } from "./templateFields";
 
 /**
  * A report laid out the way its office template is, not the way its form is (Dilapidation / Apartment).
@@ -54,6 +54,34 @@ export function markedPhotos(section: Pick<FormSection, "photos" | "damages" | "
   // Only photos the section still lists (one the reviewer left out of the report is not in this list), in their current link form.
   const listed = new Map(section.photos.map((url) => [photoKey(url), url] as const));
   return wanted.filter((k) => listed.has(k) && !ofDefects.has(k)).map((k) => listed.get(k)!);
+}
+
+/**
+ * One repeated item's text (a side, a fence, a room, ...) with its photos marked to print straight after the item's own text: first the
+ * item's own photos (its "photos" answer), then each element's photos (its other photo questions -- cladding, windows / doors, eaves,
+ * downpipes / gutters -- in the form's order), each as its own PHOTOS mark, then its defects (each with its own photos) and anything after
+ * them, as before. The marks are paragraphs of their own, so every paragraph of the text is kept exactly as it was.
+ *
+ * Text that already places its photos (a composer with its own PHOTOS marks) is returned as it is.
+ */
+export function withItemPhotoMarks(text: string, itemFields: TemplateField[], inst: AnswerTree): string {
+  if (!text || /^PHOTOS::/m.test(text)) return text;
+  const photoFields = itemFields.filter((f) => f.type === "photos");
+  const ordered = [...photoFields.filter((f) => f.key === "photos"), ...photoFields.filter((f) => f.key !== "photos")];
+  const marks = ordered
+    .map((f) => (Array.isArray(inst[f.key]) ? (inst[f.key] as unknown[]) : []).filter((u): u is string => typeof u === "string" && u.length > 0).map(photoKey))
+    .filter((urls) => urls.length > 0)
+    .map((urls) => `PHOTOS::${[...new Set(urls)].join(",")}`);
+  if (marks.length === 0) return text;
+  const paras = text.split("\n\n");
+  const firstDefect = paras.findIndex((p) => p.startsWith("DEFECT::"));
+  paras.splice(firstDefect < 0 ? paras.length : firstDefect, 0, ...marks);
+  return paras.join("\n\n");
+}
+
+/** The report text without its PHOTOS marks: what the reader reads, paragraph for paragraph. */
+export function withoutPhotoMarks(text: string): string {
+  return text.split("\n\n").filter((p) => !PHOTOS_RE.test(p.trim())).join("\n\n");
 }
 
 /** The answer keys named by every PHOTOS mark in some report text. */
