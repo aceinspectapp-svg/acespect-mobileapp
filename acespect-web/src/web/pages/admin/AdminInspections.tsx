@@ -6,6 +6,8 @@ import type { InspectionStatus } from "../../mockData";
 import { useAppData } from "../../data";
 import { useAssignments } from "../../useAssignments";
 import { AssignPicker } from "../../components/AssignPicker";
+import { ChangedCount } from "../../components/ReviewRound";
+import { changedToReview } from "../../reviewRound";
 import { PageShell, StatusBadge, TableCard, StatCard } from "../../components/WebLayout";
 
 type TabFilter = "all" | InspectionStatus;
@@ -409,6 +411,7 @@ export function AdminInspections() {
                 {/* Status */}
                 <td style={{ padding: "13px 16px" }}>
                   <StatusBadge label={sc.label} color={sc.color} bg={sc.bg} />
+                  <ChangedCount count={changedToReview(ins)} />
                 </td>
 
                 {/* Actions */}

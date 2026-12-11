@@ -71,6 +71,10 @@ export interface FormSection {
   photoMeta?: Record<string, { size: "standard" | "large" }>;
   /** The reviewer's own wording of the report text, kept so it survives a re-compose (see textEdits.ts). */
   textEdits?: import("./textEdits").TextEdits;
+  /** The review round in which the inspector changed or added this section after a reviewer had it; null = unchanged since (reviewRound.ts). */
+  changedInRound?: number | null;
+  /** What the reviewer had on it before that change: shown next to the new text, never printed. */
+  previousReview?: import("./reviewRound").PreviousReview | null;
 }
 
 export interface Inspection {

@@ -40,6 +40,8 @@ import { reportProfileOf } from "../../wording/profile";
 import { api, resolveMediaUrl } from "../../api";
 import { openReportPage, reportPagePath, requestReport } from "../../reportPage";
 import { ReportNotReviewedDialog, type NotReviewed } from "../../components/ReportNotReviewed";
+import { ChangedBadge, ChangedSectionCompare, ResubmittedBanner } from "../../components/ReviewRound";
+import { changeMark, latestResubmission, previousFor, type InspectionHistory } from "../../reviewRound";
 import { anatomy, applyEdits, diffEdits, hasEdits, joinLines, splitLines, type TextEdits } from "../../textEdits";
 import { EditableText, ReportEditContext, type ReportEditApi } from "../../components/EditableText";
 import { ReportTextEditor } from "../../components/ReportTextEditor";
@@ -67,10 +69,15 @@ function SectionListItem({
   isSelected,
   onClick,
   pendingItems = [],
+  mark = null,
+  round = 0,
 }: {
   section: FormSection;
   isSelected: boolean;
   onClick: () => void;
+  /** Changed / added by the inspector in the current review round (reviewRound.ts). */
+  mark?: "changed" | "new" | null;
+  round?: number;
   /** Required answers the inspector still hasn't given (see listMissingItems) -- empty when there's nothing outstanding. */
   pendingItems?: string[];
 }) {
@@ -125,6 +132,7 @@ function SectionListItem({
         }}>
           {rc.label}
         </span>
+        {mark && <ChangedBadge mark={mark} round={round} />}
         {pendingItems.length > 0 && (
           <p style={{ fontSize: "10px", color: "#dc2626", margin: "3px 0 0", lineHeight: 1.35, whiteSpace: "normal" }} title={pendingItems.join("\n")}>
             Pending: {pendingItems.slice(0, 2).join(", ")}
@@ -844,6 +852,14 @@ export function ReviewerFormView() {
     return () => { live = false; };
   }, [id]);
   const { inspection, loadingDetail } = useInspectionDetail(id);
+  // Returned / sent back for review, round by round: the banner and the "New in round N" marks (reviewRound.ts).
+  const [history, setHistory] = useState<InspectionHistory | null>(null);
+  useEffect(() => {
+    if (!inspection?.id) return;
+    let live = true;
+    api.inspectionHistory(inspection.id).then((h) => { if (live) setHistory(h); }, () => { if (live) setHistory(null); });
+    return () => { live = false; };
+  }, [inspection?.id, inspection?.status, inspection?.returnCount]);
   // The Construction Report as it will print (every section counted), so each section's "Report Content" matches the final report.
   const [areasW, setAreasW] = usePersistedWidth("reviewer.areasWidth", 220);
   const [reportW, setReportW] = usePersistedWidth("reviewer.reportWidth", 360);
@@ -851,7 +867,7 @@ export function ReviewerFormView() {
 
   const [selectedSectionId, setSelectedSectionId] = useState<string>("");
   const [reviewComments, setReviewComments] = useState<Record<string, string>>({});
-  const [, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);
   /** id of the section/damage a photo upload is currently in flight for -- disables just that one "Add Photo" button. */
   const [uploadingFor, setUploadingFor] = useState<string | null>(null);
   // sectionKey -> its current published template (or null once we know none
@@ -959,6 +975,19 @@ export function ReviewerFormView() {
     : null;
   const shownSection = selectedSection && constructionView ? { ...selectedSection, reportText: constructionView.reportText, damages: constructionView.damages, photos: [] } : selectedSection;
   const reviewedCount = sections.filter((s) => s.reviewStatus !== "pending").length;
+  const resubmission = latestResubmission(history);
+  // Changed by the inspector after the reviewer had it: the text from the new answers next to what the reviewer had (ChangedSectionCompare).
+  const previousReview = selectedSection ? previousFor(selectedSection, inspection.returnCount) : null;
+  const compareTexts = (() => {
+    if (!previousReview || !selectedSection) return null;
+    let newText = constructionView ? constructionView.reportText : selectedSection.reportText;
+    const template = templates[selectedKey];
+    const answers = selectedSection.answers as AnswerTree | null | undefined;
+    if (!constructionView && template && answers) {
+      try { newText = flattenSectionToDraft(template.fields, answers, selectedKey, reportProfileOf(inspection.type, inspection.propertyType)).reportText; } catch { /* keep the stored text */ }
+    }
+    return { newText, withEdits: hasEdits(selectedSection.textEdits) ? applyEdits(newText, selectedSection.textEdits).text : null };
+  })();
 
   /* section mutations → backend (provider refreshes the inspection) */
   async function updateSectionReportText(sectionId: string, text: string) {
@@ -1465,6 +1494,7 @@ export function ReviewerFormView() {
           </span>
         </div>
       )}
+      {!returned && resubmission && <ResubmittedBanner resubmission={resubmission} />}
       {returnNotice && !returned && (
         <div role="alert" style={{ flexShrink: 0, background: "#fef2f2", borderBottom: "1px solid #fecaca", padding: "8px 24px", fontSize: "12px", color: "#991b1b" }}>{returnNotice}</div>
       )}
@@ -1553,6 +1583,8 @@ export function ReviewerFormView() {
                   isSelected={s.id === selectedSectionId}
                   onClick={() => setSelectedSectionId(s.id)}
                   pendingItems={pendingItemsFor(s)}
+                  mark={changeMark(s, inspection.returnCount, resubmission?.addedKeys)}
+                  round={inspection.returnCount ?? 0}
                 />
               ))
             )}
@@ -2052,6 +2084,17 @@ export function ReviewerFormView() {
                       )}
                     </div>
                   </div>
+                )}
+
+                {previousReview && compareTexts && selectedSection.reviewStatus !== "approved" && (
+                  <ChangedSectionCompare
+                    round={inspection.returnCount ?? 0}
+                    previous={previousReview}
+                    newText={compareTexts.newText}
+                    newWithEdits={compareTexts.withEdits}
+                    busy={busy || !canEdit}
+                    onUse={(text) => updateSectionReportText(selectedSection.id, text)}
+                  />
                 )}
 
                 {/* ── Divider before review controls ── */}

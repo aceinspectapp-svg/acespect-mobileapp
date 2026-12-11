@@ -50,7 +50,7 @@ async function requireCanEdit(inspectionId: string, actor: Actor) {
   if (isWithInspector(row)) throw new ApiError(409, 'This inspection has been returned to the inspector. It can be changed again once they send it back for review.', 'WITH_INSPECTOR');
 }
 
-const SECTION_SUMMARY_SELECT = { id: true, key: true, name: true, icon: true, status: true, reviewStatus: true, reviewComment: true, updatedAt: true, order: true } as const;
+const SECTION_SUMMARY_SELECT = { id: true, key: true, name: true, icon: true, status: true, reviewStatus: true, reviewComment: true, updatedAt: true, order: true, changedInRound: true } as const;
 
 interface ListOptions {
   /** 'summary': the light list (no answers, photos or damage records), paged. Anything else: the full list in one go (older web builds). */
@@ -98,6 +98,27 @@ async function getInspection(id: string, user: { id: string; role: string }) {
   // Held by another reviewer: listed, but not opened.
   if (user.role === 'REVIEWER' && !canViewDetail(user, row)) throw new ApiError(403, 'This inspection is assigned to another reviewer.', 'ASSIGNED_TO_OTHER');
   return serializeInspection(row);
+}
+
+/**
+ * The inspection's history between its inspector and its reviewers (returned, sent for review again with what changed), oldest first, with
+ * names. Same visibility as the inspection itself; the route is for admins and reviewers.
+ */
+async function getHistory(id: string, user: { id: string; role: string }) {
+  const row = await prisma.inspection.findFirst({ where: { AND: [{ id }, scopeFor(user)] }, select: { reviewerId: true, status: true, returnCount: true } });
+  if (!row) throw ApiError.notFound('Inspection not found');
+  if (user.role === 'REVIEWER' && !canViewDetail(user, row)) throw new ApiError(403, 'This inspection is assigned to another reviewer.', 'ASSIGNED_TO_OTHER');
+  const rows = await prisma.inspectionHistory.findMany({ where: { inspectionId: id, kind: { in: ['RETURNED', 'RESUBMITTED'] } }, orderBy: { createdAt: 'asc' } });
+  const ids = [...new Set(rows.flatMap((r) => [r.actorId, r.toUserId]).filter((x): x is string => !!x))];
+  const users = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true, role: true } }) : [];
+  const who = (uid: string | null) => {
+    const u = uid ? users.find((x) => x.id === uid) : undefined;
+    return u ? { id: u.id, name: u.name ?? u.email, role: u.role } : null;
+  };
+  return {
+    round: row.returnCount ?? 0,
+    events: rows.map((r) => ({ id: r.id, round: r.round, kind: r.kind, by: who(r.actorId), to: who(r.toUserId), reason: r.reason ?? '', changes: r.changes ?? {}, at: r.createdAt.toISOString() })),
+  };
 }
 
 /** Throws unless `user` may open the inspection this section belongs to (same rules as getInspection above). */
@@ -452,6 +473,7 @@ export const webService = {
   getSubmissionHealth,
   listInspections,
   getInspection,
+  getHistory,
   assertCanViewSection,
   assertCanViewInspection,
   listUsers,

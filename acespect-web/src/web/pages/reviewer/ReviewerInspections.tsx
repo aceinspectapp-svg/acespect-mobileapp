@@ -4,6 +4,8 @@ import { Search, Eye, Filter } from "lucide-react";
 import { STATUS_CONFIG, statusConfigOf } from "../../mockData";
 import type { InspectionStatus } from "../../mockData";
 import { useAppData } from "../../data";
+import { ChangedCount } from "../../components/ReviewRound";
+import { changedToReview } from "../../reviewRound";
 import { PageShell, StatusBadge, TableCard } from "../../components/WebLayout";
 
 type TabFilter = "all" | InspectionStatus;
@@ -317,6 +319,7 @@ export function ReviewerInspections() {
                 {/* Status */}
                 <td style={{ padding: "13px 16px" }}>
                   <StatusBadge label={sc.label} color={sc.color} bg={sc.bg} />
+                  <ChangedCount count={changedToReview(ins)} />
                 </td>
 
                 {/* Action */}

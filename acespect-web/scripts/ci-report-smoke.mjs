@@ -9,7 +9,8 @@
 // from the REAL published templates (prisma/templates-snapshot.json) -- including the
 // answer shapes the forms can produce ("Other" typed inline, defects with photos, absent
 // items, fixed slots) -- re-derives the report text exactly as the web editor does,
-// finalizes it (sends it for review), approves every section, downloads the PDF through the real Puppeteer path and checks
+// finalizes it (sends it for review), approves every section, returns it and resubmits it unchanged (every approval must survive),
+// downloads the PDF through the real Puppeteer path and checks
 // what a reader would see. Exit code 1 on any failed expectation.
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, copyFileSync } from "node:fs";
@@ -326,6 +327,22 @@ async function runCase(c) {
     if (["job-info"].includes(s.key)) continue;
     await api(`/web/sections/${s.id}`, { method: "PATCH", body: JSON.stringify({ reviewStatus: "approved" }) }, token);
   }
+
+  // Keep the review on resubmit: returned to the inspector and sent back with NO changes -- the phone's submit of the returned copy (its
+  // links come back unsigned), then Finalize -- leaves every section approved with the same report text, so the report below prints
+  // without approving anything again.
+  const reviewedCopy = (await (await api(`/web/inspections/${id}`, {}, token)).json()).inspection;
+  await api(`/web/inspections/${id}/return-to-inspector`, { method: "POST", body: JSON.stringify({ reason: "Smoke check: sent back with no changes" }) }, token);
+  const returnedCopy = await (await api(`/inspections/${id}/returned-edit`, {}, token)).json();
+  const backSections = JSON.parse(JSON.stringify((returnedCopy.inspection ?? returnedCopy).sections).replace(/(\/api\/v1\/media\/[0-9a-f-]{36})\?[^"]*/g, "$1"));
+  await api("/inspections/submit", { method: "POST", body: JSON.stringify({ id, inspectionType: c.inspectionTitle, propertyType: c.propertyTitle, jobNo: c.jobNo, address: "1 Smoke Test Road", suburb: "Box Hill VIC 3128", client: c.client, date: "2026-10-03", sections: backSections }) }, token);
+  await api(`/inspections/${id}/finalize`, { method: "POST" }, token);
+  const resubmitted = (await (await api(`/web/inspections/${id}`, {}, token)).json()).inspection;
+  const lost = resubmitted.sections.filter((s) => {
+    const was = reviewedCopy.sections.find((r) => r.id === s.id);
+    return !was || s.reviewStatus !== was.reviewStatus || s.reportText !== was.reportText || s.changedInRound;
+  }).map((s) => s.name);
+  expect(lost.length === 0 && resubmitted.sections.length === reviewedCopy.sections.length, `returned and resubmitted with no changes: every section keeps its review and text (${lost.join(", ") || "all kept"})`);
 
   const res = await fetch(`${API}/inspections/${id}/report.pdf`, { headers: { Authorization: `Bearer ${token}` } });
   expect(res.status === 200, `report.pdf returns HTTP 200 (got ${res.status})`);
