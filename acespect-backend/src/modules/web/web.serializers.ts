@@ -208,6 +208,9 @@ export function serializeInspection(i: InspectionWithSections, withSections = tr
     // Sent back to the inspector to be corrected (a draft again, with its reviewer kept); null otherwise.
     returned: i.returnedAt ? { at: i.returnedAt.toISOString(), byId: i.returnedById ?? null, reason: i.returnReason ?? '', revisions: storedRevisions(i.returnRevisions) } : null,
     returnCount: i.returnCount ?? 0,
+    // Passed to another inspector with "Send to…" (holds it while it is a draft); null = with the inspector who did it.
+    withInspectorId: i.withInspectorId ?? null,
+    originalReviewerId: i.originalReviewerId ?? null,
     // True when the sections above are complete (see serializeInspectionSummary for the list form).
     detail: withSections,
     updatedAt: lastChange(i, withSections ? i.sections : []),

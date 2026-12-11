@@ -31,7 +31,8 @@ function scopeFor(user: { id: string; role: string }): Prisma.InspectionWhereInp
   if (user.role === 'ADMIN') return {};
   // ...and the ones it returned to their inspector (back to draft), so a reviewer can still find them while they are being corrected.
   if (user.role === 'REVIEWER') return { OR: [{ status: { not: 'DRAFT' } }, { returnedAt: { not: null } }] };
-  return { inspectorId: user.id };
+  // An inspector sees their own inspections (read-only while passed to someone else) and the ones passed to them with "Send to…".
+  return { OR: [{ inspectorId: user.id }, { withInspectorId: user.id }] };
 }
 
 /** A reviewer gets the full record of inspections that are theirs or unassigned, and only the withheld version of the rest. */
@@ -105,18 +106,31 @@ async function getInspection(id: string, user: { id: string; role: string }) {
  * names. Same visibility as the inspection itself; the route is for admins and reviewers.
  */
 async function getHistory(id: string, user: { id: string; role: string }) {
-  const row = await prisma.inspection.findFirst({ where: { AND: [{ id }, scopeFor(user)] }, select: { reviewerId: true, status: true, returnCount: true } });
+  const row = await prisma.inspection.findFirst({ where: { AND: [{ id }, scopeFor(user)] }, select: { reviewerId: true, status: true, returnCount: true, inspectorId: true, withInspectorId: true, originalReviewerId: true } });
   if (!row) throw ApiError.notFound('Inspection not found');
   if (user.role === 'REVIEWER' && !canViewDetail(user, row)) throw new ApiError(403, 'This inspection is assigned to another reviewer.', 'ASSIGNED_TO_OTHER');
-  const rows = await prisma.inspectionHistory.findMany({ where: { inspectionId: id, kind: { in: ['RETURNED', 'RESUBMITTED'] } }, orderBy: { createdAt: 'asc' } });
-  const ids = [...new Set(rows.flatMap((r) => [r.actorId, r.toUserId]).filter((x): x is string => !!x))];
+  const rows = await prisma.inspectionHistory.findMany({ where: { inspectionId: id, kind: { in: ['RETURNED', 'RESUBMITTED', 'SENT_TO_INSPECTOR', 'SENT_TO_REVIEWER', 'HANDED_BACK'] } }, orderBy: { createdAt: 'asc' } });
+  const ids = [...new Set([...rows.flatMap((r) => [r.actorId, r.toUserId]), row.inspectorId, row.withInspectorId, row.reviewerId, row.originalReviewerId].filter((x): x is string => !!x))];
   const users = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true, role: true } }) : [];
   const who = (uid: string | null) => {
     const u = uid ? users.find((x) => x.id === uid) : undefined;
     return u ? { id: u.id, name: u.name ?? u.email, role: u.role } : null;
   };
+  // Who did what: each round's sending back, by whom, with the sections they changed (inspectors other than the original included).
+  const editors = rows.filter((r) => r.kind === 'RESUBMITTED').map((r) => {
+    const c = (r.changes ?? {}) as { changed?: { name: string }[]; added?: { name: string }[]; removed?: { name: string }[] };
+    return { round: r.round, by: who(r.actorId), changed: (c.changed ?? []).map((x) => x.name), added: (c.added ?? []).map((x) => x.name), removed: (c.removed ?? []).map((x) => x.name), at: r.createdAt.toISOString() };
+  });
   return {
     round: row.returnCount ?? 0,
+    people: {
+      originalInspector: who(row.inspectorId),
+      // While it is a draft: the inspector who has it now (the original one, or the one it was passed to).
+      withInspector: row.status === 'DRAFT' ? who(row.withInspectorId ?? row.inspectorId) : null,
+      originalReviewer: who(row.originalReviewerId ?? row.reviewerId),
+      currentReviewer: who(row.reviewerId),
+      editors,
+    },
     events: rows.map((r) => ({ id: r.id, round: r.round, kind: r.kind, by: who(r.actorId), to: who(r.toUserId), reason: r.reason ?? '', changes: r.changes ?? {}, at: r.createdAt.toISOString() })),
   };
 }

@@ -41,6 +41,8 @@ import { api, resolveMediaUrl } from "../../api";
 import { openReportPage, reportPagePath, requestReport } from "../../reportPage";
 import { ReportNotReviewedDialog, type NotReviewed } from "../../components/ReportNotReviewed";
 import { ChangedBadge, ChangedSectionCompare, ResubmittedBanner } from "../../components/ReviewRound";
+import { SendToDialog } from "../../components/SendToDialog";
+import { InspectionPeople } from "../../components/InspectionPeople";
 import { changeMark, latestResubmission, previousFor, type InspectionHistory } from "../../reviewRound";
 import { anatomy, applyEdits, diffEdits, hasEdits, joinLines, splitLines, type TextEdits } from "../../textEdits";
 import { EditableText, ReportEditContext, type ReportEditApi } from "../../components/EditableText";
@@ -840,6 +842,7 @@ export function ReviewerFormView() {
   const { currentUser, loading, getUser, patchSection, patchDamage, patchInspection, reloadInspection, refresh } = useAppData();
   const [takeError, setTakeError] = useState<string | null>(null);
   const [returning, setReturning] = useState(false);
+  const [sending, setSending] = useState(false);
   // The Report button on an inspection that is not reviewed yet (with the inspector, or sections not approved): the "can't be generated yet" dialog.
   const [notReviewed, setNotReviewed] = useState<NotReviewed | null>(null);
   const [returnNotice, setReturnNotice] = useState<string | null>(null);
@@ -859,7 +862,7 @@ export function ReviewerFormView() {
     let live = true;
     api.inspectionHistory(inspection.id).then((h) => { if (live) setHistory(h); }, () => { if (live) setHistory(null); });
     return () => { live = false; };
-  }, [inspection?.id, inspection?.status, inspection?.returnCount]);
+  }, [inspection?.id, inspection?.status, inspection?.returnCount, inspection?.reviewerId, inspection?.withInspectorId]);
   // The Construction Report as it will print (every section counted), so each section's "Report Content" matches the final report.
   const [areasW, setAreasW] = usePersistedWidth("reviewer.areasWidth", 220);
   const [reportW, setReportW] = usePersistedWidth("reviewer.reportWidth", 360);
@@ -1419,6 +1422,17 @@ export function ReviewerFormView() {
             Return to inspector
           </button>
         )}
+        {canReturn && (
+          <button
+            data-send-open=""
+            onClick={() => { setReturnNotice(null); setSending(true); }}
+            style={{ height: "32px", padding: "0 12px", borderRadius: "8px", background: "white", border: "1.5px solid #93c5fd", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", color: "#1d4ed8", fontSize: "12px", fontWeight: 600, flexShrink: 0 }}
+            title="Pass it to another inspector (to change it) or another reviewer (to carry on the review)"
+          >
+            <Send size={14} />
+            Send to…
+          </button>
+        )}
 
         <button
           onClick={() => {
@@ -1482,11 +1496,13 @@ export function ReviewerFormView() {
         </div>
       )}
 
+      {history?.people && <InspectionPeople history={history} />}
+
       {returned && inspection.returned && (
         <div data-returned-banner="" role="status" style={{ flexShrink: 0, background: "#fff7ed", borderBottom: "1px solid #fed7aa", padding: "8px 24px", display: "flex", alignItems: "flex-start", gap: "10px", fontSize: "12px", color: "#7c2d12" }}>
           <RotateCcw size={14} style={{ marginTop: "1px", flexShrink: 0 }} />
           <span style={{ flex: 1 }}>
-            <strong>Returned to {inspectorName}</strong>
+            <strong>{inspection.withInspectorId ? `Sent to ${getUser(inspection.withInspectorId)?.name ?? "another inspector"}` : `Returned to ${inspectorName}`}</strong>
             {` on ${new Date(inspection.returned.at).toLocaleString("en-AU", { timeZone: "Australia/Melbourne", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}`}
             {inspection.returned.byId ? ` by ${inspection.returned.byId === currentUser?.id ? "you" : getUser(inspection.returned.byId)?.name ?? "a reviewer"}` : ""}.
             {" "}Read only until they send it for review again{inspection.reviewerId ? "; it then comes back to its reviewer" : ""}.
@@ -1497,6 +1513,23 @@ export function ReviewerFormView() {
       {!returned && resubmission && <ResubmittedBanner resubmission={resubmission} />}
       {returnNotice && !returned && (
         <div role="alert" style={{ flexShrink: 0, background: "#fef2f2", borderBottom: "1px solid #fecaca", padding: "8px 24px", fontSize: "12px", color: "#991b1b" }}>{returnNotice}</div>
+      )}
+
+      {sending && (
+        <SendToDialog
+          jobNo={inspection.jobNo}
+          originalInspector={inspectorName}
+          loadTargets={() => api.sendTargets(inspection.id)}
+          onClose={() => setSending(false)}
+          onConfirm={async (target, reason) => {
+            const res = await api.sendTo(inspection.id, target.id, reason);
+            setSending(false);
+            await refresh();
+            // Passed to another reviewer: a reviewer can no longer open it, so back to their dashboard.
+            if (!res.inspection) { navigate("/reviewer/dashboard"); return; }
+            await reloadInspection(inspection.id);
+          }}
+        />
       )}
 
       {notReviewed && <ReportNotReviewedDialog review={notReviewed} onClose={() => setNotReviewed(null)} />}

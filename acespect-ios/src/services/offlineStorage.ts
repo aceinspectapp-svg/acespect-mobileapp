@@ -27,6 +27,8 @@ export interface QueuedSubmission {
   payload: SubmitPayload;
   attempts: number;
   lastError?: string;
+  /** Refused for good by the server (passed to another inspector): never retried, kept on the phone until the inspector discards it. */
+  final?: string;
   /** Photos that would not go up on the last attempt (the rest did). */
   stuckPhotos?: string[];
   /** Photos the inspector chose to send this inspection without. */

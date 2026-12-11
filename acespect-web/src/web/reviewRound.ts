@@ -33,7 +33,51 @@ export interface HistoryEvent {
   at: string;
 }
 
-export interface InspectionHistory { round: number; events: HistoryEvent[] }
+export interface RoundEditor { round: number; by: HistoryPerson | null; changed: string[]; added: string[]; removed: string[]; at: string }
+
+/** Who did what, always shown on the inspection (admins and reviewers). */
+export interface InspectionPeople {
+  originalInspector: HistoryPerson | null;
+  /** While it is a draft: who has it now (the original inspector, or the one it was sent to). */
+  withInspector: HistoryPerson | null;
+  originalReviewer: HistoryPerson | null;
+  currentReviewer: HistoryPerson | null;
+  /** Each time it was sent back for review: by whom, with the sections they changed. */
+  editors: RoundEditor[];
+}
+
+export interface InspectionHistory { round: number; people?: InspectionPeople; events: HistoryEvent[] }
+
+const list = (label: string, names: string[] | undefined) => (names?.length ? `${label} — ${names.join(", ")}` : "");
+const changesText = (c: { changed?: string[]; added?: string[]; removed?: string[] }) =>
+  [list("changed", c.changed), list("new", c.added), list("removed", c.removed)].filter(Boolean).join("; ") || "no sections changed";
+
+/** One line of the history panel (the time is shown beside it). */
+export function historyLine(e: HistoryEvent): string {
+  const by = e.by?.name ?? "Someone";
+  const to = e.to?.name ?? "someone";
+  const why = e.reason ? `: ${e.reason}` : "";
+  const c = e.changes ?? {};
+  switch (e.kind) {
+    case "RETURNED": return `Round ${e.round} · Returned to ${to} by ${by}${why}`;
+    case "SENT_TO_INSPECTOR": return `Round ${e.round} · Sent to ${to} (inspector) by ${by}${why}`;
+    case "SENT_TO_REVIEWER": return `Round ${e.round} · Passed to ${to} (reviewer) by ${by}${why}`;
+    case "HANDED_BACK": return `Round ${e.round} · Handed back to ${to}${why}`;
+    case "RESUBMITTED": return `Round ${e.round} · Sent back for review by ${by}: ${changesText({ changed: (c.changed ?? []).map((x) => x.name), added: (c.added ?? []).map((x) => x.name), removed: (c.removed ?? []).map((x) => x.name) })}`;
+    default: return `Round ${e.round} · ${e.kind}`;
+  }
+}
+
+/** The header's who-is-who: [label, value] pairs. Other inspectors are listed with the sections they changed in each round. */
+export function peopleLines(p: InspectionPeople): [string, string][] {
+  const out: [string, string][] = [["Inspector", `${p.originalInspector?.name ?? "—"} (on the report)`]];
+  if (p.withInspector && p.withInspector.id !== p.originalInspector?.id) out.push(["Now with", `${p.withInspector.name} (inspector)`]);
+  const others = p.editors.filter((e) => e.by && e.by.id !== p.originalInspector?.id);
+  if (others.length) out.push(["Other inspectors", others.map((e) => `${e.by!.name}, round ${e.round}: ${changesText(e)}`).join(" · ")]);
+  out.push(["Reviewer", p.currentReviewer?.name ?? "unassigned"]);
+  if (p.originalReviewer && p.originalReviewer.id !== p.currentReviewer?.id) out.push(["First reviewer", p.originalReviewer.name]);
+  return out;
+}
 
 interface RoundSection { key?: string; id: string; changedInRound?: number | null; reviewStatus: string }
 
@@ -67,7 +111,8 @@ export interface Resubmission {
 /** The latest "sent back for review" of the current round, or null (never returned, or with the inspector right now). */
 export function latestResubmission(history: InspectionHistory | null | undefined): Resubmission | null {
   if (!history?.round) return null;
-  const last = [...history.events].reverse().find((e) => e.kind === "RESUBMITTED" || e.kind === "RETURNED");
+  // The latest event that starts or ends a round (a pass to another reviewer, or a hand-back, does neither).
+  const last = [...history.events].reverse().find((e) => e.kind === "RESUBMITTED" || e.kind === "RETURNED" || e.kind === "SENT_TO_INSPECTOR");
   if (!last || last.kind !== "RESUBMITTED" || last.round !== history.round) return null;
   const c = last.changes ?? {};
   return {

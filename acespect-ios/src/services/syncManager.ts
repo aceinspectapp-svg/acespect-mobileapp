@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { isWithOtherInspector, WITH_OTHER_INSPECTOR_MESSAGE } from '../utils/withOtherInspector';
 import * as Network from 'expo-network';
 import { File, Paths } from 'expo-file-system';
 import type { SubmitPayload } from '../context/InspectionDraftContext';
@@ -826,6 +827,7 @@ export async function processQueue(opts?: { force?: boolean }): Promise<void> {
     for (const id of ids) {
       const entry = queueCache.find((e) => e.id === id);
       if (!entry) continue; // already synced and removed earlier in this same pass
+      if (entry.final) continue; // refused for good (passed to another inspector): never sent again
       setProgress({ label: entry.payload.jobNo || entry.payload.address || 'inspection', step: 'Preparing', done: 0, total: countLocalPhotos(entry.payload) });
       const watch = stallWatch();
       try {
@@ -840,6 +842,13 @@ export async function processQueue(opts?: { force?: boolean }): Promise<void> {
         if ((err as { response?: { data?: { error?: { code?: string } } } })?.response?.data?.error?.code === 'BLANK_DUPLICATE') {
           recordEvent('queue.dropped', { inspectionId: entry.payload.id, jobNo: entry.payload.jobNo, severity: 'notice', message: 'A blank leftover was not sent: the real inspection is already on the server' });
           queueCache = queueCache.filter((e) => e.id !== id);
+          await persist();
+          continue;
+        }
+        // Passed to another inspector: sending it again can never work. Keep it on the phone, marked, and stop retrying it.
+        if (isWithOtherInspector(err)) {
+          recordEvent('queue.final', { inspectionId: entry.payload.id, jobNo: entry.payload.jobNo, severity: 'notice', message: WITH_OTHER_INSPECTOR_MESSAGE });
+          queueCache = queueCache.map((e) => (e.id === id ? { ...e, attempts: e.attempts + 1, lastError: WITH_OTHER_INSPECTOR_MESSAGE, final: WITH_OTHER_INSPECTOR_MESSAGE } : e));
           await persist();
           continue;
         }
@@ -866,7 +875,7 @@ export async function processQueue(opts?: { force?: boolean }): Promise<void> {
 let queueRetryTimer: ReturnType<typeof setTimeout> | null = null;
 function scheduleQueueRetry(): void {
   if (queueRetryTimer) return;
-  const stuck = queueCache.filter((e) => e.attempts > 0 && e.attempts < 12);
+  const stuck = queueCache.filter((e) => !e.final && e.attempts > 0 && e.attempts < 12);
   if (stuck.length === 0) return;
   const attempts = Math.max(...stuck.map((e) => e.attempts));
   const wait = [30_000, 60_000, 120_000][attempts - 1] ?? 300_000;

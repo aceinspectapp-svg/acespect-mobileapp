@@ -10,6 +10,7 @@
  * the QC -> People page and are refused here, so the two pages can never disagree about the same account.
  */
 import crypto from 'crypto';
+import { handBackSentInspections } from './sendTo.service';
 import { Prisma, Role, User } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { ApiError } from '../../utils/ApiError';
@@ -203,6 +204,7 @@ async function changeRole(id: string, webRole: 'inspector' | 'reviewer' | 'admin
   if (id === actor.id) throw new ApiError(409, 'You cannot change your own role. Ask another administrator.', 'SELF');
   if (u.role === 'ADMIN') await assertNotLastAdmin(u, 'Changing the role of');
   const handedBack = u.role === 'REVIEWER' ? await handBackReviews(u, reassignToId, actor) : 0;
+  if (u.role === 'INSPECTOR') await handBackSentInspections(id, actor, `${u.name ?? u.email} is no longer an inspector`);
   const row = await prisma.user.update({ where: { id }, data: { role } });
   clearAuthCache(id); // takes effect on their very next request; they are not signed out
   await audit({
@@ -218,6 +220,8 @@ async function deactivate(id: string, input: DeactivateUserInput, actor: Actor) 
   if (!u.isActive) return { user: view(u, true), handedBack: 0 };
   await assertNotLastAdmin(u, 'Switching off');
   const handedBack = u.role === 'REVIEWER' ? await handBackReviews(u, input.reassignToId, actor) : 0;
+  // Inspections passed to this inspector with "Send to…" go back to the inspectors who did them.
+  if (u.role === 'INSPECTOR') await handBackSentInspections(id, actor, `${u.name ?? u.email} was switched off`);
   const reason = input.reason?.trim() || null;
   await prisma.$transaction([
     prisma.user.update({ where: { id }, data: { isActive: false, deactivatedAt: new Date(), deactivatedById: actor.id, deactivationReason: reason } }),
@@ -247,10 +251,11 @@ async function reactivate(id: string, actor: Actor) {
  * also a QC private inspector, or a private inspector who should not have Houspect). Admins and reviewers always have Houspect.
  * Their sessions end, so the phone opens the right screens at their next sign-in.
  */
-async function setHouspectAccess(id: string, enabled: boolean) {
+async function setHouspectAccess(id: string, enabled: boolean, actor: Actor) {
   const u = await load(id);
   if (u.role !== 'INSPECTOR') throw new ApiError(409, 'Admins and reviewers always have Houspect. Only an inspector can be given QC only.', 'ALWAYS_HOUSPECT');
   if (u.houspectAccess === enabled) return { user: view(u, true) };
+  if (!enabled) await handBackSentInspections(id, actor, `${u.name ?? u.email} no longer has Houspect`);
   await prisma.user.update({ where: { id }, data: { houspectAccess: enabled } });
   await revokeAllSessions(id, enabled ? 'Houspect access switched on by an administrator' : 'Houspect access switched off by an administrator');
   clearAuthCache(id);

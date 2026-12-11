@@ -140,6 +140,8 @@ export interface ReturnedInspection {
   client: string | null;
   returnedAt: string;
   returnedBy: string | null;
+  /** Passed to you by "Send to…": the inspector who did it (still its inspector on the report). null when it is your own. */
+  originalInspector?: string | null;
   reason: string;
   returnCount: number;
   updatedAt: string;

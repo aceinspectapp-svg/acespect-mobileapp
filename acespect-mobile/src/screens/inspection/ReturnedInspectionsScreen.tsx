@@ -104,8 +104,9 @@ export function ReturnedInspectionsScreen({ navigation }: AppScreenProps<'Return
                   {[item.address, item.inspectionType].filter(Boolean).join(' · ')}
                 </Text>
                 <Text style={styles.returnedMeta}>
-                  Returned {when(item.returnedAt)}{item.returnedBy ? ` by ${item.returnedBy}` : ''}
+                  {item.originalInspector ? 'Sent to you' : 'Returned'} {when(item.returnedAt)}{item.returnedBy ? ` by ${item.returnedBy}` : ''}
                 </Text>
+                {!!item.originalInspector && <Text style={styles.jobMeta}>Original inspector: {item.originalInspector}</Text>}
                 {!!item.reason && <Text style={styles.reason}>{item.reason}</Text>}
                 {item.revisions.map((r) => (
                   <Text key={r.key || r.name} style={styles.revision}>

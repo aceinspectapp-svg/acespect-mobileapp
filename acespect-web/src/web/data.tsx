@@ -427,7 +427,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     getInspectionById: (id) => inspections.find((i) => i.id === id),
     loadInspectionDetail,
     detailFailed,
-    getInspectionsByInspector: (inspectorId) => inspections.filter((i) => i.inspectorId === inspectorId),
+    // Their own, and the ones passed to them with "Send to…" (inspectorId stays the inspector who did it).
+    getInspectionsByInspector: (inspectorId) => inspections.filter((i) => i.inspectorId === inspectorId || i.withInspectorId === inspectorId),
     getInspectionsForReviewer: (reviewerId) =>
       inspections.filter((i) => i.reviewerId === reviewerId && i.status !== "draft"),
     getUser: (id) => users.find((u) => u.id === id),

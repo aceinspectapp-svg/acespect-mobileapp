@@ -27,6 +27,8 @@ export interface QueuedSubmission {
   payload: SubmitPayload;
   attempts: number;
   lastError?: string;
+  /** Refused for good by the server (passed to another inspector): never retried, kept on the phone until the inspector discards it. */
+  final?: string;
   queuedAt: string;
 }
 

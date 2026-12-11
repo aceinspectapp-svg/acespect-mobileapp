@@ -1,4 +1,5 @@
 import { api } from './apiClient';
+import { isWithOtherInspector, WITH_OTHER_INSPECTOR_MESSAGE } from '../utils/withOtherInspector';
 import type { DraftSection, DraftTop, SubmitPayload } from '../context/InspectionDraftContext';
 import type { AnswerTree } from '../components/inspection/fieldRenderers/types';
 import { resolveSectionForServer } from './syncManager';
@@ -13,7 +14,8 @@ import { recordEvent } from './auditEvents';
  * Nothing here ever blocks the inspector: a failed save is retried quietly (with growing gaps) and the final submit sends the whole
  * inspection regardless. The status below is what the sections screen shows.
  */
-export type LiveSyncState = 'idle' | 'saving' | 'saved' | 'waiting';
+// 'stopped': the server will never take this inspection from this phone again (passed to another inspector); lastError says why.
+export type LiveSyncState = 'idle' | 'saving' | 'saved' | 'waiting' | 'stopped';
 export interface LiveSyncStatus { state: LiveSyncState; savedSections: number; lastError?: string }
 
 interface DraftAccess {
@@ -145,7 +147,11 @@ async function run(): Promise<void> {
     const e = err as { response?: { status?: number; data?: { error?: { message?: string; code?: string } } }; message?: string };
     // The inspection was already sent for review (or belongs to someone else): saving more sections can never work.
     const code = e.response?.data?.error?.code;
-    if (code === 'NOT_A_DRAFT' || e.response?.status === 403) {
+    if (isWithOtherInspector(err)) {
+      // Passed to another inspector: final, never retried (utils/withOtherInspector.ts).
+      dirty.clear();
+      setStatus({ state: 'stopped', lastError: WITH_OTHER_INSPECTOR_MESSAGE });
+    } else if (code === 'NOT_A_DRAFT' || e.response?.status === 403) {
       dirty.clear();
       setStatus({ state: 'idle', lastError: undefined });
     } else {

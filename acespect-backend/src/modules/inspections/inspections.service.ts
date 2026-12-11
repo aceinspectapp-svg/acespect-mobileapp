@@ -8,6 +8,7 @@ import { noteResubmitted, storedRevisions } from '../web/returnToInspector.servi
 import { SubmitInspectionInput, SyncSectionInput, UpdateInspectionInput } from './inspections.schemas';
 import { sectionCreateData } from './sectionCreateData';
 import { mergeSections, MergeResult } from './sectionMerge';
+import { assertHolder } from './holder';
 
 export { sectionCreateData } from './sectionCreateData';
 
@@ -25,8 +26,8 @@ export { sectionCreateData } from './sectionCreateData';
  * Saving the same section again replaces it, so retries are safe.
  */
 async function syncSection(inspectorId: string, id: string, input: SyncSectionInput) {
-  const existing = await prisma.inspection.findUnique({ where: { id }, select: { id: true, inspectorId: true, status: true, jobNo: true, egnyteStatus: true } });
-  if (existing && existing.inspectorId !== inspectorId) throw ApiError.forbidden('You can only change your own inspections');
+  const existing = await prisma.inspection.findUnique({ where: { id }, select: { id: true, inspectorId: true, withInspectorId: true, status: true, jobNo: true, egnyteStatus: true } });
+  if (existing) assertHolder(existing, inspectorId);
   if (existing && existing.status !== 'DRAFT') throw new ApiError(409, 'This inspection has already been sent for review', 'NOT_A_DRAFT');
 
   const top = {
@@ -177,9 +178,9 @@ async function submit(inspectorId: string, input: SubmitInspectionInput) {
   // Post-Dilapidation job is a row admin made. Either way this call completes that one row -- it replaces its sections with the
   // full set and never makes a second inspection. Sending it again (a retry after a lost reply) is harmless.
   const targetId = input.assignmentId ?? input.id;
-  const existing = targetId ? await prisma.inspection.findUnique({ where: { id: targetId }, select: { id: true, inspectorId: true, status: true } }) : null;
+  const existing = targetId ? await prisma.inspection.findUnique({ where: { id: targetId }, select: { id: true, inspectorId: true, withInspectorId: true, status: true } }) : null;
   if (input.assignmentId && !existing) throw ApiError.notFound('Assigned job not found');
-  if (existing && existing.inspectorId !== inspectorId) throw ApiError.forbidden(input.assignmentId ? 'This job is not assigned to you' : 'You can only change your own inspections');
+  if (existing) assertHolder(existing, inspectorId, input.assignmentId ? 'This job is not assigned to you' : 'You can only change your own inspections');
   if (existing && existing.status !== 'DRAFT') {
     // Already finalised: this is a retry of something that has already arrived. Leave it exactly as it is.
     return { inspection: await prisma.inspection.findUniqueOrThrow({ where: { id: existing.id } }), mode: 'unchanged' as const };
@@ -243,12 +244,10 @@ export async function settleEgnyteFolder(inspectionId: string, jobNo: string | n
 async function requireOwnDraft(id: string, inspectorId: string) {
   const existing = await prisma.inspection.findUnique({
     where: { id },
-    select: { id: true, inspectorId: true, status: true, version: true },
+    select: { id: true, inspectorId: true, withInspectorId: true, status: true, version: true },
   });
   if (!existing) throw ApiError.notFound('Inspection not found');
-  if (existing.inspectorId !== inspectorId) {
-    throw ApiError.forbidden('You can only change your own inspections');
-  }
+  assertHolder(existing, inspectorId);
   if (existing.status !== 'DRAFT') {
     throw new ApiError(409, 'Only a draft inspection can be edited', 'NOT_A_DRAFT');
   }
@@ -310,7 +309,10 @@ async function finalize(id: string, inspectorId: string) {
   // Asking again for an inspection the server already holds as submitted (a phone retrying after an answer was lost) is a success, not a
   // conflict: the phone must be able to clear it from its queue.
   const held = await prisma.inspection.findUnique({ where: { id }, select: { inspectorId: true, status: true } });
-  if (held && held.inspectorId === inspectorId && held.status === 'SUBMITTED') {
+  // ...also for the inspector it was passed to, who sent it back (they no longer hold it once it is submitted).
+  const sentBackByThem = held?.status === 'SUBMITTED' && held.inspectorId !== inspectorId
+    && (await prisma.inspectionHistory.findFirst({ where: { inspectionId: id, kind: 'RESUBMITTED' }, orderBy: { createdAt: 'desc' }, select: { actorId: true } }))?.actorId === inspectorId;
+  if (held && (held.inspectorId === inspectorId || sentBackByThem) && held.status === 'SUBMITTED') {
     const inspection = await prisma.inspection.findUniqueOrThrow({ where: { id } });
     const reviewJob = await prisma.reviewJob.findFirst({ where: { inspectionId: id }, orderBy: { queuedAt: 'desc' } });
     return { inspection, reviewJob: reviewJob ?? (await prisma.reviewJob.create({ data: { inspectionId: id, version: inspection.version } })) };
@@ -324,7 +326,7 @@ async function finalize(id: string, inspectorId: string) {
     const sent = await tx.inspection.update({
       where: { id },
       // A resubmission is a new version: its review job is keyed by inspection + version, so the same version again was refused (409).
-      data: { status: 'SUBMITTED', submittedAt: new Date(), ...(before.returnedAt ? { returnedAt: null, returnedById: null, returnReason: null, returnRevisions: Prisma.DbNull, version: { increment: 1 } } : {}) },
+      data: { status: 'SUBMITTED', submittedAt: new Date(), withInspectorId: null, ...(before.returnedAt ? { returnedAt: null, returnedById: null, returnReason: null, returnRevisions: Prisma.DbNull, version: { increment: 1 } } : {}) },
     });
     // Sent back after a return: close the round with what changed in it, for the reviewer's banner and the history.
     if (before.returnedAt) await recordResubmission(tx, id, sent.returnCount ?? 0, inspectorId);
@@ -383,15 +385,18 @@ async function listAssigned(inspectorId: string) {
  */
 async function listReturned(inspectorId: string) {
   const rows = await prisma.inspection.findMany({
-    where: { inspectorId, status: 'DRAFT', returnedAt: { not: null } },
+    // The ones this inspector holds: their own (unless passed to someone else) and the ones passed to them with "Send to…".
+    where: { status: 'DRAFT', returnedAt: { not: null }, OR: [{ withInspectorId: inspectorId }, { inspectorId, withInspectorId: null }] },
     orderBy: { returnedAt: 'desc' },
-    select: { id: true, inspectionType: true, propertyType: true, jobNo: true, address: true, suburb: true, client: true, returnedAt: true, returnedById: true, returnReason: true, returnRevisions: true, returnCount: true, updatedAt: true },
+    select: { id: true, inspectionType: true, propertyType: true, jobNo: true, address: true, suburb: true, client: true, returnedAt: true, returnedById: true, returnReason: true, returnRevisions: true, returnCount: true, updatedAt: true, inspectorId: true, withInspectorId: true },
   });
-  const names = await returnerNames(rows.map((r) => r.returnedById));
+  const names = await returnerNames(rows.flatMap((r) => [r.returnedById, r.withInspectorId ? r.inspectorId : null]));
   return rows.map((r) => ({
     id: r.id, inspectionType: r.inspectionType, propertyType: r.propertyType, jobNo: r.jobNo, address: r.address, suburb: r.suburb, client: r.client,
     returnedAt: r.returnedAt!.toISOString(), returnedBy: r.returnedById ? names.get(r.returnedById) ?? null : null, reason: r.returnReason ?? '', returnCount: r.returnCount,
     updatedAt: r.updatedAt.toISOString(), revisions: storedRevisions(r.returnRevisions),
+    // Passed to this inspector by "Send to…": whose inspection it is (they stay its inspector on the report). null for their own.
+    originalInspector: r.withInspectorId ? names.get(r.inspectorId) ?? null : null,
   }));
 }
 
@@ -418,7 +423,7 @@ async function getReturnedForEdit(id: string, inspectorId: string) {
     include: { sections: { orderBy: { order: 'asc' }, include: { damages: { orderBy: { order: 'asc' } } } } },
   });
   if (!row) throw ApiError.notFound('Inspection not found');
-  if (row.inspectorId !== inspectorId) throw ApiError.forbidden('You can only change your own inspections');
+  assertHolder(row, inspectorId);
   if (row.status !== 'DRAFT' || !row.returnedAt) throw new ApiError(409, 'This inspection is not waiting for your changes.', 'NOT_RETURNED');
   const ids = referencedPhotoIds(row.sections);
   let maxNumber = 0;

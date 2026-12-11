@@ -172,7 +172,10 @@ export function InspectionSectionsScreen({
           {completedCount} of {totalSections} sections completed
           {partialCount > 0 ? ` · ${partialCount} partially done` : ''}
         </Text>
-        {backup.state !== 'idle' && (
+        {backup.state === 'stopped' && (
+          <Text testID="backup-stopped" style={[styles.progressMeta, { color: colors.warning }]}>{backup.lastError}</Text>
+        )}
+        {backup.state !== 'idle' && backup.state !== 'stopped' && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Ionicons
               name={backup.state === 'waiting' ? 'cloud-offline-outline' : backup.state === 'saving' ? 'cloud-upload-outline' : 'cloud-done-outline'}

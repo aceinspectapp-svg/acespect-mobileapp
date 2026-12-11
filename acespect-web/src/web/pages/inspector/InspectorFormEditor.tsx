@@ -35,7 +35,7 @@ function sectionKeyOf(s: Pick<FormSection, "id" | "key">): string {
 export function InspectorFormEditor() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { saveInspectionDraft, finalizeInspection, loading } = useAppData();
+  const { saveInspectionDraft, finalizeInspection, loading, currentUser, getUser } = useAppData();
   const { inspection: detailed, loadingDetail } = useInspectionDetail(id);
   const inspection = detailed ?? null;
   const [note, setNote] = useState("");
@@ -64,7 +64,10 @@ export function InspectorFormEditor() {
   // section.photos the same way answerEdits overrides section.answers.
   const [photoEdits, setPhotoEdits] = useState<Record<string, string[]>>({});
 
-  const isDraft = inspection?.status === "draft";
+  // Passed to another inspector with "Send to…": only they change it meanwhile; this inspector (who did it) reads it.
+  const passedOn = !!inspection?.withInspectorId && inspection.withInspectorId !== currentUser?.id;
+  const sentToMe = !!inspection?.withInspectorId && inspection.withInspectorId === currentUser?.id;
+  const isDraft = inspection?.status === "draft" && !passedOn;
   const isCompleted = inspection ? (inspection.status === "approved" || inspection.status === "in-review") : false;
   const selectedSection = inspection?.sections.find(s => sectionKeyOf(s) === selectedSectionKey) ?? null;
 
@@ -361,6 +364,17 @@ export function InspectorFormEditor() {
         </div>
       </div>
 
+      {passedOn && inspection.status === "draft" && (
+        <div data-passed-on-banner="" role="status" style={{ background: "#eff6ff", borderBottom: "1px solid #bfdbfe", color: "#1e3a8a", padding: "10px 24px", fontSize: "13px", flexShrink: 0 }}>
+          <strong>This inspection was passed to {getUser(inspection.withInspectorId!)?.name ?? "another inspector"}.</strong> You can read it but not change it
+          until they send it for review again. You stay its inspector on the report.
+        </div>
+      )}
+      {sentToMe && isDraft && (
+        <div data-sent-to-me-banner="" role="status" style={{ background: "#eff6ff", borderBottom: "1px solid #bfdbfe", color: "#1e3a8a", padding: "10px 24px", fontSize: "13px", flexShrink: 0 }}>
+          <strong>Sent to you</strong> to change. {getUser(inspection.inspectorId)?.name ?? "The inspector who did it"} stays its inspector on the report.
+        </div>
+      )}
       {/* Sent back by the reviewer: what to fix. Submitting sends it straight back to the same reviewer. */}
       {inspection.returned && isDraft && (
         <div data-returned-banner="" role="status" style={{ background: "#fff7ed", borderBottom: "1px solid #fed7aa", color: "#7c2d12", padding: "10px 24px", fontSize: "13px", flexShrink: 0 }}>
