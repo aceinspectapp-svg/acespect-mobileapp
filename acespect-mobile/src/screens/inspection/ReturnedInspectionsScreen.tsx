@@ -9,22 +9,17 @@ import { AppScreenProps } from '../../navigation/types';
 import { useInspectionDraft } from '../../context/InspectionDraftContext';
 import { getReturnedInspections, type ReturnedInspection } from '../../services/inspectionApi';
 import { openReturnedInspection, PhotoDownloadFailed } from '../../services/returnedInspection';
-import { loadDraftSnapshot, saveDraftSnapshot, type DraftSnapshot } from '../../services/offlineStorage';
+import type { DraftSnapshot } from '../../services/offlineStorage';
+import { loadDraft, saveDraft } from '../../services/drafts';
 import { buildJobSetupDataFromDraft } from '../../utils/jobSetupFromDraft';
 import { pinAllSectionTemplates } from '../../utils/pinAllSectionTemplates';
-
-/** True when a saved draft on this phone holds real work (anything beyond Job Information). */
-function hasWork(s: DraftSnapshot | null): boolean {
-  if (!s) return false;
-  return Object.keys(s.sections ?? {}).some((k) => k !== 'job-info') || Object.keys(s.answers ?? {}).some((k) => k !== 'job-info');
-}
 
 const when = (iso: string) => new Date(iso).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 /**
  * Inspections the reviewer sent back to this inspector to be corrected, with the reviewer's reason and the sections to revise. Opening one
- * downloads it (photos included) and makes it the inspection in progress on this phone; from there it is edited and submitted as usual,
- * and it goes back to the same reviewer.
+ * downloads it (photos included) and opens it; from there it is edited and submitted as usual, and it goes back to the same reviewer. Any
+ * other unfinished inspection on the phone is kept on the list of unfinished inspections (services/drafts.ts).
  */
 export function ReturnedInspectionsScreen({ navigation }: AppScreenProps<'ReturnedInspections'>) {
   const draft = useInspectionDraft();
@@ -49,25 +44,21 @@ export function ReturnedInspectionsScreen({ navigation }: AppScreenProps<'Return
 
   async function open(item: ReturnedInspection) {
     if (opening) return;
-    const current = await loadDraftSnapshot().catch(() => null);
-    // Already open on this phone (opened before, maybe with changes made since): carry on with that copy instead of downloading it again.
-    if (current?.top.draftId === item.id) {
-      goToSections(current);
+    // Already on this phone (opened before, maybe with changes made since): carry on with that copy instead of downloading it again.
+    const onPhone = draft.getTop().draftId === item.id ? null : await loadDraft(item.id).catch(() => null);
+    if (draft.getTop().draftId === item.id) {
+      navigation.navigate('InspectionSections', { data: buildJobSetupDataFromDraft(draft.getTop(), draft.getAnswers('job-info')) });
       return;
     }
-    if (hasWork(current)) {
-      Alert.alert(
-        'Finish the inspection in progress first',
-        `This phone has an unfinished inspection${current?.top.jobNo ? ` (${current.top.jobNo})` : ''}. Submit it, then open this returned one.`,
-      );
+    if (onPhone) {
+      goToSections(onPhone);
       return;
     }
     setOpening({ id: item.id, done: 0, total: 0 });
     try {
       const snapshot = await openReturnedInspection(item.id, (done, total) => setOpening({ id: item.id, done, total }));
-      draft.reset();
-      await saveDraftSnapshot(snapshot);
-      goToSections(snapshot);
+      await saveDraft(snapshot);
+      goToSections(snapshot); // the inspection open until now is saved and kept on the list first
     } catch (e) {
       const status = (e as { response?: { status?: number } }).response?.status;
       Alert.alert(

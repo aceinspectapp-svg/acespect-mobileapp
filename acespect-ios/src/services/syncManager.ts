@@ -7,6 +7,7 @@ import { getSyncQueue, setSyncQueue, getWifiOnlySync, QueuedSubmission } from '.
 import { submitInspection, uploadPhoto, type SubmitResult } from './inspectionApi';
 import { getPhotoNumber, mergePhotoNumbers } from './photoNumbers';
 import { reportProblem } from './problemReport';
+import { migrateDrafts, processServerDiscards } from './drafts';
 import { initAuditEvents, recordEvent } from './auditEvents';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -933,10 +934,13 @@ export async function initSyncManager(): Promise<void> {
   initialized = true;
 
   initAuditEvents();
+  // Moves the single unfinished inspection of earlier versions into the list (services/drafts.ts) before anything reads it.
+  await migrateDrafts();
   await loadPhotoCache();
   queueCache = await getSyncQueue();
   notify();
   void processQueue();
+  void processServerDiscards();
 
   let wasOffline = false;
   let offlineSince = 0;
@@ -945,6 +949,7 @@ export async function initSyncManager(): Promise<void> {
     if (online && wasOffline) {
       recordEvent('network.online', { message: 'Connection back', metadata: { offlineSeconds: Math.round((Date.now() - offlineSince) / 1000), type: String(event.type) } });
       void processQueue();
+      void processServerDiscards();
     }
     if (!online && !wasOffline) {
       offlineSince = Date.now();

@@ -9,6 +9,8 @@ import { AppScreenProps } from '../../navigation/types';
 import { useInspectionDraft } from '../../context/InspectionDraftContext';
 import { AssignedJob, getAssignedJobs } from '../../services/inspectionApi';
 import { INSPECTION_TYPES, PROPERTY_TYPES } from '../../constants/inspectionData';
+import { listDrafts, loadDraft } from '../../services/drafts';
+import { buildJobSetupDataFromDraft } from '../../utils/jobSetupFromDraft';
 
 /**
  * Post-Dilapidation jobs admin has pushed to the signed-in inspector
@@ -28,10 +30,22 @@ export function AssignedJobsScreen({ navigation }: AppScreenProps<'AssignedJobs'
       .catch(() => setError(true));
   }, []);
 
-  function openJob(job: AssignedJob) {
+  async function openJob(job: AssignedJob) {
+    // Started on this phone already: carry on with it (it is on the list of unfinished inspections) rather than a second copy.
+    if (draft.getTop().assignmentId === job.id) {
+      navigation.navigate('InspectionSections', { data: buildJobSetupDataFromDraft(draft.getTop(), draft.getAnswers('job-info')) });
+      return;
+    }
+    const started = (await listDrafts().catch(() => [])).find((d) => d.assignmentId === job.id);
+    const saved = started ? await loadDraft(started.draftId).catch(() => null) : null;
+    if (saved) {
+      draft.hydrateFromSnapshot(saved);
+      navigation.navigate('InspectionSections', { data: buildJobSetupDataFromDraft(saved.top, saved.answers['job-info']) });
+      return;
+    }
     const inspectionTypeId = INSPECTION_TYPES.find((t) => t.title === job.inspectionType)?.id ?? 'dilapidation';
     const propertyTypeId = PROPERTY_TYPES.find((p) => p.title === job.propertyType)?.id ?? 'residential_house';
-    draft.reset();
+    draft.startNew(); // the inspection open until now stays on the list of unfinished inspections
     draft.setTop({
       assignmentId: job.id,
       baselineInspectionId: job.baseline?.id,
@@ -67,7 +81,7 @@ export function AssignedJobsScreen({ navigation }: AppScreenProps<'AssignedJobs'
         {error && <Text style={styles.helper}>Couldn't load assigned jobs. Pull down to try again later.</Text>}
         {jobs && jobs.length === 0 && <Text style={styles.helper}>No assigned jobs right now.</Text>}
         {jobs?.map((job) => (
-          <Pressable key={job.id} style={({ pressed }) => [styles.card, pressed && styles.cardPressed]} onPress={() => openJob(job)}>
+          <Pressable key={job.id} style={({ pressed }) => [styles.card, pressed && styles.cardPressed]} onPress={() => void openJob(job)}>
             <View style={{ flex: 1 }}>
               <Text style={styles.jobTitle}>{job.address || job.jobNo || 'Untitled job'}</Text>
               <Text style={styles.jobMeta}>

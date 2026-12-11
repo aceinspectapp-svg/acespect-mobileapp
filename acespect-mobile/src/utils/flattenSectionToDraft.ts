@@ -1,7 +1,7 @@
 import type { TemplateField } from '../services/templateApi';
 import type { DraftDamage } from '../context/InspectionDraftContext';
 import type { AnswerTree, AnswerValue } from '../components/inspection/fieldRenderers/types';
-import { isGateSatisfied, isRepeatRequirementMet, withoutHiddenAnswers } from '../components/inspection/fieldRenderers/types';
+import { isGateSatisfied, isNothingValid, isRepeatRequirementMet, withoutHiddenAnswers } from '../components/inspection/fieldRenderers/types';
 import { CATEGORY_OPTIONS, DEFECT_DETAIL_FIELDS, SEVERITY_OPTIONS, defectScope, isDefectOpen } from '../components/inspection/fieldRenderers/defectDetail';
 
 interface FlattenResult {
@@ -220,7 +220,7 @@ export function instanceItemFields(field: TemplateField): TemplateField[] {
 
 export function meetsAllRequiredFields(templateFields: TemplateField[], answers: AnswerTree): boolean {
   const scope = withoutHiddenAnswers(templateFields, answers);
-  const required = templateFields.filter((f) => f.required && isGateSatisfied(f, scope));
+  const required = templateFields.filter((f) => f.required && !isNothingValid(f) && isGateSatisfied(f, scope));
   const grouped = new Map<string, TemplateField[]>();
   const ungrouped: TemplateField[] = [];
   for (const f of required) {

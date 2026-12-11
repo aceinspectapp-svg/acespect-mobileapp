@@ -2,8 +2,9 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import * as Crypto from 'expo-crypto';
 import type { ActiveTemplate } from '../services/templateApi';
 import type { AnswerTree } from '../components/inspection/fieldRenderers/types';
-import { DraftSnapshot, clearDraftSnapshot, saveDraftSnapshot } from '../services/offlineStorage';
-import { attachDraft, resetLiveSync, scheduleSectionSync } from '../services/liveSync';
+import type { DraftSnapshot } from '../services/offlineStorage';
+import { processServerDiscards, queueServerDiscard, loadDraft, removeDraft, saveDraft, setActiveDraftId, startedOnPhone } from '../services/drafts';
+import { attachDraft, liveSyncIdle, resetLiveSync, scheduleSectionSync } from '../services/liveSync';
 import { noteSectionAnswers, resetPhotoBackup } from '../services/syncManager';
 import { recordEvent } from '../services/auditEvents';
 import { resetPhotoNumbers, restorePhotoNumbers, snapshotPhotoNumbers } from '../services/photoNumbers';
@@ -106,7 +107,20 @@ interface DraftValue {
   getAllSections: () => DraftSection[];
   /** Register a captured photo under its sectionKey (e.g. "driveway:1", "overview"). */
   addPhoto: (sectionKey: string, uri: string) => void;
-  reset: () => void;
+  /**
+   * Start a new inspection. The one open now is kept, as it is, in the list of unfinished inspections (services/drafts.ts) -- never
+   * thrown away -- and can be resumed later.
+   */
+  startNew: () => void;
+  /** The open inspection was submitted (sent, or saved to upload later): take it off the unfinished list and start afresh. */
+  finishCurrent: () => void;
+  /**
+   * Throw away one unfinished inspection (the open one or any other on the list): its answers, and the photo files no other inspection
+   * uses. One started on this phone also has its server copy removed (once the background backup has stopped; later if offline).
+   */
+  discard: (draftId: string) => Promise<void>;
+  /** Saves the open inspection now, so the list of unfinished inspections shows its latest changes. */
+  flush: () => Promise<void>;
   /** All local photo URIs across sections + damages + the registry (to upload). */
   collectPhotoUris: () => string[];
   /** Same set as `collectPhotoUris`, each tagged with its top-level section key — for uploading into that section's own Egnyte folder. */
@@ -143,9 +157,7 @@ interface DraftValue {
    */
   getBaselineSections: () => BaselineSectionRef[] | null;
   setBaselineSections: (sections: BaselineSectionRef[]) => void;
-  /** Replace the entire in-memory draft with a persisted snapshot (see
-   *  `offlineStorage.ts`) — used to resume an inspection left in progress
-   *  from a previous app session, offline or not. */
+  /** Open an unfinished inspection (see services/drafts.ts): the one open now is saved first, exactly as it is, and stays on the list. */
   hydrateFromSnapshot: (snapshot: DraftSnapshot) => void;
 }
 
@@ -184,20 +196,26 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
   // crash mid-inspection resumable instead of losing everything, since the
   // rest of this draft otherwise lives only in these refs.
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const snapshotNow = useCallback((): DraftSnapshot => ({
+    top: topRef.current,
+    sections: sectionsRef.current,
+    photos: photosRef.current,
+    answers: answersRef.current,
+    templates: templatesRef.current,
+    ...snapshotPhotoNumbers(),
+  }), []);
+  // Saves the open draft now (not waiting for the debounce). The snapshot is taken at once, so switching to another draft straight after
+  // still saves this one exactly as it was; the writes themselves are queued in order (services/drafts.ts).
+  const persistNow = useCallback((): Promise<void> => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    const snapshot = snapshotNow();
+    return saveDraft(snapshot).catch(() => undefined);
+  }, [snapshotNow]);
   const schedulePersist = useCallback(() => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
-      const snapshot: DraftSnapshot = {
-        top: topRef.current,
-        sections: sectionsRef.current,
-        photos: photosRef.current,
-        answers: answersRef.current,
-        templates: templatesRef.current,
-        ...snapshotPhotoNumbers(),
-      };
-      void saveDraftSnapshot(snapshot);
-    }, 800);
-  }, []);
+    saveTimer.current = setTimeout(() => void persistNow(), 800);
+  }, [persistNow]);
 
   // Photos start going to the server as soon as they are in the form (services/syncManager.ts, "Photo backup"): shortly after the answers stop
   // changing, tell the backup which photos this section now holds.
@@ -232,8 +250,12 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
     schedulePersist();
   }, [schedulePersist]);
 
-  const reset = useCallback(() => {
+  // An empty draft in memory, and nothing of the last one left in the per-inspection state (photo numbers, background backup, photo backup).
+  const fresh = useCallback(() => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    if (backupTimer.current) clearTimeout(backupTimer.current);
+    backupKeys.current.clear();
     topRef.current = {
       inspectionType: 'Dilapidation',
       propertyType: 'Residential House',
@@ -247,19 +269,55 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
     resetPhotoNumbers();
     resetLiveSync();
     resetPhotoBackup();
-    void clearDraftSnapshot();
   }, []);
 
+  const startNew = useCallback(() => {
+    void persistNow(); // kept on the list (an untouched draft is not saved)
+    fresh();
+    void setActiveDraftId(null);
+  }, [persistNow, fresh]);
+
+  const finishCurrent = useCallback(() => {
+    const id = topRef.current.draftId;
+    fresh();
+    // Its photo files stay: the submission (or its place in the upload queue) still needs them, and removes them once they are sent.
+    void removeDraft(id, { deletePhotos: false }).catch(() => undefined);
+  }, [fresh]);
+
+  const discard = useCallback(async (draftId: string) => {
+    const open = topRef.current.draftId === draftId;
+    const inMemory = open ? snapshotNow() : null;
+    if (open) fresh();
+    const snapshot = (await loadDraft(draftId)) ?? inMemory;
+    // Nothing more may reach the server for it before the server is asked to remove it.
+    if (open) await liveSyncIdle();
+    await removeDraft(draftId, { deletePhotos: true });
+    recordEvent('draft.discarded', { inspectionId: draftId, message: 'Unfinished inspection discarded on the phone' });
+    if (startedOnPhone(snapshot)) {
+      await queueServerDiscard(draftId);
+      void processServerDiscards();
+    }
+  }, [snapshotNow, fresh]);
+
   const hydrateFromSnapshot = useCallback((snapshot: DraftSnapshot) => {
+    // Already open: the copy in memory is the newest (the saved one can be a moment behind), so carry on with it.
+    if (topRef.current.draftId === snapshot.top.draftId) {
+      void persistNow();
+      return;
+    }
+    // The draft open now is saved as it is first (it stays on the list), and nothing of it carries over to the one being opened.
+    void persistNow();
+    fresh();
     topRef.current = snapshot.top;
     sectionsRef.current = snapshot.sections;
     photosRef.current = snapshot.photos;
     answersRef.current = snapshot.answers;
     templatesRef.current = snapshot.templates;
     restorePhotoNumbers(snapshot.photoNumbers, snapshot.photoSeq);
+    void setActiveDraftId(snapshot.top.draftId);
     setTimeout(() => scanForBackup(), 0); // a resumed draft carries on sending the photos that were still waiting
     recordEvent('draft.resumed', { inspectionId: snapshot.top.draftId, message: 'Unfinished inspection reopened on the phone' });
-  }, [scanForBackup]);
+  }, [scanForBackup, persistNow, fresh]);
 
   const getActiveTemplate = useCallback(
     (sectionKey: string) => templatesRef.current[sectionKey],
@@ -363,7 +421,10 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
       getSection,
       getAllSections,
       addPhoto,
-      reset,
+      startNew,
+      finishCurrent,
+      discard,
+      flush: persistNow,
       collectPhotoUris,
       collectPhotoUrisBySection,
       getFolderId,
@@ -383,7 +444,10 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
       getSection,
       getAllSections,
       addPhoto,
-      reset,
+      startNew,
+      finishCurrent,
+      discard,
+      persistNow,
       collectPhotoUris,
       collectPhotoUrisBySection,
       getFolderId,

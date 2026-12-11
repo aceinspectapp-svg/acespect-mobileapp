@@ -255,7 +255,7 @@ export function ReportSummaryScreen({ navigation, route }: AppScreenProps<'Repor
     if (!isOnline) {
       reportStep('submit queued: phone reports no connection', { inspectionId: payload.id, jobNo: payload.jobNo, sections: payload.sections.length });
       await enqueueSubmission(payload);
-      draft.reset();
+      draft.finishCurrent();
       setSubmitting(false);
       Alert.alert(
         'NOT SENT YET — saved on this device',
@@ -276,7 +276,7 @@ export function ReportSummaryScreen({ navigation, route }: AppScreenProps<'Repor
         ok
           ? `The server confirmed ${res.receipt!.sections} section${res.receipt!.sections === 1 ? '' : 's'} and ${res.receipt!.photos} photo${res.receipt!.photos === 1 ? '' : 's'} (ref ${res.inspectionId.slice(0, 8)}…).${res.skippedPhotos ? ` ${res.skippedPhotos} photo${res.skippedPhotos === 1 ? ' was' : 's were'} left out because ${res.skippedPhotos === 1 ? 'it' : 'they'} could not be read or ${res.skippedPhotos === 1 ? 'is' : 'are'} no longer on this phone.` : ''} Review it on your dashboard, then finalize it to send for review.`
           : `The server saved the inspection (ref ${res.inspectionId.slice(0, 8)}…) but its copy may be incomplete${res.receipt && payload.expected ? ` (sent ${payload.expected.sections} sections / ${payload.expected.photos} photos, stored ${res.receipt.sections} / ${res.receipt.photos})` : ''}. The office has been told; open it on your dashboard to check.`,
-        [{ text: 'OK', onPress: () => { draft.reset(); goHome(); } }],
+        [{ text: 'OK', onPress: () => { draft.finishCurrent(); goHome(); } }],
         { cancelable: false },
       );
     } catch (err) {
@@ -285,7 +285,7 @@ export function ReportSummaryScreen({ navigation, route }: AppScreenProps<'Repor
       // same way an offline submit would be and let the sync queue retry.
       reportProblem('submit', err, { inspectionId: payload.id, jobNo: payload.jobNo, sections: payload.sections.length, photos: payload.expected?.photos });
       await enqueueSubmission(payload);
-      draft.reset();
+      draft.finishCurrent();
       const e = err as { response?: { data?: { error?: { message?: string } } }; message?: string };
       Alert.alert(
         'NOT SENT YET — saved on this device',
