@@ -97,6 +97,10 @@ export function serializeSection(s: Section & { damages: Damage[] }) {
     excludedPhotoUrls: s.excludedPhotoUrls ?? [],
     photoMeta: s.photoMeta ?? {},
     textEdits: s.textEdits ?? {},
+    // The round in which the inspector changed (or added) this section after a reviewer had it; null = not changed since its review.
+    changedInRound: s.changedInRound ?? null,
+    // What the reviewer had on it before that change (shown next to the new text; never printed).
+    previousReview: s.previousReview ?? null,
   });
 }
 
@@ -105,7 +109,7 @@ export function serializeSection(s: Section & { damages: Damage[] }) {
  * be very large (hundreds of photo links), and a list of every inspection with all of that was tens of megabytes. Same shape as a full
  * section, with the heavy parts empty; `detail: false` on the inspection tells the web app to fetch the real thing when one is opened.
  */
-type SectionSummaryRow = Pick<Section, 'id' | 'key' | 'name' | 'icon' | 'status' | 'reviewStatus' | 'reviewComment' | 'updatedAt'>;
+type SectionSummaryRow = Pick<Section, 'id' | 'key' | 'name' | 'icon' | 'status' | 'reviewStatus' | 'reviewComment' | 'updatedAt' | 'changedInRound'>;
 export function serializeSectionSummary(s: SectionSummaryRow) {
   return {
     id: s.id,
@@ -123,6 +127,8 @@ export function serializeSectionSummary(s: SectionSummaryRow) {
     excludedPhotoUrls: [],
     photoMeta: {},
     textEdits: {},
+    changedInRound: s.changedInRound ?? null,
+    previousReview: null,
   };
 }
 

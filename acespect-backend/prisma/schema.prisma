@@ -266,6 +266,7 @@ model Inspection {
   reviewJobs       ReviewJob[]
   reviewSummary    ReviewSummary?
   transferRequests InspectionTransferRequest[]
+  history          InspectionHistory[]
   finalVersions    ReportFinalVersion[]
 
   @@index([inspectorId])
@@ -309,6 +310,15 @@ model Section {
   /// re-compose: { lines: [{ from, to }] (a generated line and what the reviewer made of it; "" = removed), added: [{ after, text }],
   /// blocks: { key: text } (Description-page sentences that are not part of reportText), stale: [...] (edits whose sentence has changed) }.
   textEdits         Json                @default("{}")
+  /// The review round (inspections.returnCount) in which the inspector changed this section's answers or photos after a reviewer had it,
+  /// or added it; null when it has not changed since it was reviewed. A changed section goes back to PENDING; one that did not change
+  /// keeps its review (status, comment, text edits, excluded photos, photo notes). See modules/inspections/sectionMerge.ts.
+  changedInRound    Int?
+  /// Who made that change (the inspector who saved it).
+  changedById       String?
+  /// What the reviewer had on this section when the inspector changed it: { round, reviewStatus, reviewComment, reportText, textEdits, at }.
+  /// Shown next to the new text on the review page, so the reviewer can start from either. Never printed.
+  previousReview    Json?
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
 
@@ -1468,4 +1478,23 @@ model ReportFinalVersion {
 
   @@index([inspectionId, versionNumber])
   @@map("report_final_versions")
+}
+
+/// What happened to an inspection between its inspector and its reviewers, one row per event: returned to the inspector (RETURNED), a
+/// section added or removed by the inspector during a round (SECTION_ADDED / SECTION_REMOVED), sent for review again (RESUBMITTED, with the sections that changed,
+/// were added or were removed in that round and what the reviewer had on them). `round` is inspections.returnCount at the time.
+model InspectionHistory {
+  id           String     @id @default(uuid())
+  inspection   Inspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  inspectionId String
+  round        Int
+  kind         String
+  actorId      String?
+  toUserId     String?
+  reason       String?
+  changes      Json       @default("{}")
+  createdAt    DateTime   @default(now())
+
+  @@index([inspectionId, createdAt])
+  @@map("inspection_history")
 }

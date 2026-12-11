@@ -144,6 +144,13 @@ export const webController = {
   }),
 
   /** The reviewer (or an admin) sends the inspection back to its inspector to be corrected, with a reason. */
+  history: asyncHandler(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    const { id } = req.params;
+    if (!id) throw ApiError.badRequest('Inspection id is required');
+    res.json(await webService.getHistory(id, req.user));
+  }),
+
   returnToInspector: asyncHandler(async (req: Request, res: Response) => {
     const { id } = req.params;
     if (!id) throw ApiError.badRequest('Inspection id is required');

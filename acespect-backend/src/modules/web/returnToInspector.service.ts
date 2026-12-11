@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { audit } from '../../lib/auditTrail';
@@ -57,6 +58,8 @@ export async function returnToInspector(inspectionId: string, actor: Actor, rawR
       data: { status: 'DRAFT', returnedAt: now, returnedById: actor.id, returnReason: reason, returnRevisions: revisions, returnCount: { increment: 1 } },
     });
     if (done.count === 0) return null;
+    // The round this return starts (returnCount after it), for the history panel and the "changed in round N" marks.
+    await tx.inspectionHistory.create({ data: { inspectionId, round: insp.returnCount + 1, kind: 'RETURNED', actorId: actor.id, toUserId: insp.inspectorId, reason, changes: { revisions } as Prisma.InputJsonValue } });
     // A pending request to take it over no longer makes sense while it is with the inspector.
     await tx.inspectionTransferRequest.updateMany({ where: { inspectionId, status: 'PENDING' }, data: { status: 'CANCELLED', decidedAt: now, decidedById: actor.id } });
     return done.count;

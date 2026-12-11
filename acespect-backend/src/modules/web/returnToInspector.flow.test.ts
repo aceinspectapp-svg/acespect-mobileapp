@@ -113,16 +113,19 @@ test('a reviewer returns an inspection to its inspector, who corrects it (web or
     const drive = full.inspection.sections.find((s) => s.key === 'driveway')!;
     assert.match(drive.answers.photos[0]!, new RegExp(`^/api/v1/media/${photo.id}\\?e=\\d+&s=`), 'photo links are signed for downloading');
 
-    // The phone saves a corrected section (signed links it sends back are stored plain), then submits the whole inspection.
+    // The phone saves a corrected section (signed links it sends back are stored plain), then submits the whole inspection. Its answers
+    // changed (a note added), so it goes back for review with the new text; the reviewer's comment stays on it (modules/inspections/sectionMerge.ts).
     const sync = await call('INSPECTOR', 'PUT', `/inspections/${id}/sync`, {
       inspectionType: 'Dilapidation', propertyType: 'Residential House', jobNo: `VIC ${tag}`,
-      section: { key: 'driveway', name: 'Driveway', icon: '', order: 1, status: 'complete', reportText: 'Driveway corrected', fields: {}, answers: { photos: [drive.photos[0]] }, photos: [drive.photos[0]], damages: [] },
+      section: { key: 'driveway', name: 'Driveway', icon: '', order: 1, status: 'complete', reportText: 'Driveway corrected', fields: {}, answers: { photos: [drive.photos[0]], notes: 'Retaken, sharp now' }, photos: [drive.photos[0]], damages: [] },
     });
     assert.equal(sync.status, 200);
     const stored = await prisma.section.findFirstOrThrow({ where: { inspectionId: id, key: 'driveway' } });
     assert.equal(stored.reportText, 'Driveway corrected');
     assert.deepEqual(stored.photos, [photoUrl], 'stored without the signature');
-    assert.equal(stored.reviewStatus, 'PENDING', 'the save rebuilt the section');
+    assert.equal(stored.reviewStatus, 'PENDING', 'changed: back for review');
+    assert.equal(stored.reviewComment, 'Photo 12 is blurry', 'the reviewer\'s comment stays on it');
+    assert.equal(stored.changedInRound, 1);
     const still = (await (await call('INSPECTOR', 'GET', '/inspections/returned')).json()) as { inspections: { revisions: { name: string; comment: string }[] }[] };
     assert.deepEqual(still.inspections[0]!.revisions.map((r) => r.comment), ['Photo 12 is blurry'], 'the revision notes outlive the save');
     const forReviewer = (await (await call('REVIEWER', 'GET', `/web/inspections/${id}`)).json()) as { inspection: { returned: { revisions: { comment: string }[] } } };

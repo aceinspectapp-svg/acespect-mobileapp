@@ -6,40 +6,10 @@ import { enqueueReview } from '../../lib/queue';
 import { signMediaLinks } from '../../lib/mediaLinks';
 import { noteResubmitted, storedRevisions } from '../web/returnToInspector.service';
 import { SubmitInspectionInput, SyncSectionInput, UpdateInspectionInput } from './inspections.schemas';
+import { sectionCreateData } from './sectionCreateData';
+import { mergeSections, MergeResult } from './sectionMerge';
 
-const SEC_STATUS: Record<string, 'COMPLETE' | 'PARTIAL' | 'PENDING'> = {
-  complete: 'COMPLETE',
-  partial: 'PARTIAL',
-  pending: 'PENDING',
-};
-
-/** Shared shape for writing a section (+ its damages) from the mobile payload. */
-export function sectionCreateData(s: SubmitInspectionInput['sections'][number]) {
-  return {
-    key: s.key,
-    name: s.name,
-    icon: s.icon,
-    order: s.order,
-    status: SEC_STATUS[s.status] ?? 'PENDING',
-    reportText: s.reportText,
-    fields: s.fields as Prisma.InputJsonValue,
-    // Raw answers are what makes the section editable again later.
-    ...(s.answers ? { answers: s.answers as Prisma.InputJsonValue } : {}),
-    photos: s.photos as unknown as Prisma.InputJsonValue,
-    damages: {
-      create: s.damages.map((d) => ({
-        type: d.type,
-        location: d.location,
-        direction: d.direction,
-        widthMm: d.widthMm,
-        lengthMm: d.lengthMm,
-        notes: d.notes,
-        photos: d.photos as unknown as Prisma.InputJsonValue,
-        order: d.order,
-      })),
-    },
-  };
-}
+export { sectionCreateData } from './sectionCreateData';
 
 /**
  * Persist an inspection from the mobile app as a DRAFT owned by the inspector.
@@ -77,10 +47,14 @@ async function syncSection(inspectorId: string, id: string, input: SyncSectionIn
       if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')) throw e; // another save created it a moment ago: carry on as an update
     }
   }
-  await prisma.$transaction(async (tx) => {
-    await tx.section.deleteMany({ where: { inspectionId: id, key: input.section.key } });
-    await tx.inspection.update({ where: { id }, data: { ...top, sections: { create: sectionCreateData(input.section) } } });
+  // Saving a section again replaces its content -- but keeps the reviewer's work on it when its answers and photos did not change
+  // (sectionMerge.ts). Saves of the same inspection take turns.
+  const merged = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM inspections WHERE id = ${id} FOR UPDATE`;
+    await tx.inspection.update({ where: { id }, data: top });
+    return mergeSections(tx, id, [input.section], { full: false, actorId: inspectorId });
   });
+  await auditChangedSections(id, input.jobNo ?? existing?.jobNo ?? null, merged, 'mobile', inspectorId);
   // The photo folder is placed once, when the inspection is first created or its job number changes -- not on every section.
   if (input.jobNo && (created || existing?.jobNo !== input.jobNo || !existing?.egnyteStatus)) await settleEgnyteFolder(id, input.jobNo);
   const receipt = await receiptFor(id);
@@ -101,6 +75,48 @@ async function syncSection(inspectorId: string, id: string, input: SyncSectionIn
     });
   }
   return { inspectionId: id, ...receipt };
+}
+
+export interface RoundChanges {
+  changed: { key: string; name: string; previous: unknown }[];
+  added: { key: string; name: string }[];
+  removed: { key: string; name: string; reviewStatus: string }[];
+}
+
+/**
+ * What the inspector changed in this round (sections marked with it, and the ones removed and not added back), written as the round's
+ * RESUBMITTED history entry. Returns the changes.
+ */
+export async function recordResubmission(tx: Prisma.TransactionClient, inspectionId: string, round: number, actorId: string): Promise<RoundChanges> {
+  const marked = await tx.section.findMany({ where: { inspectionId, changedInRound: round }, orderBy: { order: 'asc' }, select: { key: true, name: true, previousReview: true } });
+  const present = new Set((await tx.section.findMany({ where: { inspectionId }, select: { key: true } })).map((s) => s.key));
+  // The first add/remove of each key in this round says whether the section was there when the round began.
+  const events = await tx.inspectionHistory.findMany({ where: { inspectionId, round, kind: { in: ['SECTION_ADDED', 'SECTION_REMOVED'] } }, orderBy: { createdAt: 'asc' }, select: { kind: true, changes: true } });
+  const first = new Map<string, { kind: string; name: string; reviewStatus: string }>();
+  for (const e of events) {
+    const c = e.changes as { key?: string; name?: string; reviewStatus?: string };
+    if (c.key && !first.has(c.key)) first.set(c.key, { kind: e.kind, name: c.name ?? c.key, reviewStatus: c.reviewStatus ?? 'PENDING' });
+  }
+  const changes: RoundChanges = { changed: [], added: [], removed: [] };
+  for (const s of marked) {
+    const prev = s.previousReview && (s.previousReview as { round?: number }).round === round ? s.previousReview : null;
+    if (first.get(s.key)?.kind === 'SECTION_ADDED') changes.added.push({ key: s.key, name: s.name });
+    else changes.changed.push({ key: s.key, name: s.name, previous: prev });
+  }
+  for (const [key, f] of first) if (f.kind === 'SECTION_REMOVED' && !present.has(key)) changes.removed.push({ key, name: f.name, reviewStatus: f.reviewStatus });
+  await tx.inspectionHistory.create({ data: { inspectionId, round, kind: 'RESUBMITTED', actorId, changes: changes as unknown as Prisma.InputJsonValue } });
+  return changes;
+}
+
+/** One trail entry for a save that changed sections of an inspection a reviewer has already had (round > 0). */
+async function auditChangedSections(inspectionId: string, jobNo: string | null, merged: MergeResult, category: 'mobile' | 'web', actorId: string): Promise<void> {
+  if (merged.round === 0 || (!merged.changed.length && !merged.created.length && !merged.removed.length)) return;
+  const names = (l: { name: string }[]) => l.map((x) => x.name).join(', ');
+  await audit({
+    category, action: 'section.changed_since_review', inspectionId, jobNo, target: { type: 'Inspection', id: inspectionId, label: jobNo },
+    message: [`Round ${merged.round}:`, merged.changed.length ? `changed ${names(merged.changed)}` : '', merged.created.length ? `new ${names(merged.created)}` : '', merged.removed.length ? `removed ${names(merged.removed)}` : ''].filter(Boolean).join(' '),
+    metadata: { round: merged.round, by: actorId, changed: merged.changed.map((x) => x.key), created: merged.created.map((x) => x.key), removed: merged.removed.map((x) => x.key) },
+  });
 }
 
 /** Every uploaded photo (by id) that these sections point at. */
@@ -170,10 +186,16 @@ async function submit(inspectorId: string, input: SubmitInspectionInput) {
   }
   if (existing) {
     const { sections: _sections, ...fields } = data;
+    // The full set: each section is matched to the stored one and keeps its review when its answers and photos did not change; a section
+    // missing from the set was removed (sectionMerge.ts).
+    let merged: MergeResult | null = null;
     const inspection = await prisma.$transaction(async (tx) => {
-      await tx.section.deleteMany({ where: { inspectionId: existing.id } });
-      return tx.inspection.update({ where: { id: existing.id }, data: { ...fields, sections: data.sections } });
+      await tx.$queryRaw`SELECT id FROM inspections WHERE id = ${existing.id} FOR UPDATE`;
+      const updated = await tx.inspection.update({ where: { id: existing.id }, data: fields });
+      merged = await mergeSections(tx, existing.id, input.sections, { full: true, actorId: inspectorId });
+      return updated;
     });
+    if (merged) await auditChangedSections(existing.id, input.jobNo ?? null, merged, 'mobile', inspectorId);
     await settleEgnyteFolder(existing.id, input.jobNo);
     return { inspection, mode: 'completed' as const };
   }
@@ -242,14 +264,14 @@ async function update(id: string, inspectorId: string, input: UpdateInspectionIn
   await requireOwnDraft(id, inspectorId);
   const before = await prisma.inspection.findUnique({ where: { id }, select: { jobNo: true, address: true, suburb: true, client: true, notes: true, overallProgress: true } });
 
+  let merged: MergeResult | null = null;
   const updated = await prisma.$transaction(async (tx) => {
     if (input.sections) {
       // Saves of the same draft take turns. The editor autosaves a second after typing stops and has a Save Draft button (and a draft
-      // can be open in two tabs), so two saves can overlap: each would delete the sections it can see and then add a full set, leaving
-      // every section twice. Locking the row makes the second save wait until the first has committed, then replace that set.
+      // can be open in two tabs), so two saves can overlap. Locking the row makes the second save wait until the first has committed.
       await tx.$queryRaw`SELECT id FROM inspections WHERE id = ${id} FOR UPDATE`;
-      // Damages cascade from sections, so deleting sections clears them too.
-      await tx.section.deleteMany({ where: { inspectionId: id } });
+      // Each section keeps its review when its answers and photos did not change; one missing from the set was removed (sectionMerge.ts).
+      merged = await mergeSections(tx, id, input.sections, { full: true, actorId: inspectorId });
     }
     return tx.inspection.update({
       where: { id },
@@ -261,10 +283,10 @@ async function update(id: string, inspectorId: string, input: UpdateInspectionIn
         ...(input.date !== undefined ? { date: new Date(input.date) } : {}),
         ...(input.notes !== undefined ? { notes: input.notes } : {}),
         ...(input.overallProgress !== undefined ? { overallProgress: input.overallProgress } : {}),
-        ...(input.sections ? { sections: { create: input.sections.map(sectionCreateData) } } : {}),
       },
     });
   });
+  if (merged) await auditChangedSections(id, updated.jobNo, merged, 'web', inspectorId);
   // A corrected job number moves the photo folder to the right batch.
   if (input.jobNo) await settleEgnyteFolder(id, input.jobNo);
   const now = { jobNo: updated.jobNo, address: updated.address, suburb: updated.suburb, client: updated.client, notes: updated.notes, overallProgress: updated.overallProgress };
@@ -273,7 +295,7 @@ async function update(id: string, inspectorId: string, input: UpdateInspectionIn
     await audit({
       category: 'web', action: 'inspection.edit', inspectionId: id, jobNo: updated.jobNo, target: { type: 'Inspection', id, label: updated.jobNo },
       before: diff?.before, after: diff?.after, message: input.sections ? `Draft edited (${input.sections.length} sections saved)` : 'Draft details edited',
-      metadata: input.sections ? { sectionsReplaced: input.sections.length } : undefined,
+      metadata: input.sections ? { sectionsSaved: input.sections.length } : undefined,
     });
   }
   return updated;
@@ -298,9 +320,15 @@ async function finalize(id: string, inspectorId: string) {
   // Deliberately NOT given to a reviewer: it waits unassigned until a reviewer (or an admin) takes it. One that its reviewer returned for
   // changes still has that reviewer, so it goes straight back to them; the "returned" marks are cleared (the trail keeps them).
   const before = await prisma.inspection.findUniqueOrThrow({ where: { id }, select: { returnedAt: true } });
-  const inspection = await prisma.inspection.update({
-    where: { id },
-    data: { status: 'SUBMITTED', submittedAt: new Date(), ...(before.returnedAt ? { returnedAt: null, returnedById: null, returnReason: null, returnRevisions: Prisma.DbNull } : {}) },
+  const inspection = await prisma.$transaction(async (tx) => {
+    const sent = await tx.inspection.update({
+      where: { id },
+      // A resubmission is a new version: its review job is keyed by inspection + version, so the same version again was refused (409).
+      data: { status: 'SUBMITTED', submittedAt: new Date(), ...(before.returnedAt ? { returnedAt: null, returnedById: null, returnReason: null, returnRevisions: Prisma.DbNull, version: { increment: 1 } } : {}) },
+    });
+    // Sent back after a return: close the round with what changed in it, for the reviewer's banner and the history.
+    if (before.returnedAt) await recordResubmission(tx, id, sent.returnCount ?? 0, inspectorId);
+    return sent;
   });
   if (before.returnedAt) await noteResubmitted(id).catch(() => undefined);
 

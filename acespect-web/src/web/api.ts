@@ -487,6 +487,8 @@ export const api = {
   /** Sends the inspection back to its inspector to be corrected, with a reason (the assigned reviewer or an admin). */
   returnToInspector: (id: string, reason: string) =>
     req<{ inspection: Inspection; revisions: { key: string; name: string; comment: string }[] }>(`/web/inspections/${id}/return-to-inspector`, { method: "POST", body: JSON.stringify({ reason }) }),
+  /** Returned / sent back for review, with the sections that changed in each round (admins and reviewers). */
+  inspectionHistory: (id: string) => req<import("./reviewRound").InspectionHistory>(`/web/inspections/${id}/history`),
   approveAllSections: (id: string) => req<{ inspection: Inspection }>(`/web/inspections/${id}/approve-all`, { method: "POST" }).then((d) => d.inspection),
 
   /** Re-run the Egnyte folder placement for one inspection (after a failure, or once its job number was corrected). */
