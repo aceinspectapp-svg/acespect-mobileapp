@@ -11,6 +11,7 @@ process.env.JWT_REFRESH_SECRET ||= 'y'.repeat(32);
 const ID = '11111111-2222-4333-8444-555555555555';
 const ROLES = ['ADMIN', 'REVIEWER'];
 const MESSAGE = "This inspection hasn't been reviewed yet. The report can be generated once the review is complete.";
+const WITH_INSPECTOR = 'This inspection has been returned to the inspector. The report can be generated once it is resubmitted and reviewed.';
 type Sec = { key: string; name: string; reviewStatus: string };
 const sec = (key: string, name: string, reviewStatus: string): Sec => ({ key, name, reviewStatus });
 
@@ -19,12 +20,12 @@ const PENDING: Sec[] = [sec('job-info', 'Job Information', 'APPROVED'), sec('ele
 const REVISION: Sec[] = [sec('job-info', 'Job Information', 'APPROVED'), sec('elevations', 'Elevations', 'REVISION_REQUESTED'), sec('fences', 'Fences', 'APPROVED')];
 
 /** The four report routes, guarded exactly as inspections.routes.ts guards them (lock, then review), the report itself a stub. */
-async function start(sections: () => Sec[], listed: () => number = () => 0) {
+async function start(sections: () => Sec[], listed: () => number = () => 0, status = 'SUBMITTED') {
   const express = (await import('express')).default;
   const { reportLock, requireReportUnlocked } = await import('./reportLock');
   const { reportReviewSource, requireReportReviewed } = await import('./reportReviewGuard');
   reportLock.countListed = async () => listed();
-  reportReviewSource.sections = async () => sections();
+  reportReviewSource.inspection = async () => ({ status, sections: sections() });
   const fakeAuth: RequestHandler = (req, _res, next) => { req.user = { id: 'u', role: String(req.headers['x-test-role']) }; next(); };
   const made: RequestHandler = (_req, res) => { res.status(200).send('report'); };
   const app = express();
@@ -66,10 +67,10 @@ for (const [label, sections, notApproved] of [['a section still pending', PENDIN
         for (const [method, path] of s.routes) {
           const res = await fetch(s.base + path, { method, headers: { 'x-test-role': role } });
           assert.equal(res.status, 409, `${role} ${method} ${path}`);
-          const body = (await res.json()) as { error: { message: string; code: string; details: { notApproved: string[] } } };
+          const body = (await res.json()) as { error: { message: string; code: string; details: { reason: string; notApproved: string[] } } };
           assert.equal(body.error.code, 'REPORT_NOT_REVIEWED');
           assert.equal(body.error.message, MESSAGE);
-          assert.deepEqual(body.error.details.notApproved, notApproved);
+          assert.deepEqual(body.error.details, { reason: 'sections', notApproved });
         }
       }
     } finally { s.close(); }
@@ -105,7 +106,7 @@ test('the headless report printer refuses an inspection that is not reviewed (be
   const { reportReviewSource } = await import('./reportReviewGuard');
   const { withReportPage } = await import('./reportPdf');
   reportLock.countListed = async () => 0;
-  reportReviewSource.sections = async () => REVISION;
+  reportReviewSource.inspection = async () => ({ status: 'IN_REVIEW', sections: REVISION });
   let used = false;
   await assert.rejects(
     withReportPage(ID, 'token', async () => { used = true; return 'x'; }),
@@ -114,7 +115,59 @@ test('the headless report printer refuses an inspection that is not reviewed (be
   assert.equal(used, false, 'the report page was never opened');
 });
 
-test('the printer reads every section of the inspection, in order', async () => {
+for (const [label, sections] of [['returned to its inspector', REVIEWED], ['never sent for review', PENDING]] as const) {
+  test(`a DRAFT inspection (${label}) gets 409 REPORT_NOT_REVIEWED with the "returned to the inspector" message, even with every section approved`, async () => {
+    const s = await start(() => [...sections], () => 0, 'DRAFT');
+    try {
+      for (const role of ROLES) {
+        for (const [method, path] of s.routes) {
+          const res = await fetch(s.base + path, { method, headers: { 'x-test-role': role } });
+          assert.equal(res.status, 409, `${role} ${method} ${path}`);
+          const body = (await res.json()) as { error: { message: string; code: string; details: { reason: string; notApproved: string[] } } };
+          assert.equal(body.error.code, 'REPORT_NOT_REVIEWED');
+          assert.equal(body.error.message, WITH_INSPECTOR);
+          assert.deepEqual(body.error.details, { reason: 'with-inspector', notApproved: [] });
+        }
+      }
+    } finally { s.close(); }
+  });
+}
+
+test('a DRAFT still answers 423 first while a final version exists', async () => {
+  const s = await start(() => REVIEWED, () => 1, 'DRAFT');
+  try {
+    const res = await fetch(s.base + '/report.pdf', { headers: { 'x-test-role': 'ADMIN' } });
+    assert.equal(res.status, 423);
+  } finally { s.close(); }
+});
+
+test('the printer refuses a DRAFT before any browser is opened', async () => {
+  const { reportLock } = await import('./reportLock');
+  const { reportReviewSource } = await import('./reportReviewGuard');
+  const { withReportPage } = await import('./reportPdf');
+  reportLock.countListed = async () => 0;
+  reportReviewSource.inspection = async () => ({ status: 'DRAFT', sections: REVIEWED });
+  let used = false;
+  await assert.rejects(
+    withReportPage(ID, 'token', async () => { used = true; return 'x'; }),
+    (err: { statusCode?: number; code?: string; message?: string }) => err.statusCode === 409 && err.code === 'REPORT_NOT_REVIEWED' && err.message === WITH_INSPECTOR,
+  );
+  assert.equal(used, false);
+});
+
+test('every other status (SUBMITTED, IN_REVIEW, APPROVED, REJECTED) with every section approved reaches the report', async () => {
+  for (const status of ['SUBMITTED', 'IN_REVIEW', 'APPROVED', 'REJECTED']) {
+    const s = await start(() => REVIEWED, () => 0, status);
+    try {
+      assert.equal((await fetch(s.base + '/report.pdf', { headers: { 'x-test-role': 'REVIEWER' } })).status, 200, status);
+    } finally { s.close(); }
+  }
+});
+
+test('an unknown inspection is not refused here (the handler answers 404 as before); the guard reads status and ordered sections', async () => {
+  const { reportReviewSource, assertReportReviewed } = await import('./reportReviewGuard');
+  reportReviewSource.inspection = async () => null;
+  await assertReportReviewed(ID);
   const src = (await import('node:fs')).readFileSync(require.resolve('./reportReviewGuard'), 'utf8');
-  assert.match(src, /section\.findMany\(\{ where: \{ inspectionId \}, orderBy: \{ order: 'asc' \}, select: \{ key: true, name: true, reviewStatus: true \} \}\)/);
+  assert.match(src, /select: \{ status: true, sections: \{ orderBy: \{ order: 'asc' \}, select: \{ key: true, name: true, reviewStatus: true \} \} \}/);
 });

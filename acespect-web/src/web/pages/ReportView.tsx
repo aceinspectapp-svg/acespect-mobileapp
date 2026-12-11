@@ -163,11 +163,12 @@ export function ReportView() {
     }))
     .filter((c) => c.rows.length > 0);
 
-  // Not reviewed yet (a section other than Job Information not approved -- reportReview.ts, the rule the server applies too): no report body
+  // Not reviewed yet (back with the inspector, or a section other than Job Information not approved -- reportReview.ts, the rule the server
+  // applies too): no report body
   // and no download buttons, the message instead. The report printer (headless) is only ever sent here once the server has checked, so it
   // does not ask (the same as the final-version lock above); the report it prints is unchanged.
   const review = printer ? null : reportReview(inspection);
-  const showReport = reportLock === "unlocked" && !review?.notApproved.length;
+  const showReport = reportLock === "unlocked" && (!review || review.reviewed);
 
   return (
     <div
@@ -322,7 +323,7 @@ export function ReportView() {
         </div>
       )}
 
-      {reportLock === "unlocked" && review && !review.reviewed && <ReportNotReviewedNotice notApproved={review.notApproved} />}
+      {reportLock === "unlocked" && review && !review.reviewed && <ReportNotReviewedNotice review={review} />}
 
       {/* The document page (not rendered while the report is locked or not reviewed yet, or until that is known) */}
       {showReport && (

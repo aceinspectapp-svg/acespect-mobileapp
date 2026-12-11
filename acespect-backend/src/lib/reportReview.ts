@@ -6,13 +6,16 @@
  *   acespect-backend/src/lib/reportReview.ts  and  acespect-web/src/web/reportReview.ts
  * (acespect-web/tests/report-requires-review.test.mjs fails if the two copies ever differ).
  *
- * Reviewed = every section except Job Information is approved. A section still pending or sent back for revision means "not reviewed yet".
- * The inspection's own status is not used: reviewers approve sections, and nothing in the app moves an inspection to APPROVED.
- * Works with the server's values (reviewStatus "APPROVED") and the web's ("approved").
+ * Not reviewed yet when EITHER
+ *   - the inspection is a DRAFT: back with its inspector (returned for changes) or never sent for review, OR
+ *   - any section except Job Information is not approved (still pending, or sent back for revision).
+ * Otherwise the inspection status plays no part: reviewers approve sections, and nothing in the app moves an inspection to APPROVED.
+ * Works with the server's values (status "DRAFT", reviewStatus "APPROVED") and the web's ("draft", "approved").
  */
 export const REPORT_NOT_REVIEWED_CODE = 'REPORT_NOT_REVIEWED';
 export const REPORT_NOT_REVIEWED_TITLE = "Report can't be generated yet";
 export const REPORT_NOT_REVIEWED_MESSAGE = "This inspection hasn't been reviewed yet. The report can be generated once the review is complete.";
+export const REPORT_WITH_INSPECTOR_MESSAGE = 'This inspection has been returned to the inspector. The report can be generated once it is resubmitted and reviewed.';
 
 export interface ReviewableSection {
   key?: string | null;
@@ -24,7 +27,11 @@ export interface ReviewableSection {
 export interface ReportReview {
   /** True when the report may be generated. */
   reviewed: boolean;
-  /** The sections not approved yet (their names), in the inspection's order. */
+  /** Why not: the inspection is with its inspector (a DRAFT), or sections are not approved yet. Null when reviewed. */
+  reason: 'with-inspector' | 'sections' | null;
+  /** What to tell the person (REPORT_WITH_INSPECTOR_MESSAGE or REPORT_NOT_REVIEWED_MESSAGE); empty when reviewed. */
+  message: string;
+  /** The sections not approved yet (their names), in the inspection's order. Empty while the inspection is with its inspector. */
   notApproved: string[];
 }
 
@@ -38,11 +45,19 @@ export function isApprovedReviewStatus(status: string | null | undefined): boole
   return String(status ?? '').trim().toLowerCase() === 'approved';
 }
 
-export function reportReview(inspection: { sections?: readonly ReviewableSection[] | null }): ReportReview {
+/** The inspection is back with its inspector (returned for changes) or was never sent for review. */
+export function isWithInspector(status: string | null | undefined): boolean {
+  return String(status ?? '').trim().toLowerCase() === 'draft';
+}
+
+export function reportReview(inspection: { status?: string | null; sections?: readonly ReviewableSection[] | null }): ReportReview {
+  if (isWithInspector(inspection.status)) return { reviewed: false, reason: 'with-inspector', message: REPORT_WITH_INSPECTOR_MESSAGE, notApproved: [] };
   const notApproved = (inspection.sections ?? [])
     .filter((s) => !isJobInfoSection(s) && !isApprovedReviewStatus(s.reviewStatus))
     .map((s) => String(s.name || s.key || s.id || 'Section'));
-  return { reviewed: notApproved.length === 0, notApproved };
+  return notApproved.length
+    ? { reviewed: false, reason: 'sections', message: REPORT_NOT_REVIEWED_MESSAGE, notApproved }
+    : { reviewed: true, reason: null, message: '', notApproved };
 }
 
 /** The not-approved sections as a short list: at most `max` names, then "+N more". */

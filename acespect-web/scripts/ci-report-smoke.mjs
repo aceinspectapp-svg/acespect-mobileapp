@@ -9,7 +9,7 @@
 // from the REAL published templates (prisma/templates-snapshot.json) -- including the
 // answer shapes the forms can produce ("Other" typed inline, defects with photos, absent
 // items, fixed slots) -- re-derives the report text exactly as the web editor does,
-// approves every section, downloads the PDF through the real Puppeteer path and checks
+// finalizes it (sends it for review), approves every section, downloads the PDF through the real Puppeteer path and checks
 // what a reader would see. Exit code 1 on any failed expectation.
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, copyFileSync } from "node:fs";
@@ -305,6 +305,13 @@ async function runCase(c) {
   const id = submitted.inspection?.id ?? submitted.id ?? submitted.inspectionId;
   if (!id) throw new Error(`submit returned no id: ${JSON.stringify(submitted).slice(0, 300)}`);
   console.log(`submitted inspection ${id}`);
+  // The phone's submit leaves it a draft with the inspector; no report while it is (409 REPORT_NOT_REVIEWED, lib/reportReviewGuard.ts).
+  const asDraft = await fetch(`${API}/inspections/${id}/report.pdf`, { headers: { Authorization: `Bearer ${token}` } });
+  const asDraftBody = await asDraft.json().catch(() => ({}));
+  expect(asDraft.status === 409 && asDraftBody?.error?.details?.reason === "with-inspector", `report.pdf is refused while the inspection is with the inspector (got ${asDraft.status} ${asDraftBody?.error?.details?.reason ?? ""})`);
+  // Then the inspector sends it for review (Finalize on their dashboard), as in real use.
+  const fin = await api(`/inspections/${id}/finalize`, { method: "POST" }, token);
+  expect(fin.ok, `finalize sends it for review (got ${fin.status})`);
 
   // Compose the saved wording the way the web editor does on save, then approve every section.
   const regen = spawnSync("node", [join(here, "regenerate-report-text.mjs"), "--inspection", id, "--apply"], { env: { ...process.env, ACESPECT_API: API, ACESPECT_TOKEN: token }, encoding: "utf8" });
@@ -314,7 +321,7 @@ async function runCase(c) {
   // Not reviewed yet: no report (409 REPORT_NOT_REVIEWED, lib/reportReviewGuard.ts) until every section except Job Information is approved.
   const early = await fetch(`${API}/inspections/${id}/report.pdf`, { headers: { Authorization: `Bearer ${token}` } });
   const earlyBody = await early.json().catch(() => ({}));
-  expect(early.status === 409 && earlyBody?.error?.code === "REPORT_NOT_REVIEWED", `report.pdf is refused before the review (got ${early.status} ${earlyBody?.error?.code ?? ""})`);
+  expect(early.status === 409 && earlyBody?.error?.code === "REPORT_NOT_REVIEWED" && earlyBody?.error?.details?.reason === "sections", `report.pdf is refused before the review (got ${early.status} ${earlyBody?.error?.code ?? ""} ${earlyBody?.error?.details?.reason ?? ""})`);
   for (const s of inspection.sections) {
     if (["job-info"].includes(s.key)) continue;
     await api(`/web/sections/${s.id}`, { method: "PATCH", body: JSON.stringify({ reviewStatus: "approved" }) }, token);

@@ -1,18 +1,22 @@
 import { useEffect, useRef } from "react";
 import { FileText } from "lucide-react";
-import { notApprovedPreview, REPORT_NOT_REVIEWED_MESSAGE, REPORT_NOT_REVIEWED_TITLE } from "../reportReview";
+import { notApprovedPreview, REPORT_NOT_REVIEWED_TITLE, type ReportReview } from "../reportReview";
+
+/** What the dialog and the page message need: the message for the case, and the sections not approved yet (none while with the inspector). */
+export type NotReviewed = Pick<ReportReview, "message" | "notApproved">;
 
 /**
- * "Report can't be generated yet": the inspection has sections that are not approved (reportReview.ts, the same rule the server applies).
+ * "Report can't be generated yet": the inspection is back with its inspector, or has sections that are not approved (reportReview.ts, the
+ * same rule the server applies; each case has its own message).
  * Shown as a dialog by the review page's Report button, and in place of the report on the report page (/report/:id). No override.
  */
 
 /** The message and the sections not approved yet (at most 8, then "+N more"). */
-export function ReportNotReviewedBody({ notApproved }: { notApproved: readonly string[] }) {
+export function ReportNotReviewedBody({ review: { message, notApproved } }: { review: NotReviewed }) {
   const { shown, more } = notApprovedPreview(notApproved);
   return (
     <>
-      <p data-report-not-reviewed-message="" style={{ margin: 0, fontSize: "14px", color: "#334155", lineHeight: 1.5 }}>{REPORT_NOT_REVIEWED_MESSAGE}</p>
+      <p data-report-not-reviewed-message="" style={{ margin: 0, fontSize: "14px", color: "#334155", lineHeight: 1.5 }}>{message}</p>
       {shown.length > 0 && (
         <div data-report-not-approved="" style={{ marginTop: "12px", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "10px 12px", textAlign: "left", fontSize: "13px", color: "#374151" }}>
           <strong style={{ color: "#1a2a4a" }}>Not approved yet:</strong>
@@ -27,7 +31,7 @@ export function ReportNotReviewedBody({ notApproved }: { notApproved: readonly s
 }
 
 /** The review page's dialog. One button: OK. */
-export function ReportNotReviewedDialog({ notApproved, onClose }: { notApproved: readonly string[]; onClose: () => void }) {
+export function ReportNotReviewedDialog({ review, onClose }: { review: NotReviewed; onClose: () => void }) {
   const ok = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     ok.current?.focus();
@@ -51,7 +55,7 @@ export function ReportNotReviewedDialog({ notApproved, onClose }: { notApproved:
           <h2 id="report-not-reviewed-title" style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: "#1a2a4a" }}>{REPORT_NOT_REVIEWED_TITLE}</h2>
         </div>
         <div style={{ padding: "16px 20px" }}>
-          <ReportNotReviewedBody notApproved={notApproved} />
+          <ReportNotReviewedBody review={review} />
         </div>
         <div style={{ display: "flex", justifyContent: "flex-end", padding: "12px 20px", borderTop: "1px solid #f1f5f9", background: "#f8fafc" }}>
           <button
@@ -70,13 +74,13 @@ export function ReportNotReviewedDialog({ notApproved, onClose }: { notApproved:
 }
 
 /** The report page's message, in place of the report body and its download buttons. */
-export function ReportNotReviewedNotice({ notApproved }: { notApproved: readonly string[] }) {
+export function ReportNotReviewedNotice({ review }: { review: NotReviewed }) {
   return (
     <div className="report-toolbar" data-report-not-reviewed="" role="alert"
       style={{ maxWidth: "820px", margin: "0 auto", background: "white", borderRadius: "10px", border: "1px solid #e5e7eb", padding: "28px 24px", textAlign: "center", color: "#1a2a4a", fontFamily: "Inter, system-ui, sans-serif" }}>
       <div style={{ display: "inline-flex", alignItems: "center", gap: "8px", fontSize: "15px", fontWeight: 800, marginBottom: "8px" }}><FileText size={16} /> {REPORT_NOT_REVIEWED_TITLE}</div>
       <div style={{ maxWidth: "520px", margin: "0 auto" }}>
-        <ReportNotReviewedBody notApproved={notApproved} />
+        <ReportNotReviewedBody review={review} />
       </div>
     </div>
   );
