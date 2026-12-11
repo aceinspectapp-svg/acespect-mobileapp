@@ -14,7 +14,7 @@ const SEC_STATUS: Record<string, 'COMPLETE' | 'PARTIAL' | 'PENDING'> = {
 };
 
 /** Shared shape for writing a section (+ its damages) from the mobile payload. */
-function sectionCreateData(s: SubmitInspectionInput['sections'][number]) {
+export function sectionCreateData(s: SubmitInspectionInput['sections'][number]) {
   return {
     key: s.key,
     name: s.name,

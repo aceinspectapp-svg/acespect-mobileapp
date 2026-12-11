@@ -1,6 +1,7 @@
 import { API_BASE, fetchWithRefresh, getToken } from "./api";
 import { atLocation, damageSentences, isNotPresent, stripKeepMarks } from "./wording/shared";
 import { toSlug, type ReportProfile } from "./wording/profile";
+import { withRetiredFields } from "./retiredFields";
 import { wordingFor } from "./wording/registry";
 import { composeSection, composerFor, type ReportWording } from "./wording/types";
 import { gradeOf } from "./conditionGrades";
@@ -121,7 +122,9 @@ export async function fetchActiveTemplate(
     );
     if (!res.ok) return null;
     const data = (await res.json()) as { template: ActiveTemplate };
-    return data.template;
+    // Questions since removed from the form are put back for the inspections that answered them (retiredFields.ts).
+    const fields = withRetiredFields({ inspectionType, propertyType }, sectionKey, data.template.fields);
+    return fields === data.template.fields ? data.template : { ...data.template, fields };
   } catch {
     return null;
   }
@@ -576,6 +579,8 @@ export function flattenSectionToDraft(
 ): FlattenedSection {
   // The report type is resolved first; the sentences come from that report type's own wording, never from the section name alone.
   const wording = wordingFor(profile);
+  // Questions since removed from the form still print for an inspection that answered them (retiredFields.ts).
+  templateFields = withRetiredFields(profile, sectionKey, templateFields);
   const draft = walk(templateFields, answers, [], sectionKey, wording);
   // A whole section answered "Not applicable (N/A)" (e.g. "Is there a pool or spa?") prints nothing of its own: the report lists it in the
   // Scope of Inspection instead (notApplicable.ts).

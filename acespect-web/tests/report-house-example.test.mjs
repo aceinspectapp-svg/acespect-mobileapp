@@ -13,6 +13,7 @@ const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const server = await createServer({ root: webRoot, server: { middlewareMode: true }, logLevel: "error" });
 after(() => server.close());
 const { flattenSectionToDraft } = await server.ssrLoadModule("/src/web/templateFields.ts");
+const { withRetiredFields } = await server.ssrLoadModule("/src/web/retiredFields.ts");
 const { wordingFor } = await server.ssrLoadModule("/src/web/wording/registry.ts");
 const { resolveInstances, isGateSatisfied } = await server.ssrLoadModule("/src/web/templateFields.ts");
 
@@ -258,7 +259,10 @@ describe("House form: the real inspector template's choices and fields", () => {
     assert.ok(plain.includes("ROOMHEAD::Bedroom 1") && plain.includes("It is in fair condition."));
   });
 
-  it("words cladding, windows and doors, eaves and downpipes as full sentences, not 'Label: value'", () => {
+  // Elevations no longer asks about cladding, windows & doors or eaves (Dec 2026); an inspection that answered them still prints them.
+  it("words cladding, windows and doors, eaves and downpipes as full sentences, not 'Label: value' (an older inspection)", () => {
+    const oldFields = withRetiredFields(HOUSE, "elevations", fieldsOf("elevations"));
+    const draft = (key, answers) => flattenSectionToDraft(fieldsOf(key), convert(oldFields, answers), key, HOUSE);
     const e = paras(draft("elevations", {
       sides: { front: { orientation: "East", condition: SAT, cladding: ["Paint is flaking from sections", "Timber is cracked"], windowsDoors: ["Broken glazing", "Door delaminating"], eaves: ["Water stains", "Dark mould"], downpipesGutters: ["Rusted", "Not connected to stormwater system"] } },
     })).join(" ");
