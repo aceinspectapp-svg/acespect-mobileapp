@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 // Prints every report type except Pre-Purchase / Apartment and Pre-Purchase / Commercial (laid out as their own templates, prepurchase/) from the same made-up answers, for
 // tests/report-other-stages-unchanged.test.mjs: each construction stage (house and apartment) as its whole report, and each other
 // report type (Dilapidation, Investigations, Pre-Purchase / House) as its cover and every section's text, defects and printed
@@ -26,8 +27,8 @@ export async function renderOtherReports(webRoot, server) {
 }
 
 async function printAll(webRoot, server) {
-  const { createElement } = await import(resolve(webRoot, "node_modules/react/index.js"));
-  const { renderToStaticMarkup } = await import(resolve(webRoot, "node_modules/react-dom/server.node.js"));
+  const { createElement } = await import(pathToFileURL(resolve(webRoot, "node_modules/react/index.js")).href);
+  const { renderToStaticMarkup } = await import(pathToFileURL(resolve(webRoot, "node_modules/react-dom/server.node.js")).href);
   const { buildConstructionReport } = await server.ssrLoadModule("/src/web/construction/reportModel.ts");
   const { ConstructionReportBody } = await server.ssrLoadModule("/src/web/construction/ConstructionReport.tsx");
   const { flattenSectionToDraft } = await server.ssrLoadModule("/src/web/templateFields.ts");
@@ -45,7 +46,8 @@ async function printAll(webRoot, server) {
   function answersFor(fields, v, depth = 0) {
     const a = {};
     (fields ?? []).forEach((f, i) => {
-      const opts = (f.options ?? []).map((o) => o.value);
+      // "Not obscured" / "Not applicable" (Dec 2026) say there is nothing to write: skipped, so the answers walk the same choices as before.
+      const opts = (f.options ?? []).map((o) => o.value).filter((v) => v !== "not_obscured" && v !== "not_applicable_item");
       switch (f.type) {
         case "pill-select": case "color-select": case "select-tiles":
           if (opts.length) { const val = opts[(i + v) % opts.length]; a[f.key] = val;
