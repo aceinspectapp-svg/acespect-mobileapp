@@ -43,7 +43,8 @@ function convert(fields, a) {
   }
   return out;
 }
-const draft = (key, answers) => flattenSectionToDraft(fieldsOf(key), convert(fieldsOf(key), answers), key, HOUSE);
+// Answers to a question since removed (an older inspection) are matched against the form with it put back, as the website does.
+const draft = (key, answers) => flattenSectionToDraft(fieldsOf(key), convert(withRetiredFields(HOUSE, key, fieldsOf(key)), answers), key, HOUSE);
 const paras = (d) => d.reportText.split("\n\n");
 const SAT = "Satisfactory with typical wear and tear";
 const crack = (location, w, l, run) => ({ location, damageType: "Cracking", widthMm: w, lengthMm: l, direction: run });

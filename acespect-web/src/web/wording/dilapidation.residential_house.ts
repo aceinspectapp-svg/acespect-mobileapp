@@ -6,6 +6,8 @@ import type { Composer } from "./shared";
 import {
   DAMAGE_TYPE_PHRASES,
   DIRECTION_ADVERBS,
+  movementChecks,
+  movementChecksAnswered,
   LOCATION_STARTS_WITH_PREPOSITION_RE,
   article,
   atLocation,
@@ -573,6 +575,9 @@ const make_poolSpa = (nov: boolean, extra: DefectStyle = {}): Composer => (inst,
       nov && /pool|spa/i.test(lowerPoolName) ? ` Observations of the structure were obscured or limited by water in the ${lowerPoolName}.` : ""
     }${paving.length ? ` The ${nov ? `${lowerPoolName} ` : ""}surrounds are paved with ${joinList(paving)}.` : ""}${obstructionsSentence(itemFields, inst, "pool/spa area")}`,
   );
+  // PPI House asks "There are signs of subsidence?" (no other report type's pool / spa form here does): said after the pool itself.
+  const subsidence = itemFields.some((f) => f.key === "subsidence") ? poolSubsidenceSentence(asString(inst.subsidence), lowerPoolName) : "";
+  if (subsidence) parts.push(subsidence);
   if (fenceType.length || fenceSafety) {
     // "Compliant" needs "appears to be ___"; the published templates' own options are already full phrases ("Appears to be okay", "No, does not appear to be safe").
     const safetyPhrase = /^appears/.test(fenceSafety)
@@ -589,6 +594,16 @@ const make_poolSpa = (nov: boolean, extra: DefectStyle = {}): Composer => (inst,
   }
   return houseTail(parts, itemFields, inst, nov ? { ...NOV2026, ...extra } : undefined);
 };
+
+/** "There are signs of subsidence?" -- Yes / No, and No access / Not in scope / Other where the form has them. Unanswered: nothing. */
+function poolSubsidenceSentence(raw: string, name: string): string {
+  if (raw === "yes") return `There are signs of subsidence around the ${name}.`;
+  if (raw === "no") return `There are no signs of subsidence around the ${name}.`;
+  if (raw === "no_access") return `The ${name} could not be checked for subsidence as there was no access.`;
+  if (raw === "not_in_scope") return `Checking the ${name} for subsidence was not within the scope of this inspection.`;
+  const typed = otherAnswerText(raw)?.trim();
+  return typed ? `Subsidence: ${withPeriod(typed)}` : "";
+}
 
 /**
  * The Nov 2026 template's pool:
@@ -901,6 +916,15 @@ const INTERNAL_AREAS_LEAD_IN_KEYS = new Set([
   "roomsNotAccessed",
   "movementObserved",
   "movementWhere",
+  // The four movement questions (shared.ts MOVEMENT_CHECKS; listed here, as this set is built while shared.ts may still be loading).
+  "bouncyFloors",
+  "bouncyFloorsWhere",
+  "slopingFloors",
+  "slopingFloorsWhere",
+  "bindingDoors",
+  "bindingDoorsWhere",
+  "bindingWindows",
+  "bindingWindowsWhere",
   "generalConditionComments",
   "generalConditionCommentsOther",
 ]);
@@ -930,7 +954,9 @@ function composeInternalAreasLeadIn(scope: AnswerTree, templateFields: TemplateF
       `${generalCond.word ? `There are other general condition issues in the internal areas, which are in ${generalCond.word} condition.` : "There are other general condition issues in the internal areas."}${generalNote ? ` ${capitalize(withPeriod(generalNote))}` : ""}`,
     );
   }
-  if (yesNo(scope, "movementObserved")) {
+  // The four movement questions (December 2026); an inspection made before them prints its one movement answer as it always did.
+  if (movementChecksAnswered(scope, "")) parts.push(movementChecks(scope, ""));
+  else if (yesNo(scope, "movementObserved")) {
     const where = asString(scope.movementWhere).trim();
     parts.push(`Movement was observed in the internal areas${where ? `, at ${midSentence(where).replace(/[.\s]+$/, "")}` : ""}.`);
   }

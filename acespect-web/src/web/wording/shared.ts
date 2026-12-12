@@ -362,6 +362,7 @@ export function handedSide(label: string): string {
 /** The sentence for each cladding / windows and doors / eaves / downpipes choice the published templates offer. */
 const OBSERVATION_SENTENCES: Record<string, Record<string, string>> = {
   cladding: {
+    "no visible significant damage": "There is no visible significant damage to the cladding.",
     "paint is weathered": "The paint to the cladding is weathered.",
     "paint is flaking from sections": "Paint is flaking from sections of the cladding.",
     "timber is cracked": "The timber cladding is cracked.",
@@ -369,6 +370,7 @@ const OBSERVATION_SENTENCES: Record<string, Record<string, string>> = {
     "there is decay to some boards": "There is decay to some boards.",
   },
   "windows and doors": {
+    "no visible significant damage": "There is no visible significant damage to the windows and doors.",
     "paint flaking from timber": "Paint is flaking from the timber to the windows and doors.",
     "gaps at windows & cladding": "There are gaps at the windows and cladding.",
     "gaps at windows and cladding": "There are gaps at the windows and cladding.",
@@ -377,6 +379,7 @@ const OBSERVATION_SENTENCES: Record<string, Record<string, string>> = {
     "door delaminating": "A door is delaminating.",
   },
   eaves: {
+    "no visible significant damage": "There is no visible significant damage to the eaves.",
     "water stains": "There are water stains to the eaves.",
     "dark mould": "There is dark mould to the eaves.",
     "gaps at sheet joins": "There are gaps at the sheet joins of the eaves.",
@@ -385,6 +388,7 @@ const OBSERVATION_SENTENCES: Record<string, Record<string, string>> = {
     cracked: "The eaves are cracked.",
   },
   "downpipes and gutters": {
+    "no visible significant damage": "There is no visible significant damage to the downpipes and gutters.",
     rusted: "The downpipes and gutters are rusted.",
     rust: "There is rust to the downpipes and gutters.",
     "sagging or loose": "The downpipes and gutters are sagging or loose.",
@@ -475,3 +479,43 @@ export function proposedWorksParagraph(itemFields: TemplateField[], inst: Answer
   return type ? `The proposed works are to the ${type}.` : "";
 }
 
+
+/**
+ * Internal Areas' four movement questions (Dilapidation House and Commercial, December 2026): one sentence each, in this order, as one
+ * paragraph -- or "" when none was answered. Each answer is Yes (with where), No, No access, Not in scope or Other (typed).
+ * `prefix` is the keys' prefix ("" for House, "gen_" for Commercial).
+ */
+export const MOVEMENT_CHECKS = [
+  { key: "bouncyFloors", name: "Bouncy floors", noun: "floors", check: "bounce" },
+  { key: "slopingFloors", name: "Sloping floors", noun: "floors", check: "slope" },
+  { key: "bindingDoors", name: "Binding doors", noun: "doors", check: "binding" },
+  { key: "bindingWindows", name: "Binding windows", noun: "windows", check: "binding" },
+] as const;
+
+export function movementChecksAnswered(scope: AnswerTree, prefix: string): boolean {
+  return MOVEMENT_CHECKS.some((c) => asString(scope[`${prefix}${c.key}`]).trim() !== "");
+}
+
+export function movementChecks(scope: AnswerTree, prefix: string): string {
+  // A typed place reads mid-sentence: "at the rear bedroom", not "at The rear bedroom".
+  const tidy = (typed: string) => typed.trim().replace(/^(The|A|An|All|Some|This|That|These|Those|Both)\b/, (w) => w.toLowerCase()).replace(/[.\s]+$/, "");
+  const sentences = MOVEMENT_CHECKS.map(({ key, name, noun, check }) => {
+    const raw = asString(scope[`${prefix}${key}`]).trim();
+    const where = tidy(asString(scope[`${prefix}${key}Where`]));
+    const other = otherAnswerText(raw);
+    if (other !== undefined) return other ? `${name}: ${tidy(other)}.` : "";
+    switch (raw) {
+      case "yes":
+        return `${name} were observed${where ? ` at ${where}` : ""}.`;
+      case "no":
+        return `No ${lower(name)} were observed.`;
+      case "no_access":
+        return `The ${noun} could not be checked for ${check} as there was no access.`;
+      case "not_in_scope":
+        return `Checking the ${noun} for ${check} was not within the scope of this inspection.`;
+      default:
+        return "";
+    }
+  }).filter(Boolean);
+  return sentences.join(" ");
+}

@@ -86,6 +86,12 @@ export interface ReportWording {
    */
   listLine?(sectionKey: string, field: TemplateField, labels: string[]): string | undefined;
   /**
+   * How one stored answer is written in a "Label: answer." line with no sentence of its own, where this report type words it
+   * differently from the option's label (PPI House: its yes/no checks that gained No access / Not in scope / Other still print
+   * "yes" / "no" as before). Undefined, or returning undefined: the option's label.
+   */
+  answerLabel?(sectionKey: string, fieldKey: string, raw: string): string | undefined;
+  /**
    * A section's whole report text, for a report type that writes each section from its template element by element (Pre-Purchase /
    * Commercial) instead of item by item. Given the section's answers, its fields and the defect records the walk made from them (in
    * their order, so a sentence can name its defect's photos as DEFECT::<n>::). Undefined, or returning undefined: the walk's own text.

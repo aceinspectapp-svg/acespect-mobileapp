@@ -1,4 +1,4 @@
-// Each repeated item's photos print under that item, in every report type except Pre-Purchase / Residential House (PPI House, frozen):
+// Each repeated item's photos print under that item, in every report type (PPI House is switched on too, Dec 2026; it has no repeated items):
 // the item's text, then its own photos, then its elements' photos (cladding, windows, eaves, downpipes, wide views, ...), then its defects,
 // each with its own photos. Nothing else changes -- not a sentence, not a paragraph break: only WHERE the photos print (and so their numbers).
 //
@@ -27,7 +27,7 @@ const BEFORE = JSON.parse(readFileSync(resolve(webRoot, "tests/fixtures/item-pho
 const name = (p) => `${p.inspectionType}/${p.propertyType}`;
 /** The report types whose photos now print under each item. */
 const CHANGED = ["dilapidation/residential_house", "dilapidation/public_assets", "pre_purchase/apartment", "investigations/residential_house", "investigations/apartment", "investigations/commercial_properties"];
-/** Unchanged: PPI House (frozen), and the types that already printed each item's photos under it. */
+/** Unchanged: PPI House (switched on, but it has no repeated items), and the types that already printed each item's photos under it. */
 const UNCHANGED = ["pre_purchase/residential_house", "pre_purchase/commercial_properties", "dilapidation/apartment", "dilapidation/commercial_properties", "construction_stage/residential_house", "construction_stage/apartment"];
 const composed = Object.fromEntries(
   PROFILES.map((p) => [name(p), inspectionFor(p).map((s) => ({ ...flattenSectionToDraft(s.fields, s.answers, s.key, p), key: s.key, name: s.name, answers: s.answers, templateFields: s.fields }))]),
@@ -47,8 +47,9 @@ describe("the report text does not change -- in any report type", () => {
       for (const s of composed[k]) assert.equal(s.reportText, BEFORE[k][s.key], `${k} ${s.key}`);
     });
   }
-  it("PPI House is switched off explicitly and prints no item photo marks", () => {
-    assert.equal(wordingFor({ inspectionType: "pre_purchase", propertyType: "residential_house" }).itemPhotos, false);
+  it("PPI House is switched on, and still prints no item photo marks: it has no repeated items", () => {
+    assert.equal(wordingFor({ inspectionType: "pre_purchase", propertyType: "residential_house" }).itemPhotos, true);
+    for (const s of composed["pre_purchase/residential_house"]) assert.ok(!s.templateFields.some((f) => f.type === "repeating-group"), s.key);
     for (const s of composed["pre_purchase/residential_house"]) assert.doesNotMatch(s.reportText, /PHOTOS::/m, s.key);
   });
 });

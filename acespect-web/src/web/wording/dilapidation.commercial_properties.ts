@@ -16,7 +16,7 @@ import type { AnswerTree, ConditionSummaryRow, TemplateField } from "../template
 import { asString, buildDefectNote, isGateSatisfied, withPeriod } from "../templateFields";
 import { gradeOf } from "../conditionGrades";
 import type { Composer } from "./shared";
-import { article, capitalize, conditionOf, defectOffsets, isNotPresent, joinClauses, joinList, lower, many, one, scopeAndSafetyParagraphs, typedCase, typicalCondition, yesNo } from "./shared";
+import { article, capitalize, conditionOf, defectOffsets, isNotPresent, joinClauses, joinList, lower, many, movementChecks, movementChecksAnswered, one, scopeAndSafetyParagraphs, typedCase, typicalCondition, yesNo } from "./shared";
 import {
   derivedFields,
   descriptionBlocksNov2026,
@@ -512,7 +512,9 @@ function leadIn(inst: AnswerTree, itemFields: TemplateField[]): string[] {
   }
   const notAccessed = asString(inst.gen_roomsNotAccessed).trim();
   if (notAccessed) parts.push(`No access granted to ${withPeriod(notAccessed)}`);
-  if (yesNo(inst, "gen_movementObserved")) {
+  // The four movement questions (December 2026); an inspection made before them prints its one movement answer as it always did.
+  if (movementChecksAnswered(inst, "gen_")) parts.push(movementChecks(inst, "gen_"));
+  else if (yesNo(inst, "gen_movementObserved")) {
     const where = asString(inst.gen_movementWhere).trim();
     parts.push(`Movement was observed in the internal areas${where ? `, at ${where.replace(/[.\s]+$/, "")}` : ""}.`);
   }
