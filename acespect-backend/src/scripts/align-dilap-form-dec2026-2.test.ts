@@ -54,6 +54,8 @@ test('--apply writes to a localhost database only', () => {
   assert.doesNotThrow(() => assertLocalDatabase('postgresql://me@127.0.0.1:5432/x'));
   assert.throws(() => assertLocalDatabase('postgresql://u:p@acespect.postgres.database.azure.com:5432/prod'), /localhost only/);
   assert.throws(() => assertLocalDatabase(undefined), /localhost only/);
+  // --production: the deliberate run on the live server.
+  assert.doesNotThrow(() => assertLocalDatabase('postgresql://u:p@acespect.postgres.database.azure.com:5432/prod', true));
 });
 
 test('the movement question is four questions, each Yes / No / No access / Not in scope / Other, with "Where?" on Yes', () => {

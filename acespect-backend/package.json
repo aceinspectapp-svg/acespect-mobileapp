@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "dev:worker": "tsx watch src/worker/index.ts",
-    "build": "prisma generate && tsc -p tsconfig.json",
+    "build": "prisma generate && tsc -p tsconfig.json && node -e \"const fs=require('fs');for(const f of fs.readdirSync('src/scripts'))if(f.endsWith('.data.json'))fs.copyFileSync('src/scripts/'+f,'dist/scripts/'+f)\"",
     "start": "node dist/server.js",
     "start:worker": "node dist/worker/index.js",
     "typecheck": "tsc --noEmit",
