@@ -3,5 +3,12 @@
 // When the document arrives, replace the line below with this report type's own composers, as
 // dilapidation.residential_house.ts does, and set status to "final".
 import { provisionalWording } from "./provisional";
+import { ppiHousePool } from "./ppiHousePool";
 
-export const prePurchaseResidentialHouse = provisionalWording({ inspectionType: "pre_purchase", propertyType: "residential_house" });
+const provisional = provisionalWording({ inspectionType: "pre_purchase", propertyType: "residential_house" });
+
+// Its Pool / Spa reads its own answers: the "It is" answer as a sentence, and the fencing / safety concerns / areas / comments lines.
+export const prePurchaseResidentialHouse = {
+  ...provisional,
+  composers: { ...provisional.composers, pool_spa: ppiHousePool(provisional.composers.pool_spa!) },
+};
