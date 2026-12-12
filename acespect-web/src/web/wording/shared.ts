@@ -58,8 +58,14 @@ export function many(itemFields: TemplateField[], inst: AnswerTree, keys: string
   const key = keyOf(itemFields, inst, keys);
   const answer = inst[key];
   const raws = typeof answer === "string" ? (answer ? [answer] : []) : asStringArray(answer);
-  return raws.map((raw) => labelFor(itemFields, inst, key, raw)).filter(Boolean);
+  return raws.filter((raw) => !NOTHING_TO_REPORT.has(raw)).map((raw) => labelFor(itemFields, inst, key, raw)).filter(Boolean);
 }
+
+/**
+ * Answers that say there is nothing to write (Dec 2026): "Not obscured" on a "Sections obscured by" question, and "Not applicable" on an
+ * elevation's cladding / windows / eaves / downpipes question. The sentence for that question is left out of the report.
+ */
+export const NOTHING_TO_REPORT = new Set(["not_obscured", "not_applicable_item"]);
 
 /**
  * "Timber Paling" -> "timber paling" -- template sentences use the lowercase

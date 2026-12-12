@@ -28,8 +28,8 @@ const REPORT_MIME: Record<ReportFormat, string> = {
 };
 
 /** What a report of this inspection needs: its kind, file name and the details printed in its header and footer. */
-async function reportDetails(id: string, inspection: { jobNo: string | null; client: string | null; date: Date | string; inspectionType: string | null; propertyType?: string | null }, format: ReportFormat) {
-  const kind = reportKind(inspection.inspectionType, inspection.propertyType);
+async function reportDetails(id: string, inspection: { jobNo: string | null; client: string | null; date: Date | string; inspectionType: string | null; propertyType?: string | null; baselineReportId?: string | null }, format: ReportFormat) {
+  const kind = reportKind(inspection.inspectionType, inspection.propertyType, inspection.baselineReportId);
   const jobNo = await inspectionsService.reportJobNo(id, inspection.jobNo);
   return {
     kind,
@@ -324,7 +324,7 @@ export const inspectionsController = {
 
     const inspection = await inspectionsService.getById(id);
     assertReviewerMayOpen(req.user, inspection);
-    const kind = reportKind(inspection.inspectionType, inspection.propertyType);
+    const kind = reportKind(inspection.inspectionType, inspection.propertyType, inspection.baselineReportId);
     const pdf = await generateInspectionReportPdf(id, token, {
       clientName: inspection.client ?? '',
       jobNo: await inspectionsService.reportJobNo(id, inspection.jobNo),
@@ -348,7 +348,7 @@ export const inspectionsController = {
 
     const inspection = await inspectionsService.getById(id);
     assertReviewerMayOpen(req.user, inspection);
-    const kind = reportKind(inspection.inspectionType, inspection.propertyType);
+    const kind = reportKind(inspection.inspectionType, inspection.propertyType, inspection.baselineReportId);
     const reportJobNo = await inspectionsService.reportJobNo(id, inspection.jobNo);
     const docx = await generateInspectionReportDocx(id, token, {
       clientName: inspection.client ?? '',

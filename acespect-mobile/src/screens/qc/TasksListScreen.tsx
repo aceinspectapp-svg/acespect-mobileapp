@@ -160,7 +160,7 @@ export function QcTasksListScreen({ navigation, route }: AppScreenProps<'QcTasks
           );
         }}
         ListEmptyComponent={
-          !loading && !error ? <Text style={styles.empty}>No tasks in this filter.</Text> : null
+          !loading && !error ? <Text style={styles.empty}>No tasks in this filter.</Text> : undefined
         }
       />
 

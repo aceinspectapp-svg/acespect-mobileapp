@@ -232,11 +232,8 @@ export function PhotosFieldRenderer({ field, value, onChange, path, missing }: F
   // The photo currently open in the annotator, if any -- null closes it.
   const [annotating, setAnnotating] = useState<string | null>(null);
 
-  // The phone's own camera app owns its capture/confirm screen -- there's no
-  // way for this app to offer annotation before that "tick", so the earliest
-  // possible moment is the instant the photo lands back here. A camera shot
-  // is always exactly one photo, so jump straight into annotating it instead
-  // of making the inspector tap its thumbnail again afterward.
+  // Dec 2026: an accepted camera photo goes straight into the form. The editor no longer opens by itself every time; the inspector taps
+  // "Edit" on the photo when it needs marking up.
   async function onTakePhoto() {
     if (busy) return;
     setBusy(true);
@@ -245,7 +242,6 @@ export function PhotosFieldRenderer({ field, value, onChange, path, missing }: F
       if (shots?.length) {
         const newUri = shots[0]!.uri;
         onChange([...uris, newUri]);
-        setAnnotating(newUri);
       }
     } finally {
       setBusy(false);
@@ -280,10 +276,11 @@ export function PhotosFieldRenderer({ field, value, onChange, path, missing }: F
       <FieldLabel required={field.required}>{field.label}</FieldLabel>
       <View style={styles.photoGrid}>
         {uris.map((uri) => (
-          <Pressable key={uri} onPress={() => setAnnotating(uri)} accessibilityLabel="Mark up photo">
+          <Pressable key={uri} onPress={() => setAnnotating(uri)} accessibilityLabel="Edit photo">
             <Image source={{ uri }} style={styles.photoThumb} />
             <View style={styles.photoThumbBadge}>
-              <Ionicons name="create-outline" size={12} color={colors.white} />
+              <Ionicons name="create-outline" size={11} color={colors.white} />
+              <Text style={styles.photoThumbBadgeText}>Edit</Text>
             </View>
             {getPhotoNumber(uri) !== undefined && (
               <View style={{ position: 'absolute', left: 4, bottom: 4, backgroundColor: 'rgba(0,0,0,0.65)', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 }}>
@@ -323,14 +320,17 @@ const styles = StyleSheet.create({
   photoThumbBadge: {
     position: 'absolute',
     right: 2,
-    bottom: 2,
-    width: 18,
-    height: 18,
+    top: 2,
+    flexDirection: 'row',
+    gap: 2,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
     borderRadius: 9,
-    backgroundColor: 'rgba(0,0,0,0.55)',
+    backgroundColor: 'rgba(0,0,0,0.65)',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  photoThumbBadgeText: { color: colors.white, fontSize: 10, fontWeight: '700' },
   photoAddBtn: {
     width: 64,
     height: 64,

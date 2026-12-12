@@ -8,6 +8,8 @@ export interface ReportHeader {
   reportTitle: string;
   /** Which kind of report it is, under the title: "Residential House", "Apartment", "Public Assets", "Commercial Properties". */
   reportType?: string;
+  /** The small line above the cover title; the report title when unset ("" prints none: the post-dilapidation cover, whose title says it all). */
+  reportKicker?: string;
   /** The day this report document was generated/issued -- distinct from
    *  `inspectionDate` (the site-visit date), matching the reference
    *  report's own cover, which shows both. Same generation-date semantics

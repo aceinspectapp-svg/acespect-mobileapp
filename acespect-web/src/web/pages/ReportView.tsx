@@ -30,6 +30,7 @@ import { DILAPIDATION_BRAND, PhotoNumberProvider, ReportWordingStyleContext, rep
 import { ConstructionReportBody, useConstructionReport } from "../construction/ConstructionReport";
 import { orderedPieces, type ReportPiece } from "../reportParts";
 import { PrePurchaseReportBody, usePrePurchaseSections } from "../prepurchase/PrePurchaseReport";
+import { PostDilapReportBody, useInspectionOriginal } from "../postdilap/PostDilapReport";
 
 /** Slug used to group sections — backend `key`, or `id` for mock data. */
 const slug = (s: Pick<FormSection, "id" | "key">): string => s.key ?? s.id;
@@ -51,6 +52,8 @@ export function ReportView() {
   const construction = useConstructionReport(inspection);
   // Pre-Purchase / Apartment is laid out as the Construction reports are (undefined while its templates load, null for any other report).
   const prePurchase = usePrePurchaseSections(inspection);
+  // A post-dilapidation made from an original report has its own layout (undefined while the original loads, null for any other report).
+  const { original: postDilap, error: postDilapError } = useInspectionOriginal(inspection);
   const [downloading, setDownloading] = useState(false);
   // "Preparing report… loading photographs (120 of 250)" while the server makes the file in the background.
   const [progress, setProgress] = useState<string | null>(null);
@@ -91,7 +94,7 @@ export function ReportView() {
     setReady(null);
     setSignInAgain(false);
     try {
-      setReady(await openReportFile(id, format, reportFileName({ id, jobNo: inspection?.jobNo }, prePurchase ? "pre-purchase" : !!construction, format), setProgress));
+      setReady(await openReportFile(id, format, reportFileName({ id, jobNo: inspection?.jobNo }, postDilap ? "post-dilapidation" : prePurchase ? "pre-purchase" : !!construction, format), setProgress));
     } catch (e) {
       if (e instanceof SignInAgainError) setSignInAgain(true);
       setDownloadError(e instanceof Error ? e.message : "Failed to download the report");
@@ -101,7 +104,10 @@ export function ReportView() {
     }
   }
 
-  if (!inspection || construction === undefined || prePurchase === undefined) {
+  if (inspection?.baselineReportId && postDilapError) {
+    return <div style={{ padding: "48px", textAlign: "center", color: "#b91c1c", fontFamily: "Inter, sans-serif" }}>The original report could not be loaded: {postDilapError}</div>;
+  }
+  if (!inspection || construction === undefined || prePurchase === undefined || postDilap === undefined) {
     return (
       <div style={{ padding: "48px", textAlign: "center", color: "#94a3b8", fontFamily: "Inter, sans-serif" }}>
         {loading || loadingDetail || (inspection && (construction === undefined || prePurchase === undefined)) ? "Loading…" : "Inspection not found."}
@@ -340,7 +346,9 @@ export function ReportView() {
           ...(construction || prePurchase ? {} : DILAPIDATION_BRAND),
         }}
       >
-        {construction ? (
+        {postDilap ? (
+          <PostDilapReportBody inspection={inspection} original={postDilap} header={r} />
+        ) : construction ? (
           <ConstructionReportBody inspection={inspection} model={construction} header={r} />
         ) : prePurchase ? (
           <PrePurchaseReportBody inspection={inspection} sections={prePurchase} header={r} />

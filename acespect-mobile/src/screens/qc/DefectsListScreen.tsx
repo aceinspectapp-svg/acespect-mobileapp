@@ -90,7 +90,7 @@ export function QcDefectsListScreen({ navigation, route }: AppScreenProps<'QcDef
           </View>
         )}
         ListEmptyComponent={
-          !loading && !error ? <Text style={styles.empty}>No defects assigned to you yet.</Text> : null
+          !loading && !error ? <Text style={styles.empty}>No defects assigned to you yet.</Text> : undefined
         }
       />
     </View>

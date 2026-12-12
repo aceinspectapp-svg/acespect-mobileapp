@@ -60,7 +60,7 @@ export function QcProjectsScreen({ navigation }: AppScreenProps<'QcProjects'>) {
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </Pressable>
         )}
-        ListEmptyComponent={!loading && !error ? <Text style={styles.empty}>No projects yet.</Text> : null}
+        ListEmptyComponent={!loading && !error ? <Text style={styles.empty}>No projects yet.</Text> : undefined}
       />
     </View>
   );
@@ -120,7 +120,7 @@ export function QcProjectDocsScreen({ navigation, route }: AppScreenProps<'QcPro
             <Ionicons name="open-outline" size={18} color={colors.textMuted} />
           </Pressable>
         )}
-        ListEmptyComponent={!loading && !error ? <Text style={styles.empty}>No documents have been shared with you on this project.</Text> : null}
+        ListEmptyComponent={!loading && !error ? <Text style={styles.empty}>No documents have been shared with you on this project.</Text> : undefined}
       />
     </View>
   );

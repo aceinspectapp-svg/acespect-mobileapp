@@ -29,8 +29,8 @@ export function sectionsOf(profile) {
   return [...latest.values()];
 }
 
-// An answer that would make the item or section absent / not applicable is never chosen.
-const AVOID = /not_applicable|^n\/?a$|^no$|^none|not_inspected|not_present|no_access|^nil$/i;
+// An answer that would make the item or section absent / not applicable is never chosen (nor "Not obscured", Dec 2026: it says nothing).
+const AVOID = /not_applicable|^n\/?a$|^no$|^none|not_inspected|not_present|no_access|^nil$|^not_obscured$/i;
 const usable = (opts) => (opts ?? []).filter((o) => !AVOID.test(String(o.value)) && !AVOID.test(String(o.label)));
 
 /** Answers for one section's fields. `next()` hands out photo addresses, each new. */

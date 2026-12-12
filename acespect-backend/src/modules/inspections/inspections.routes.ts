@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { rebindAuditContext } from '../../lib/auditTrail';
 import multer from 'multer';
 import { inspectionsService } from './inspections.service';
+import { postDilapidationController } from '../postDilapidation/postDilapidation.controller';
 import { inspectionsController } from './inspections.controller';
 import { validate } from '../../middleware/validate';
 import { requireAuth, requireHouspect } from '../../middleware/auth';
@@ -54,6 +55,8 @@ router.get('/:id/returned-edit', requireAuth, requireHouspect, inspectionsContro
 router.patch('/:id', requireAuth, requireHouspect, validate(updateInspectionSchema), inspectionsController.update);
 router.post('/:id/finalize', requireAuth, requireHouspect, inspectionsController.finalize);
 router.get('/:id/baseline-sections', requireAuth, requireHouspect, inspectionsController.getBaselineSections);
+// Post-Dilapidation from an original report: the checked original (sections, paragraphs, photos) for the job's own inspector.
+router.get('/:id/baseline-report', requireAuth, requireHouspect, postDilapidationController.forInspector);
 router.get('/:id/report.pdf', requireAuth, requireReportUnlocked, requireReportReviewed, inspectionsController.downloadReportPdf);
 router.get('/:id/report.docx', requireAuth, requireReportUnlocked, requireReportReviewed, inspectionsController.downloadReportDocx);
 // The same files made in the background, for large reports (lib/reportJobs.ts): start, ask how it is going, download.

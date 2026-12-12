@@ -107,9 +107,9 @@ export function prismaRepo(assertCanViewInspection: (id: string, user: { id: str
   return {
     async assertCanView(inspectionId, user) {
       await assertCanViewInspection(inspectionId, user);
-      const row = await prisma.inspection.findUnique({ where: { id: inspectionId }, select: { jobNo: true, inspectionType: true, baselineInspectionId: true } });
+      const row = await prisma.inspection.findUnique({ where: { id: inspectionId }, select: { jobNo: true, inspectionType: true, baselineInspectionId: true, baselineReportId: true } });
       if (!row) throw ApiError.notFound('Inspection not found');
-      return { jobNo: row.jobNo, inspectionType: row.inspectionType, hasBaseline: !!row.baselineInspectionId };
+      return { jobNo: row.jobNo, inspectionType: row.inspectionType, hasBaseline: !!row.baselineInspectionId || !!row.baselineReportId };
     },
     listListed: (inspectionId) =>
       prisma.reportFinalVersion.findMany({ where: { inspectionId, ...LISTED }, orderBy: { versionNumber: 'desc' }, select }),

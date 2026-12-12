@@ -308,3 +308,17 @@ export function printsAgreement(profile: { inspectionType: string; propertyType:
   // Industrial-Commercial template): the same Agreement.
   return profile.inspectionType === "dilapidation" && ["residential_house", "apartment", "commercial_properties"].includes(profile.propertyType);
 }
+
+/**
+ * The Conditions as the three Post Dilapidation office templates (Nov 2026) print them: the Agreement above, word for word, except the
+ * "New" grading line, and -- Public Assets only -- the extra sentence in clause 4.4 about public and council assets.
+ */
+export function postDilapAgreementBlocks(publicAssets: boolean): AgreementBlock[] {
+  return AGREEMENT_BLOCKS.map((b) => {
+    if (b.kind === "grade" && b.text.startsWith("New:")) return { ...b, text: "New: Self-explanatory/newly built or constructed with none to minimal use." };
+    if (publicAssets && "text" in b && b.text.startsWith("The Inspector will record the visible condition of the building and its elements")) {
+      return { ...b, text: `${b.text} If the quotation specifically includes public and council assets, inspection may include road reserves, nature strips, footpaths, kerbs and channels, crossovers, street trees, stormwater and sewer infrastructure, and islands.` } as AgreementBlock;
+    }
+    return b;
+  });
+}

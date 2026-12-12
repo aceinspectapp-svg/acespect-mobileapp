@@ -6,6 +6,7 @@ import {
   TextInputProps,
   View,
 } from 'react-native';
+import type { TextInputInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, typography } from '../../theme';
 import { ScrollIntoViewContext } from './KeyboardScroll';
@@ -43,7 +44,7 @@ export function AppTextInput({
 }: AppTextInputProps) {
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(password);
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const { ensureVisible } = useContext(ScrollIntoViewContext);
 
   return (

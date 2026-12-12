@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { ApiError } from '../../utils/ApiError';
 import { webService } from './web.service';
+import { postDilapidationService } from '../postDilapidation/postDilapidation.service';
 import { signMediaLinks } from '../../lib/mediaLinks';
 import { photoToolsService } from './photoTools.service';
 import { audit, firstWithin } from '../../lib/auditTrail';
@@ -33,6 +34,14 @@ export const webController = {
       await audit({ category: 'web', action: 'inspections.list', message: 'Inspection list opened', metadata: { view: typeof q.view === 'string' ? q.view : 'full', count: result.inspections.length } });
     }
     res.status(200).json(result);
+  }),
+
+  /** The original report a post-dilapidation inspection is compared against, for anyone who may open the inspection. */
+  originalReport: asyncHandler(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    const id = String(req.params.id ?? '');
+    await webService.assertCanViewInspection(id, req.user);
+    res.status(200).json({ original: await postDilapidationService.forViewer(id) });
   }),
 
   getInspection: asyncHandler(async (req: Request, res: Response) => {

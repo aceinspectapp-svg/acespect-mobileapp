@@ -266,6 +266,10 @@ model Inspection {
   baselineInspectionId String?
   /// The reverse side -- every later inspection that used this one as its baseline.
   postDilapidationJobs Inspection[] @relation("PostDilapidationBaseline")
+  /// Set on a Post-Dilapidation job made from an original report the office uploaded (or built from an in-app inspection): the original's
+  /// sections, paragraphs and photos, which the inspector works through on the phone (see modules/postDilapidation).
+  baselineReport   BaselineReport? @relation(fields: [baselineReportId], references: [id])
+  baselineReportId String?
 
   sections         Section[]
   reviewJobs       ReviewJob[]
@@ -279,6 +283,7 @@ model Inspection {
   @@index([inspectorId])
   @@index([reviewerId])
   @@index([baselineInspectionId])
+  @@index([baselineReportId])
   @@index([status])
   @@index([date])
   @@index([updatedAt])
@@ -1506,4 +1511,45 @@ model InspectionHistory {
 
   @@index([inspectionId, createdAt])
   @@map("inspection_history")
+}
+
+/// The original (pre-works) dilapidation report a Post-Dilapidation inspection is compared against, split into sections -> paragraphs ->
+/// photos. Made from an uploaded PDF (split automatically, then checked by the office) or from an inspection done in the app. The shape of
+/// `sections` and `meta` is defined in src/modules/postDilapidation/types.ts.
+model BaselineReport {
+  id            String   @id @default(uuid())
+  /// "pdf" (uploaded original) or "app" (built from `sourceInspectionId`).
+  source        String
+  /// "processing" (the PDF is being split), "failed", "draft" (split, the office is checking it), "checked" (ready to send to an inspector).
+  status        String   @default("processing")
+  /// Why processing failed, for the office.
+  message       String?
+  originalJobNo String?
+  /// The original inspection date as printed in the report ("Tuesday, 30 July 2024") and parsed, when it could be.
+  originalDateText String?
+  originalDate  DateTime?
+  originalInspector String?
+  client        String?
+  address       String?
+  owner         String?
+  /// The original PDF itself (a /api/v1/media/:id URL); null for an in-app original.
+  pdfUrl        String?
+  pdfName       String?
+  sourceInspectionId String?
+  /// Report details that are not columns (your reference, weather, purpose, description and overview, scope ...).
+  meta          Json     @default("{}")
+  /// BaselineSection[]: the original's sections in report order, each with its paragraphs and photos.
+  sections      Json     @default("[]")
+  pageCount     Int      @default(0)
+  photoCount    Int      @default(0)
+  createdById   String?
+  checkedById   String?
+  checkedAt     DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  inspections   Inspection[]
+
+  @@index([createdAt])
+  @@map("baseline_reports")
 }

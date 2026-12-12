@@ -17,6 +17,7 @@ import { canEditInspection, canReturnToInspector } from "../../reviewerQueue";
 import { ReturnToInspectorDialog } from "../../components/ReturnToInspectorDialog";
 import { getReportLock } from "../../finalReports";
 import { useAppData, useInspectionDetail } from "../../data";
+import { PostDilapPreview, PostDilapReviewPanel, isPostDilapKey, useInspectionOriginal } from "../../postdilap/PostDilapReport";
 import { AuditHistoryButton } from "../../components/AuditHistoryButton";
 import { StatusBadge } from "../../components/WebLayout";
 import { ReportCover } from "../../components/ReportCover";
@@ -867,6 +868,8 @@ export function ReviewerFormView() {
   const [areasW, setAreasW] = usePersistedWidth("reviewer.areasWidth", 220);
   const [reportW, setReportW] = usePersistedWidth("reviewer.reportWidth", 360);
   const constructionModel = useConstructionReport(inspection, { includeUnapproved: true });
+  // Post-dilapidation made from an original report: its `pd_` sections are reviewed against the original's paragraphs (postdilap/).
+  const { original: postDilapOriginal } = useInspectionOriginal(inspection);
 
   const [selectedSectionId, setSelectedSectionId] = useState<string>("");
   const [reviewComments, setReviewComments] = useState<Record<string, string>>({});
@@ -1718,7 +1721,18 @@ export function ReviewerFormView() {
                       the inspector filled in on mobile, not a flat summary.
                       Job Information keeps its editable form (feeds the report
                       header) since a reviewer can correct it directly. */}
-                  {isJobInfo ? (
+                  {isPostDilapKey(selectedSection.key) ? (
+                    postDilapOriginal ? (
+                      <PostDilapReviewPanel
+                        section={selectedSection}
+                        original={postDilapOriginal}
+                        locked={selectedSection.reviewStatus === "approved"}
+                        onSave={async (patch) => { await patchSection(inspection.id, selectedSection.id, patch); }}
+                      />
+                    ) : (
+                      <EmptyState message={postDilapOriginal === null ? "The original report could not be loaded." : "Loading the original report…"} />
+                    )
+                  ) : isJobInfo ? (
                     <div style={{ background: "white", border: "1px solid #e5e7eb", borderRadius: "12px", overflow: "hidden", marginBottom: "16px", boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
                       <div style={{ padding: "12px 16px", borderBottom: "1px solid #f1f5f9" }}>
                         <p style={{ fontSize: "11px", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.06em", margin: 0, display: "flex", alignItems: "center", gap: "5px" }}>
@@ -1906,7 +1920,16 @@ export function ReviewerFormView() {
             ) : (
               <>
                 {/* ── Branch: Job Info & Description keep original style ── */}
-                {(selectedSection.key ?? selectedSection.id).startsWith("job-info") ? (
+                {isPostDilapKey(selectedSection.key) ? (
+                  <div>
+                    <label style={{ fontSize: "11px", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em", display: "block", marginBottom: "8px" }}>
+                      Report Content
+                    </label>
+                    <div style={{ background: "white", border: "1px solid #e5e7eb", borderRadius: "10px", padding: "16px 18px", borderLeft: "3px solid #2563eb" }}>
+                      {postDilapOriginal ? <PostDilapPreview section={selectedSection} original={postDilapOriginal} /> : <p style={{ fontSize: "12px", color: "#94a3b8", margin: 0 }}>Loading…</p>}
+                    </div>
+                  </div>
+                ) : (selectedSection.key ?? selectedSection.id).startsWith("job-info") ? (
                   <div>
                     <label style={{ fontSize: "11px", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em", display: "block", marginBottom: "8px" }}>
                       Report Text

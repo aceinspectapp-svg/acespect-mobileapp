@@ -28,7 +28,7 @@ export function ReportCover({ header: r, compact = false }: { header: ReportHead
         ["Our Reference", r.ourReference],
         ...(r.yourReference ? ([["Your Reference", r.yourReference]] as [string, string][]) : []),
       ]}
-      kicker={r.reportTitle}
+      kicker={r.reportKicker ?? r.reportTitle}
       title={r.reportType || r.reportTitle}
       rows={[
         ["Property", r.property],

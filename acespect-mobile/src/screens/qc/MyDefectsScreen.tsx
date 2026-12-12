@@ -181,7 +181,7 @@ export function QcMyDefectsScreen({ navigation, route }: AppScreenProps<'QcMyDef
                 );
               })}
             </View>
-          ) : null
+          ) : undefined
         }
         renderItem={({ item }) => {
           const on = picked.has(item.id);
@@ -215,7 +215,7 @@ export function QcMyDefectsScreen({ navigation, route }: AppScreenProps<'QcMyDef
             </Pressable>
           );
         }}
-        ListEmptyComponent={!loading && !error ? <Text style={styles.empty}>{query || status !== ALL || severity ? 'No defects match.' : 'No defects yet.'}</Text> : null}
+        ListEmptyComponent={!loading && !error ? <Text style={styles.empty}>{query || status !== ALL || severity ? 'No defects match.' : 'No defects yet.'}</Text> : undefined}
       />
 
       {selecting && (

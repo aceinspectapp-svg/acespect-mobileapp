@@ -55,6 +55,7 @@
     "morgan": "^1.10.0",
     "multer": "^2.2.0",
     "nodemailer": "^10.0.14",
+    "pdfjs-dist": "^4.10.38",
     "pdfkit": "^0.20.2",
     "pg-boss": "11.1.2",
     "puppeteer": "^25.11.0",

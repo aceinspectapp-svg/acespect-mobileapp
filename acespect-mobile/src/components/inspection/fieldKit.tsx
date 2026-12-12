@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { TextInputInstance } from 'react-native';
 import { ScrollIntoViewContext } from '../ui/KeyboardScroll';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, typography } from '../../theme';
@@ -211,7 +212,7 @@ export function PlainTextInput({
   style?: object;
 }) {
   const dictate = keyboardType !== 'numeric';
-  const inputRef = React.useRef<TextInput>(null);
+  const inputRef = React.useRef<TextInputInstance>(null);
   const focusedRef = React.useRef(false);
   const { ensureVisible } = React.useContext(ScrollIntoViewContext);
   return (

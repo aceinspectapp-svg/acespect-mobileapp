@@ -211,6 +211,8 @@ export function serializeInspection(i: InspectionWithSections, withSections = tr
     // Passed to another inspector with "Send to…" (holds it while it is a draft); null = with the inspector who did it.
     withInspectorId: i.withInspectorId ?? null,
     originalReviewerId: i.originalReviewerId ?? null,
+    // Post-dilapidation made from an original report: the review page and the report fetch it from /web/inspections/:id/original-report.
+    baselineReportId: i.baselineReportId ?? null,
     // True when the sections above are complete (see serializeInspectionSummary for the list form).
     detail: withSections,
     updatedAt: lastChange(i, withSections ? i.sections : []),

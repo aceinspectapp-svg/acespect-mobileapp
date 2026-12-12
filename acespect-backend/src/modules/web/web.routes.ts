@@ -28,6 +28,7 @@ router.post('/transfer-requests/:id/respond', requireAuth, reviewers, validate(t
 router.delete('/transfer-requests/:id', requireAuth, reviewers, webController.cancelTransfer);
 router.get('/inspections', requireAuth, webController.listInspections);
 router.get('/inspections/:id', requireAuth, webController.getInspection);
+router.get('/inspections/:id/original-report', requireAuth, webController.originalReport);
 router.patch(
   '/inspections/:id',
   requireAuth,
