@@ -4,6 +4,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { alignSection, assertLocalDatabase, assertProfile, DATA, PROFILES, putInOrder, sectionsOf } from './align-dilap-form-dec2026-2';
 import type { Field } from './lib/align-helpers';
+import { alignSection as alignInspectorRequests } from './align-dilap-inspector-requests-dec2026';
 
 type Row = { inspectionType: string; propertyType: string; sectionKey: string; fields: Field[] };
 const snapshot: Row[] = JSON.parse(readFileSync(join(__dirname, '..', '..', 'prisma', 'templates-snapshot.json'), 'utf-8'));
@@ -23,6 +24,8 @@ test('run on the forms as they were, it makes exactly the snapshot', () => {
     const r = alignSection(`${it}/${pt}`, section, f);
     assert.ok(r.changes.length > 0, k);
     assert.deepEqual(r.skipped, [], k);
+    // The snapshot also has the later Dec 2026 inspector requests (Not obscured, Not applicable, House elevations put back).
+    if (it === 'dilapidation') alignInspectorRequests(section, f, pt);
     assert.equal(JSON.stringify(f), JSON.stringify(row(`${it}/${pt}`, section).fields), k);
   }
 });

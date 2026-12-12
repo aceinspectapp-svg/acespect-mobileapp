@@ -4,9 +4,9 @@ import { makeReportFile, progressText, SignInAgainError, type ReportFormat } fro
 
 /** The name the report file is saved under (the same one the report page's Download PDF / Word buttons use). */
 /** `kind`: true for a Construction report, "pre-purchase" for Pre-Purchase / Apartment, false for every other report (as before). */
-export function reportFileName(inspection: { id: string; jobNo?: string | null }, kind: boolean | "pre-purchase", format: "pdf" | "docx"): string {
+export function reportFileName(inspection: { id: string; jobNo?: string | null }, kind: boolean | "pre-purchase" | "post-dilapidation", format: "pdf" | "docx"): string {
   const job = inspection.jobNo || inspection.id;
-  const pdf = kind === true ? constructionFileName(job) : `${job.replace(/[^a-z0-9.-]+/gi, "-")}-${kind === "pre-purchase" ? "pre-purchase" : "dilapidation"}-report.pdf`;
+  const pdf = kind === true ? constructionFileName(job) : `${job.replace(/[^a-z0-9.-]+/gi, "-")}-${kind === "pre-purchase" || kind === "post-dilapidation" ? kind : "dilapidation"}-report.pdf`;
   return format === "pdf" ? pdf : pdf.replace(/\.pdf$/, ".docx");
 }
 

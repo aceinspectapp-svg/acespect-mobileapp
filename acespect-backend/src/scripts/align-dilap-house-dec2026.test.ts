@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { alignSection, assertProfile, ELEVATION_REMOVALS, SECTIONS } from './align-dilap-house-dec2026';
+import { alignSection, assertProfile, ELEVATION_REMOVALS, REMOVE_ELEVATION_ITEMS, SECTIONS } from './align-dilap-house-dec2026';
 import type { Field } from './lib/align-helpers';
 
 type Row = { inspectionType: string; propertyType: string; sectionKey: string; fields: Field[] };
@@ -22,9 +22,10 @@ test('the snapshot is already aligned: a second run changes nothing (idempotent)
   }
 });
 
-test('Elevations: cladding / windows & doors / eaves gone, downpipes & gutters kept, photos straight above condition', () => {
+test('Elevations: cladding / windows & doors / eaves kept (removing them was a mistake, Dec 13 2026), photos straight above condition', () => {
+  assert.equal(REMOVE_ELEVATION_ITEMS, false);
   const sides = keys(group(house('elevations'), 'sides'));
-  for (const k of ELEVATION_REMOVALS) assert.ok(!sides.includes(k), k);
+  for (const k of ELEVATION_REMOVALS) assert.ok(sides.includes(k), k);
   assert.ok(sides.includes('downpipesGutters') && sides.includes('downpipesGuttersPhotos'));
   assert.equal(sides[sides.indexOf('condition') - 1], 'photos');
   assert.equal(sides[sides.indexOf('condition') + 1], 'noDefects');
@@ -72,10 +73,9 @@ test('a template changed in the editor: missing fields and sections are skipped 
     ] },
   ];
   const r = alignSection('elevations', fields);
-  assert.deepEqual(r.changes.filter((c) => c.startsWith('-')), ['- elevations.sides.eaves removed']);
-  assert.ok(r.skipped.includes('elevations.sides.cladding: not there (already removed)'));
+  assert.deepEqual(r.changes.filter((c) => c.startsWith('-')), []); // nothing is removed any more (Dec 13 2026)
   assert.ok(r.skipped.includes('elevations.sides: photos not found: photo move skipped'));
-  assert.deepEqual(keys(fields[0]!.itemFields!), ['condition', 'noDefects', 'damages', 'sidePhotos', 'notes']);
+  assert.deepEqual(keys(fields[0]!.itemFields!), ['condition', 'noDefects', 'damages', 'sidePhotos', 'eaves', 'notes']);
   const gate = fields[0]!.itemFields!.find((f) => f.key === 'noDefects')!.gate as { equalsAny: string[] };
   assert.deepEqual(gate.equalsAny, ['new']); // only the choices the template actually has
 

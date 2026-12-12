@@ -182,7 +182,7 @@ export function QcHomeScreen({ navigation }: AppScreenProps<'QcHome'>) {
           </Pressable>
         )}
         ListEmptyComponent={
-          !loading && !error ? <Text style={styles.empty}>No properties with assigned tasks yet.</Text> : null
+          !loading && !error ? <Text style={styles.empty}>No properties with assigned tasks yet.</Text> : undefined
         }
       />
     </View>

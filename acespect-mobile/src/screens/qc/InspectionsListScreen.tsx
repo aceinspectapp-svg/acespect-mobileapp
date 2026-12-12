@@ -75,7 +75,7 @@ export function QcInspectionsListScreen({ navigation }: AppScreenProps<'QcInspec
             </Pressable>
           );
         }}
-        ListEmptyComponent={!loading && !error ? <Text style={styles.empty}>No inspections assigned to you yet.</Text> : null}
+        ListEmptyComponent={!loading && !error ? <Text style={styles.empty}>No inspections assigned to you yet.</Text> : undefined}
       />
     </View>
   );

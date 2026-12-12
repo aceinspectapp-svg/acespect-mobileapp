@@ -41,6 +41,8 @@ export type AppStackParamList = {
   // Individual section screens.
   // One shared screen for every section of a Construction Stage inspection; the key picks the template.
   StageSection: { sectionKey: string; sectionName: string; icon: string; order: number };
+  /** One section of a post-dilapidation job's original report (services/postDilap.ts). */
+  PostDilapSection: { baselineSectionId: string; title: string; order: number };
   DrivewaySection: undefined;
   PavingPaths: undefined;
   Fences: undefined;

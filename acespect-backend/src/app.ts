@@ -21,6 +21,7 @@ import { mediaRouter } from './modules/media/media.routes';
 import { adminUsersRouter } from './modules/adminUsers/adminUsers.routes';
 import { qcRouter } from './modules/qc/qc.routes';
 import { auditRouter } from './modules/audit/audit.routes';
+import { postDilapidationRouter } from './modules/postDilapidation/postDilapidation.routes';
 import { reportPageMisconfigured, reportPageOrigin } from './lib/reportPdf';
 
 export function createApp() {
@@ -98,6 +99,7 @@ export function createApp() {
   app.use('/api/v1/inspections/:id/report-lock', reportLockRouter);
   app.use('/api/v1/inspections', inspectionsRouter);
   app.use('/api/v1/review', reviewRouter);
+  app.use('/api/v1/post-dilapidation', postDilapidationRouter);
   app.use('/api/v1/templates', templatesRouter);
   app.use('/api/v1/web', webRouter);
   app.use('/api/v1/admin/users', adminUsersRouter);

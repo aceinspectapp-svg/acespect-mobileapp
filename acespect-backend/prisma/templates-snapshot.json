@@ -59109,7 +59109,7 @@
     "propertyType": "apartment",
     "sectionKey": "description",
     "name": "Description & Overview",
-    "version": 8,
+    "version": 10,
     "fields": [
       {
         "key": "buildingType",
@@ -59794,7 +59794,7 @@
     "propertyType": "apartment",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 12,
+    "version": 13,
     "fields": [
       {
         "key": "present",
@@ -60260,6 +60260,11 @@
           "equals": "yes"
         },
         "options": [
+          {
+            "value": "not_obscured",
+            "label": "Not obscured",
+            "exclusive": true
+          },
           {
             "label": "A parked vehicle",
             "value": "a_parked_vehicle"
@@ -60822,7 +60827,7 @@
     "propertyType": "apartment",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 12,
+    "version": 13,
     "fields": [
       {
         "key": "items",
@@ -61299,6 +61304,11 @@
             },
             "options": [
               {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
+              {
                 "label": "Vegetation",
                 "value": "vegetation"
               },
@@ -61319,7 +61329,7 @@
     "propertyType": "apartment",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Loading Bay / Shed",
-    "version": 11,
+    "version": 12,
     "fields": [
       {
         "key": "structures",
@@ -61872,6 +61882,11 @@
             },
             "options": [
               {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
+              {
                 "label": "Shelving",
                 "value": "shelving"
               },
@@ -61896,7 +61911,7 @@
     "propertyType": "apartment",
     "sectionKey": "internal_areas",
     "name": "Internal",
-    "version": 12,
+    "version": 13,
     "fields": [
       {
         "key": "rooms",
@@ -62405,6 +62420,11 @@
             },
             "options": [
               {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
+              {
                 "label": "Furniture",
                 "value": "furniture"
               },
@@ -62642,7 +62662,7 @@
     "propertyType": "apartment",
     "sectionKey": "paving_paths",
     "name": "Paving / Parking areas / Basement car parks",
-    "version": 12,
+    "version": 13,
     "fields": [
       {
         "key": "areas",
@@ -63106,6 +63126,11 @@
               "equals": "yes"
             },
             "options": [
+              {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
               {
                 "label": "Parked vehicles",
                 "value": "parked_vehicles"
@@ -65508,7 +65533,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "description",
     "name": "Description & Overview",
-    "version": 7,
+    "version": 9,
     "fields": [
       {
         "key": "businessSignagePhotos",
@@ -65585,7 +65610,8 @@
         "label": "Constructed — year or decade",
         "order": 4,
         "required": true,
-        "sectionLetter": "Property Description"
+        "sectionLetter": "Property Description",
+        "requiredGroup": "constructionAge"
       },
       {
         "key": "underConstructionStage",
@@ -65593,7 +65619,8 @@
         "label": "Or under construction at stage",
         "order": 5,
         "required": true,
-        "sectionLetter": "Property Description"
+        "sectionLetter": "Property Description",
+        "requiredGroup": "constructionAge"
       },
       {
         "key": "buildingDesign",
@@ -66255,7 +66282,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "present",
@@ -66822,6 +66849,11 @@
         "order": 8,
         "options": [
           {
+            "value": "not_obscured",
+            "label": "Not obscured",
+            "exclusive": true
+          },
+          {
             "label": "Vegetation",
             "value": "vegetation"
           },
@@ -66846,7 +66878,7 @@
             "value": "stored_goods"
           }
         ],
-        "required": true,
+        "required": false,
         "allowOther": true
       },
       {
@@ -66880,7 +66912,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 13,
+    "version": 15,
     "fields": [
       {
         "key": "sides",
@@ -67551,6 +67583,11 @@
             "order": 13,
             "options": [
               {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
+              {
                 "label": "Vegetation",
                 "value": "vegetation"
               },
@@ -67575,7 +67612,7 @@
                 "value": "stored_goods"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true,
             "gate": {
               "fieldKey": "inScope",
@@ -67607,6 +67644,11 @@
                 "exclusive": true
               },
               {
+                "value": "not_applicable_item",
+                "label": "Not applicable",
+                "exclusive": true
+              },
+              {
                 "label": "Paint is weathered",
                 "value": "paint_is_weathered"
               },
@@ -67623,7 +67665,7 @@
                 "value": "decay_to_some_boards"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true,
             "gate": {
               "fieldKey": "inScope",
@@ -67635,7 +67677,7 @@
             "type": "photos",
             "label": "Cladding pics",
             "order": 16,
-            "required": true,
+            "required": false,
             "gate": {
               "fieldKey": "inScope",
               "equals": "yes"
@@ -67650,6 +67692,11 @@
               {
                 "label": "No visible significant damage",
                 "value": "no_visible_significant_damage",
+                "exclusive": true
+              },
+              {
+                "value": "not_applicable_item",
+                "label": "Not applicable",
                 "exclusive": true
               },
               {
@@ -67673,7 +67720,7 @@
                 "value": "door_delaminating"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true,
             "gate": {
               "fieldKey": "inScope",
@@ -67685,7 +67732,7 @@
             "type": "photos",
             "label": "Windows / Doors pics",
             "order": 18,
-            "required": true,
+            "required": false,
             "gate": {
               "fieldKey": "inScope",
               "equals": "yes"
@@ -67703,6 +67750,11 @@
                 "exclusive": true
               },
               {
+                "value": "not_applicable_item",
+                "label": "Not applicable",
+                "exclusive": true
+              },
+              {
                 "label": "Rusted",
                 "value": "rusted"
               },
@@ -67715,7 +67767,7 @@
                 "value": "not_connected_to_stormwater_system"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true,
             "gate": {
               "fieldKey": "inScope",
@@ -67727,7 +67779,7 @@
             "type": "photos",
             "label": "Downpipes / gutters pics",
             "order": 20,
-            "required": true,
+            "required": false,
             "gate": {
               "fieldKey": "inScope",
               "equals": "yes"
@@ -67753,7 +67805,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 13,
+    "version": 14,
     "fields": [
       {
         "key": "items",
@@ -68380,6 +68432,11 @@
             "order": 8,
             "options": [
               {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
+              {
                 "label": "Vegetation",
                 "value": "vegetation"
               },
@@ -68388,7 +68445,7 @@
                 "value": "stored_goods"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true
           },
           {
@@ -68424,7 +68481,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage & Other Structures",
-    "version": 12,
+    "version": 13,
     "fields": [
       {
         "key": "structures",
@@ -69108,6 +69165,11 @@
             "order": 10,
             "options": [
               {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
+              {
                 "label": "Shelving",
                 "value": "shelving"
               },
@@ -69124,7 +69186,7 @@
                 "value": "parked_vehicles"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true
           },
           {
@@ -69298,7 +69360,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "internal_areas",
     "name": "Warehouse & Production",
-    "version": 9,
+    "version": 11,
     "fields": [
       {
         "key": "gen_renovationsInProgress",
@@ -69390,18 +69452,10 @@
         "sectionLetter": "General"
       },
       {
-        "key": "gen_roomsNotAccessed",
-        "type": "textarea",
-        "label": "Any rooms not accessed — which rooms & why no access?",
-        "order": 7,
-        "required": true,
-        "sectionLetter": "General"
-      },
-      {
         "key": "gen_bouncyFloors",
         "type": "pill-select",
         "label": "Bouncy floors?",
-        "order": 8,
+        "order": 7,
         "required": true,
         "allowOther": true,
         "options": [
@@ -69428,7 +69482,7 @@
         "key": "gen_bouncyFloorsWhere",
         "type": "textarea",
         "label": "Where? Describe",
-        "order": 9,
+        "order": 8,
         "required": true,
         "gate": {
           "fieldKey": "gen_bouncyFloors",
@@ -69440,7 +69494,7 @@
         "key": "gen_slopingFloors",
         "type": "pill-select",
         "label": "Sloping floors?",
-        "order": 10,
+        "order": 9,
         "required": true,
         "allowOther": true,
         "options": [
@@ -69467,7 +69521,7 @@
         "key": "gen_slopingFloorsWhere",
         "type": "textarea",
         "label": "Where? Describe",
-        "order": 11,
+        "order": 10,
         "required": true,
         "gate": {
           "fieldKey": "gen_slopingFloors",
@@ -69479,7 +69533,7 @@
         "key": "gen_bindingDoors",
         "type": "pill-select",
         "label": "Binding doors?",
-        "order": 12,
+        "order": 11,
         "required": true,
         "allowOther": true,
         "options": [
@@ -69506,7 +69560,7 @@
         "key": "gen_bindingDoorsWhere",
         "type": "textarea",
         "label": "Where? Describe",
-        "order": 13,
+        "order": 12,
         "required": true,
         "gate": {
           "fieldKey": "gen_bindingDoors",
@@ -69518,7 +69572,7 @@
         "key": "gen_bindingWindows",
         "type": "pill-select",
         "label": "Binding windows?",
-        "order": 14,
+        "order": 13,
         "required": true,
         "allowOther": true,
         "options": [
@@ -69545,7 +69599,7 @@
         "key": "gen_bindingWindowsWhere",
         "type": "textarea",
         "label": "Where? Describe",
-        "order": 15,
+        "order": 14,
         "required": true,
         "gate": {
           "fieldKey": "gen_bindingWindows",
@@ -69557,7 +69611,7 @@
         "key": "wh_floorLevel",
         "type": "pill-select",
         "label": "Level",
-        "order": 16,
+        "order": 15,
         "options": [
           {
             "label": "Ground floor",
@@ -69583,7 +69637,7 @@
         "key": "wh_photos",
         "type": "photos",
         "label": "Pic seq",
-        "order": 17,
+        "order": 16,
         "required": true,
         "sectionLetter": "Warehouse Area"
       },
@@ -69591,7 +69645,7 @@
         "key": "wh_generalCondition",
         "type": "color-select",
         "label": "General condition",
-        "order": 18,
+        "order": 17,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -69621,7 +69675,7 @@
         "key": "wh_damages",
         "type": "damage-list",
         "label": "Damage — the most significant items are",
-        "order": 19,
+        "order": 18,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -70044,7 +70098,7 @@
         "key": "wh_damageSummary",
         "type": "pill-select",
         "label": "Damage overview",
-        "order": 20,
+        "order": 19,
         "options": [
           {
             "label": "No visible significant damage",
@@ -70066,8 +70120,13 @@
         "key": "wh_obscuredBy",
         "type": "chip-multiselect",
         "label": "Sections obscured by",
-        "order": 21,
+        "order": 20,
         "options": [
+          {
+            "value": "not_obscured",
+            "label": "Not obscured",
+            "exclusive": true
+          },
           {
             "label": "Shelving",
             "value": "shelving"
@@ -70089,7 +70148,7 @@
             "value": "stored_goods"
           }
         ],
-        "required": true,
+        "required": false,
         "sectionLetter": "Warehouse Area",
         "allowOther": true
       },
@@ -70103,7 +70162,7 @@
         },
         "type": "textarea",
         "label": "If Other — please specify",
-        "order": 22,
+        "order": 21,
         "required": true,
         "sectionLetter": "Warehouse Area"
       },
@@ -70111,7 +70170,7 @@
         "key": "wh_notes",
         "type": "textarea",
         "label": "Notes",
-        "order": 23,
+        "order": 22,
         "required": true,
         "sectionLetter": "Warehouse Area"
       },
@@ -70119,7 +70178,7 @@
         "key": "prod_floorLevel",
         "type": "pill-select",
         "label": "Level",
-        "order": 24,
+        "order": 23,
         "options": [
           {
             "label": "Ground floor",
@@ -70145,7 +70204,7 @@
         "key": "prod_photos",
         "type": "photos",
         "label": "Pic seq",
-        "order": 25,
+        "order": 24,
         "required": true,
         "sectionLetter": "Production Area"
       },
@@ -70153,7 +70212,7 @@
         "key": "prod_generalCondition",
         "type": "color-select",
         "label": "General condition",
-        "order": 26,
+        "order": 25,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -70183,7 +70242,7 @@
         "key": "prod_damages",
         "type": "damage-list",
         "label": "Damage — the most significant items are",
-        "order": 27,
+        "order": 26,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -70606,7 +70665,7 @@
         "key": "prod_damageSummary",
         "type": "pill-select",
         "label": "Damage overview",
-        "order": 28,
+        "order": 27,
         "options": [
           {
             "label": "No visible significant damage",
@@ -70628,8 +70687,13 @@
         "key": "prod_obscuredBy",
         "type": "chip-multiselect",
         "label": "Sections obscured by",
-        "order": 29,
+        "order": 28,
         "options": [
+          {
+            "value": "not_obscured",
+            "label": "Not obscured",
+            "exclusive": true
+          },
           {
             "label": "Shelving",
             "value": "shelving"
@@ -70651,7 +70715,7 @@
             "value": "stored_goods"
           }
         ],
-        "required": true,
+        "required": false,
         "sectionLetter": "Production Area",
         "allowOther": true
       },
@@ -70665,7 +70729,7 @@
         },
         "type": "textarea",
         "label": "If Other — please specify",
-        "order": 30,
+        "order": 29,
         "required": true,
         "sectionLetter": "Production Area"
       },
@@ -70673,7 +70737,7 @@
         "key": "prod_notes",
         "type": "textarea",
         "label": "Notes",
-        "order": 31,
+        "order": 30,
         "required": true,
         "sectionLetter": "Production Area"
       },
@@ -70681,7 +70745,7 @@
         "key": "hard_floorLevel",
         "type": "pill-select",
         "label": "Level",
-        "order": 32,
+        "order": 31,
         "options": [
           {
             "label": "Ground floor",
@@ -70707,7 +70771,7 @@
         "key": "hard_photos",
         "type": "photos",
         "label": "Pic seq",
-        "order": 33,
+        "order": 32,
         "required": true,
         "sectionLetter": "Warehouse Floors"
       },
@@ -70715,7 +70779,7 @@
         "key": "hard_generalCondition",
         "type": "color-select",
         "label": "General condition",
-        "order": 34,
+        "order": 33,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -70745,7 +70809,7 @@
         "key": "hard_damages",
         "type": "damage-list",
         "label": "Damage — use aisle numbers or painted markings to locate",
-        "order": 35,
+        "order": 34,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -71168,7 +71232,7 @@
         "key": "hard_damageSummary",
         "type": "pill-select",
         "label": "Damage overview",
-        "order": 36,
+        "order": 35,
         "options": [
           {
             "label": "No visible significant damage",
@@ -71190,8 +71254,13 @@
         "key": "hard_obscuredBy",
         "type": "chip-multiselect",
         "label": "Sections obscured by",
-        "order": 37,
+        "order": 36,
         "options": [
+          {
+            "value": "not_obscured",
+            "label": "Not obscured",
+            "exclusive": true
+          },
           {
             "label": "Shelving",
             "value": "shelving"
@@ -71213,7 +71282,7 @@
             "value": "stored_goods"
           }
         ],
-        "required": true,
+        "required": false,
         "sectionLetter": "Warehouse Floors",
         "allowOther": true
       },
@@ -71227,7 +71296,7 @@
         },
         "type": "textarea",
         "label": "If Other — please specify",
-        "order": 38,
+        "order": 37,
         "required": true,
         "sectionLetter": "Warehouse Floors"
       },
@@ -71236,7 +71305,7 @@
         "type": "yesno",
         "label": "Scuff marks from forklifts?",
         "required": false,
-        "order": 39
+        "order": 38
       },
       {
         "key": "hard_lineMarkings",
@@ -71253,13 +71322,13 @@
             "value": "satisfactory"
           }
         ],
-        "order": 40
+        "order": 39
       },
       {
         "key": "hard_notes",
         "type": "textarea",
         "label": "Notes",
-        "order": 41,
+        "order": 40,
         "required": true,
         "sectionLetter": "Warehouse Floors"
       },
@@ -71267,7 +71336,7 @@
         "key": "pfl_floorLevel",
         "type": "pill-select",
         "label": "Level",
-        "order": 42,
+        "order": 41,
         "options": [
           {
             "label": "Ground floor",
@@ -71293,7 +71362,7 @@
         "key": "pfl_photos",
         "type": "photos",
         "label": "Pic seq",
-        "order": 43,
+        "order": 42,
         "required": true,
         "sectionLetter": "Production Area Floors"
       },
@@ -71301,7 +71370,7 @@
         "key": "pfl_generalCondition",
         "type": "color-select",
         "label": "General condition",
-        "order": 44,
+        "order": 43,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -71331,7 +71400,7 @@
         "key": "pfl_damages",
         "type": "damage-list",
         "label": "Damage — use aisle numbers or painted markings to locate",
-        "order": 45,
+        "order": 44,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -71754,7 +71823,7 @@
         "key": "pfl_damageSummary",
         "type": "pill-select",
         "label": "Damage overview",
-        "order": 46,
+        "order": 45,
         "options": [
           {
             "label": "No visible significant damage",
@@ -71776,8 +71845,13 @@
         "key": "pfl_obscuredBy",
         "type": "chip-multiselect",
         "label": "Sections obscured by",
-        "order": 47,
+        "order": 46,
         "options": [
+          {
+            "value": "not_obscured",
+            "label": "Not obscured",
+            "exclusive": true
+          },
           {
             "label": "Shelving",
             "value": "shelving"
@@ -71799,7 +71873,7 @@
             "value": "stored_goods"
           }
         ],
-        "required": true,
+        "required": false,
         "sectionLetter": "Production Area Floors",
         "allowOther": true
       },
@@ -71813,7 +71887,7 @@
         },
         "type": "textarea",
         "label": "If Other — please specify",
-        "order": 48,
+        "order": 47,
         "required": true,
         "sectionLetter": "Production Area Floors"
       },
@@ -71822,7 +71896,7 @@
         "type": "yesno",
         "label": "Scuff marks from forklifts?",
         "required": false,
-        "order": 49
+        "order": 48
       },
       {
         "key": "pfl_lineMarkings",
@@ -71839,13 +71913,13 @@
             "value": "satisfactory"
           }
         ],
-        "order": 50
+        "order": 49
       },
       {
         "key": "pfl_notes",
         "type": "textarea",
         "label": "Notes",
-        "order": 51,
+        "order": 50,
         "required": true,
         "sectionLetter": "Production Area Floors"
       },
@@ -71853,7 +71927,7 @@
         "key": "roofin_coveringOf",
         "type": "chip-multiselect",
         "label": "Covering of",
-        "order": 52,
+        "order": 51,
         "options": [
           {
             "label": "Kliplock",
@@ -71878,7 +71952,7 @@
         },
         "type": "textarea",
         "label": "If Other — please specify",
-        "order": 53,
+        "order": 52,
         "required": true,
         "sectionLetter": "Roof Underside & Frame"
       },
@@ -71886,7 +71960,7 @@
         "key": "roofin_sarking",
         "type": "yesno",
         "label": "Sections obscured by sarking",
-        "order": 54,
+        "order": 53,
         "required": true,
         "sectionLetter": "Roof Underside & Frame"
       },
@@ -71894,7 +71968,7 @@
         "key": "roofin_frameOf",
         "type": "pill-select",
         "label": "Frame of",
-        "order": 55,
+        "order": 54,
         "options": [
           {
             "label": "Steel",
@@ -71913,7 +71987,7 @@
         "key": "roofin_photos",
         "type": "photos",
         "label": "Pic seq",
-        "order": 56,
+        "order": 55,
         "required": true,
         "sectionLetter": "Roof Underside & Frame"
       },
@@ -71921,7 +71995,7 @@
         "key": "roofin_generalCondition",
         "type": "color-select",
         "label": "General condition",
-        "order": 57,
+        "order": 56,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -71951,7 +72025,7 @@
         "key": "roofin_damages",
         "type": "damage-list",
         "label": "Most significant items — use aisle numbers to locate",
-        "order": 58,
+        "order": 57,
         "repeat": {
           "addable": true,
           "requireWhen": {
@@ -72374,7 +72448,7 @@
         "key": "roofin_damageSummary",
         "type": "chip-multiselect",
         "label": "Observations",
-        "order": 59,
+        "order": 58,
         "options": [
           {
             "label": "Water stains",
@@ -72397,7 +72471,7 @@
         "key": "roofin_notes",
         "type": "textarea",
         "label": "Notes",
-        "order": 60,
+        "order": 59,
         "required": true,
         "sectionLetter": "Roof Underside & Frame"
       }
@@ -73045,7 +73119,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "paving_paths",
     "name": "Paving / Car Park",
-    "version": 12,
+    "version": 13,
     "fields": [
       {
         "key": "areas",
@@ -73579,6 +73653,11 @@
             "order": 6,
             "options": [
               {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
+              {
                 "label": "Vegetation",
                 "value": "vegetation"
               },
@@ -73587,7 +73666,7 @@
                 "value": "stored_goods"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true
           },
           {
@@ -74254,7 +74333,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 13,
+    "version": 14,
     "fields": [
       {
         "key": "present",
@@ -74812,6 +74891,11 @@
             "order": 8,
             "options": [
               {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
+              {
                 "label": "Vegetation",
                 "value": "vegetation"
               },
@@ -74820,7 +74904,7 @@
                 "value": "stored_goods"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true
           },
           {
@@ -76747,7 +76831,7 @@
     "propertyType": "public_assets",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 15,
+    "version": 16,
     "fields": [
       {
         "key": "parts",
@@ -77531,6 +77615,11 @@
             "order": 18,
             "options": [
               {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
+              {
                 "label": "Overgrown grass",
                 "value": "item0"
               },
@@ -77551,7 +77640,7 @@
                 "value": "leaf_litter"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true,
             "sectionLetter": "Footpaths & Crossovers"
           },
@@ -78350,6 +78439,11 @@
             "order": 26,
             "options": [
               {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
+              {
                 "label": "Overgrown grass",
                 "value": "item0"
               },
@@ -78366,7 +78460,7 @@
                 "value": "item3"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true,
             "sectionLetter": "Nature Strip, Light Posts, Signage, Trees"
           },
@@ -79173,6 +79267,11 @@
             "order": 34,
             "options": [
               {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
+              {
                 "label": "Overgrown grass",
                 "value": "item0"
               },
@@ -79189,7 +79288,7 @@
                 "value": "item3"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true,
             "sectionLetter": "Kerbs & Channel"
           },
@@ -81619,6 +81718,11 @@
             "order": 54,
             "options": [
               {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
+              {
                 "label": "Overgrown grass",
                 "value": "item0"
               },
@@ -81635,7 +81739,7 @@
                 "value": "item3"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true,
             "sectionLetter": "Road Surface & Parking Bays"
           },
@@ -82220,6 +82324,11 @@
             "order": 61,
             "options": [
               {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
+              {
                 "label": "Overgrown grass",
                 "value": "item0"
               },
@@ -82236,7 +82345,7 @@
                 "value": "item3"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true,
             "sectionLetter": "Left Side Fences & Walls of Laneway"
           },
@@ -83043,6 +83152,11 @@
             "order": 69,
             "options": [
               {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
+              {
                 "label": "Overgrown grass",
                 "value": "item0"
               },
@@ -83059,7 +83173,7 @@
                 "value": "item3"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true,
             "sectionLetter": "Right Side Fences & Walls of Laneway"
           },
@@ -83866,6 +83980,11 @@
             "order": 77,
             "options": [
               {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
+              {
                 "label": "Overgrown grass",
                 "value": "item0"
               },
@@ -83882,7 +84001,7 @@
                 "value": "item3"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true,
             "sectionLetter": "Laneway Surface"
           },
@@ -88820,7 +88939,7 @@
     "propertyType": "residential_house",
     "sectionKey": "description",
     "name": "Description & Overview",
-    "version": 7,
+    "version": 9,
     "fields": [
       {
         "key": "front_elevation",
@@ -89457,7 +89576,7 @@
     "propertyType": "residential_house",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "present",
@@ -90037,6 +90156,11 @@
         "order": 9,
         "options": [
           {
+            "value": "not_obscured",
+            "label": "Not obscured",
+            "exclusive": true
+          },
+          {
             "label": "Vegetation",
             "value": "vegetation"
           },
@@ -90057,7 +90181,7 @@
             "value": "stored_goods"
           }
         ],
-        "required": true,
+        "required": false,
         "allowOther": true
       },
       {
@@ -90091,7 +90215,7 @@
     "propertyType": "residential_house",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 11,
+    "version": 14,
     "fields": [
       {
         "key": "sides",
@@ -90734,6 +90858,11 @@
             "order": 12,
             "options": [
               {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
+              {
                 "label": "Vegetation",
                 "value": "vegetation"
               },
@@ -90758,7 +90887,7 @@
                 "value": "stored_goods"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true,
             "gate": {
               "fieldKey": "inScope",
@@ -90779,14 +90908,176 @@
             "required": true
           },
           {
-            "key": "downpipesGutters",
+            "key": "cladding",
             "type": "chip-multiselect",
-            "label": "Downpipes / gutters",
+            "label": "Cladding",
             "order": 14,
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            },
             "options": [
               {
                 "label": "No visible significant damage",
                 "value": "no_visible_significant_damage",
+                "exclusive": true
+              },
+              {
+                "value": "not_applicable_item",
+                "label": "Not applicable",
+                "exclusive": true
+              },
+              {
+                "label": "Paint is flaking from sections",
+                "value": "paint_is_flaking_from_sections"
+              },
+              {
+                "label": "Timber is cracked",
+                "value": "timber_is_cracked"
+              },
+              {
+                "label": "Decay to some boards",
+                "value": "decay_to_some_boards"
+              }
+            ],
+            "required": false
+          },
+          {
+            "key": "claddingPhotos",
+            "type": "photos",
+            "label": "Cladding pics",
+            "order": 15,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            },
+            "required": false
+          },
+          {
+            "key": "windowsDoors",
+            "type": "chip-multiselect",
+            "label": "Windows / Doors",
+            "order": 16,
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            },
+            "options": [
+              {
+                "label": "No visible significant damage",
+                "value": "no_visible_significant_damage",
+                "exclusive": true
+              },
+              {
+                "value": "not_applicable_item",
+                "label": "Not applicable",
+                "exclusive": true
+              },
+              {
+                "label": "Paint flaking from timber",
+                "value": "paint_flaking_from_timber"
+              },
+              {
+                "label": "Gaps at windows & cladding",
+                "value": "gaps_at_windows_cladding"
+              },
+              {
+                "label": "Broken glazing",
+                "value": "broken_glazing"
+              },
+              {
+                "label": "Decay to some frames or sashes",
+                "value": "decay_to_some_frames_or_sashes"
+              },
+              {
+                "label": "Door delaminating",
+                "value": "door_delaminating"
+              }
+            ],
+            "required": false
+          },
+          {
+            "key": "windowsDoorsPhotos",
+            "type": "photos",
+            "label": "Windows / Doors pics",
+            "order": 17,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            },
+            "required": false
+          },
+          {
+            "key": "eaves",
+            "type": "chip-multiselect",
+            "label": "Eaves",
+            "order": 18,
+            "allowOther": true,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            },
+            "options": [
+              {
+                "label": "No visible significant damage",
+                "value": "no_visible_significant_damage",
+                "exclusive": true
+              },
+              {
+                "value": "not_applicable_item",
+                "label": "Not applicable",
+                "exclusive": true
+              },
+              {
+                "label": "Water stains",
+                "value": "water_stains"
+              },
+              {
+                "label": "Dark mould",
+                "value": "dark_mould"
+              },
+              {
+                "label": "Gaps at sheet joins",
+                "value": "gaps_at_sheet_joins"
+              },
+              {
+                "label": "Gaps at quads",
+                "value": "gaps_at_quads"
+              },
+              {
+                "label": "Cracked",
+                "value": "cracked"
+              }
+            ],
+            "required": false
+          },
+          {
+            "key": "eavesPhotos",
+            "type": "photos",
+            "label": "Eaves pics",
+            "order": 19,
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            },
+            "required": false
+          },
+          {
+            "key": "downpipesGutters",
+            "type": "chip-multiselect",
+            "label": "Downpipes / gutters",
+            "order": 20,
+            "options": [
+              {
+                "label": "No visible significant damage",
+                "value": "no_visible_significant_damage",
+                "exclusive": true
+              },
+              {
+                "value": "not_applicable_item",
+                "label": "Not applicable",
                 "exclusive": true
               },
               {
@@ -90802,7 +91093,7 @@
                 "value": "not_connected_to_stormwater_system"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true,
             "gate": {
               "fieldKey": "inScope",
@@ -90813,8 +91104,8 @@
             "key": "downpipesGuttersPhotos",
             "type": "photos",
             "label": "Downpipes / gutters pics",
-            "order": 15,
-            "required": true,
+            "order": 21,
+            "required": false,
             "gate": {
               "fieldKey": "inScope",
               "equals": "yes"
@@ -90824,7 +91115,7 @@
             "key": "notes",
             "type": "textarea",
             "label": "Notes",
-            "order": 16,
+            "order": 22,
             "required": false,
             "gate": {
               "fieldKey": "inScope",
@@ -90840,7 +91131,7 @@
     "propertyType": "residential_house",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 13,
+    "version": 14,
     "fields": [
       {
         "key": "items",
@@ -91466,6 +91757,11 @@
             "order": 8,
             "options": [
               {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
+              {
                 "label": "Vegetation",
                 "value": "vegetation"
               },
@@ -91474,7 +91770,7 @@
                 "value": "stored_goods"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true
           },
           {
@@ -91510,7 +91806,7 @@
     "propertyType": "residential_house",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 13,
+    "version": 14,
     "fields": [
       {
         "key": "structures",
@@ -92228,6 +92524,11 @@
             "order": 11,
             "options": [
               {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
+              {
                 "label": "Shelving",
                 "value": "shelving"
               },
@@ -92240,7 +92541,7 @@
                 "value": "parked_car_s"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true
           },
           {
@@ -92464,7 +92765,7 @@
     "propertyType": "residential_house",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 15,
+    "version": 17,
     "fields": [
       {
         "key": "rooms",
@@ -93129,6 +93430,11 @@
             "order": 9,
             "options": [
               {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
+              {
                 "label": "Furniture",
                 "value": "furniture"
               },
@@ -93137,7 +93443,7 @@
                 "value": "stored_goods"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true
           },
           {
@@ -93257,18 +93563,10 @@
         "sectionLetter": "General"
       },
       {
-        "key": "roomsNotAccessed",
-        "type": "textarea",
-        "label": "Any rooms not accessed — which rooms & why no access?",
-        "order": 8,
-        "required": true,
-        "sectionLetter": "General"
-      },
-      {
         "key": "bouncyFloors",
         "type": "pill-select",
         "label": "Bouncy floors?",
-        "order": 9,
+        "order": 8,
         "required": true,
         "allowOther": true,
         "options": [
@@ -93295,7 +93593,7 @@
         "key": "bouncyFloorsWhere",
         "type": "textarea",
         "label": "Where? Describe",
-        "order": 10,
+        "order": 9,
         "required": true,
         "gate": {
           "fieldKey": "bouncyFloors",
@@ -93307,7 +93605,7 @@
         "key": "slopingFloors",
         "type": "pill-select",
         "label": "Sloping floors?",
-        "order": 11,
+        "order": 10,
         "required": true,
         "allowOther": true,
         "options": [
@@ -93334,7 +93632,7 @@
         "key": "slopingFloorsWhere",
         "type": "textarea",
         "label": "Where? Describe",
-        "order": 12,
+        "order": 11,
         "required": true,
         "gate": {
           "fieldKey": "slopingFloors",
@@ -93346,7 +93644,7 @@
         "key": "bindingDoors",
         "type": "pill-select",
         "label": "Binding doors?",
-        "order": 13,
+        "order": 12,
         "required": true,
         "allowOther": true,
         "options": [
@@ -93373,7 +93671,7 @@
         "key": "bindingDoorsWhere",
         "type": "textarea",
         "label": "Where? Describe",
-        "order": 14,
+        "order": 13,
         "required": true,
         "gate": {
           "fieldKey": "bindingDoors",
@@ -93385,7 +93683,7 @@
         "key": "bindingWindows",
         "type": "pill-select",
         "label": "Binding windows?",
-        "order": 15,
+        "order": 14,
         "required": true,
         "allowOther": true,
         "options": [
@@ -93412,7 +93710,7 @@
         "key": "bindingWindowsWhere",
         "type": "textarea",
         "label": "Where? Describe",
-        "order": 16,
+        "order": 15,
         "required": true,
         "gate": {
           "fieldKey": "bindingWindows",
@@ -93424,7 +93722,7 @@
         "key": "generalConditionComments",
         "type": "color-select",
         "label": "Other general condition issues — note the areas affected",
-        "order": 17,
+        "order": 16,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -93460,7 +93758,7 @@
         },
         "type": "textarea",
         "label": "If Other — describe",
-        "order": 18,
+        "order": 17,
         "required": true,
         "sectionLetter": "General"
       }
@@ -94118,7 +94416,7 @@
     "propertyType": "residential_house",
     "sectionKey": "paving_paths",
     "name": "Paving & Paths",
-    "version": 12,
+    "version": 13,
     "fields": [
       {
         "key": "areas",
@@ -94668,6 +94966,11 @@
             "order": 7,
             "options": [
               {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
+              {
                 "label": "Vegetation",
                 "value": "vegetation"
               },
@@ -94676,7 +94979,7 @@
                 "value": "stored_goods"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true
           },
           {
@@ -94712,7 +95015,7 @@
     "propertyType": "residential_house",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 11,
+    "version": 12,
     "fields": [
       {
         "key": "present",
@@ -95314,6 +95617,11 @@
         "order": 9,
         "options": [
           {
+            "value": "not_obscured",
+            "label": "Not obscured",
+            "exclusive": true
+          },
+          {
             "label": "Vegetation",
             "value": "vegetation"
           },
@@ -95322,7 +95630,7 @@
             "value": "stored_goods"
           }
         ],
-        "required": true,
+        "required": false,
         "allowOther": true
       },
       {
@@ -95521,7 +95829,7 @@
     "propertyType": "residential_house",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 11,
+    "version": 12,
     "fields": [
       {
         "key": "present",
@@ -96094,6 +96402,11 @@
             "order": 8,
             "options": [
               {
+                "value": "not_obscured",
+                "label": "Not obscured",
+                "exclusive": true
+              },
+              {
                 "label": "Vegetation",
                 "value": "vegetation"
               },
@@ -96102,7 +96415,7 @@
                 "value": "stored_goods"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true
           },
           {

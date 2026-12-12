@@ -70,7 +70,7 @@ export function FieldListRenderer({
               </View>
             )}
             <Renderer
-              field={field}
+              field={withGroupRequirement(field, visible, shown)}
               value={scope[field.key]}
               onChange={(v) => onChange(field.key, v)}
               path={[...path, field.key]}
@@ -98,6 +98,16 @@ export function FieldListRenderer({
       })}
     </>
   );
+}
+
+/**
+ * An either/or question (`requiredGroup`) shows as optional -- no "*" -- once another question in its group is answered: filling
+ * one makes the others optional (e.g. "Constructed — year or decade" / "Or under construction at stage"). Otherwise unchanged.
+ */
+function withGroupRequirement(field: TemplateField, siblings: TemplateField[], scope: AnswerTree): TemplateField {
+  if (!field.required || !field.requiredGroup || isAnswered(scope[field.key])) return field;
+  const otherAnswered = siblings.some((f) => f !== field && f.requiredGroup === field.requiredGroup && isAnswered(scope[f.key]));
+  return otherAnswered ? { ...field, required: false } : field;
 }
 
 /**

@@ -2,7 +2,7 @@
   "expo": {
     "name": "acespect-mobile",
     "slug": "acespect-mobile",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -62,7 +62,8 @@
         {
           "color": "#E63329"
         }
-      ]
+      ],
+      "expo-font"
     ],
     "extra": {
       "eas": {

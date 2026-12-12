@@ -1,3 +1,4 @@
+import { loadOriginal, prefetchOriginalPhotos } from '../../services/postDilap';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -49,6 +50,7 @@ export function AssignedJobsScreen({ navigation }: AppScreenProps<'AssignedJobs'
     draft.setTop({
       assignmentId: job.id,
       baselineInspectionId: job.baseline?.id,
+      baselineReportId: job.baselineReport?.id,
       inspectionTypeId,
       propertyTypeId,
       inspectionType: job.inspectionType,
@@ -66,6 +68,8 @@ export function AssignedJobsScreen({ navigation }: AppScreenProps<'AssignedJobs'
       ...(job.address ? { inspectionAddress: job.address } : {}),
       ...(job.client ? { clientName: job.client } : {}),
     });
+    // Fetch the original report now, while there is signal, so the inspector has it (and its photos) on site.
+    if (job.baselineReport) void loadOriginal(job.id).then(({ original }) => prefetchOriginalPhotos(original)).catch(() => undefined);
     navigation.navigate('JobInformation', { selection: { inspectionTypeId, propertyTypeId } });
   }
 
@@ -88,7 +92,9 @@ export function AssignedJobsScreen({ navigation }: AppScreenProps<'AssignedJobs'
                 {job.propertyType} · {job.client || 'No client set'}
               </Text>
               <Text style={styles.jobMetaMuted}>
-                Baseline: {job.baseline?.jobNo || job.baseline?.address || 'previous report'}
+                {job.baselineReport
+                  ? `Original report: ${job.baselineReport.originalJobNo ?? '—'}${job.baselineReport.originalDateText ? ` (${job.baselineReport.originalDateText})` : ''}`
+                  : `Baseline: ${job.baseline?.jobNo || job.baseline?.address || 'previous report'}`}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />

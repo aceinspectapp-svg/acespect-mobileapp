@@ -1,5 +1,6 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Dimensions, Keyboard, KeyboardEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollView } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
 
 /** Anything the keyboard can sit on top of: a text box we can measure on screen. */
 interface Measurable {
@@ -27,7 +28,7 @@ const MARGIN = 24;
  *  - The focused text box is then scrolled to sit above the top of the keyboard.
  */
 export function useKeyboardAwareScroll() {
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const offset = useRef(0);
   const target = useRef<Measurable | null>(null);
   const keyboardTop = useRef<number | null>(null);
@@ -35,7 +36,7 @@ export function useKeyboardAwareScroll() {
 
   const run = useCallback(() => {
     const input = target.current;
-    const sv = scrollRef.current as unknown as (ScrollView & Measurable) | null;
+    const sv = scrollRef.current as unknown as (ScrollViewInstance & Measurable) | null;
     if (!input || !sv) return;
     sv.measureInWindow((_x, sy, _w, sh) => {
       input.measureInWindow((_ix, iy, _iw, ih) => {
@@ -50,7 +51,7 @@ export function useKeyboardAwareScroll() {
   }, []);
 
   const settle = useCallback(() => {
-    const sv = scrollRef.current as unknown as (ScrollView & Measurable) | null;
+    const sv = scrollRef.current as unknown as (ScrollViewInstance & Measurable) | null;
     if (!sv || keyboardTop.current == null) return;
     sv.measureInWindow((_x, sy, _w, sh) => {
       const covered = sy + sh - (keyboardTop.current ?? Number.MAX_SAFE_INTEGER);

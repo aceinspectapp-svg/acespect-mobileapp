@@ -56,7 +56,7 @@ export function QcNotificationsScreen({ navigation }: AppScreenProps<'QcNotifica
             </View>
           </Pressable>
         )}
-        ListEmptyComponent={!loading && !error ? <Text style={styles.empty}>You are all caught up.</Text> : null}
+        ListEmptyComponent={!loading && !error ? <Text style={styles.empty}>You are all caught up.</Text> : undefined}
       />
     </View>
   );

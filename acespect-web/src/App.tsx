@@ -36,6 +36,8 @@ const AdminQcOrganisations = lazyPage(() => import("./web/pages/admin/AdminQcOrg
 const AdminQcPeople = lazyPage(() => import("./web/pages/admin/AdminQcPeople"), "AdminQcPeople");
 const AdminSubmissionLogs = lazyPage(() => import("./web/pages/admin/AdminSubmissionLogs"), "AdminSubmissionLogs");
 const AdminAuditLog = lazyPage(() => import("./web/pages/admin/AdminAuditLog"), "AdminAuditLog");
+const PostDilapOriginals = lazyPage(() => import("./web/pages/postdilap/PostDilapPages"), "PostDilapOriginals");
+const PostDilapOriginal = lazyPage(() => import("./web/pages/postdilap/PostDilapPages"), "PostDilapOriginal");
 const ReportView = lazyPage(() => import("./web/pages/ReportView"), "ReportView");
 const AcceptInvitation = lazyPage(() => import("./web/pages/AuthPages"), "AcceptInvitation");
 const ForgotPassword = lazyPage(() => import("./web/pages/AuthPages"), "ForgotPassword");
@@ -170,6 +172,8 @@ export default function App() {
             <Route path="/reviewer/dashboard" element={<ReviewerDashboard />} />
             <Route path="/reviewer/inspections" element={<ReviewerInspections />} />
             <Route path="/reviewer/review/:id" element={<ReviewerFormView />} />
+            <Route path="/reviewer/post-dilapidation" element={<PostDilapOriginals />} />
+            <Route path="/reviewer/post-dilapidation/:id" element={<PostDilapOriginal />} />
           </Route>
 
           <Route element={<Protected role="inspector" />}>
@@ -182,6 +186,8 @@ export default function App() {
             <Route path="/admin/dashboard" element={<AdminDashboard />} />
             <Route path="/admin/inspections" element={<AdminInspections />} />
             <Route path="/admin/inspections/:id" element={<ReviewerFormView />} />
+            <Route path="/admin/post-dilapidation" element={<PostDilapOriginals />} />
+            <Route path="/admin/post-dilapidation/:id" element={<PostDilapOriginal />} />
             <Route path="/admin/users" element={<AdminUsers />} />
             <Route path="/admin/create-user" element={<AdminCreateUser />} />
             <Route path="/admin/templates" element={<AdminTemplateProfiles />} />

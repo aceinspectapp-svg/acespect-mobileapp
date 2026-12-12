@@ -1,8 +1,9 @@
 // Dilapidation / Residential House, December 2026 client feedback (acespect-backend/src/scripts/align-dilap-house-dec2026.ts):
 //   * "No defects observed?" (noDefects) prints "No defects were observed." -- unless defects were added after all;
 //   * Colorbond fences;
-//   * Elevations no longer asks about cladding, windows & doors or eaves, but an older inspection that answered them prints and
-//     shows exactly as before (src/web/retiredFields.ts).
+//   * Elevations: cladding, windows & doors and eaves were removed by mistake and are back on the form (Dec 13 2026,
+//     align-dilap-inspector-requests-dec2026.ts). Where a published form still lacks them (live, until that script runs), an older
+//     inspection that answered them still prints and shows exactly as before (src/web/retiredFields.ts).
 //
 // Run with: npm test
 import { after, describe, it } from "node:test";
@@ -92,18 +93,28 @@ describe("Fences: Colorbond", () => {
   });
 });
 
-describe("Elevations: cladding, windows & doors and eaves removed", () => {
+describe("Elevations: cladding, windows & doors and eaves (removed by mistake, back on the form)", () => {
   const REMOVED = ["cladding", "claddingPhotos", "windowsDoors", "windowsDoorsPhotos", "eaves", "eavesPhotos"];
   const sides = (fields) => fields.find((f) => f.key === "sides").itemFields;
+  /** The form as it was while they were removed (still the live one until the restore script runs). */
+  const withoutThem = () => {
+    const fields = JSON.parse(JSON.stringify(fieldsOf("elevations")));
+    const g = fields.find((f) => f.key === "sides");
+    g.itemFields = g.itemFields.filter((f) => !REMOVED.includes(f.key));
+    return fields;
+  };
 
-  it("a new inspection is never asked for them", () => {
-    for (const k of REMOVED) assert.ok(!sides(fieldsOf("elevations")).some((f) => f.key === k), k);
+  it("a new inspection is asked for them again, optional, and never blocked by them", () => {
+    for (const k of REMOVED) {
+      const f = sides(fieldsOf("elevations")).find((x) => x.key === k);
+      assert.ok(f && !f.required && !isRetiredField(f), k);
+    }
     const missing = listMissingItems(fieldsOf("elevations"), ITEMS.elevations({}));
     assert.ok(!missing.some((m) => /cladding|windows|eaves/i.test(m)), missing.join(" | "));
   });
 
-  it("an older inspection's answers are still read: the questions are put back, not required, and shown only where answered", () => {
-    const back = sides(withRetiredFields(HOUSE, "elevations", fieldsOf("elevations")));
+  it("on the form without them, an older inspection's answers are still read: put back, not required, shown only where answered", () => {
+    const back = sides(withRetiredFields(HOUSE, "elevations", withoutThem()));
     for (const k of REMOVED) {
       const f = back.find((x) => x.key === k);
       assert.ok(f && isRetiredField(f) && f.required === false, k);
@@ -126,6 +137,8 @@ describe("Elevations: cladding, windows & doors and eaves removed", () => {
     };
     const before = flattenSectionToDraft(PRE.elevations.fields, old, "elevations", HOUSE);
     const now = flattenSectionToDraft(fieldsOf("elevations"), old, "elevations", HOUSE);
+    const without = flattenSectionToDraft(withoutThem(), old, "elevations", HOUSE);
+    assert.equal(without.reportText, before.reportText);
     assert.equal(now.reportText, before.reportText);
     assert.deepEqual(now.damages, before.damages);
     assert.deepEqual(now.fields, before.fields);

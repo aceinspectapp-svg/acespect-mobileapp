@@ -82,7 +82,7 @@ export const submitInspectionSchema = z.object({
   notes: z.string().max(5000).optional(),
   overallProgress: z.number().int().min(0).max(100).optional(),
 
-  sections: z.array(sectionSchema).max(50).default([]),
+  sections: z.array(sectionSchema).max(150).default([]),
 
   /** What the phone believes it is sending (sections other than Job Information, and distinct uploaded photos): the server answers with
    *  what it actually stored, and both sides raise an alarm if they differ. Optional so older app builds keep working. */
@@ -117,7 +117,7 @@ export const updateInspectionSchema = z.object({
   date: z.string().max(40).optional(),
   notes: z.string().max(5000).optional(),
   overallProgress: z.number().int().min(0).max(100).optional(),
-  sections: z.array(sectionSchema).max(50).optional(),
+  sections: z.array(sectionSchema).max(150).optional(),
 });
 
 export type SubmitInspectionInput = z.infer<typeof submitInspectionSchema>;

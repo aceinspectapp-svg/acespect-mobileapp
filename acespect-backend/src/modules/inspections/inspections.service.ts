@@ -363,8 +363,18 @@ async function finalize(id: string, inspectorId: string) {
  */
 async function listAssigned(inspectorId: string) {
   const rows = await prisma.inspection.findMany({
-    where: { inspectorId, baselineInspectionId: { not: null }, sections: { none: {} } },
-    include: { baselineInspection: { select: { id: true, jobNo: true, address: true, client: true, propertyType: true } } },
+    where: {
+      inspectorId,
+      OR: [
+        { baselineInspectionId: { not: null }, sections: { none: {} } },
+        // From an original report: listed until it is sent for review (the phone saves sections to the server as the inspector works).
+        { baselineReportId: { not: null }, submittedAt: null, status: 'DRAFT', returnedAt: null },
+      ],
+    },
+    include: {
+      baselineInspection: { select: { id: true, jobNo: true, address: true, client: true, propertyType: true } },
+      baselineReport: { select: { id: true, originalJobNo: true, originalDateText: true, address: true, meta: true } },
+    },
     orderBy: { createdAt: 'desc' },
   });
   return rows.map((r) => ({
@@ -376,6 +386,14 @@ async function listAssigned(inspectorId: string) {
     suburb: r.suburb,
     client: r.client,
     baseline: r.baselineInspection,
+    baselineReport: r.baselineReport
+      ? {
+          id: r.baselineReport.id,
+          originalJobNo: r.baselineReport.originalJobNo,
+          originalDateText: r.baselineReport.originalDateText,
+          descriptionOverview: (r.baselineReport.meta as { descriptionOverview?: string } | null)?.descriptionOverview ?? null,
+        }
+      : null,
   }));
 }
 

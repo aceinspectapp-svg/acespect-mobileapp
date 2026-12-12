@@ -75,6 +75,8 @@ export interface DraftTop {
    */
   assignmentId?: string;
   baselineInspectionId?: string;
+  /** Post-dilapidation job made from an original report (services/postDilap.ts): the hub lists the original's sections instead of the form. */
+  baselineReportId?: string;
   /**
    * Set when this draft is an inspection the reviewer sent back to be corrected (opened from "Returned to you"): why, and which sections
    * the reviewer marked for revision. Shown on the sections screen. The server ignores it in the submit payload.

@@ -1,6 +1,6 @@
 // Dilapidation / Residential House form changes from the client's December 2026 feedback:
-//   1. Elevations: the cladding, windows & doors and eaves questions (and their photos) are removed. Downpipes & gutters stays.
-//      (Garage, Carport & Sheds keeps its own cladding / windows / eaves questions.)
+//   1. Elevations: the cladding, windows & doors and eaves questions (and their photos) were removed here by mistake (Dec 13 2026). They
+//      are no longer removed: REMOVE_ELEVATION_ITEMS is off, and align-dilap-inspector-requests-dec2026.ts puts them back.
 //   2. Fences: "Colorbond" is a fence material. (The roof covering already has it.)
 //   3. Photos come straight above the condition question in Elevations, Fences, Garage, Rooms, Paving, Retaining Walls and Roof.
 //   4. Every condition + damages item gets an optional "No defects observed?" (noDefects) question, shown only when the condition
@@ -39,6 +39,8 @@ export const SECTIONS = [
 ] as const;
 
 /** Elevations questions the client no longer wants (Elevations only). */
+/** Off: the client wants these Elevations questions after all (Dec 13 2026). */
+export const REMOVE_ELEVATION_ITEMS = false;
 export const ELEVATION_REMOVALS = ['cladding', 'claddingPhotos', 'windowsDoors', 'windowsDoorsPhotos', 'eaves', 'eavesPhotos'] as const;
 
 /** Where the photos move to: [section, repeating group (null = the section's own fields), condition field]. */
@@ -173,7 +175,8 @@ function addNoDefects(sectionKey: string, fields: Field[], out: SectionResult): 
 /** Applies every change to one section's fields, in place. */
 export function alignSection(sectionKey: string, fields: Field[]): SectionResult {
   const out: SectionResult = { changes: [], skipped: [] };
-  if (sectionKey === 'elevations') removeElevationFields(fields, out);
+  // No longer removed (a mistake, Dec 13 2026); kept so this script can never take them off a form again.
+  if (sectionKey === 'elevations' && REMOVE_ELEVATION_ITEMS) removeElevationFields(fields, out);
   if (sectionKey === 'fences') addColorbond(fields, out);
   movePhotos(sectionKey, fields, out);
   addNoDefects(sectionKey, fields, out);

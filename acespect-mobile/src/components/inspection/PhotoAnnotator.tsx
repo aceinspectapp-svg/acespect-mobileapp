@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import type { HostInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path } from 'react-native-svg';
@@ -70,7 +71,7 @@ export function PhotoAnnotator({
   const [saving, setSaving] = useState(false);
   const currentRef = useRef('');
   const [current, setCurrent] = useState('');
-  const captureViewRef = useRef<View>(null);
+  const captureViewRef = useRef<HostInstance>(null);
 
   const pan = useRef(
     PanResponder.create({

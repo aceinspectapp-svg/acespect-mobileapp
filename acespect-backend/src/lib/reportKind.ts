@@ -4,11 +4,13 @@
  * other report type, Pre-Purchase / House included, as before).
  * The inspection's type and property type are stored as titles ("Pre-Purchase", "Apartment") or slugs ("pre_purchase", "apartment").
  */
-export type ReportKind = 'construction' | 'pre-purchase' | 'dilapidation';
+/** 'post-dilapidation': a job compared against an original report (modules/postDilapidation). */
+export type ReportKind = 'construction' | 'pre-purchase' | 'dilapidation' | 'post-dilapidation';
 
 const slug = (v: string | null | undefined) => (v ?? '').trim().toLowerCase().replace(/[\s_-]+/g, '_');
 
-export function reportKind(inspectionType: string | null | undefined, propertyType: string | null | undefined): ReportKind {
+export function reportKind(inspectionType: string | null | undefined, propertyType: string | null | undefined, baselineReportId?: string | null): ReportKind {
+  if (baselineReportId) return 'post-dilapidation';
   if (/construction/i.test(inspectionType ?? '')) return 'construction';
   if (slug(inspectionType) === 'pre_purchase' && (slug(propertyType) === 'apartment' || slug(propertyType) === 'commercial_properties')) return 'pre-purchase';
   return 'dilapidation';
@@ -16,7 +18,7 @@ export function reportKind(inspectionType: string | null | undefined, propertyTy
 
 /** "Construction" / "Pre-Purchase" / "Dilapidation" -- the Word file's title ("Pre-Purchase Report V123"). */
 export function reportKindTitle(kind: ReportKind): string {
-  return kind === 'construction' ? 'Construction' : kind === 'pre-purchase' ? 'Pre-Purchase' : 'Dilapidation';
+  return kind === 'construction' ? 'Construction' : kind === 'pre-purchase' ? 'Pre-Purchase' : kind === 'post-dilapidation' ? 'Post Dilapidation' : 'Dilapidation';
 }
 
 /** "V123-pre-purchase-report.pdf". */

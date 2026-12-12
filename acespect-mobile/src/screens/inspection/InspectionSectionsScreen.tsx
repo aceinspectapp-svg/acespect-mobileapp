@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { postDilapGroups, useOriginal } from '../../services/postDilap';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -40,7 +41,9 @@ export function InspectionSectionsScreen({
   const draft = useInspectionDraft();
   const [backup, setBackup] = useState<LiveSyncStatus>(getLiveSyncStatus());
   useEffect(() => subscribeLiveSync(setBackup), []);
-  const { propertyTypeId, inspectionTypeId, stageId, returned } = draft.getTop();
+  const { propertyTypeId, inspectionTypeId, stageId, returned, baselineReportId, assignmentId } = draft.getTop();
+  // A post-dilapidation job made from an original report lists the original's own sections (services/postDilap.ts).
+  const postDilap = useOriginal(baselineReportId ? assignmentId : undefined);
 
   // `route.params.data` has arrived here undefined in practice -- some path
   // reaches this hub without ever merging it in (`navigate({..., merge:
@@ -75,7 +78,11 @@ export function InspectionSectionsScreen({
     }, []),
   );
 
-  const sectionGroups = getSectionGroupsForProperty(propertyTypeId, inspectionTypeId, stageId);
+  const sectionGroups = baselineReportId
+    ? postDilap.original
+      ? postDilapGroups(postDilap.original)
+      : getSectionGroupsForProperty(propertyTypeId, inspectionTypeId, stageId).slice(0, 1)
+    : getSectionGroupsForProperty(propertyTypeId, inspectionTypeId, stageId);
   const sections = sectionGroups.flatMap((g) => g.sections);
   const totalSections = sections.length;
 
@@ -121,6 +128,10 @@ export function InspectionSectionsScreen({
       // Same reasoning as JobInformation above -- push a fresh instance so
       // its own back arrow returns here rather than past this screen.
       navigation.push('InspectionSetupStep2', { data });
+      return;
+    }
+    if (section.route === 'PostDilapSection' && section.routeParams) {
+      navigation.navigate('PostDilapSection', section.routeParams as never);
       return;
     }
     if (section.route === 'StageSection' && section.routeParams) {
@@ -192,6 +203,16 @@ export function InspectionSectionsScreen({
         contentContainerStyle={styles.bodyContent}
         showsVerticalScrollIndicator={false}
       >
+        {baselineReportId && (
+          <View style={styles.returnedBox}>
+            <Text style={styles.returnedTitle}>
+              {postDilap.original
+                ? `Post-dilapidation: compare with ${postDilap.original.originalJobNo ?? 'the original report'}${postDilap.original.originalDateText ? ` (${postDilap.original.originalDateText})` : ''}`
+                : postDilap.error ?? 'Loading the original report…'}
+            </Text>
+            {postDilap.stale && <Text style={styles.returnedText}>No signal: showing the copy saved on this phone.</Text>}
+          </View>
+        )}
         {/* Sent back by the reviewer: what to fix. Submitting sends it back to the same reviewer. */}
         {returned && (
           <View testID="returned-reason" style={styles.returnedBox}>

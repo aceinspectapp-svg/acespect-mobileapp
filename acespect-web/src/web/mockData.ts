@@ -112,6 +112,8 @@ export interface Inspection {
   withInspectorId?: string | null;
   /** The first reviewer it was given to. */
   originalReviewerId?: string | null;
+  /** Post-dilapidation made from an original report (postdilap/): its sections are `pd_<original section id>`. */
+  baselineReportId?: string | null;
 }
 
 /* ─── Inspection templates (admin-defined form structure) ──────────── */

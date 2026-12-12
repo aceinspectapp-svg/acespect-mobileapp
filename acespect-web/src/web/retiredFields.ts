@@ -10,6 +10,9 @@ import { toSlug, type ReportProfile } from "./wording/profile";
  * Dilapidation / Residential House, December 2026: Elevations no longer asks about cladding, windows & doors or eaves
  * (acespect-backend/src/scripts/align-dilap-house-dec2026.ts). Garage, Carport & Sheds still asks them.
  *
+ * Dilapidation / Residential House and Commercial, December 2026 (inspector requests): Internal Areas no longer asks "Any rooms not
+ * accessed" (acespect-backend/src/scripts/align-dilap-inspector-requests-dec2026.ts).
+ *
  * Dilapidation / Residential House and Commercial, December 2026 (round 2): Internal Areas' single "Bouncy floors / sloping floors / binding
  * doors & windows" question became four questions (align-dilap-form-dec2026-2.ts).
  */
@@ -19,10 +22,20 @@ const oldMovement = (prefix: string, whereLabel: string): TemplateField[] => [
   { key: `${prefix}movementObserved`, type: "yesno", label: "Bouncy floors / sloping floors / binding doors & windows \u2014 anything indicating movement?", order: 8, sectionLetter: "General" } as TemplateField,
   { key: `${prefix}movementWhere`, type: "textarea", label: whereLabel, order: 9, gate: { fieldKey: `${prefix}movementObserved`, equals: "yes" }, sectionLetter: "General" } as TemplateField,
 ];
+/** The removed "Any rooms not accessed" question, as it was (`prefix` "" for House, "gen_" for Commercial). */
+const roomsNotAccessed = (prefix: string): TemplateField[] => [
+  { key: `${prefix}roomsNotAccessed`, type: "textarea", label: "Any rooms not accessed \u2014 which rooms & why no access?", order: 7, sectionLetter: "General" } as TemplateField,
+];
 /** `group` null: the section's own questions; otherwise a repeating group's. */
 const RETIRED: Record<string, { group: string | null; before: string; fields: TemplateField[] }[]> = {
-  "dilapidation|residential_house|internal_areas": [{ group: null, before: "bouncyFloors", fields: oldMovement("", "Where? Describe") }],
-  "dilapidation|commercial_properties|internal_areas": [{ group: null, before: "gen_bouncyFloors", fields: oldMovement("gen_", "Where? Describe issues") }],
+  "dilapidation|residential_house|internal_areas": [
+    { group: null, before: "bouncyFloors", fields: roomsNotAccessed("") },
+    { group: null, before: "bouncyFloors", fields: oldMovement("", "Where? Describe") },
+  ],
+  "dilapidation|commercial_properties|internal_areas": [
+    { group: null, before: "gen_bouncyFloors", fields: roomsNotAccessed("gen_") },
+    { group: null, before: "gen_bouncyFloors", fields: oldMovement("gen_", "Where? Describe issues") },
+  ],
   "dilapidation|residential_house|elevations": [
     {
       group: "sides",
