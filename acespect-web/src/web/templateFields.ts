@@ -337,6 +337,12 @@ export function otherAnswerText(raw: string): string | undefined {
   return raw.startsWith(OTHER_PREFIX) ? raw.slice(OTHER_PREFIX.length).trim() : undefined;
 }
 
+/** One key per floor: the option value, or a floor typed under "Other" ignoring case and spaces, so "Basement" and "basement " group together. */
+function floorKey(raw: string): string {
+  const typed = otherAnswerText(raw);
+  return typed === undefined ? raw : `${OTHER_PREFIX}${typed.toLowerCase()}`;
+}
+
 export function asAnswerTree(v: AnswerValue): AnswerTree {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as AnswerTree) : {};
 }
@@ -705,13 +711,15 @@ function walk(
         // keep their original relative order) guarantees each floor's rooms
         // are grouped together exactly once, regardless of answer order.
         const floorOrder = new Map((floorLevelField.options ?? []).map((o, i) => [o.value, i]));
+        // A floor typed under "Other" ("Basement") comes after the listed floors, the rooms on the same typed floor together.
         instances = instances
           .map((item, i) => ({
             item,
             i,
             floorIdx: floorOrder.get(asString(item.scope.floorLevel)) ?? Number.MAX_SAFE_INTEGER,
+            typed: floorKey(asString(item.scope.floorLevel)),
           }))
-          .sort((a, b) => a.floorIdx - b.floorIdx || a.i - b.i)
+          .sort((a, b) => a.floorIdx - b.floorIdx || a.typed.localeCompare(b.typed) || a.i - b.i)
           .map(({ item }) => item);
       }
       // Condition Summary rows (see ConditionSummaryRow / conditionSummaryRow above).
@@ -758,9 +766,10 @@ function walk(
             // The floor banner goes in only once this room is known to print something.
             if (floorGrouped && floorLevelField) {
               const floorRaw = asString(inst.floorLevel);
-              if (floorRaw && floorRaw !== lastFloorLevel) {
-                textParts.push(floorGrouped.heading(floorLevelField.options?.find((o) => o.value === floorRaw)?.label ?? floorRaw));
-                lastFloorLevel = floorRaw;
+              if (floorRaw && floorKey(floorRaw) !== lastFloorLevel) {
+                const listed = floorLevelField.options?.find((o) => o.value === floorRaw)?.label;
+                textParts.push(floorGrouped.heading(listed ?? (otherAnswerText(floorRaw) || "Other")));
+                lastFloorLevel = floorKey(floorRaw);
               }
             }
             // Defect paragraphs are tagged with their position in this instance's list; make that the section-wide position.
