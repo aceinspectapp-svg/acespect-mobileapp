@@ -8,6 +8,7 @@ import { Button, ProgressBar } from '../../components/ui';
 import { InspectionHeader } from '../../components/inspection/InspectionHeader';
 import { SectionCard } from '../../components/inspection/SectionCard';
 import { FieldListRenderer, SectionNavRenderer } from '../../components/inspection/fieldRenderers';
+import { AiAreaContext } from '../../components/inspection/aiComment/AiScope';
 import type { AnswerTree, AnswerValue } from '../../components/inspection/fieldRenderers/types';
 import { useInspectionDraft, BaselineSectionRef } from '../../context/InspectionDraftContext';
 import { ActiveTemplate, getActiveTemplateCached, TemplateField } from '../../services/templateApi';
@@ -374,6 +375,7 @@ export function DynamicSectionScreen({
               </View>
             )}
 
+            <AiAreaContext.Provider value={displayName}>
             <SectionCard title={displayName.toUpperCase()} accent="blue">
               {template.layout?.mode === 'section-nav' ? (
                 <SectionNavRenderer
@@ -406,6 +408,7 @@ export function DynamicSectionScreen({
                 />
               </SectionCard>
             )}
+            </AiAreaContext.Provider>
             <View style={{ height: keyboardScroll.extraBottom }} />
           </ScrollView>
           </ScrollIntoViewContext.Provider>

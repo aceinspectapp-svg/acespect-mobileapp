@@ -9,6 +9,7 @@ import { usePhotoCapture } from '../../../hooks/usePhotoCapture';
 import { PhotoAnnotator } from '../PhotoAnnotator';
 import { getPhotoNumber, transferPhotoNumber } from '../../../services/photoNumbers';
 import type { AnswerValue, FieldRendererProps } from './types';
+import { WriteWithAiButton } from '../aiComment/WriteWithAiButton';
 
 const asString = (v: unknown): string => (typeof v === 'string' ? v : '');
 const asStringArray = (v: unknown): string[] => (Array.isArray(v) ? (v as string[]) : []);
@@ -73,16 +74,18 @@ export function NumericFieldRenderer({ field, value, onChange, missing }: FieldR
 }
 
 export function TextareaFieldRenderer({ field, value, onChange, missing }: FieldRendererProps) {
+  const text = asString(value);
   return (
     <View style={blockStyle(missing)}>
       <FieldLabel required={field.required}>{field.label}</FieldLabel>
       <PlainTextInput
         placeholder={field.placeholder}
-        value={asString(value)}
+        value={text}
         onChangeText={onChange}
         multiline
         maxLength={field.maxLength}
       />
+      <WriteWithAiButton value={text} onAccept={(t) => onChange(field.maxLength ? t.slice(0, field.maxLength) : t)} fieldKey={field.key} fieldLabel={field.label ?? ''} />
     </View>
   );
 }
