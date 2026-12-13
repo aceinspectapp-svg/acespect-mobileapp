@@ -116,6 +116,9 @@ export async function fetchActiveTemplate(
   // Some older/malformed records have no type or property type stored at
   // all (predates this field being required) -- nothing to look up.
   if (!inspectionType || !propertyType) return null;
+  // A post-dilapidation section (`pd_<original section id>`, postdilap/wording.ts) is the original report's paragraphs, never a template:
+  // asking would only earn a 404 (and a "request rejected" line in the audit log) for every one of them.
+  if (sectionKey.startsWith("pd_")) return null;
   try {
     const token = getToken();
     const res = await fetchWithRefresh(

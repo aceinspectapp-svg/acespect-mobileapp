@@ -180,9 +180,14 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         .catch(() => undefined)
         .finally(() => { listRun.current = null; });
     }
+    // Only reviewers and admins may list users. Don't ask when an inspector is signed in: the server refuses it (403) and every refusal
+    // is written to the audit log as "Request refused", once per page load.
+    const mayListUsers = getStoredUser()?.role !== "inspector";
     const [, us] = await Promise.all([
       listRun.current,
-      api.getUsers().catch((e: { status?: number }): User[] | null => (e?.status === 403 ? [] : null)),
+      mayListUsers
+        ? api.getUsers().catch((e: { status?: number }): User[] | null => (e?.status === 403 ? [] : null))
+        : Promise.resolve<User[]>([]),
     ]);
     if (us) setUsers(us);
   }, [loadInspections]);
