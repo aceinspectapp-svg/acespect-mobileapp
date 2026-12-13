@@ -19,6 +19,8 @@
 //
 //   npx tsx src/scripts/align-dilap-form-dec2026-2.ts              # dry run against the database (the default): prints what would change
 //   npx tsx src/scripts/align-dilap-form-dec2026-2.ts --apply      # publish new template versions (localhost databases only)
+//   node dist/scripts/align-dilap-form-dec2026-2.js --apply --production   # on the live server (Kudu SSH): the extra flag allows a
+//                                                                          # non-localhost database, so it is never written to by accident
 //   npx tsx src/scripts/align-dilap-form-dec2026-2.ts --snapshot   # rewrite prisma/templates-snapshot.json
 //
 // --apply publishes a new version of each changed section (the old one is archived), so an inspection already in progress on a phone
@@ -220,8 +222,9 @@ export function assertProfile(row: { inspectionType: string; propertyType: strin
   if (!DATA.profiles[profileKey(row)]) throw new Error(`refusing to touch ${profileKey(row)}: this script only changes ${PROFILES.join(', ')}`);
 }
 
-/** --apply writes to localhost databases only. */
-export function assertLocalDatabase(url: string | undefined): void {
+/** --apply writes to localhost databases only, unless --production is also given (the live server, run deliberately). */
+export function assertLocalDatabase(url: string | undefined, production = false): void {
+  if (production) return;
   const host = url ? (() => { try { return new URL(url).hostname; } catch { return ''; } })() : '';
   if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(host)) throw new Error(`refusing to write to ${host || 'an unknown database'}: localhost only`);
 }
@@ -270,7 +273,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  if (mode === 'apply') assertLocalDatabase(process.env.DATABASE_URL);
+  if (mode === 'apply') assertLocalDatabase(process.env.DATABASE_URL, process.argv.includes('--production'));
   // Database: work on whatever is PUBLISHED now, so later edits made in the template editor are kept.
   const { prisma } = await import('../lib/prisma');
   const admin = mode === 'apply' ? await prisma.user.findFirst({ where: { role: 'ADMIN' }, orderBy: { createdAt: 'asc' } }) : null;

@@ -69360,7 +69360,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "internal_areas",
     "name": "Warehouse & Production",
-    "version": 11,
+    "version": 12,
     "fields": [
       {
         "key": "gen_renovationsInProgress",
@@ -69631,7 +69631,8 @@
           }
         ],
         "required": true,
-        "sectionLetter": "Warehouse Area"
+        "sectionLetter": "Warehouse Area",
+        "allowOther": true
       },
       {
         "key": "wh_photos",
@@ -70198,7 +70199,8 @@
           }
         ],
         "required": true,
-        "sectionLetter": "Production Area"
+        "sectionLetter": "Production Area",
+        "allowOther": true
       },
       {
         "key": "prod_photos",
@@ -70765,7 +70767,8 @@
           }
         ],
         "required": true,
-        "sectionLetter": "Warehouse Floors"
+        "sectionLetter": "Warehouse Floors",
+        "allowOther": true
       },
       {
         "key": "hard_photos",
@@ -71356,7 +71359,8 @@
           }
         ],
         "required": true,
-        "sectionLetter": "Production Area Floors"
+        "sectionLetter": "Production Area Floors",
+        "allowOther": true
       },
       {
         "key": "pfl_photos",
@@ -73702,7 +73706,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "pool_spa",
     "name": "Offices & Staff Facilities",
-    "version": 11,
+    "version": 12,
     "fields": [
       {
         "key": "areas",
@@ -73816,7 +73820,8 @@
                 "value": "mezzanine"
               }
             ],
-            "required": true
+            "required": true,
+            "allowOther": true
           },
           {
             "key": "photos",
@@ -85583,7 +85588,7 @@
     "propertyType": "public_assets",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "rooms",
@@ -85679,7 +85684,8 @@
             "gate": {
               "fieldKey": "available",
               "equals": "yes"
-            }
+            },
+            "allowOther": true
           },
           {
             "key": "photos",
@@ -92765,7 +92771,7 @@
     "propertyType": "residential_house",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 17,
+    "version": 18,
     "fields": [
       {
         "key": "rooms",
@@ -92891,7 +92897,8 @@
                 "value": "2nd_floor"
               }
             ],
-            "required": true
+            "required": true,
+            "allowOther": true
           },
           {
             "key": "withEnsuite",

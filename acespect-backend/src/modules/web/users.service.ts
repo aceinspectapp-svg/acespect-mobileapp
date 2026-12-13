@@ -92,8 +92,15 @@ const roleLabel = (r: Role) => r.charAt(0) + r.slice(1).toLowerCase();
 
 async function listUsers(viewerRole: string) {
   const rows = await prisma.user.findMany({ where: { role: { in: HOUSPECT_ROLES } }, orderBy: { createdAt: 'asc' }, include: withState });
+  if (viewerRole === 'INSPECTOR') return rows.map(colleague);
   const admin = viewerRole === 'ADMIN';
   return rows.map((u) => view(u, admin));
+}
+
+/** What an inspector sees of a colleague: who they are and their role -- not their phone, region or licence number. */
+function colleague(u: UserRow) {
+  const { id, name, email, role, avatar } = serializeUser(u);
+  return { id, name, email, role, avatar, status: statusOf(u) };
 }
 
 // ───────────────────────── add, invite ─────────────────────────
