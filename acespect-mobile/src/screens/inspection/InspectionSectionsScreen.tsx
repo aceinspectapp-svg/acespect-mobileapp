@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { postDilapGroups, useOriginal } from '../../services/postDilap';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,6 +17,7 @@ import { AppScreenProps } from '../../navigation/types';
 import { useInspectionDraft } from '../../context/InspectionDraftContext';
 import { getLiveSyncStatus, subscribeLiveSync, type LiveSyncStatus } from '../../services/liveSync';
 import { JobSetupData } from '../../types/jobSetup';
+import { nextUnfinished } from '../../utils/nextSection';
 import { PhotoBackupBar } from '../../components/inspection/PhotoBackupBar';
 
 /**
@@ -102,7 +103,10 @@ export function InspectionSectionsScreen({
   const progress = totalSections ? completedCount / totalSections : 0;
   const pct = Math.round(progress * 100);
 
+  // The section the inspector was last in: Next carries on from there.
+  const lastOpened = useRef(route.params.completedId);
   const openSection = (section: InspectionSectionItem) => {
+    lastOpened.current = section.id;
     if (section.route === 'ReportSummary') {
       // The summary needs its own copy of the completion map + job setup to
       // render its overview -- built fresh from the draft, same as this
@@ -146,7 +150,7 @@ export function InspectionSectionsScreen({
   };
 
   const onNext = () => {
-    const next = sections.find((s) => s.route && !isSectionDone(s));
+    const next = nextUnfinished(sections, (s) => s.id === lastOpened.current, (s) => !!s.route && !isSectionDone(s));
     if (next) {
       openSection(next);
     } else {

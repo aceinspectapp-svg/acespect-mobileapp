@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,7 +10,9 @@ import { InspectionHeader } from '../../components/inspection/InspectionHeader';
 import { PhotoBackupBar } from '../../components/inspection/PhotoBackupBar';
 import { FieldLabel, PillSelect, PlainTextInput } from '../../components/inspection/fieldKit';
 import { PhotosFieldRenderer } from '../../components/inspection/fieldRenderers/leafRenderers';
-import type { AnswerTree, AnswerValue } from '../../components/inspection/fieldRenderers/types';
+import { applyChange, type AnswerTree, type AnswerValue } from '../../components/inspection/fieldRenderers/types';
+import { useSectionAnswers } from '../../hooks/useSectionAnswers';
+import { photoFilesIn } from '../../utils/answerPath';
 import { ScrollIntoViewContext, useKeyboardAwareScroll } from '../../components/ui/KeyboardScroll';
 import { Button, SegmentedToggle } from '../../components/ui';
 import { mediaUri } from '../../config/api';
@@ -55,35 +57,33 @@ export function PostDilapSectionScreen({ navigation, route }: AppScreenProps<'Po
   const keyboardScroll = useKeyboardAwareScroll();
   const [viewer, setViewer] = useState<string | null>(null);
 
-  const [answers, setAnswersState] = useState<PostDilapAnswers>(
-    () => (draft.getAnswers(key) as unknown as PostDilapAnswers | undefined) ?? { baselineSectionId },
-  );
+  const { answers: stored, change } = useSectionAnswers(key);
   // Obscured-by starts as the original's wording, once the original is here.
-  const seeded = useRef(false);
-  if (section && !seeded.current) {
-    seeded.current = true;
-    if (answers.obscuredBy === undefined && section.obscuredBy) setAnswersState((a) => ({ ...a, obscuredBy: section.obscuredBy }));
-  }
+  const filled = (a: AnswerTree): PostDilapAnswers => ({
+    baselineSectionId,
+    ...(section?.obscuredBy ? { obscuredBy: section.obscuredBy } : {}),
+    ...(a as unknown as Partial<PostDilapAnswers>),
+  });
+  const answers = filled(stored);
 
-  const save = useCallback(
-    (next: PostDilapAnswers) => {
-      setAnswersState(next);
-      draft.setAnswers(key, next as unknown as AnswerTree);
+  // Every change is made to the answers as they are at that moment (useSectionAnswers), not to the copy this screen last drew.
+  const save = (make: (latest: PostDilapAnswers) => PostDilapAnswers) =>
+    change((latest) => {
+      const next = make(filled(latest));
       if (section) {
         draft.setSection({ key, name: title, icon: '🔁', order, status: sectionStatus(section, next), reportText: '', fields: {} });
       }
-    },
-    [draft, key, section, title, order],
-  );
-  const setParagraph = (id: string, patch: Partial<ParagraphAnswer>) =>
-    save({ ...answers, paragraphs: { ...answers.paragraphs, [id]: { ...answers.paragraphs?.[id], ...patch } } });
-  const setObservation = (i: number, patch: Partial<NewObservation>) =>
-    save({ ...answers, newObservations: (answers.newObservations ?? []).map((o, j) => (j === i ? { ...o, ...patch } : o)) });
+      return next as unknown as AnswerTree;
+    });
+  const setParagraph = (id: string, patch: Patch<ParagraphAnswer>) =>
+    save((a) => ({ ...a, paragraphs: { ...a.paragraphs, [id]: patched(a.paragraphs?.[id] ?? {}, patch) } }));
+  const setObservation = (id: string, patch: Patch<NewObservation>) =>
+    save((a) => ({ ...a, newObservations: (a.newObservations ?? []).map((o) => (o.id === id ? patched(o, patch) : o)) }));
 
   const finish = () => {
     if (!section) return;
     const gaps = sectionGaps(section, answers);
-    save(answers); // records the status even when nothing was touched
+    save((a) => a); // records the status even when nothing was touched
     if (gaps.length === 0) {
       navigation.navigate({ name: 'InspectionSections', params: { completedId: key }, merge: true } as never);
       return;
@@ -127,11 +127,11 @@ export function PostDilapSectionScreen({ navigation, route }: AppScreenProps<'Po
                   <PhotosFieldRenderer
                     field={{ key: 'sectionPhotos', label: 'Photos of this section now', type: 'photos', order: 0 }}
                     value={answers.sectionPhotos as AnswerValue}
-                    onChange={(v) => save({ ...answers, sectionPhotos: v as string[] })}
-                    path={[key, 'section']}
+                    onChange={(v) => save((a) => ({ ...a, sectionPhotos: applyChange(a.sectionPhotos, v) as string[] }))}
+                    path={[key, 'sectionPhotos']}
                   />
                   <FieldLabel>Obscured by (furniture, cars, stock … — leave empty if nothing)</FieldLabel>
-                  <PlainTextInput value={answers.obscuredBy ?? ''} onChangeText={(v) => save({ ...answers, obscuredBy: v })} placeholder="e.g. Furniture and stored items" />
+                  <PlainTextInput value={answers.obscuredBy ?? ''} onChangeText={(v) => save((a) => ({ ...a, obscuredBy: v }))} placeholder="e.g. Furniture and stored items" />
                 </View>
               )}
 
@@ -144,7 +144,7 @@ export function PostDilapSectionScreen({ navigation, route }: AppScreenProps<'Po
                   paragraph={p}
                   answer={answers.paragraphs?.[p.id]}
                   isDescription={baselineSectionId === 'description'}
-                  photoPath={[key, `p${i + 1}`]}
+                  photoPath={[key, 'paragraphs', p.id, 'photos']}
                   onView={setViewer}
                   onChange={(patch) => setParagraph(p.id, patch)}
                 />
@@ -155,12 +155,15 @@ export function PostDilapSectionScreen({ navigation, route }: AppScreenProps<'Po
                   key={o.id}
                   index={i}
                   observation={o}
-                  photoPath={[key, `new${i + 1}`]}
-                  onChange={(patch) => setObservation(i, patch)}
+                  photoPath={[key, 'newObservations', String(i), 'photos']}
+                  onChange={(patch) => setObservation(o.id, patch)}
                   onRemove={() =>
                     Alert.alert('Remove this new observation?', undefined, [
                       { text: 'Keep', style: 'cancel' },
-                      { text: 'Remove', style: 'destructive', onPress: () => save({ ...answers, newObservations: (answers.newObservations ?? []).filter((_, j) => j !== i) }) },
+                      { text: 'Remove', style: 'destructive', onPress: () => {
+                        save((a) => ({ ...a, newObservations: (a.newObservations ?? []).filter((x) => x.id !== o.id) }));
+                        draft.removePhotos(photoFilesIn(o.photos)); // its photos go with it
+                      } },
                     ])
                   }
                 />
@@ -171,7 +174,7 @@ export function PostDilapSectionScreen({ navigation, route }: AppScreenProps<'Po
                   label="New observation (not in the original)"
                   leftIcon="add-circle-outline"
                   variant="outline"
-                  onPress={() => save({ ...answers, newObservations: [...(answers.newObservations ?? []), { id: Crypto.randomUUID(), showOriginal: true }] })}
+                  onPress={() => save((a) => ({ ...a, newObservations: [...(a.newObservations ?? []), { id: Crypto.randomUUID(), showOriginal: true }] }))}
                 />
               )}
               <View style={{ height: spacing.md }} />
@@ -192,6 +195,10 @@ export function PostDilapSectionScreen({ navigation, route }: AppScreenProps<'Po
     </View>
   );
 }
+
+/** What changes in a card: the new values, or how to work them out from the card as it is when the change is applied (a photo arriving). */
+type Patch<T> = Partial<T> | ((latest: T) => Partial<T>);
+const patched = <T,>(cur: T, patch: Patch<T>): T => ({ ...cur, ...(typeof patch === 'function' ? patch(cur) : patch) });
 
 function OriginalPhotos({ photos, onView }: { photos: BaselinePhoto[]; onView: (url: string) => void }) {
   if (photos.length === 0) return null;
@@ -222,7 +229,7 @@ function ParagraphCard({ index, paragraph: p, answer, isDescription, photoPath, 
   isDescription: boolean;
   photoPath: string[];
   onView: (url: string) => void;
-  onChange: (patch: Partial<ParagraphAnswer>) => void;
+  onChange: (patch: Patch<ParagraphAnswer>) => void;
 }) {
   const notInspected = p.kind === 'not_inspected';
   const options = notInspected ? NOT_INSPECTED_OPTIONS : isDescription ? STATUS_OPTIONS.slice(0, 2) : STATUS_OPTIONS;
@@ -279,7 +286,7 @@ function ParagraphCard({ index, paragraph: p, answer, isDescription, photoPath, 
           <PhotosFieldRenderer
             field={{ key: 'photos', label: wantsPhotos ? 'New photos' : 'New photos (optional)', type: 'photos', order: 0 }}
             value={answer?.photos as AnswerValue}
-            onChange={(v) => onChange({ photos: v as string[] })}
+            onChange={(v) => onChange((a) => ({ photos: applyChange(a.photos, v) as string[] }))}
             path={photoPath}
           />
           {p.photos.length > 0 && <ShowOriginalSwitch value={!!answer?.showOriginal} onChange={(v) => onChange({ showOriginal: v })} />}
@@ -293,7 +300,7 @@ function ObservationCard({ index, observation: o, photoPath, onChange, onRemove 
   index: number;
   observation: NewObservation;
   photoPath: string[];
-  onChange: (patch: Partial<NewObservation>) => void;
+  onChange: (patch: Patch<NewObservation>) => void;
   onRemove: () => void;
 }) {
   const num = (v: string) => {
@@ -332,7 +339,7 @@ function ObservationCard({ index, observation: o, photoPath, onChange, onRemove 
       <PhotosFieldRenderer
         field={{ key: 'photos', label: 'Photos', type: 'photos', order: 0, required: true }}
         value={o.photos as AnswerValue}
-        onChange={(v) => onChange({ photos: v as string[] })}
+        onChange={(v) => onChange((a) => ({ photos: applyChange(a.photos, v) as string[] }))}
         path={photoPath}
       />
       <ShowOriginalSwitch value={o.showOriginal !== false} onChange={(v) => onChange({ showOriginal: v })} />

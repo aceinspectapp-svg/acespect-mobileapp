@@ -1,13 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import { AppState } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import type { ActiveTemplate } from '../services/templateApi';
 import type { AnswerTree } from '../components/inspection/fieldRenderers/types';
 import type { DraftSnapshot } from '../services/offlineStorage';
 import { processServerDiscards, queueServerDiscard, loadDraft, removeDraft, saveDraft, setActiveDraftId, startedOnPhone } from '../services/drafts';
 import { attachDraft, liveSyncIdle, resetLiveSync, scheduleSectionSync } from '../services/liveSync';
-import { noteSectionAnswers, resetPhotoBackup } from '../services/syncManager';
+import { forgetRemovedPhoto, noteSectionAnswers, resetPhotoBackup } from '../services/syncManager';
 import { recordEvent } from '../services/auditEvents';
-import { resetPhotoNumbers, restorePhotoNumbers, snapshotPhotoNumbers } from '../services/photoNumbers';
+import { forgetPhotoNumber, resetPhotoNumbers, restorePhotoNumbers, snapshotPhotoNumbers, transferPhotoNumber } from '../services/photoNumbers';
 
 /**
  * In-memory draft of the inspection being filled. Each section screen writes its
@@ -107,6 +108,14 @@ interface DraftValue {
   getAllSections: () => DraftSection[];
   /** Register a captured photo under its sectionKey (e.g. "driveway:1", "overview"). */
   addPhoto: (sectionKey: string, uri: string) => void;
+  /**
+   * Photos the inspector removed (alone, or with the defect / room they were in): taken off the draft's photo list and its saved sections,
+   * so they are not uploaded, and their files deleted from the phone. The caller has already taken them out of the answers. Their numbers
+   * are not used again.
+   */
+  removePhotos: (uris: string[]) => void;
+  /** A photo's file was replaced (marked up): the new file takes the old one's place and number everywhere, and the old file is deleted. */
+  replacePhoto: (oldUri: string, newUri: string) => void;
   /**
    * Start a new inspection. The one open now is kept, as it is, in the list of unfinished inspections (services/drafts.ts) -- never
    * thrown away -- and can be resumed later.
@@ -217,6 +226,14 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
     saveTimer.current = setTimeout(() => void persistNow(), 800);
   }, [persistNow]);
 
+  // Timers stop while the app is in the background, and the system may close it there: save what is still waiting before that happens.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background' && saveTimer.current) void persistNow();
+    });
+    return () => sub.remove();
+  }, [persistNow]);
+
   // Photos start going to the server as soon as they are in the form (services/syncManager.ts, "Photo backup"): shortly after the answers stop
   // changing, tell the backup which photos this section now holds.
   const backupTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -249,6 +266,34 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
     photosRef.current = { ...photosRef.current, [sectionKey]: [...cur, uri] };
     schedulePersist();
   }, [schedulePersist]);
+
+  // Swaps photo files for another (or for nothing) in the photo list and the saved sections, then drops the old files -- once the draft
+  // without them is saved, so a draft on the phone never points at a file that is gone.
+  const swapPhotos = useCallback((swaps: Map<string, string | null>) => {
+    const swap = (uris: string[]) => uris.flatMap((u) => (swaps.has(u) ? swaps.get(u) ?? [] : u));
+    photosRef.current = Object.fromEntries(Object.entries(photosRef.current).map(([k, uris]) => [k, swap(uris)]));
+    sectionsRef.current = Object.fromEntries(
+      Object.entries(sectionsRef.current).map(([k, s]) => [
+        k,
+        { ...s, ...(s.photos ? { photos: swap(s.photos) } : {}), ...(s.damages ? { damages: s.damages.map((d) => (d.photos ? { ...d, photos: swap(d.photos) } : d)) } : {}) },
+      ]),
+    );
+    for (const uri of swaps.keys()) forgetPhotoNumber(uri);
+    void persistNow().then(() => {
+      for (const uri of swaps.keys()) void forgetRemovedPhoto(uri);
+    });
+  }, [persistNow]);
+
+  const removePhotos = useCallback((uris: string[]) => {
+    if (uris.length === 0) return;
+    swapPhotos(new Map(uris.map((u) => [u, null])));
+    recordEvent('photo.removed', { inspectionId: topRef.current.assignmentId ?? topRef.current.draftId, message: `${uris.length} photo(s) removed from the inspection`, metadata: { count: uris.length } });
+  }, [swapPhotos]);
+
+  const replacePhoto = useCallback((oldUri: string, newUri: string) => {
+    transferPhotoNumber(oldUri, newUri);
+    swapPhotos(new Map([[oldUri, newUri]]));
+  }, [swapPhotos]);
 
   // An empty draft in memory, and nothing of the last one left in the per-inspection state (photo numbers, background backup, photo backup).
   const fresh = useCallback(() => {
@@ -421,6 +466,8 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
       getSection,
       getAllSections,
       addPhoto,
+      removePhotos,
+      replacePhoto,
       startNew,
       finishCurrent,
       discard,
@@ -444,6 +491,8 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
       getSection,
       getAllSections,
       addPhoto,
+      removePhotos,
+      replacePhoto,
       startNew,
       finishCurrent,
       discard,

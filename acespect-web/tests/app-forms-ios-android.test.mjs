@@ -124,7 +124,7 @@ for (const a of APPS) {
     const renderers = src("components/inspection/fieldRenderers/index.tsx");
     it("Job Information: a yes/no question with no option list shows Yes / No ('Occupied?')", () =>
       assert.match(jobInfo, /field\.options\?\.length \? field\.options : \[\{ value: 'yes', label: 'Yes' \}, \{ value: 'no', label: 'No' \}\]/));
-    it("a room's standard name is saved with its first answer", () => assert.match(renderers, /if \(titleKey && k !== titleKey && !customName\(open\.key\)\) inst\[titleKey\] = open\.label;/));
+    it("a room's standard name is saved with its first answer", () => assert.match(renderers, /if \(titleKey && k !== titleKey && !\(typeof title === 'string' && title\.trim\(\)\)\) inst\[titleKey\] = open\.label;/));
     it("a list that opens in a window saves its default name ('Part A') with the first answer -- not a damage list", () =>
       assert.match(renderers, /if \(openInModal && titleKey && k !== titleKey && field\.type !== 'damage-list' && [^\n]*inst\[titleKey\] = defaultInstanceLabel\(idx\);/));
     it("each tab gets its own inputs", () => assert.match(renderers, /<View key=\{active\.key\} style=\{styles\.instanceCard\}>/));

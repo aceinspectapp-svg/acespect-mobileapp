@@ -14,7 +14,7 @@ export function InspectionSetupStep2Screen({
       icon="🏠"
       order={2}
       onBack={() => navigation.goBack()}
-      onComplete={() => navigation.navigate('InspectionSections', { data: route.params.data })}
+      onComplete={() => navigation.navigate('InspectionSections', { data: route.params.data, completedId: 'description_overview' })}
       onGoHome={() => navigation.popToTop()}
     />
   );

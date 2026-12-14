@@ -26,6 +26,11 @@ export function transferPhotoNumber(oldUri: string, newUri: string): void {
   if (n !== undefined && !numbers.has(newUri)) numbers.set(newUri, n);
 }
 
+/** A photo was removed (or its file replaced): its address is forgotten. The numbering is not: the next photo still gets the next new number. */
+export function forgetPhotoNumber(uri: string): void {
+  numbers.delete(uri);
+}
+
 export function snapshotPhotoNumbers(): { photoNumbers: Record<string, number>; photoSeq: number } {
   return { photoNumbers: Object.fromEntries(numbers), photoSeq: seq };
 }
