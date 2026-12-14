@@ -206,8 +206,9 @@ export function JobInformationScreen({
     }
 
     if (!canContinue) return;
-    // A stage inspection has no separate Step 2 (its Description is one of the stage's own sections): go to the hub.
-    if (selection.stageId) {
+    // A stage inspection has no separate Step 2 (its Description is one of the stage's own sections): go to the hub. Nor does a
+    // post-dilapidation job made from an original report: its Description is the original's, answered in the hub.
+    if (selection.stageId || draft.getTop().baselineReportId) {
       navigation.navigate('InspectionSections', { data });
       return;
     }

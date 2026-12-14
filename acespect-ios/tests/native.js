@@ -9,7 +9,10 @@ const native = {
   pending: null, // what ImagePicker.getPendingResultAsync returns
   copyFails: false,
   puts: [],
+  server: {}, // what a GET answers, by address
   appState(state) { listeners.app.forEach((l) => l(state)); },
+  /** Android's back button: the last listener added that returns true handles it. False: nobody did, the system would leave the screen. */
+  hardwareBack() { return [...listeners.back].reverse().some((l) => l() === true); },
   lastAlert() { return native.alerts[native.alerts.length - 1]; },
 };
 const result = (uris) => ({ canceled: false, assets: uris.map((uri) => ({ uri, width: 1, height: 1 })) });
@@ -95,7 +98,7 @@ module.exports = {
   apiClient: {
     __esModule: true,
     api: {
-      get: async () => ({ data: {} }),
+      get: async (url) => ({ data: native.server[url] ?? {} }),
       post: async () => ({ data: {} }),
       put: async (url, body) => { native.puts.push({ url, body }); return { data: {} }; },
     },

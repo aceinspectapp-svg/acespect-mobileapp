@@ -73,27 +73,3 @@ test('nothing is recovered after a normal start, or when no photo was taken', as
   assert.equal(again.native.alerts.length, 0);
   await again.stop();
 });
-
-test('post-dilapidation: a photo arriving late keeps a note typed on its paragraph and a change elsewhere', async () => {
-  const ui = await startApp((native) => {
-    const paragraph = (id) => ({ id, text: id, kind: 'defect', photoRefs: [], photos: [] });
-    native.server['/inspections/job1/baseline-report'] = { original: {
-      id: 'o1', meta: {}, sections: [{ id: 's1', group: 'EXTERNAL', title: 'Fences', obscuredBy: 'Plants', notInspected: false, photos: [], pages: [], paragraphs: [paragraph('p1'), paragraph('p2')] }],
-    } };
-  });
-  ui.draft.setTop({ assignmentId: 'job1', baselineReportId: 'o1' });
-  await ui.show(ui.React.createElement(ui.PostDilapSectionScreen, { route: { params: { baselineSectionId: 's1', title: 'Fences', order: 3 } }, navigation: { navigate() {}, goBack() {} } }));
-  await ui.tap('Changed');
-  const late = await ui.pick('New photos');
-  const section = await ui.pick('Photos of this section now');
-  await ui.type('e.g. Furniture and stored items', 'Cars');
-  await late.give('a');
-  await section.give('b');
-  const a = ui.draft.getAnswers('pd_s1');
-  assert.equal(a.obscuredBy, 'Cars');
-  assert.equal(a.sectionPhotos.length, 1);
-  const p = Object.values(a.paragraphs).find((x) => x.photos);
-  assert.equal(p.status, 'changed');
-  assert.equal(p.photos.length, 1);
-  await ui.stop();
-});

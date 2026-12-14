@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
-import { AppState } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import type { ActiveTemplate } from '../services/templateApi';
 import type { AnswerTree } from '../components/inspection/fieldRenderers/types';
@@ -8,6 +8,7 @@ import { processServerDiscards, queueServerDiscard, loadDraft, removeDraft, save
 import { attachDraft, liveSyncIdle, resetLiveSync, scheduleSectionSync } from '../services/liveSync';
 import { forgetRemovedPhoto, noteSectionAnswers, resetPhotoBackup } from '../services/syncManager';
 import { recordEvent } from '../services/auditEvents';
+import { recoverInterruptedCapture } from '../services/recoverCapture';
 import { forgetPhotoNumber, resetPhotoNumbers, restorePhotoNumbers, snapshotPhotoNumbers, transferPhotoNumber } from '../services/photoNumbers';
 
 /**
@@ -76,6 +77,8 @@ export interface DraftTop {
    */
   assignmentId?: string;
   baselineInspectionId?: string;
+  /** Post-dilapidation job made from an original report (services/postDilap.ts): the hub lists the original's sections instead of the form. */
+  baselineReportId?: string;
   /**
    * Set when this draft is an inspection the reviewer sent back to be corrected (opened from "Returned to you"): why, and which sections
    * the reviewer marked for revision. Shown on the sections screen. The server ignores it in the submit payload.
@@ -363,6 +366,22 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
     setTimeout(() => scanForBackup(), 0); // a resumed draft carries on sending the photos that were still waiting
     recordEvent('draft.resumed', { inspectionId: snapshot.top.draftId, message: 'Unfinished inspection reopened on the phone' });
   }, [scanForBackup, persistNow, fresh]);
+
+  // A photo taken while Android had closed the app (services/pendingCapture.ts): once, at the start, put it in the question it was for.
+  useEffect(() => {
+    void recoverInterruptedCapture({
+      openDraft: (id) => (topRef.current.draftId === id ? snapshotNow() : null),
+      putBack: (snapshot) => {
+        photosRef.current = snapshot.photos;
+        answersRef.current = snapshot.answers;
+        restorePhotoNumbers(snapshot.photoNumbers, snapshot.photoSeq);
+        return persistNow();
+      },
+    }).then((found) => {
+      if (found) Alert.alert('Photo recovered', found);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const getActiveTemplate = useCallback(
     (sectionKey: string) => templatesRef.current[sectionKey],

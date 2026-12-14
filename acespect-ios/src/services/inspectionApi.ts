@@ -105,6 +105,8 @@ export interface AssignedJob {
   suburb: string | null;
   client: string | null;
   baseline: { id: string; jobNo: string | null; address: string | null; client: string | null; propertyType: string } | null;
+  /** A post-dilapidation job made from an original REPORT (a PDF the office split, or an app inspection): the phone walks its paragraphs. */
+  baselineReport?: { id: string; originalJobNo: string | null; originalDateText: string | null; descriptionOverview: string | null } | null;
 }
 
 export async function getAssignedJobs(): Promise<AssignedJob[]> {

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Crypto from 'expo-crypto';
@@ -98,7 +98,7 @@ export function PostDilapSectionScreen({ navigation, route }: AppScreenProps<'Po
     <View style={styles.root}>
       <StatusBar style="light" />
       <InspectionHeader title={title} subtitle={section ? `${section.group}${section.level ? ` · ${section.level}` : ''}` : undefined} onBack={() => navigation.goBack()} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={0}>
         {!section ? (
           <View style={styles.center}>
             <Text style={styles.muted}>{error ?? (original ? 'This section is no longer in the original report.' : 'Loading the original report…')}</Text>

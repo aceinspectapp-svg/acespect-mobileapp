@@ -14,12 +14,12 @@
 //   node dist/scripts/align-dilap-floor-other-dec2026.js [--apply]      # the same, on the server
 import { runAlignment, type Field } from './lib/align-helpers';
 
-const PROFILES = [
+export const PROFILES = [
   { inspectionType: 'dilapidation', propertyType: 'residential_house' },
   { inspectionType: 'dilapidation', propertyType: 'commercial_properties' },
   { inspectionType: 'dilapidation', propertyType: 'public_assets' },
 ] as const;
-const SECTIONS = ['internal_areas', 'pool_spa'] as const;
+export const SECTIONS = ['internal_areas', 'pool_spa'] as const;
 
 /** A floor level question: `floorLevel` or a Commercial area's `<prefix>_floorLevel`, answered by tapping one button. */
 export const isFloorLevel = (f: Field): boolean => /(^|_)floorLevel$/.test(f.key) && f.type === 'pill-select';

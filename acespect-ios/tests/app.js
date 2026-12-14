@@ -10,3 +10,4 @@ export { PhotoAnnotator } from '../src/components/inspection/PhotoAnnotator';
 export { meetsAllRequiredFields } from '../src/utils/flattenSectionToDraft';
 export { getPhotoNumber } from '../src/services/photoNumbers';
 export { listDrafts, loadDraft } from '../src/services/drafts';
+export { PostDilapSectionScreen } from '../src/screens/inspection/PostDilapSectionScreen';

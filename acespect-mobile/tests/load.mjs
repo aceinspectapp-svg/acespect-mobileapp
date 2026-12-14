@@ -70,15 +70,16 @@ export async function startApp(before) {
     if (!input) throw new Error(`no box "${placeholder}"`);
     await act(async () => input.props.onChangeText(value));
   };
+  ui.allPhotos = (label) => tree.root.findAll((n) => n.type?.name === 'PhotosFieldRenderer' && n.props.field.label === label);
   /** The photos field with this label. */
   ui.photos = (label) => {
-    const f = tree.root.findAll((n) => n.type?.name === 'PhotosFieldRenderer' && n.props.field.label === label)[0];
+    const f = ui.allPhotos(label)[0];
     if (!f) throw new Error(`no photos field "${label}"`);
     return f;
   };
-  /** Opens the camera (first) or the gallery (second) of a photos field; the returned pick is given its photo later. */
+  /** Opens the camera (first) or the gallery (second) of a photos field (its label, or the field itself); the returned pick is given its photo later. */
   ui.pick = async (label, kind = 'library') => {
-    const add = host('Pressable', ui.photos(label)).slice(-2);
+    const add = host('Pressable', typeof label === 'string' ? ui.photos(label) : label).slice(-2);
     const before = native.picks.length;
     act(() => { void add[kind === 'camera' ? 0 : 1].props.onPress(); });
     await ui.sleep(10);

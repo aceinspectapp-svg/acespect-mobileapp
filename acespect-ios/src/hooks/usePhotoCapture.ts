@@ -8,6 +8,7 @@ import { persistPhoto } from '../db/photoRepo';
 import { useInspectionDraft } from '../context/InspectionDraftContext';
 import { numberPhoto } from '../services/photoNumbers';
 import { savePhotoFile } from '../services/photoFiles';
+import { forgetCapture, rememberCapture } from '../services/pendingCapture';
 import { recordEvent } from '../services/auditEvents';
 
 /**
@@ -51,6 +52,8 @@ export interface CaptureOptions {
   category?: string;
   /** When set, the photo is also persisted to WatermelonDB under this section. */
   sectionKey?: string;
+  /** Where the photos field is in the answers (utils/answerPath.ts), to put the photo there if Android closes the app meanwhile. */
+  steps?: string[];
   /** Position within the section (best-effort ordering for persistence). */
   sortOrder?: number;
 }
@@ -73,7 +76,7 @@ async function maybePersist(photo: CapturedPhoto, sortOrder: number, opts?: Capt
 }
 
 export function usePhotoCapture() {
-  const { addPhoto, getFolderId, getTop } = useInspectionDraft();
+  const { addPhoto, getFolderId, getTop, flush } = useInspectionDraft();
 
   // Persist locally + register each photo in the inspection draft (by
   // sectionKey) so it's uploaded and attached to the right section at
@@ -95,6 +98,11 @@ export function usePhotoCapture() {
   const capture = useCallback(
     async (source: 'camera' | 'library', launch: () => Promise<ImagePicker.ImagePickerResult>, opts?: CaptureOptions): Promise<CapturedPhoto[] | null> => {
       const { draftId } = getTop();
+      // Android may close the app while the camera is open: save the inspection, and note which question the photo is for.
+      if (opts?.steps) {
+        await flush();
+        await rememberCapture({ draftId, steps: opts.steps });
+      }
       let result: ImagePicker.ImagePickerResult;
       try {
         result = await launch();
@@ -102,6 +110,8 @@ export function usePhotoCapture() {
         console.warn('[usePhotoCapture] the picker failed', err);
         Alert.alert(source === 'camera' ? 'Camera problem' : 'Gallery problem', 'No photo was added. Please try again.');
         return null;
+      } finally {
+        await forgetCapture();
       }
       if (result.canceled || !result.assets?.length) return null;
       const { photos } = await savePicked(result.assets, opts);
@@ -115,7 +125,7 @@ export function usePhotoCapture() {
       });
       return photos;
     },
-    [register, getFolderId, getTop],
+    [register, getFolderId, getTop, flush],
   );
 
   const takePhoto = useCallback(
