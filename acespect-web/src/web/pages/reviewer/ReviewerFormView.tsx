@@ -37,6 +37,7 @@ import { ConstructionPhotoPicker } from "../../components/ConstructionPhotoPicke
 import { ReviewerPhotoPanel } from "../../components/ReviewerPhotoPanel";
 import { ActiveTemplate, AnswerTree, AnswerValue, TemplateFieldOption, flattenSectionToDraft, fetchActiveTemplate, listMissingItems } from "../../templateFields";
 import { startedOnOlderForm, withConstructionAge } from "../../constructionAge";
+import { markOlderForm, withAutoAnswers } from "../../defectQuestion";
 import { inspectionIdFromTitle, propertyIdFromTitle } from "../../constants/inspectionData";
 import { reportProfileOf } from "../../wording/profile";
 import { api, resolveMediaUrl } from "../../api";
@@ -1101,8 +1102,10 @@ export function ReviewerFormView() {
   /** One field edit inside a section's Field Data card -- staged locally until Save Changes. */
   function setSectionAnswer(section: FormSection, key: string, value: AnswerValue) {
     setAnswerEdits((prev) => {
-      const base = prev[section.id] ?? ((section.answers as AnswerTree | null | undefined) ?? {});
-      return { ...prev, [section.id]: { ...base, [key]: value } };
+      const next = { ...(prev[section.id] ?? ((section.answers as AnswerTree | null | undefined) ?? {})), [key]: value };
+      const template = templates[section.key ?? section.id];
+      // "Any damage / defects?" follows the condition (defectQuestion.ts).
+      return { ...prev, [section.id]: template ? withAutoAnswers(formOf(section, template, next), next) : next };
     });
   }
 
@@ -1122,8 +1125,10 @@ export function ReviewerFormView() {
    * that separate mechanism's job.
    */
   // The form with the rules it had when this inspection was filled in (constructionAge.ts).
-  const formOf = (section: FormSection, template: ActiveTemplate, answers: AnswerTree) =>
-    withConstructionAge(template.fields, answers, startedOnOlderForm(section, inspection!, template));
+  const formOf = (section: FormSection, template: ActiveTemplate, answers: AnswerTree) => {
+    const older = startedOnOlderForm(section, inspection!, template);
+    return withConstructionAge(older ? markOlderForm(template.fields) : template.fields, answers, older);
+  };
 
   // What the inspector still has to complete in a section that isn't marked
   // complete -- shown on its list row and, outlined in red, in its Field

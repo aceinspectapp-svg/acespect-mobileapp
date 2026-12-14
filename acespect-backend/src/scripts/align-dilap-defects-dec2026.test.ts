@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { alignDefects, assertProfile, LEFT_ALONE, PROPERTY_TYPES, REPLACED } from './align-dilap-defects-dec2026';
+import { updateTemplateSchema } from '../modules/templates/templates.schemas';
+import type { Field } from './lib/align-helpers';
+
+type Row = { inspectionType: string; propertyType: string; sectionKey: string; version: number; fields: Field[] };
+const root = join(__dirname, '..', '..', '..');
+const read = (p: string) => JSON.parse(readFileSync(join(root, p), 'utf-8'));
+const snapshot: Row[] = read('acespect-backend/prisma/templates-snapshot.json');
+/** The sections as they were before the question. */
+const before: [string, { version: number; fields: Field[] }][] = Object.entries(read('acespect-web/tests/fixtures/dilap-forms-pre-defect-question.json').sections);
+const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+const now = (id: string): Row => snapshot.find((r) => `${r.inspectionType}|${r.propertyType}|${r.sectionKey}` === id)!;
+
+test('each section: the old form becomes the snapshot\'s, twice is the same as once, and the template editor keeps the new settings', () => {
+  assert.equal(before.length, 41);
+  for (const [id, old] of before) {
+    const fields = copy(old.fields);
+    assert.ok(alignDefects(fields).changes.length, id);
+    assert.deepEqual(fields, now(id).fields, id);
+    assert.equal(now(id).version, old.version + 1, id);
+    assert.deepEqual(alignDefects(fields).changes, [], id);
+    assert.deepEqual(fields, now(id).fields, id);
+    const settings = (list: unknown) => JSON.stringify(list).match(/"(autoYesWhen|requiredInEach)":[[{][^\]}]*/g);
+    assert.ok(settings(fields), id);
+    assert.deepEqual(settings(updateTemplateSchema.parse({ fields }).fields), settings(fields), id);
+  }
+});
+
+test('every other section of the four report types has nothing to change', () => {
+  for (const r of snapshot.filter((x) => x.inspectionType === 'dilapidation' && (PROPERTY_TYPES as readonly string[]).includes(x.propertyType))) {
+    assert.deepEqual(alignDefects(copy(r.fields)).changes, [], `${r.propertyType} ${r.sectionKey}`);
+  }
+});
+
+test('no question is lost but the four it replaces, and the three Public Assets "details" lists are as they were', () => {
+  const keys = (fields: Field[]): string[] => fields.flatMap((f) => [f.key, ...(f.itemFields ? keys(f.itemFields).map((k) => `${f.key}.${k}`) : [])]);
+  let kept = 0;
+  for (const [id, old] of before) {
+    const after = new Set(keys(now(id).fields));
+    for (const k of keys(old.fields)) if (!after.has(k)) assert.ok(REPLACED.includes(k.split('.').pop()!), `${id} ${k}`);
+    const details = (fields: Field[]) =>
+      fields.flatMap((f) => f.itemFields ?? []).filter((f) => LEFT_ALONE.includes(f.key)).map((f) => ({ ...f, order: 0 }));
+    assert.deepEqual(details(now(id).fields), details(old.fields), id);
+    kept += details(old.fields).length;
+  }
+  assert.equal(kept, 3);
+});
+
+test('fields are found by key: an edited form keeps its own labels and extra questions, with photos, condition, question, defects in order', () => {
+  const fields: Field[] = [
+    { key: 'damages', type: 'damage-list', label: 'Defects (edited)', order: 1, gate: { fieldKey: 'present', equals: 'yes' }, repeat: { requireWhen: { fieldKey: 'condition', equals: ['poor'] } }, itemFields: [{ key: 'photos', type: 'photos', label: 'Pics', order: 0 }] },
+    { key: 'extra', type: 'text', label: 'Added in the editor', order: 9 },
+    { key: 'condition', type: 'pill-select', label: 'Condition', order: 2 },
+    { key: 'photos', type: 'photos', label: 'Photographs', order: 5 },
+    { key: 'present', type: 'yesno', label: 'Present?', order: 0 },
+  ];
+  alignDefects(fields);
+  assert.deepEqual(fields.map((f) => f.key), ['present', 'photos', 'condition', 'hasDefects', 'damages', 'extra']);
+  assert.deepEqual(fields.map((f) => f.order), [0, 1, 2, 3, 4, 5]);
+  const [, , , question, list] = fields;
+  assert.deepEqual(question!.gate, { fieldKey: 'present', equals: 'yes' });
+  assert.deepEqual(question!.autoYesWhen, { fieldKey: 'condition', equals: ['poor'] });
+  assert.equal(list!.label, 'Defects (edited)');
+  assert.deepEqual(list!.itemFields!.map((f) => [f.key, f.label, f.required]), [['notes', 'Description', true], ['photos', 'Pics', true]]);
+});
+
+test("a form read back from the database (a JSON object's keys in another order) counts as aligned", () => {
+  const reversed = (v: unknown): unknown =>
+    Array.isArray(v) ? v.map(reversed) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, reversed(x)])) : v;
+  for (const [id] of before) assert.deepEqual(alignDefects(reversed(copy(now(id).fields)) as Field[]).changes, [], id);
+});
+
+test('refuses any other template', () => {
+  for (const propertyType of PROPERTY_TYPES) assert.doesNotThrow(() => assertProfile({ inspectionType: 'dilapidation', propertyType }));
+  for (const row of [
+    { inspectionType: 'pre_purchase', propertyType: 'residential_house' },
+    { inspectionType: 'construction_stage', propertyType: 'residential_house' },
+    { inspectionType: 'investigation', propertyType: 'apartment' },
+  ]) assert.throws(() => assertProfile(row), /refusing/);
+});

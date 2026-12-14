@@ -1,6 +1,6 @@
 import type { TemplateField } from '../services/templateApi';
 import type { AnswerTree, AnswerValue } from '../components/inspection/fieldRenderers/types';
-import { isGateSatisfied, isNothingValid, isRepeatRequirementMet, withGroupLeads, withoutHiddenAnswers } from '../components/inspection/fieldRenderers/types';
+import { isGateSatisfied, isNothingValid, isRepeatRequirementMet, withAutoAnswers, withGroupLeads, withoutHiddenAnswers } from '../components/inspection/fieldRenderers/types';
 import { DEFECT_DETAIL_FIELDS, defectKey, defectScope, isDefectOpen } from '../components/inspection/fieldRenderers/defectDetail';
 
 /**
@@ -16,7 +16,7 @@ export interface MissingAnswer {
   /** The tabs / rooms / items to open to reach it, named as on screen. */
   where: string[];
   label: string;
-  /** 'defect': an Average / Poor condition with no defect recorded, which may not be left as a draft. */
+  /** 'defect': a defect is required and none is recorded (an Average / Poor condition, or "Any damage / defects?" Yes), which may not be left as a draft. */
   kind: 'answer' | 'defect';
 }
 
@@ -129,7 +129,7 @@ function onScreen(fields: TemplateField[], visible: (f: TemplateField) => boolea
 
 /** `nav`: the section is laid out as a list of groups that open (the template's `layout.mode === 'section-nav'`). */
 export function missingAnswers(fields: TemplateField[], answers: AnswerTree, { nav = false } = {}): MissingAnswer[] {
-  return walk(fields, answers, [], [], nav, undefined);
+  return walk(fields, withAutoAnswers(fields, answers), [], [], nav, undefined);
 }
 
 function walk(allFields: TemplateField[], answers: AnswerTree, steps: string[], where: string[], nav: boolean, selectorKey: string | undefined): MissingAnswer[] {
@@ -155,7 +155,13 @@ function walk(allFields: TemplateField[], answers: AnswerTree, steps: string[], 
       const fixedTabs = field.repeat?.presentation === 'fixed-tabs';
       const inside: MissingAnswer[] = [];
       let opened = 0;
-      // A recorded defect's own blank details do not hold the section open, so they are not listed or marked either.
+      // A recorded defect's own blank details do not hold the section open, so they are not listed or marked either -- except what the
+      // form asks of every defect (`requiredInEach`: its description and a photo).
+      const each = field.repeat?.requiredInEach;
+      if (field.type === 'damage-list' && each) {
+        const asked = (field.itemFields ?? []).filter((f) => each.includes(f.key)).map((f) => ({ ...f, required: true, gate: undefined }));
+        for (const inst of instancesOf(field, value)) out.push(...walk(asked, inst.scope, [...at, inst.key], [...here, `Defect ${Number(inst.key) + 1}`], false, undefined));
+      }
       for (const inst of field.type === 'damage-list' ? [] : instancesOf(field, value)) {
         // A fixed side (Front / Left / Rear / Right) the inspector never opened is simply not inspected -- it must not block the section.
         // A side they did start still has to be finished. Naming a room is not inspecting it.

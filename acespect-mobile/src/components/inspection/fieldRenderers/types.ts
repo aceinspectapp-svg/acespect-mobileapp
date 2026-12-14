@@ -42,6 +42,8 @@ export interface FieldRendererProps {
    * renderers use it to draw a red outline.
    */
   missing?: boolean;
+  /** The answer is set by another question and cannot be changed here (isAutoYes). */
+  locked?: boolean;
 }
 
 /**
@@ -102,6 +104,45 @@ export function withGroupLeads(fields: TemplateField[], scope: AnswerTree): Temp
     if (leads.includes(f)) return { ...f, requiredGroup: undefined };
     return f.requiredGroup && leads.some((l) => l.requiredGroup === f.requiredGroup) ? { ...f, required: false } : f;
   });
+}
+
+/** True while `field` is set to Yes and locked by its sibling (`autoYesWhen`). `scope`: this level's answers, without those of hidden questions. */
+export function isAutoYes(field: TemplateField, scope: AnswerTree): boolean {
+  const auto = field.autoYesWhen;
+  return !!auto && isGateSatisfied(field, scope) && auto.equals.includes(scope[auto.fieldKey] as string);
+}
+
+/**
+ * `answers` with every "Any damage / defects?" set to Yes where the condition says so, or where defects are already recorded and the
+ * question was never answered (an inspection from before it). Nothing else changes: when the condition goes back, the answer stays and
+ * can be changed again, and no defect is ever removed. The same tree when there is nothing to set.
+ */
+export function withAutoAnswers(fields: TemplateField[], answers: AnswerTree): AnswerTree {
+  let out = answers;
+  const shown = withoutHiddenAnswers(fields, answers);
+  for (const f of fields) {
+    if (f.type === 'yesno' && out[f.key] !== 'yes' && isGateSatisfied(f, shown)) {
+      const recorded = !out[f.key] && fields.some((l) => {
+        const list = l.gate?.fieldKey === f.key && l.repeat?.requiredInEach ? out[l.key] : undefined;
+        return Array.isArray(list) && list.length > 0;
+      });
+      if (isAutoYes(f, shown) || recorded) out = { ...out, [f.key]: 'yes' };
+    }
+    const value = out[f.key];
+    const itemFields = f.itemFields;
+    if (f.type !== 'repeating-group' || !itemFields || !value || typeof value !== 'object') continue;
+    const each = (item: unknown) =>
+      item && typeof item === 'object' && !Array.isArray(item) ? withAutoAnswers(itemFields, item as AnswerTree) : item;
+    if (Array.isArray(value)) {
+      const list = value as unknown[];
+      const next = list.map(each);
+      if (next.some((x, i) => x !== list[i])) out = { ...out, [f.key]: next as AnswerTree[] };
+    } else {
+      const next = Object.entries(value).map(([k, v]) => [k, each(v)] as const);
+      if (next.some(([k, v]) => v !== (value as AnswerTree)[k])) out = { ...out, [f.key]: Object.fromEntries(next) as AnswerTree };
+    }
+  }
+  return out;
 }
 
 /**

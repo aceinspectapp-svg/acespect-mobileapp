@@ -18,6 +18,7 @@ import {
   meetsAllRequiredFields,
 } from "../../templateFields";
 import { startedOnOlderForm, withConstructionAge } from "../../constructionAge";
+import { markOlderForm, withAutoAnswers } from "../../defectQuestion";
 import type { FormSection } from "../../mockData";
 import { inspectionIdFromTitle, propertyIdFromTitle } from "../../constants/inspectionData";
 import { reportProfileOf } from "../../wording/profile";
@@ -95,8 +96,10 @@ export function InspectorFormEditor() {
   }, [id]);
 
   // The form with the rules it had when this inspection was filled in (constructionAge.ts).
-  const formOf = (section: FormSection, template: ActiveTemplate, answers: AnswerTree) =>
-    withConstructionAge(template.fields, answers, startedOnOlderForm(section, inspection!, template));
+  const formOf = (section: FormSection, template: ActiveTemplate, answers: AnswerTree) => {
+    const older = startedOnOlderForm(section, inspection!, template);
+    return withConstructionAge(older ? markOlderForm(template.fields) : template.fields, answers, older);
+  };
 
   // Same required-field + mandatory-defect rules mobile's DynamicSectionScreen
   // enforces before letting the inspector leave a section, applied here to
@@ -193,8 +196,11 @@ export function InspectorFormEditor() {
 
   function setAnswer(sectionKey: string, key: string, value: AnswerValue) {
     setAnswerEdits(prev => {
-      const base = prev[sectionKey] ?? ((inspection!.sections.find(s => sectionKeyOf(s) === sectionKey)?.answers as AnswerTree | undefined) ?? {});
-      return { ...prev, [sectionKey]: { ...base, [key]: value } };
+      const section = inspection!.sections.find(s => sectionKeyOf(s) === sectionKey);
+      const next = { ...(prev[sectionKey] ?? ((section?.answers as AnswerTree | undefined) ?? {})), [key]: value };
+      const template = templates[sectionKey];
+      // "Any damage / defects?" follows the condition (defectQuestion.ts).
+      return { ...prev, [sectionKey]: section && template ? withAutoAnswers(formOf(section, template, next), next) : next };
     });
   }
 

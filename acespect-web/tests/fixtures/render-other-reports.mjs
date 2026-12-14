@@ -80,7 +80,7 @@ async function printAll(webRoot, server) {
   // from the form as it was print exactly as before.
   // And for the Description forms before "Is the property under construction?" (align-dilap-construction-stage-dec2026.ts).
   const preForms = (file) => JSON.parse(readFileSync(resolve(webRoot, "tests/fixtures", file), "utf8")).sections;
-  const PRE_DEC2026_2 = { ...preForms("templates-pre-dec2026-2.json"), ...preForms("description-pre-construction-stage.json") };
+  const PRE_DEC2026_2 = { ...preForms("dilap-forms-pre-defect-question.json"), ...preForms("templates-pre-dec2026-2.json"), ...preForms("description-pre-construction-stage.json") };
   const answerFields = (p, key, fields) =>
     p === "dilapidation|residential_house" && PRE_DEC2026[key] ? PRE_DEC2026[key].fields : PRE_DEC2026_2[`${p}|${key}`]?.fields ?? fields;
 

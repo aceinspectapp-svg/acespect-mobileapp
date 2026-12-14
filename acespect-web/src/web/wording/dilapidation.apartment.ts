@@ -39,7 +39,7 @@ import { asString, asStringArray, buildDefectNote, isGateSatisfied, otherAnswerT
 import { gradeOf } from "../conditionGrades";
 import type { Composer } from "./shared";
 import { article, capitalize, conditionOf, defectOffsets, handedSide, isNotPresent, joinList, lower, many, obstructionsSentence, one, typedCase, withThe } from "./shared";
-import { houseDamageSentences, type DefectStyle, MULTI_LEVEL, NOV2026, NOV2026_FENCE, NOV2026_INTERNAL, repairState, typically, wallsOf } from "./dilapidation.residential_house";
+import { houseDamageSentences as recordedDefects, noDefectsSentence, type DefectStyle, MULTI_LEVEL, NOV2026, NOV2026_FENCE, NOV2026_INTERNAL, repairState, typically, wallsOf } from "./dilapidation.residential_house";
 import type { ReportWording } from "./types";
 
 const clean = (v: unknown): string =>
@@ -56,6 +56,15 @@ const typed = (v: unknown): string => {
 const EXTERNAL: DefectStyle = { ...NOV2026, ...MULTI_LEVEL };
 const INTERNAL: DefectStyle = { ...NOV2026_INTERNAL, ...MULTI_LEVEL };
 const FENCE: DefectStyle = { ...NOV2026_FENCE, ...MULTI_LEVEL };
+
+/**
+ * An item's defects, or that there were none ("Any damage / defects?" No). A defect recorded under that question has the inspector's own
+ * description, which follows its sentence; a defect's notes on an earlier form are left out, as they always were.
+ */
+const houseDamageSentences: typeof recordedDefects = (inst, itemFields, options = {}) => {
+  const described = itemFields.some((f) => f.key === "hasDefects") && inst.hasDefects === "yes";
+  return recordedDefects(inst, itemFields, described ? { ...options, style: { ...options.style, noNotes: false } } : options) || noDefectsSentence(itemFields, inst, options.key);
+};
 
 /** The template's grade under an item's heading: "Satisfactory condition with typical wear and tear." -- another grade: "It is in fair condition." */
 function gradeSentence(word: string, plural: boolean): string {

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const preForms = (file) => JSON.parse(readFileSync(resolve(here, file), "utf8")).sections;
-const PRE_DEC2026_2 = { ...preForms("templates-pre-dec2026-2.json"), ...preForms("description-pre-construction-stage.json") };
+const PRE_DEC2026_2 = { ...preForms("dilap-forms-pre-defect-question.json"), ...preForms("templates-pre-dec2026-2.json"), ...preForms("description-pre-construction-stage.json") };
 export const SNAPSHOT = JSON.parse(readFileSync(resolve(here, "../../../acespect-backend/prisma/templates-snapshot.json"), "utf8"));
 
 export const PROFILES = [

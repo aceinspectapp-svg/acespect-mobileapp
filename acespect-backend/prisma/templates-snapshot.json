@@ -58556,7 +58556,7 @@
     "propertyType": "apartment",
     "sectionKey": "custom_structure",
     "name": "Additional Structure / Room",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "description",
@@ -58674,21 +58674,48 @@
         "required": true
       },
       {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any damage / defects?",
+        "order": 6,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ],
+        "autoYesWhen": {
+          "fieldKey": "condition",
+          "equals": [
+            "average",
+            "poor"
+          ]
+        }
+      },
+      {
         "key": "damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 6,
+        "order": 7,
         "repeat": {
           "addable": true,
           "requireWhen": {
+            "fieldKey": "hasDefects",
             "equals": [
-              "average",
-              "poor"
-            ],
-            "fieldKey": "condition"
+              "yes"
+            ]
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "notes",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -59082,25 +59109,29 @@
           {
             "key": "notes",
             "type": "textarea",
-            "label": "Notes",
+            "label": "Description",
             "order": 16,
-            "required": false
+            "required": true
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photographs",
             "order": 17,
-            "required": false
+            "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       },
       {
         "key": "significantDamage",
         "type": "yesno",
         "label": "Is there visible significant damage?",
         "required": true,
-        "order": 7
+        "order": 8
       }
     ]
   },
@@ -59794,7 +59825,7 @@
     "propertyType": "apartment",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 13,
+    "version": 14,
     "fields": [
       {
         "key": "present",
@@ -59929,11 +59960,39 @@
         "order": 4
       },
       {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any damage / defects?",
+        "order": 5,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ],
+        "gate": {
+          "fieldKey": "present",
+          "equals": "yes"
+        },
+        "autoYesWhen": {
+          "fieldKey": "condition",
+          "equals": [
+            "average",
+            "poor"
+          ]
+        }
+      },
+      {
         "key": "damages",
         "type": "damage-list",
         "label": "Cracks and other defects",
         "gate": {
-          "fieldKey": "present",
+          "fieldKey": "hasDefects",
           "equals": "yes"
         },
         "repeat": {
@@ -59941,12 +60000,15 @@
           "presentation": "strip",
           "addButtonLabel": "Add defect",
           "requireWhen": {
-            "fieldKey": "condition",
+            "fieldKey": "hasDefects",
             "equals": [
-              "average",
-              "poor"
+              "yes"
             ]
-          }
+          },
+          "requiredInEach": [
+            "notes",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -60240,14 +60302,21 @@
             "order": 12
           },
           {
+            "key": "notes",
+            "type": "textarea",
+            "label": "Description",
+            "order": 13,
+            "required": true
+          },
+          {
             "key": "photos",
             "type": "photos",
             "label": "Photographs",
-            "required": false,
-            "order": 13
+            "required": true,
+            "order": 14
           }
         ],
-        "order": 5
+        "order": 6
       },
       {
         "key": "obscuredBy",
@@ -60278,7 +60347,7 @@
             "value": "stored_goods"
           }
         ],
-        "order": 6
+        "order": 7
       }
     ]
   },
@@ -60287,7 +60356,7 @@
     "propertyType": "apartment",
     "sectionKey": "elevations",
     "name": "Main structure (Elevations)",
-    "version": 14,
+    "version": 15,
     "fields": [
       {
         "key": "sides",
@@ -60468,11 +60537,39 @@
             "order": 6
           },
           {
+            "key": "hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 7,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "gate": {
+              "fieldKey": "present",
+              "equals": "yes"
+            },
+            "autoYesWhen": {
+              "fieldKey": "condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            }
+          },
+          {
             "key": "damages",
             "type": "damage-list",
             "label": "Cracks and other defects",
             "gate": {
-              "fieldKey": "present",
+              "fieldKey": "hasDefects",
               "equals": "yes"
             },
             "repeat": {
@@ -60480,12 +60577,15 @@
               "presentation": "strip",
               "addButtonLabel": "Add defect",
               "requireWhen": {
-                "fieldKey": "condition",
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
+                  "yes"
                 ]
-              }
+              },
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -60779,14 +60879,21 @@
                 "order": 12
               },
               {
+                "key": "notes",
+                "type": "textarea",
+                "label": "Description",
+                "order": 13,
+                "required": true
+              },
+              {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
-                "required": false,
-                "order": 13
+                "required": true,
+                "order": 14
               }
             ],
-            "order": 7
+            "order": 8
           },
           {
             "key": "alsoNoted",
@@ -60815,7 +60922,7 @@
                 "value": "eaves_have_mould"
               }
             ],
-            "order": 8
+            "order": 9
           }
         ],
         "order": 0
@@ -60827,7 +60934,7 @@
     "propertyType": "apartment",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 13,
+    "version": 14,
     "fields": [
       {
         "key": "items",
@@ -60972,11 +61079,39 @@
             "order": 3
           },
           {
+            "key": "hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 4,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "gate": {
+              "fieldKey": "present",
+              "equals": "yes"
+            },
+            "autoYesWhen": {
+              "fieldKey": "condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            }
+          },
+          {
             "key": "damages",
             "type": "damage-list",
             "label": "Cracks and other defects",
             "gate": {
-              "fieldKey": "present",
+              "fieldKey": "hasDefects",
               "equals": "yes"
             },
             "repeat": {
@@ -60984,12 +61119,15 @@
               "presentation": "strip",
               "addButtonLabel": "Add defect",
               "requireWhen": {
-                "fieldKey": "condition",
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
+                  "yes"
                 ]
-              }
+              },
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -61283,14 +61421,21 @@
                 "order": 12
               },
               {
+                "key": "notes",
+                "type": "textarea",
+                "label": "Description",
+                "order": 13,
+                "required": true
+              },
+              {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
-                "required": false,
-                "order": 13
+                "required": true,
+                "order": 14
               }
             ],
-            "order": 4
+            "order": 5
           },
           {
             "key": "obscuredBy",
@@ -61317,7 +61462,7 @@
                 "value": "stored_goods"
               }
             ],
-            "order": 5
+            "order": 6
           }
         ],
         "order": 0
@@ -61329,7 +61474,7 @@
     "propertyType": "apartment",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Loading Bay / Shed",
-    "version": 12,
+    "version": 13,
     "fields": [
       {
         "key": "structures",
@@ -61533,11 +61678,39 @@
             "order": 5
           },
           {
+            "key": "hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 6,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "gate": {
+              "fieldKey": "present",
+              "equals": "yes"
+            },
+            "autoYesWhen": {
+              "fieldKey": "condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            }
+          },
+          {
             "key": "damages",
             "type": "damage-list",
             "label": "Cracks and other defects",
             "gate": {
-              "fieldKey": "present",
+              "fieldKey": "hasDefects",
               "equals": "yes"
             },
             "repeat": {
@@ -61545,12 +61718,15 @@
               "presentation": "strip",
               "addButtonLabel": "Add defect",
               "requireWhen": {
-                "fieldKey": "condition",
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
+                  "yes"
                 ]
-              }
+              },
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -61844,14 +62020,21 @@
                 "order": 12
               },
               {
+                "key": "notes",
+                "type": "textarea",
+                "label": "Description",
+                "order": 13,
+                "required": true
+              },
+              {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
-                "required": false,
-                "order": 13
+                "required": true,
+                "order": 14
               }
             ],
-            "order": 6
+            "order": 7
           },
           {
             "key": "significantDamage",
@@ -61868,7 +62051,7 @@
                 "equals": "yes"
               }
             },
-            "order": 7
+            "order": 8
           },
           {
             "key": "obscuredBy",
@@ -61899,7 +62082,7 @@
                 "value": "a_parked_car"
               }
             ],
-            "order": 8
+            "order": 9
           }
         ],
         "order": 0
@@ -61911,7 +62094,7 @@
     "propertyType": "apartment",
     "sectionKey": "internal_areas",
     "name": "Internal",
-    "version": 13,
+    "version": 14,
     "fields": [
       {
         "key": "rooms",
@@ -62088,11 +62271,39 @@
             "order": 4
           },
           {
+            "key": "hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 5,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "gate": {
+              "fieldKey": "present",
+              "equals": "yes"
+            },
+            "autoYesWhen": {
+              "fieldKey": "condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            }
+          },
+          {
             "key": "damages",
             "type": "damage-list",
             "label": "Cracks and other defects",
             "gate": {
-              "fieldKey": "present",
+              "fieldKey": "hasDefects",
               "equals": "yes"
             },
             "repeat": {
@@ -62100,12 +62311,15 @@
               "presentation": "strip",
               "addButtonLabel": "Add defect",
               "requireWhen": {
-                "fieldKey": "condition",
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
+                  "yes"
                 ]
-              }
+              },
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -62399,14 +62613,21 @@
                 "order": 12
               },
               {
+                "key": "notes",
+                "type": "textarea",
+                "label": "Description",
+                "order": 13,
+                "required": true
+              },
+              {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
-                "required": false,
-                "order": 13
+                "required": true,
+                "order": 14
               }
             ],
-            "order": 5
+            "order": 6
           },
           {
             "key": "obscuredBy",
@@ -62453,7 +62674,7 @@
                 "value": "pallets"
               }
             ],
-            "order": 6
+            "order": 7
           }
         ],
         "order": 0
@@ -62662,7 +62883,7 @@
     "propertyType": "apartment",
     "sectionKey": "paving_paths",
     "name": "Paving / Parking areas / Basement car parks",
-    "version": 13,
+    "version": 14,
     "fields": [
       {
         "key": "areas",
@@ -62795,11 +63016,39 @@
             "order": 3
           },
           {
+            "key": "hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 4,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "gate": {
+              "fieldKey": "present",
+              "equals": "yes"
+            },
+            "autoYesWhen": {
+              "fieldKey": "condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            }
+          },
+          {
             "key": "damages",
             "type": "damage-list",
             "label": "Cracks and other defects",
             "gate": {
-              "fieldKey": "present",
+              "fieldKey": "hasDefects",
               "equals": "yes"
             },
             "repeat": {
@@ -62807,12 +63056,15 @@
               "presentation": "strip",
               "addButtonLabel": "Add defect",
               "requireWhen": {
-                "fieldKey": "condition",
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
+                  "yes"
                 ]
-              }
+              },
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -63106,14 +63358,21 @@
                 "order": 12
               },
               {
+                "key": "notes",
+                "type": "textarea",
+                "label": "Description",
+                "order": 13,
+                "required": true
+              },
+              {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
-                "required": false,
-                "order": 13
+                "required": true,
+                "order": 14
               }
             ],
-            "order": 4
+            "order": 5
           },
           {
             "key": "obscuredBy",
@@ -63144,7 +63403,7 @@
                 "value": "stored_goods"
               }
             ],
-            "order": 5
+            "order": 6
           }
         ],
         "order": 0
@@ -63156,7 +63415,7 @@
     "propertyType": "apartment",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "items",
@@ -63353,21 +63612,52 @@
             }
           },
           {
+            "key": "hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 8,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            },
+            "autoYesWhen": {
+              "fieldKey": "condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            }
+          },
+          {
             "key": "damages",
             "type": "damage-list",
             "label": "Damage Records",
-            "order": 8,
+            "order": 9,
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -63761,41 +64051,20 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 16,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": false
+                "required": true
               }
             ],
             "gate": {
-              "fieldKey": "available",
-              "equals": "yes"
-            }
-          },
-          {
-            "key": "hasDamage",
-            "type": "yesno",
-            "label": "Damage Present?",
-            "order": 9,
-            "options": [
-              {
-                "label": "Yes",
-                "value": "yes"
-              },
-              {
-                "label": "No",
-                "value": "no"
-              }
-            ],
-            "required": true,
-            "gate": {
-              "fieldKey": "available",
+              "fieldKey": "hasDefects",
               "equals": "yes"
             }
           },
@@ -63842,7 +64111,7 @@
     "propertyType": "apartment",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 11,
+    "version": 12,
     "fields": [
       {
         "key": "present",
@@ -64053,6 +64322,30 @@
             "order": 6
           },
           {
+            "key": "hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 7,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "autoYesWhen": {
+              "fieldKey": "condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            }
+          },
+          {
             "key": "damages",
             "type": "damage-list",
             "label": "Cracks and other defects",
@@ -64061,12 +64354,15 @@
               "presentation": "strip",
               "addButtonLabel": "Add defect",
               "requireWhen": {
-                "fieldKey": "condition",
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
+                  "yes"
                 ]
-              }
+              },
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -64360,14 +64656,25 @@
                 "order": 12
               },
               {
+                "key": "notes",
+                "type": "textarea",
+                "label": "Description",
+                "order": 13,
+                "required": true
+              },
+              {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
-                "required": false,
-                "order": 13
+                "required": true,
+                "order": 14
               }
             ],
-            "order": 7
+            "order": 8,
+            "gate": {
+              "fieldKey": "hasDefects",
+              "equals": "yes"
+            }
           },
           {
             "key": "details",
@@ -64388,7 +64695,7 @@
                 "value": "the_wall_is_leaning"
               }
             ],
-            "order": 8
+            "order": 9
           }
         ],
         "order": 1
@@ -64400,7 +64707,7 @@
     "propertyType": "apartment",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering and Chimney",
-    "version": 12,
+    "version": 13,
     "fields": [
       {
         "key": "status",
@@ -64514,6 +64821,38 @@
         "order": 3
       },
       {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any damage / defects?",
+        "order": 4,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ],
+        "gate": {
+          "fieldKey": "status",
+          "equalsAny": [
+            "observed_from_the_ground_using_a_camera_zoom",
+            "observed_from_a_ladder_to_the_lower_roof_and_from_the_ground_using_a_camera_zoom",
+            "upper_roof_could_not_be_accessed_safely_oh_s_observed_from_the_ground"
+          ]
+        },
+        "autoYesWhen": {
+          "fieldKey": "condition",
+          "equals": [
+            "average",
+            "poor"
+          ]
+        }
+      },
+      {
         "key": "damages",
         "type": "damage-list",
         "label": "Cracks and other defects",
@@ -64522,12 +64861,15 @@
           "presentation": "strip",
           "addButtonLabel": "Add defect",
           "requireWhen": {
-            "fieldKey": "condition",
+            "fieldKey": "hasDefects",
             "equals": [
-              "average",
-              "poor"
+              "yes"
             ]
-          }
+          },
+          "requiredInEach": [
+            "notes",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -64821,14 +65163,25 @@
             "order": 12
           },
           {
+            "key": "notes",
+            "type": "textarea",
+            "label": "Description",
+            "order": 13,
+            "required": true
+          },
+          {
             "key": "photos",
             "type": "photos",
             "label": "Photographs",
-            "required": false,
-            "order": 13
+            "required": true,
+            "order": 14
           }
         ],
-        "order": 4
+        "order": 5,
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       },
       {
         "key": "with",
@@ -64866,7 +65219,7 @@
             "value": "loose_sheets"
           }
         ],
-        "order": 5
+        "order": 6
       },
       {
         "key": "lowerCondition",
@@ -64901,14 +65254,14 @@
             "value": "new"
           }
         ],
-        "order": 6
+        "order": 7
       },
       {
         "key": "chimney",
         "type": "yesno",
         "label": "Is there a chimney?",
         "required": true,
-        "order": 7,
+        "order": 8,
         "options": [
           {
             "value": "yes",
@@ -64952,7 +65305,7 @@
             "value": "metal_flue"
           }
         ],
-        "order": 8
+        "order": 9
       },
       {
         "key": "chimneyCondition",
@@ -64985,7 +65338,7 @@
             "value": "new"
           }
         ],
-        "order": 9
+        "order": 10
       },
       {
         "key": "chimneyWith",
@@ -65011,7 +65364,7 @@
             "value": "loose_flashings"
           }
         ],
-        "order": 10
+        "order": 11
       }
     ]
   },
@@ -65020,7 +65373,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "custom_structure",
     "name": "Additional Structure / Room",
-    "version": 3,
+    "version": 4,
     "fields": [
       {
         "key": "description",
@@ -65109,21 +65462,48 @@
         "required": true
       },
       {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any damage / defects?",
+        "order": 5,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ],
+        "autoYesWhen": {
+          "fieldKey": "condition",
+          "equals": [
+            "average",
+            "poor"
+          ]
+        }
+      },
+      {
         "key": "damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 5,
+        "order": 6,
         "repeat": {
           "addable": true,
           "requireWhen": {
+            "fieldKey": "hasDefects",
             "equals": [
-              "average",
-              "poor"
-            ],
-            "fieldKey": "condition"
+              "yes"
+            ]
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "notes",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -65506,24 +65886,28 @@
           {
             "key": "notes",
             "type": "textarea",
-            "label": "Notes",
+            "label": "Description",
             "order": 15,
-            "required": false
+            "required": true
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photographs",
             "order": 16,
-            "required": false
+            "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       },
       {
         "key": "notes",
         "type": "textarea",
         "label": "Notes",
-        "order": 6,
+        "order": 7,
         "required": false
       }
     ]
@@ -66305,7 +66689,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "present",
@@ -66449,25 +66833,56 @@
         "required": true
       },
       {
-        "key": "damages",
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any damage / defects?",
+        "order": 6,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ],
         "gate": {
           "equals": "yes",
           "fieldKey": "present"
         },
+        "autoYesWhen": {
+          "fieldKey": "condition",
+          "equals": [
+            "average",
+            "poor"
+          ]
+        }
+      },
+      {
+        "key": "damages",
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        },
         "type": "damage-list",
         "label": "Cracking / gaps / other deterioration — note the 2 or 3 most significant items",
-        "order": 6,
+        "order": 7,
         "repeat": {
           "addable": true,
           "requireWhen": {
+            "fieldKey": "hasDefects",
             "equals": [
-              "average",
-              "poor"
-            ],
-            "fieldKey": "condition"
+              "yes"
+            ]
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "notes",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -66823,28 +67238,28 @@
           {
             "key": "notes",
             "type": "textarea",
-            "label": "Notes",
+            "label": "Description",
             "order": 15,
-            "required": false
+            "required": true
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photographs",
             "order": 16,
-            "required": false
+            "required": true
           }
         ]
       },
       {
         "key": "crackingSummary",
         "gate": {
-          "equals": "yes",
-          "fieldKey": "present"
+          "fieldKey": "hasDefects",
+          "equals": "yes"
         },
         "type": "pill-select",
         "label": "Cracking overview",
-        "order": 7,
+        "order": 8,
         "options": [
           {
             "label": "No visible significant cracking",
@@ -66869,7 +67284,7 @@
         },
         "type": "chip-multiselect",
         "label": "Sections obscured by",
-        "order": 8,
+        "order": 9,
         "options": [
           {
             "value": "not_obscured",
@@ -66914,7 +67329,7 @@
         },
         "type": "textarea",
         "label": "If Other — please specify",
-        "order": 9,
+        "order": 10,
         "required": true
       },
       {
@@ -66925,7 +67340,7 @@
         },
         "type": "textarea",
         "label": "Notes",
-        "order": 10,
+        "order": 11,
         "required": false
       }
     ]
@@ -66935,7 +67350,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 15,
+    "version": 16,
     "fields": [
       {
         "key": "sides",
@@ -67187,21 +67602,52 @@
             }
           },
           {
+            "key": "hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 11,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            },
+            "autoYesWhen": {
+              "fieldKey": "condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            }
+          },
+          {
             "key": "damages",
             "type": "damage-list",
             "label": "Cracking / gaps / other deterioration — note the 2 or 3 most significant items",
-            "order": 11,
+            "order": 12,
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -67557,20 +68003,20 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 15,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": false
+                "required": true
               }
             ],
             "gate": {
-              "fieldKey": "inScope",
+              "fieldKey": "hasDefects",
               "equals": "yes"
             }
           },
@@ -67578,7 +68024,7 @@
             "key": "damageSummary",
             "type": "pill-select",
             "label": "Damage overview",
-            "order": 12,
+            "order": 13,
             "options": [
               {
                 "label": "No visible significant damage",
@@ -67595,7 +68041,7 @@
             ],
             "required": true,
             "gate": {
-              "fieldKey": "inScope",
+              "fieldKey": "hasDefects",
               "equals": "yes"
             }
           },
@@ -67603,7 +68049,7 @@
             "key": "obscuredBy",
             "type": "chip-multiselect",
             "label": "Sections obscured by",
-            "order": 13,
+            "order": 14,
             "options": [
               {
                 "value": "not_obscured",
@@ -67652,14 +68098,14 @@
             },
             "type": "textarea",
             "label": "If Other — please specify",
-            "order": 14,
+            "order": 15,
             "required": true
           },
           {
             "key": "cladding",
             "type": "chip-multiselect",
             "label": "Cladding",
-            "order": 15,
+            "order": 16,
             "options": [
               {
                 "label": "No visible significant damage",
@@ -67699,7 +68145,7 @@
             "key": "claddingPhotos",
             "type": "photos",
             "label": "Cladding pics",
-            "order": 16,
+            "order": 17,
             "required": false,
             "gate": {
               "fieldKey": "inScope",
@@ -67710,7 +68156,7 @@
             "key": "windowsDoors",
             "type": "chip-multiselect",
             "label": "Windows / Doors",
-            "order": 17,
+            "order": 18,
             "options": [
               {
                 "label": "No visible significant damage",
@@ -67754,7 +68200,7 @@
             "key": "windowsDoorsPhotos",
             "type": "photos",
             "label": "Windows / Doors pics",
-            "order": 18,
+            "order": 19,
             "required": false,
             "gate": {
               "fieldKey": "inScope",
@@ -67765,7 +68211,7 @@
             "key": "downpipesGutters",
             "type": "chip-multiselect",
             "label": "Downpipes / gutters",
-            "order": 19,
+            "order": 20,
             "options": [
               {
                 "label": "No visible significant damage",
@@ -67801,7 +68247,7 @@
             "key": "downpipesGuttersPhotos",
             "type": "photos",
             "label": "Downpipes / gutters pics",
-            "order": 20,
+            "order": 21,
             "required": false,
             "gate": {
               "fieldKey": "inScope",
@@ -67812,7 +68258,7 @@
             "key": "notes",
             "type": "textarea",
             "label": "Notes",
-            "order": 21,
+            "order": 22,
             "required": false,
             "gate": {
               "fieldKey": "inScope",
@@ -67828,7 +68274,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 14,
+    "version": 15,
     "fields": [
       {
         "key": "items",
@@ -67981,25 +68427,56 @@
             "required": true
           },
           {
-            "key": "damages",
+            "key": "hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 6,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
             "gate": {
               "equals": "yes",
               "fieldKey": "present"
             },
+            "autoYesWhen": {
+              "fieldKey": "condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            }
+          },
+          {
+            "key": "damages",
+            "gate": {
+              "fieldKey": "hasDefects",
+              "equals": "yes"
+            },
             "type": "damage-list",
             "label": "Additional damage records (optional)",
-            "order": 6,
+            "order": 7,
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -68401,16 +68878,16 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 16,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": false
+                "required": true
               }
             ]
           },
@@ -68418,7 +68895,7 @@
             "key": "conditionDetails",
             "type": "chip-multiselect",
             "label": "Condition - what was noted",
-            "order": 7,
+            "order": 8,
             "required": false,
             "options": [
               {
@@ -68452,7 +68929,7 @@
             },
             "type": "chip-multiselect",
             "label": "Sections obscured by",
-            "order": 8,
+            "order": 9,
             "options": [
               {
                 "value": "not_obscured",
@@ -68481,7 +68958,7 @@
             },
             "type": "textarea",
             "label": "If Other — please specify",
-            "order": 9,
+            "order": 10,
             "required": true
           },
           {
@@ -68492,7 +68969,7 @@
             },
             "type": "textarea",
             "label": "Damage — describe worst item",
-            "order": 10,
+            "order": 11,
             "required": true
           }
         ]
@@ -68504,7 +68981,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage & Other Structures",
-    "version": 13,
+    "version": 14,
     "fields": [
       {
         "key": "structures",
@@ -68752,25 +69229,56 @@
             "required": true
           },
           {
-            "key": "damages",
+            "key": "hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 9,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
             "gate": {
               "equals": "yes",
               "fieldKey": "present"
             },
+            "autoYesWhen": {
+              "fieldKey": "wallsCondition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            }
+          },
+          {
+            "key": "damages",
+            "gate": {
+              "fieldKey": "hasDefects",
+              "equals": "yes"
+            },
             "type": "damage-list",
             "label": "Cracking / gaps / other deterioration — note the 2 or 3 most significant items",
-            "order": 9,
+            "order": 10,
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "wallsCondition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -69164,16 +69672,16 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 16,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": false
+                "required": true
               }
             ]
           },
@@ -69185,7 +69693,7 @@
             },
             "type": "chip-multiselect",
             "label": "Sections of walls and floor obscured by",
-            "order": 10,
+            "order": 11,
             "options": [
               {
                 "value": "not_obscured",
@@ -69222,7 +69730,7 @@
             },
             "type": "textarea",
             "label": "If Other — please specify",
-            "order": 11,
+            "order": 12,
             "required": true
           },
           {
@@ -69233,7 +69741,7 @@
             },
             "type": "chip-multiselect",
             "label": "Cladding",
-            "order": 12,
+            "order": 13,
             "options": [
               {
                 "label": "No visible significant damage",
@@ -69268,7 +69776,7 @@
             },
             "type": "photos",
             "label": "Cladding pics",
-            "order": 13,
+            "order": 14,
             "required": true
           },
           {
@@ -69279,7 +69787,7 @@
             },
             "type": "chip-multiselect",
             "label": "Windows / Doors",
-            "order": 14,
+            "order": 15,
             "options": [
               {
                 "label": "No visible significant damage",
@@ -69318,7 +69826,7 @@
             },
             "type": "photos",
             "label": "Windows / Doors pics",
-            "order": 15,
+            "order": 16,
             "required": true
           },
           {
@@ -69329,7 +69837,7 @@
             },
             "type": "chip-multiselect",
             "label": "Downpipes / gutters",
-            "order": 16,
+            "order": 17,
             "options": [
               {
                 "label": "No visible significant damage",
@@ -69360,7 +69868,7 @@
             },
             "type": "photos",
             "label": "Downpipes / gutters pics",
-            "order": 17,
+            "order": 18,
             "required": true
           },
           {
@@ -69371,7 +69879,7 @@
             },
             "type": "textarea",
             "label": "Notes",
-            "order": 18,
+            "order": 19,
             "required": false
           }
         ]
@@ -69383,7 +69891,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "internal_areas",
     "name": "Warehouse & Production",
-    "version": 12,
+    "version": 13,
     "fields": [
       {
         "key": "gen_renovationsInProgress",
@@ -69696,21 +70204,49 @@
         "sectionLetter": "Warehouse Area"
       },
       {
+        "key": "wh_hasDefects",
+        "type": "yesno",
+        "label": "Any damage / defects?",
+        "order": 18,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ],
+        "autoYesWhen": {
+          "fieldKey": "wh_generalCondition",
+          "equals": [
+            "average",
+            "poor"
+          ]
+        },
+        "sectionLetter": "Warehouse Area"
+      },
+      {
         "key": "wh_damages",
         "type": "damage-list",
         "label": "Damage — the most significant items are",
-        "order": 18,
+        "order": 19,
         "repeat": {
           "addable": true,
           "requireWhen": {
+            "fieldKey": "wh_hasDefects",
             "equals": [
-              "average",
-              "poor"
-            ],
-            "fieldKey": "wh_generalCondition"
+              "yes"
+            ]
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "notes",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -70104,25 +70640,29 @@
           {
             "key": "notes",
             "type": "textarea",
-            "label": "Notes",
+            "label": "Description",
             "order": 16,
-            "required": false
+            "required": true
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photographs",
             "order": 17,
-            "required": false
+            "required": true
           }
         ],
-        "sectionLetter": "Warehouse Area"
+        "sectionLetter": "Warehouse Area",
+        "gate": {
+          "fieldKey": "wh_hasDefects",
+          "equals": "yes"
+        }
       },
       {
         "key": "wh_damageSummary",
         "type": "pill-select",
         "label": "Damage overview",
-        "order": 19,
+        "order": 20,
         "options": [
           {
             "label": "No visible significant damage",
@@ -70138,13 +70678,17 @@
           }
         ],
         "required": true,
-        "sectionLetter": "Warehouse Area"
+        "sectionLetter": "Warehouse Area",
+        "gate": {
+          "fieldKey": "wh_hasDefects",
+          "equals": "yes"
+        }
       },
       {
         "key": "wh_obscuredBy",
         "type": "chip-multiselect",
         "label": "Sections obscured by",
-        "order": 20,
+        "order": 21,
         "options": [
           {
             "value": "not_obscured",
@@ -70186,7 +70730,7 @@
         },
         "type": "textarea",
         "label": "If Other — please specify",
-        "order": 21,
+        "order": 22,
         "required": true,
         "sectionLetter": "Warehouse Area"
       },
@@ -70194,7 +70738,7 @@
         "key": "wh_notes",
         "type": "textarea",
         "label": "Notes",
-        "order": 22,
+        "order": 23,
         "required": true,
         "sectionLetter": "Warehouse Area"
       },
@@ -70202,7 +70746,7 @@
         "key": "prod_floorLevel",
         "type": "pill-select",
         "label": "Level",
-        "order": 23,
+        "order": 24,
         "options": [
           {
             "label": "Ground floor",
@@ -70229,7 +70773,7 @@
         "key": "prod_photos",
         "type": "photos",
         "label": "Pic seq",
-        "order": 24,
+        "order": 25,
         "required": true,
         "sectionLetter": "Production Area"
       },
@@ -70237,7 +70781,7 @@
         "key": "prod_generalCondition",
         "type": "color-select",
         "label": "General condition",
-        "order": 25,
+        "order": 26,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -70264,21 +70808,49 @@
         "sectionLetter": "Production Area"
       },
       {
+        "key": "prod_hasDefects",
+        "type": "yesno",
+        "label": "Any damage / defects?",
+        "order": 27,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ],
+        "autoYesWhen": {
+          "fieldKey": "prod_generalCondition",
+          "equals": [
+            "average",
+            "poor"
+          ]
+        },
+        "sectionLetter": "Production Area"
+      },
+      {
         "key": "prod_damages",
         "type": "damage-list",
         "label": "Damage — the most significant items are",
-        "order": 26,
+        "order": 28,
         "repeat": {
           "addable": true,
           "requireWhen": {
+            "fieldKey": "prod_hasDefects",
             "equals": [
-              "average",
-              "poor"
-            ],
-            "fieldKey": "prod_generalCondition"
+              "yes"
+            ]
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "notes",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -70672,25 +71244,29 @@
           {
             "key": "notes",
             "type": "textarea",
-            "label": "Notes",
+            "label": "Description",
             "order": 16,
-            "required": false
+            "required": true
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photographs",
             "order": 17,
-            "required": false
+            "required": true
           }
         ],
-        "sectionLetter": "Production Area"
+        "sectionLetter": "Production Area",
+        "gate": {
+          "fieldKey": "prod_hasDefects",
+          "equals": "yes"
+        }
       },
       {
         "key": "prod_damageSummary",
         "type": "pill-select",
         "label": "Damage overview",
-        "order": 27,
+        "order": 29,
         "options": [
           {
             "label": "No visible significant damage",
@@ -70706,13 +71282,17 @@
           }
         ],
         "required": true,
-        "sectionLetter": "Production Area"
+        "sectionLetter": "Production Area",
+        "gate": {
+          "fieldKey": "prod_hasDefects",
+          "equals": "yes"
+        }
       },
       {
         "key": "prod_obscuredBy",
         "type": "chip-multiselect",
         "label": "Sections obscured by",
-        "order": 28,
+        "order": 30,
         "options": [
           {
             "value": "not_obscured",
@@ -70754,7 +71334,7 @@
         },
         "type": "textarea",
         "label": "If Other — please specify",
-        "order": 29,
+        "order": 31,
         "required": true,
         "sectionLetter": "Production Area"
       },
@@ -70762,7 +71342,7 @@
         "key": "prod_notes",
         "type": "textarea",
         "label": "Notes",
-        "order": 30,
+        "order": 32,
         "required": true,
         "sectionLetter": "Production Area"
       },
@@ -70770,7 +71350,7 @@
         "key": "hard_floorLevel",
         "type": "pill-select",
         "label": "Level",
-        "order": 31,
+        "order": 33,
         "options": [
           {
             "label": "Ground floor",
@@ -70797,7 +71377,7 @@
         "key": "hard_photos",
         "type": "photos",
         "label": "Pic seq",
-        "order": 32,
+        "order": 34,
         "required": true,
         "sectionLetter": "Warehouse Floors"
       },
@@ -70805,7 +71385,7 @@
         "key": "hard_generalCondition",
         "type": "color-select",
         "label": "General condition",
-        "order": 33,
+        "order": 35,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -70832,21 +71412,49 @@
         "sectionLetter": "Warehouse Floors"
       },
       {
+        "key": "hard_hasDefects",
+        "type": "yesno",
+        "label": "Any damage / defects?",
+        "order": 36,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ],
+        "autoYesWhen": {
+          "fieldKey": "hard_generalCondition",
+          "equals": [
+            "average",
+            "poor"
+          ]
+        },
+        "sectionLetter": "Warehouse Floors"
+      },
+      {
         "key": "hard_damages",
         "type": "damage-list",
         "label": "Damage — use aisle numbers or painted markings to locate",
-        "order": 34,
+        "order": 37,
         "repeat": {
           "addable": true,
           "requireWhen": {
+            "fieldKey": "hard_hasDefects",
             "equals": [
-              "average",
-              "poor"
-            ],
-            "fieldKey": "hard_generalCondition"
+              "yes"
+            ]
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "notes",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -71240,25 +71848,29 @@
           {
             "key": "notes",
             "type": "textarea",
-            "label": "Notes",
+            "label": "Description",
             "order": 16,
-            "required": false
+            "required": true
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photographs",
             "order": 17,
-            "required": false
+            "required": true
           }
         ],
-        "sectionLetter": "Warehouse Floors"
+        "sectionLetter": "Warehouse Floors",
+        "gate": {
+          "fieldKey": "hard_hasDefects",
+          "equals": "yes"
+        }
       },
       {
         "key": "hard_damageSummary",
         "type": "pill-select",
         "label": "Damage overview",
-        "order": 35,
+        "order": 38,
         "options": [
           {
             "label": "No visible significant damage",
@@ -71274,13 +71886,17 @@
           }
         ],
         "required": true,
-        "sectionLetter": "Warehouse Floors"
+        "sectionLetter": "Warehouse Floors",
+        "gate": {
+          "fieldKey": "hard_hasDefects",
+          "equals": "yes"
+        }
       },
       {
         "key": "hard_obscuredBy",
         "type": "chip-multiselect",
         "label": "Sections obscured by",
-        "order": 36,
+        "order": 39,
         "options": [
           {
             "value": "not_obscured",
@@ -71322,7 +71938,7 @@
         },
         "type": "textarea",
         "label": "If Other — please specify",
-        "order": 37,
+        "order": 40,
         "required": true,
         "sectionLetter": "Warehouse Floors"
       },
@@ -71331,7 +71947,7 @@
         "type": "yesno",
         "label": "Scuff marks from forklifts?",
         "required": false,
-        "order": 38
+        "order": 41
       },
       {
         "key": "hard_lineMarkings",
@@ -71348,13 +71964,13 @@
             "value": "satisfactory"
           }
         ],
-        "order": 39
+        "order": 42
       },
       {
         "key": "hard_notes",
         "type": "textarea",
         "label": "Notes",
-        "order": 40,
+        "order": 43,
         "required": true,
         "sectionLetter": "Warehouse Floors"
       },
@@ -71362,7 +71978,7 @@
         "key": "pfl_floorLevel",
         "type": "pill-select",
         "label": "Level",
-        "order": 41,
+        "order": 44,
         "options": [
           {
             "label": "Ground floor",
@@ -71389,7 +72005,7 @@
         "key": "pfl_photos",
         "type": "photos",
         "label": "Pic seq",
-        "order": 42,
+        "order": 45,
         "required": true,
         "sectionLetter": "Production Area Floors"
       },
@@ -71397,7 +72013,7 @@
         "key": "pfl_generalCondition",
         "type": "color-select",
         "label": "General condition",
-        "order": 43,
+        "order": 46,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -71424,21 +72040,49 @@
         "sectionLetter": "Production Area Floors"
       },
       {
+        "key": "pfl_hasDefects",
+        "type": "yesno",
+        "label": "Any damage / defects?",
+        "order": 47,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ],
+        "autoYesWhen": {
+          "fieldKey": "pfl_generalCondition",
+          "equals": [
+            "average",
+            "poor"
+          ]
+        },
+        "sectionLetter": "Production Area Floors"
+      },
+      {
         "key": "pfl_damages",
         "type": "damage-list",
         "label": "Damage — use aisle numbers or painted markings to locate",
-        "order": 44,
+        "order": 48,
         "repeat": {
           "addable": true,
           "requireWhen": {
+            "fieldKey": "pfl_hasDefects",
             "equals": [
-              "average",
-              "poor"
-            ],
-            "fieldKey": "pfl_generalCondition"
+              "yes"
+            ]
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "notes",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -71832,25 +72476,29 @@
           {
             "key": "notes",
             "type": "textarea",
-            "label": "Notes",
+            "label": "Description",
             "order": 16,
-            "required": false
+            "required": true
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photographs",
             "order": 17,
-            "required": false
+            "required": true
           }
         ],
-        "sectionLetter": "Production Area Floors"
+        "sectionLetter": "Production Area Floors",
+        "gate": {
+          "fieldKey": "pfl_hasDefects",
+          "equals": "yes"
+        }
       },
       {
         "key": "pfl_damageSummary",
         "type": "pill-select",
         "label": "Damage overview",
-        "order": 45,
+        "order": 49,
         "options": [
           {
             "label": "No visible significant damage",
@@ -71866,13 +72514,17 @@
           }
         ],
         "required": true,
-        "sectionLetter": "Production Area Floors"
+        "sectionLetter": "Production Area Floors",
+        "gate": {
+          "fieldKey": "pfl_hasDefects",
+          "equals": "yes"
+        }
       },
       {
         "key": "pfl_obscuredBy",
         "type": "chip-multiselect",
         "label": "Sections obscured by",
-        "order": 46,
+        "order": 50,
         "options": [
           {
             "value": "not_obscured",
@@ -71914,7 +72566,7 @@
         },
         "type": "textarea",
         "label": "If Other — please specify",
-        "order": 47,
+        "order": 51,
         "required": true,
         "sectionLetter": "Production Area Floors"
       },
@@ -71923,7 +72575,7 @@
         "type": "yesno",
         "label": "Scuff marks from forklifts?",
         "required": false,
-        "order": 48
+        "order": 52
       },
       {
         "key": "pfl_lineMarkings",
@@ -71940,13 +72592,13 @@
             "value": "satisfactory"
           }
         ],
-        "order": 49
+        "order": 53
       },
       {
         "key": "pfl_notes",
         "type": "textarea",
         "label": "Notes",
-        "order": 50,
+        "order": 54,
         "required": true,
         "sectionLetter": "Production Area Floors"
       },
@@ -71954,7 +72606,7 @@
         "key": "roofin_coveringOf",
         "type": "chip-multiselect",
         "label": "Covering of",
-        "order": 51,
+        "order": 55,
         "options": [
           {
             "label": "Kliplock",
@@ -71979,7 +72631,7 @@
         },
         "type": "textarea",
         "label": "If Other — please specify",
-        "order": 52,
+        "order": 56,
         "required": true,
         "sectionLetter": "Roof Underside & Frame"
       },
@@ -71987,7 +72639,7 @@
         "key": "roofin_sarking",
         "type": "yesno",
         "label": "Sections obscured by sarking",
-        "order": 53,
+        "order": 57,
         "required": true,
         "sectionLetter": "Roof Underside & Frame"
       },
@@ -71995,7 +72647,7 @@
         "key": "roofin_frameOf",
         "type": "pill-select",
         "label": "Frame of",
-        "order": 54,
+        "order": 58,
         "options": [
           {
             "label": "Steel",
@@ -72014,7 +72666,7 @@
         "key": "roofin_photos",
         "type": "photos",
         "label": "Pic seq",
-        "order": 55,
+        "order": 59,
         "required": true,
         "sectionLetter": "Roof Underside & Frame"
       },
@@ -72022,7 +72674,7 @@
         "key": "roofin_generalCondition",
         "type": "color-select",
         "label": "General condition",
-        "order": 56,
+        "order": 60,
         "options": [
           {
             "label": "Satisfactory with typical wear and tear",
@@ -72049,21 +72701,49 @@
         "sectionLetter": "Roof Underside & Frame"
       },
       {
+        "key": "roofin_hasDefects",
+        "type": "yesno",
+        "label": "Any damage / defects?",
+        "order": 61,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ],
+        "autoYesWhen": {
+          "fieldKey": "roofin_generalCondition",
+          "equals": [
+            "average",
+            "poor"
+          ]
+        },
+        "sectionLetter": "Roof Underside & Frame"
+      },
+      {
         "key": "roofin_damages",
         "type": "damage-list",
         "label": "Most significant items — use aisle numbers to locate",
-        "order": 57,
+        "order": 62,
         "repeat": {
           "addable": true,
           "requireWhen": {
+            "fieldKey": "roofin_hasDefects",
             "equals": [
-              "average",
-              "poor"
-            ],
-            "fieldKey": "roofin_generalCondition"
+              "yes"
+            ]
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "notes",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -72457,25 +73137,29 @@
           {
             "key": "notes",
             "type": "textarea",
-            "label": "Notes",
+            "label": "Description",
             "order": 16,
-            "required": false
+            "required": true
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photographs",
             "order": 17,
-            "required": false
+            "required": true
           }
         ],
-        "sectionLetter": "Roof Underside & Frame"
+        "sectionLetter": "Roof Underside & Frame",
+        "gate": {
+          "fieldKey": "roofin_hasDefects",
+          "equals": "yes"
+        }
       },
       {
         "key": "roofin_damageSummary",
         "type": "chip-multiselect",
         "label": "Observations",
-        "order": 58,
+        "order": 63,
         "options": [
           {
             "label": "Water stains",
@@ -72498,7 +73182,7 @@
         "key": "roofin_notes",
         "type": "textarea",
         "label": "Notes",
-        "order": 59,
+        "order": 64,
         "required": true,
         "sectionLetter": "Roof Underside & Frame"
       }
@@ -72627,7 +73311,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "notes",
     "name": "Notes / Post Project / Defects",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "postProject",
@@ -72718,14 +73402,41 @@
         ]
       },
       {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any damage / defects?",
+        "order": 3,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ]
+      },
+      {
         "key": "damages",
         "type": "damage-list",
         "label": "Additional damage records",
-        "order": 3,
+        "order": 4,
         "repeat": {
           "addable": true,
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requireWhen": {
+            "fieldKey": "hasDefects",
+            "equals": [
+              "yes"
+            ]
+          },
+          "requiredInEach": [
+            "notes",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -73119,24 +73830,28 @@
           {
             "key": "notes",
             "type": "textarea",
-            "label": "Notes",
+            "label": "Description",
             "order": 16,
-            "required": false
+            "required": true
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photographs",
             "order": 17,
-            "required": false
+            "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       },
       {
         "key": "additionalNotes",
         "type": "textarea",
         "label": "Additional notes",
-        "order": 4,
+        "order": 5,
         "required": true
       }
     ]
@@ -73146,7 +73861,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "paving_paths",
     "name": "Paving / Car Park",
-    "version": 13,
+    "version": 14,
     "fields": [
       {
         "key": "areas",
@@ -73282,25 +73997,56 @@
             "required": true
           },
           {
-            "key": "damages",
+            "key": "hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 5,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
             "gate": {
               "equals": "yes",
               "fieldKey": "present"
             },
+            "autoYesWhen": {
+              "fieldKey": "condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            }
+          },
+          {
+            "key": "damages",
+            "gate": {
+              "fieldKey": "hasDefects",
+              "equals": "yes"
+            },
             "type": "damage-list",
             "label": "Cracking / gaps / other deterioration — note the 2 or 3 most significant items",
-            "order": 5,
+            "order": 6,
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -73656,16 +74402,16 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 15,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": false
+                "required": true
               }
             ]
           },
@@ -73677,7 +74423,7 @@
             },
             "type": "chip-multiselect",
             "label": "Sections obscured by",
-            "order": 6,
+            "order": 7,
             "options": [
               {
                 "value": "not_obscured",
@@ -73706,7 +74452,7 @@
             },
             "type": "textarea",
             "label": "If Other — please specify",
-            "order": 7,
+            "order": 8,
             "required": true
           },
           {
@@ -73717,7 +74463,7 @@
             },
             "type": "textarea",
             "label": "Notes",
-            "order": 8,
+            "order": 9,
             "required": false
           }
         ]
@@ -73729,7 +74475,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "pool_spa",
     "name": "Offices & Staff Facilities",
-    "version": 12,
+    "version": 13,
     "fields": [
       {
         "key": "areas",
@@ -73891,25 +74637,56 @@
             "required": true
           },
           {
-            "key": "damages",
+            "key": "hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 5,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
             "gate": {
               "equals": "yes",
               "fieldKey": "present"
             },
+            "autoYesWhen": {
+              "fieldKey": "generalCondition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            }
+          },
+          {
+            "key": "damages",
+            "gate": {
+              "fieldKey": "hasDefects",
+              "equals": "yes"
+            },
             "type": "damage-list",
             "label": "Damage — the most significant items are",
-            "order": 5,
+            "order": 6,
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "generalCondition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -74303,28 +75080,28 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 16,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": false
+                "required": true
               }
             ]
           },
           {
             "key": "damageSummary",
             "gate": {
-              "equals": "yes",
-              "fieldKey": "present"
+              "fieldKey": "hasDefects",
+              "equals": "yes"
             },
             "type": "pill-select",
             "label": "Damage overview",
-            "order": 6,
+            "order": 7,
             "options": [
               {
                 "label": "No visible significant damage",
@@ -74349,7 +75126,7 @@
             },
             "type": "textarea",
             "label": "Notes",
-            "order": 7,
+            "order": 8,
             "required": false
           }
         ]
@@ -74361,7 +75138,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 14,
+    "version": 15,
     "fields": [
       {
         "key": "present",
@@ -74507,21 +75284,48 @@
             "required": true
           },
           {
+            "key": "hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 6,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "autoYesWhen": {
+              "fieldKey": "condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            }
+          },
+          {
             "key": "damages",
             "type": "damage-list",
             "label": "Additional damage records (optional)",
-            "order": 6,
+            "order": 7,
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -74877,24 +75681,28 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 15,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": false
+                "required": true
               }
-            ]
+            ],
+            "gate": {
+              "fieldKey": "hasDefects",
+              "equals": "yes"
+            }
           },
           {
             "key": "conditionDetails",
             "type": "chip-multiselect",
             "label": "Condition - what was noted",
-            "order": 7,
+            "order": 8,
             "required": false,
             "options": [
               {
@@ -74916,7 +75724,7 @@
             "key": "obscuredBy",
             "type": "chip-multiselect",
             "label": "Sections obscured by",
-            "order": 8,
+            "order": 9,
             "options": [
               {
                 "value": "not_obscured",
@@ -74945,14 +75753,14 @@
             },
             "type": "textarea",
             "label": "If Other — please specify",
-            "order": 9,
+            "order": 10,
             "required": true
           },
           {
             "key": "worstItem",
             "type": "textarea",
             "label": "Damage — describe worst item",
-            "order": 10,
+            "order": 11,
             "required": true
           }
         ]
@@ -74964,7 +75772,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "roof_chimneys",
     "name": "Roof & Chimneys",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "inspectionStatus",
@@ -75063,21 +75871,48 @@
         "required": true
       },
       {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any damage / defects?",
+        "order": 4,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ],
+        "autoYesWhen": {
+          "fieldKey": "generalCondition",
+          "equals": [
+            "average",
+            "poor"
+          ]
+        }
+      },
+      {
         "key": "damages",
         "type": "damage-list",
         "label": "Damage records (optional)",
-        "order": 4,
+        "order": 5,
         "repeat": {
           "addable": true,
           "requireWhen": {
+            "fieldKey": "hasDefects",
             "equals": [
-              "average",
-              "poor"
-            ],
-            "fieldKey": "generalCondition"
+              "yes"
+            ]
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "notes",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -75433,18 +76268,22 @@
           {
             "key": "notes",
             "type": "textarea",
-            "label": "Notes",
+            "label": "Description",
             "order": 15,
-            "required": false
+            "required": true
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photographs",
             "order": 16,
-            "required": false
+            "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       },
       {
         "key": "generalObservations",
@@ -75474,13 +76313,13 @@
           }
         ],
         "allowOther": true,
-        "order": 5
+        "order": 6
       },
       {
         "key": "notes",
         "type": "textarea",
         "label": "Notes",
-        "order": 6,
+        "order": 7,
         "required": false
       }
     ]
@@ -75490,7 +76329,7 @@
     "propertyType": "public_assets",
     "sectionKey": "custom_structure",
     "name": "Additional Structure / Room",
-    "version": 3,
+    "version": 4,
     "fields": [
       {
         "key": "description",
@@ -75579,21 +76418,48 @@
         "required": true
       },
       {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any damage / defects?",
+        "order": 5,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ],
+        "autoYesWhen": {
+          "fieldKey": "condition",
+          "equals": [
+            "average",
+            "poor"
+          ]
+        }
+      },
+      {
         "key": "damages",
         "type": "damage-list",
         "label": "Damages",
-        "order": 5,
+        "order": 6,
         "repeat": {
           "addable": true,
           "requireWhen": {
+            "fieldKey": "hasDefects",
             "equals": [
-              "average",
-              "poor"
-            ],
-            "fieldKey": "condition"
+              "yes"
+            ]
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "notes",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -75976,24 +76842,28 @@
           {
             "key": "notes",
             "type": "textarea",
-            "label": "Notes",
+            "label": "Description",
             "order": 15,
-            "required": false
+            "required": true
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photographs",
             "order": 16,
-            "required": false
+            "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       },
       {
         "key": "notes",
         "type": "textarea",
         "label": "Notes",
-        "order": 6,
+        "order": 7,
         "required": false
       }
     ]
@@ -76270,7 +77140,7 @@
     "propertyType": "public_assets",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "items",
@@ -76376,21 +77246,48 @@
             "required": true
           },
           {
+            "key": "hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 4,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "autoYesWhen": {
+              "fieldKey": "condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            }
+          },
+          {
             "key": "damages",
             "type": "damage-list",
             "label": "Damage Records",
-            "order": 4,
+            "order": 5,
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -76773,35 +77670,22 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 15,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": false
-              }
-            ]
-          },
-          {
-            "key": "notableDamage",
-            "type": "yesno",
-            "label": "Notable Damage?",
-            "order": 5,
-            "options": [
-              {
-                "label": "Yes",
-                "value": "yes"
-              },
-              {
-                "label": "No",
-                "value": "no"
+                "required": true
               }
             ],
-            "required": true
+            "gate": {
+              "fieldKey": "hasDefects",
+              "equals": "yes"
+            }
           },
           {
             "key": "safetyHazard",
@@ -76859,7 +77743,7 @@
     "propertyType": "public_assets",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 16,
+    "version": 17,
     "fields": [
       {
         "key": "parts",
@@ -77148,25 +78032,57 @@
             "sectionLetter": "Footpaths & Crossovers"
           },
           {
-            "key": "footpaths_damages",
+            "key": "footpaths_hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 15,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
             "gate": {
               "equals": "item0",
               "fieldKey": "itemsPresent"
             },
+            "autoYesWhen": {
+              "fieldKey": "footpaths_condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            },
+            "sectionLetter": "Footpaths & Crossovers"
+          },
+          {
+            "key": "footpaths_damages",
+            "gate": {
+              "fieldKey": "footpaths_hasDefects",
+              "equals": "yes"
+            },
             "type": "damage-list",
             "label": "Most significant items",
-            "order": 15,
+            "order": 16,
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "footpaths_hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "footpaths_condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -77560,16 +78476,16 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 16,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": false
+                "required": true
               }
             ],
             "sectionLetter": "Footpaths & Crossovers"
@@ -77577,12 +78493,12 @@
           {
             "key": "footpaths_summary",
             "gate": {
-              "equals": "item0",
-              "fieldKey": "itemsPresent"
+              "fieldKey": "footpaths_hasDefects",
+              "equals": "yes"
             },
             "type": "pill-select",
             "label": "Cracking / gaps / other deterioration",
-            "order": 16,
+            "order": 17,
             "options": [
               {
                 "label": "No significant cracking/damage",
@@ -77628,7 +78544,7 @@
             },
             "type": "text",
             "label": "Other (define)",
-            "order": 17,
+            "order": 18,
             "required": true,
             "sectionLetter": "Footpaths & Crossovers"
           },
@@ -77640,7 +78556,7 @@
             },
             "type": "chip-multiselect",
             "label": "Sections were obscured by",
-            "order": 18,
+            "order": 19,
             "options": [
               {
                 "value": "not_obscured",
@@ -77680,7 +78596,7 @@
             },
             "type": "repeating-group",
             "label": "Street assets",
-            "order": 19,
+            "order": 20,
             "repeat": {
               "addable": true,
               "presentation": "strip",
@@ -77902,7 +78818,7 @@
             },
             "type": "chip-multiselect",
             "label": "Material overview",
-            "order": 20,
+            "order": 21,
             "options": [
               {
                 "label": "Grass",
@@ -77941,7 +78857,7 @@
             },
             "type": "photos",
             "label": "Wide photos at start (min 4)",
-            "order": 21,
+            "order": 22,
             "required": true,
             "sectionLetter": "Nature Strip, Light Posts, Signage, Trees"
           },
@@ -77953,7 +78869,7 @@
             },
             "type": "color-select",
             "label": "Condition overview",
-            "order": 22,
+            "order": 23,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -77980,25 +78896,57 @@
             "sectionLetter": "Nature Strip, Light Posts, Signage, Trees"
           },
           {
-            "key": "naturestrip_damages",
+            "key": "naturestrip_hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 24,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
             "gate": {
               "equals": "item1",
               "fieldKey": "itemsPresent"
             },
+            "autoYesWhen": {
+              "fieldKey": "naturestrip_condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            },
+            "sectionLetter": "Nature Strip, Light Posts, Signage, Trees"
+          },
+          {
+            "key": "naturestrip_damages",
+            "gate": {
+              "fieldKey": "naturestrip_hasDefects",
+              "equals": "yes"
+            },
             "type": "damage-list",
             "label": "Most significant items",
-            "order": 23,
+            "order": 25,
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "naturestrip_hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "naturestrip_condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -78392,16 +79340,16 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 16,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": false
+                "required": true
               }
             ],
             "sectionLetter": "Nature Strip, Light Posts, Signage, Trees"
@@ -78409,12 +79357,12 @@
           {
             "key": "naturestrip_summary",
             "gate": {
-              "equals": "item1",
-              "fieldKey": "itemsPresent"
+              "fieldKey": "naturestrip_hasDefects",
+              "equals": "yes"
             },
             "type": "pill-select",
             "label": "Cracking / gaps / other deterioration",
-            "order": 24,
+            "order": 26,
             "options": [
               {
                 "label": "No significant cracking/damage",
@@ -78452,7 +79400,7 @@
             },
             "type": "text",
             "label": "Other (define)",
-            "order": 25,
+            "order": 27,
             "required": true,
             "sectionLetter": "Nature Strip, Light Posts, Signage, Trees"
           },
@@ -78464,7 +79412,7 @@
             },
             "type": "chip-multiselect",
             "label": "Sections were obscured by",
-            "order": 26,
+            "order": 28,
             "options": [
               {
                 "value": "not_obscured",
@@ -78500,7 +79448,7 @@
             },
             "type": "repeating-group",
             "label": "Street assets",
-            "order": 27,
+            "order": 29,
             "repeat": {
               "addable": true,
               "presentation": "strip",
@@ -78722,7 +79670,7 @@
             },
             "type": "chip-multiselect",
             "label": "Material overview",
-            "order": 28,
+            "order": 30,
             "options": [
               {
                 "label": "Concrete",
@@ -78761,7 +79709,7 @@
             },
             "type": "photos",
             "label": "Wide photos at start (min 4)",
-            "order": 29,
+            "order": 31,
             "required": true,
             "sectionLetter": "Kerbs & Channel"
           },
@@ -78773,7 +79721,7 @@
             },
             "type": "color-select",
             "label": "Condition overview",
-            "order": 30,
+            "order": 32,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -78800,25 +79748,57 @@
             "sectionLetter": "Kerbs & Channel"
           },
           {
-            "key": "kerbs_damages",
+            "key": "kerbs_hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 33,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
             "gate": {
               "equals": "item2",
               "fieldKey": "itemsPresent"
             },
+            "autoYesWhen": {
+              "fieldKey": "kerbs_condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            },
+            "sectionLetter": "Kerbs & Channel"
+          },
+          {
+            "key": "kerbs_damages",
+            "gate": {
+              "fieldKey": "kerbs_hasDefects",
+              "equals": "yes"
+            },
             "type": "damage-list",
             "label": "Most significant items",
-            "order": 31,
+            "order": 34,
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "kerbs_hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "kerbs_condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -79212,16 +80192,16 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 16,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": false
+                "required": true
               }
             ],
             "sectionLetter": "Kerbs & Channel"
@@ -79229,12 +80209,12 @@
           {
             "key": "kerbs_summary",
             "gate": {
-              "equals": "item2",
-              "fieldKey": "itemsPresent"
+              "fieldKey": "kerbs_hasDefects",
+              "equals": "yes"
             },
             "type": "pill-select",
             "label": "Cracking / gaps / other deterioration",
-            "order": 32,
+            "order": 35,
             "options": [
               {
                 "label": "No significant cracking/damage",
@@ -79280,7 +80260,7 @@
             },
             "type": "text",
             "label": "Other (define)",
-            "order": 33,
+            "order": 36,
             "required": true,
             "sectionLetter": "Kerbs & Channel"
           },
@@ -79292,7 +80272,7 @@
             },
             "type": "chip-multiselect",
             "label": "Sections were obscured by",
-            "order": 34,
+            "order": 37,
             "options": [
               {
                 "value": "not_obscured",
@@ -79328,7 +80308,7 @@
             },
             "type": "repeating-group",
             "label": "Street assets",
-            "order": 35,
+            "order": 38,
             "repeat": {
               "addable": true,
               "presentation": "strip",
@@ -79550,7 +80530,7 @@
             },
             "type": "chip-multiselect",
             "label": "Material overview",
-            "order": 36,
+            "order": 39,
             "options": [
               {
                 "label": "Concrete",
@@ -79589,7 +80569,7 @@
             },
             "type": "photos",
             "label": "Wide photos at start (min 4)",
-            "order": 37,
+            "order": 40,
             "required": true,
             "sectionLetter": "Road Surface & Parking Bays"
           },
@@ -79601,7 +80581,7 @@
             },
             "type": "color-select",
             "label": "Condition overview",
-            "order": 38,
+            "order": 41,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -79628,25 +80608,57 @@
             "sectionLetter": "Road Surface & Parking Bays"
           },
           {
-            "key": "roadsurface_damages",
+            "key": "roadsurface_hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 42,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
             "gate": {
               "equals": "item3",
               "fieldKey": "itemsPresent"
             },
+            "autoYesWhen": {
+              "fieldKey": "roadsurface_condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            },
+            "sectionLetter": "Road Surface & Parking Bays"
+          },
+          {
+            "key": "roadsurface_damages",
+            "gate": {
+              "fieldKey": "roadsurface_hasDefects",
+              "equals": "yes"
+            },
             "type": "damage-list",
             "label": "Most significant items",
-            "order": 39,
+            "order": 43,
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "roadsurface_hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "roadsurface_condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -80040,16 +81052,16 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 16,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": false
+                "required": true
               }
             ],
             "sectionLetter": "Road Surface & Parking Bays"
@@ -80057,12 +81069,12 @@
           {
             "key": "roadsurface_summary",
             "gate": {
-              "equals": "item3",
-              "fieldKey": "itemsPresent"
+              "fieldKey": "roadsurface_hasDefects",
+              "equals": "yes"
             },
             "type": "pill-select",
             "label": "Cracking / gaps / other deterioration",
-            "order": 40,
+            "order": 44,
             "options": [
               {
                 "label": "No significant cracking/damage",
@@ -80108,7 +81120,7 @@
             },
             "type": "text",
             "label": "Other (define)",
-            "order": 41,
+            "order": 45,
             "required": true,
             "sectionLetter": "Road Surface & Parking Bays"
           },
@@ -80120,7 +81132,7 @@
             },
             "type": "repeating-group",
             "label": "Street assets",
-            "order": 42,
+            "order": 46,
             "repeat": {
               "addable": true,
               "presentation": "strip",
@@ -80342,7 +81354,7 @@
             },
             "type": "pill-select",
             "label": "Painted line markings are",
-            "order": 43,
+            "order": 47,
             "options": [
               {
                 "label": "Worn",
@@ -80368,7 +81380,7 @@
             },
             "type": "yesno",
             "label": "Guard rails along roadways",
-            "order": 44,
+            "order": 48,
             "options": [
               {
                 "label": "Yes",
@@ -80390,7 +81402,7 @@
             },
             "type": "damage-list",
             "label": "Guard Rails — details",
-            "order": 45,
+            "order": 49,
             "repeat": {
               "addable": true,
               "presentation": "strip",
@@ -80810,7 +81822,7 @@
             },
             "type": "photos",
             "label": "Guard Rails — wide photos",
-            "order": 46,
+            "order": 50,
             "required": true,
             "sectionLetter": "Road Surface & Parking Bays"
           },
@@ -80822,7 +81834,7 @@
             },
             "type": "yesno",
             "label": "Retaining walls",
-            "order": 47,
+            "order": 51,
             "options": [
               {
                 "label": "Yes",
@@ -80844,7 +81856,7 @@
             },
             "type": "damage-list",
             "label": "Retaining Walls — details",
-            "order": 48,
+            "order": 52,
             "repeat": {
               "addable": true,
               "presentation": "strip",
@@ -81264,7 +82276,7 @@
             },
             "type": "photos",
             "label": "Retaining Walls — wide photos",
-            "order": 49,
+            "order": 53,
             "required": true,
             "sectionLetter": "Road Surface & Parking Bays"
           },
@@ -81276,7 +82288,7 @@
             },
             "type": "yesno",
             "label": "Bridges",
-            "order": 50,
+            "order": 54,
             "options": [
               {
                 "label": "Yes",
@@ -81298,7 +82310,7 @@
             },
             "type": "damage-list",
             "label": "Bridges — details",
-            "order": 51,
+            "order": 55,
             "repeat": {
               "addable": true,
               "presentation": "strip",
@@ -81718,7 +82730,7 @@
             },
             "type": "photos",
             "label": "Bridges — wide photos",
-            "order": 52,
+            "order": 56,
             "required": true,
             "sectionLetter": "Road Surface & Parking Bays"
           },
@@ -81730,7 +82742,7 @@
             },
             "type": "textarea",
             "label": "Other (add page with tables and notes)",
-            "order": 53,
+            "order": 57,
             "required": true,
             "maxLength": 500,
             "sectionLetter": "Road Surface & Parking Bays"
@@ -81743,7 +82755,7 @@
             },
             "type": "chip-multiselect",
             "label": "Sections were obscured by",
-            "order": 54,
+            "order": 58,
             "options": [
               {
                 "value": "not_obscured",
@@ -81779,7 +82791,7 @@
             },
             "type": "chip-multiselect",
             "label": "Material overview",
-            "order": 55,
+            "order": 59,
             "options": [
               {
                 "label": "Timber palings",
@@ -81814,7 +82826,7 @@
             },
             "type": "photos",
             "label": "Wide photos at start (min 4)",
-            "order": 56,
+            "order": 60,
             "required": true,
             "sectionLetter": "Left Side Fences & Walls of Laneway"
           },
@@ -81826,7 +82838,7 @@
             },
             "type": "color-select",
             "label": "Condition overview",
-            "order": 57,
+            "order": 61,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -81853,25 +82865,57 @@
             "sectionLetter": "Left Side Fences & Walls of Laneway"
           },
           {
-            "key": "fenceleft_damages",
+            "key": "fenceleft_hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 62,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
             "gate": {
               "equals": "item4",
               "fieldKey": "itemsPresent"
             },
+            "autoYesWhen": {
+              "fieldKey": "fenceleft_condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            },
+            "sectionLetter": "Left Side Fences & Walls of Laneway"
+          },
+          {
+            "key": "fenceleft_damages",
+            "gate": {
+              "fieldKey": "fenceleft_hasDefects",
+              "equals": "yes"
+            },
             "type": "damage-list",
             "label": "Most significant items",
-            "order": 58,
+            "order": 63,
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "fenceleft_hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "fenceleft_condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -82273,16 +83317,16 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 16,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": false
+                "required": true
               }
             ],
             "sectionLetter": "Left Side Fences & Walls of Laneway"
@@ -82290,12 +83334,12 @@
           {
             "key": "fenceleft_summary",
             "gate": {
-              "equals": "item4",
-              "fieldKey": "itemsPresent"
+              "fieldKey": "fenceleft_hasDefects",
+              "equals": "yes"
             },
             "type": "pill-select",
             "label": "Cracking / gaps / other deterioration",
-            "order": 59,
+            "order": 64,
             "options": [
               {
                 "label": "No significant cracking/damage",
@@ -82337,7 +83381,7 @@
             },
             "type": "text",
             "label": "Other (define)",
-            "order": 60,
+            "order": 65,
             "required": true,
             "sectionLetter": "Left Side Fences & Walls of Laneway"
           },
@@ -82349,7 +83393,7 @@
             },
             "type": "chip-multiselect",
             "label": "Sections were obscured by",
-            "order": 61,
+            "order": 66,
             "options": [
               {
                 "value": "not_obscured",
@@ -82385,7 +83429,7 @@
             },
             "type": "repeating-group",
             "label": "Street assets",
-            "order": 62,
+            "order": 67,
             "repeat": {
               "addable": true,
               "presentation": "strip",
@@ -82607,7 +83651,7 @@
             },
             "type": "chip-multiselect",
             "label": "Material overview",
-            "order": 63,
+            "order": 68,
             "options": [
               {
                 "label": "Timber palings",
@@ -82642,7 +83686,7 @@
             },
             "type": "photos",
             "label": "Wide photos at start (min 4)",
-            "order": 64,
+            "order": 69,
             "required": true,
             "sectionLetter": "Right Side Fences & Walls of Laneway"
           },
@@ -82654,7 +83698,7 @@
             },
             "type": "color-select",
             "label": "Condition overview",
-            "order": 65,
+            "order": 70,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -82681,25 +83725,57 @@
             "sectionLetter": "Right Side Fences & Walls of Laneway"
           },
           {
-            "key": "fenceright_damages",
+            "key": "fenceright_hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 71,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
             "gate": {
               "equals": "item5",
               "fieldKey": "itemsPresent"
             },
+            "autoYesWhen": {
+              "fieldKey": "fenceright_condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            },
+            "sectionLetter": "Right Side Fences & Walls of Laneway"
+          },
+          {
+            "key": "fenceright_damages",
+            "gate": {
+              "fieldKey": "fenceright_hasDefects",
+              "equals": "yes"
+            },
             "type": "damage-list",
             "label": "Most significant items",
-            "order": 66,
+            "order": 72,
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "fenceright_hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "fenceright_condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -83101,16 +84177,16 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 16,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": false
+                "required": true
               }
             ],
             "sectionLetter": "Right Side Fences & Walls of Laneway"
@@ -83118,12 +84194,12 @@
           {
             "key": "fenceright_summary",
             "gate": {
-              "equals": "item5",
-              "fieldKey": "itemsPresent"
+              "fieldKey": "fenceright_hasDefects",
+              "equals": "yes"
             },
             "type": "pill-select",
             "label": "Cracking / gaps / other deterioration",
-            "order": 67,
+            "order": 73,
             "options": [
               {
                 "label": "No significant cracking/damage",
@@ -83165,7 +84241,7 @@
             },
             "type": "text",
             "label": "Other (define)",
-            "order": 68,
+            "order": 74,
             "required": true,
             "sectionLetter": "Right Side Fences & Walls of Laneway"
           },
@@ -83177,7 +84253,7 @@
             },
             "type": "chip-multiselect",
             "label": "Sections were obscured by",
-            "order": 69,
+            "order": 75,
             "options": [
               {
                 "value": "not_obscured",
@@ -83213,7 +84289,7 @@
             },
             "type": "repeating-group",
             "label": "Street assets",
-            "order": 70,
+            "order": 76,
             "repeat": {
               "addable": true,
               "presentation": "strip",
@@ -83435,7 +84511,7 @@
             },
             "type": "chip-multiselect",
             "label": "Material overview",
-            "order": 71,
+            "order": 77,
             "options": [
               {
                 "label": "Concrete",
@@ -83474,7 +84550,7 @@
             },
             "type": "photos",
             "label": "Wide photos at start (min 4)",
-            "order": 72,
+            "order": 78,
             "required": true,
             "sectionLetter": "Laneway Surface"
           },
@@ -83486,7 +84562,7 @@
             },
             "type": "color-select",
             "label": "Condition overview",
-            "order": 73,
+            "order": 79,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -83513,25 +84589,57 @@
             "sectionLetter": "Laneway Surface"
           },
           {
-            "key": "lanesurface_damages",
+            "key": "lanesurface_hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 80,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
             "gate": {
               "equals": "item6",
               "fieldKey": "itemsPresent"
             },
+            "autoYesWhen": {
+              "fieldKey": "lanesurface_condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            },
+            "sectionLetter": "Laneway Surface"
+          },
+          {
+            "key": "lanesurface_damages",
+            "gate": {
+              "fieldKey": "lanesurface_hasDefects",
+              "equals": "yes"
+            },
             "type": "damage-list",
             "label": "Most significant items",
-            "order": 74,
+            "order": 81,
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "lanesurface_hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "lanesurface_condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -83925,16 +85033,16 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 16,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": false
+                "required": true
               }
             ],
             "sectionLetter": "Laneway Surface"
@@ -83942,12 +85050,12 @@
           {
             "key": "lanesurface_summary",
             "gate": {
-              "equals": "item6",
-              "fieldKey": "itemsPresent"
+              "fieldKey": "lanesurface_hasDefects",
+              "equals": "yes"
             },
             "type": "pill-select",
             "label": "Cracking / gaps / other deterioration",
-            "order": 75,
+            "order": 82,
             "options": [
               {
                 "label": "No significant cracking/damage",
@@ -83993,7 +85101,7 @@
             },
             "type": "text",
             "label": "Other (define)",
-            "order": 76,
+            "order": 83,
             "required": true,
             "sectionLetter": "Laneway Surface"
           },
@@ -84005,7 +85113,7 @@
             },
             "type": "chip-multiselect",
             "label": "Sections were obscured by",
-            "order": 77,
+            "order": 84,
             "options": [
               {
                 "value": "not_obscured",
@@ -84041,7 +85149,7 @@
             },
             "type": "repeating-group",
             "label": "Street assets",
-            "order": 78,
+            "order": 85,
             "repeat": {
               "addable": true,
               "presentation": "strip",
@@ -84263,7 +85371,7 @@
             },
             "type": "pill-select",
             "label": "Painted line markings are",
-            "order": 79,
+            "order": 86,
             "options": [
               {
                 "label": "NA",
@@ -84294,7 +85402,7 @@
     "propertyType": "public_assets",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "items",
@@ -84422,21 +85530,48 @@
             "required": true
           },
           {
+            "key": "hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 5,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "autoYesWhen": {
+              "fieldKey": "condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            }
+          },
+          {
             "key": "cracks",
             "type": "damage-list",
             "label": "Cracks",
-            "order": 5,
+            "order": 6,
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -84819,58 +85954,28 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 15,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": false
-              }
-            ]
-          },
-          {
-            "key": "notableDamage",
-            "type": "yesno",
-            "label": "Notable Damage?",
-            "order": 6,
-            "options": [
-              {
-                "label": "Yes",
-                "value": "yes"
-              },
-              {
-                "label": "No",
-                "value": "no"
+                "required": true
               }
             ],
-            "required": true
-          },
-          {
-            "key": "notableCracking",
-            "type": "yesno",
-            "label": "Notable Cracking?",
-            "order": 7,
-            "options": [
-              {
-                "label": "Yes",
-                "value": "yes"
-              },
-              {
-                "label": "No",
-                "value": "no"
-              }
-            ],
-            "required": true
+            "gate": {
+              "fieldKey": "hasDefects",
+              "equals": "yes"
+            }
           },
           {
             "key": "obstructions",
             "type": "chip-multiselect",
             "label": "Obstructions",
-            "order": 8,
+            "order": 7,
             "options": [
               {
                 "label": "Vegetation",
@@ -84888,7 +85993,7 @@
             "key": "notes",
             "type": "textarea",
             "label": "Notes",
-            "order": 9,
+            "order": 8,
             "required": false,
             "maxLength": 500
           }
@@ -84901,7 +86006,7 @@
     "propertyType": "public_assets",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "structures",
@@ -85121,21 +86226,53 @@
             }
           },
           {
+            "key": "hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 9,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            },
+            "autoYesWhen": {
+              "fieldKey": "condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            },
+            "sectionLetter": "E"
+          },
+          {
             "key": "damages",
             "type": "damage-list",
             "label": "Damage Records",
-            "order": 9,
+            "order": 10,
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -85518,43 +86655,21 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 15,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": false
+                "required": true
               }
             ],
             "sectionLetter": "E",
             "gate": {
-              "fieldKey": "available",
-              "equals": "yes"
-            }
-          },
-          {
-            "key": "hasDamage",
-            "type": "yesno",
-            "label": "Damage Present?",
-            "order": 10,
-            "options": [
-              {
-                "label": "Yes",
-                "value": "yes"
-              },
-              {
-                "label": "No",
-                "value": "no"
-              }
-            ],
-            "required": true,
-            "sectionLetter": "E",
-            "gate": {
-              "fieldKey": "available",
+              "fieldKey": "hasDefects",
               "equals": "yes"
             }
           },
@@ -85611,7 +86726,7 @@
     "propertyType": "public_assets",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "rooms",
@@ -85755,21 +86870,52 @@
             }
           },
           {
+            "key": "hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 4,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            },
+            "autoYesWhen": {
+              "fieldKey": "generalCondition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            }
+          },
+          {
             "key": "damages",
             "type": "damage-list",
             "label": "Damage Records",
-            "order": 4,
+            "order": 5,
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "generalCondition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -86152,41 +87298,20 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 15,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": false
+                "required": true
               }
             ],
             "gate": {
-              "fieldKey": "available",
-              "equals": "yes"
-            }
-          },
-          {
-            "key": "hasDamage",
-            "type": "yesno",
-            "label": "Damage Present?",
-            "order": 5,
-            "options": [
-              {
-                "label": "Yes",
-                "value": "yes"
-              },
-              {
-                "label": "No",
-                "value": "no"
-              }
-            ],
-            "required": true,
-            "gate": {
-              "fieldKey": "available",
+              "fieldKey": "hasDefects",
               "equals": "yes"
             }
           },
@@ -86384,7 +87509,7 @@
     "propertyType": "public_assets",
     "sectionKey": "paving_paths",
     "name": "Paving & Paths",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "areas",
@@ -86468,21 +87593,48 @@
             "required": true
           },
           {
+            "key": "hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 4,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "autoYesWhen": {
+              "fieldKey": "condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            }
+          },
+          {
             "key": "cracks",
             "type": "damage-list",
             "label": "Cracks",
-            "order": 4,
+            "order": 5,
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -86865,24 +88017,28 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 15,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": false
+                "required": true
               }
-            ]
+            ],
+            "gate": {
+              "fieldKey": "hasDefects",
+              "equals": "yes"
+            }
           },
           {
             "key": "defects",
             "type": "chip-multiselect",
             "label": "Defects",
-            "order": 5,
+            "order": 6,
             "options": [
               {
                 "label": "Trip Hazard",
@@ -86899,23 +88055,6 @@
             ],
             "required": true,
             "allowOther": true
-          },
-          {
-            "key": "notableCracking",
-            "type": "yesno",
-            "label": "Notable Cracking?",
-            "order": 6,
-            "options": [
-              {
-                "label": "Yes",
-                "value": "yes"
-              },
-              {
-                "label": "No",
-                "value": "no"
-              }
-            ],
-            "required": true
           },
           {
             "key": "drainage",
@@ -86966,7 +88105,7 @@
     "propertyType": "public_assets",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "items",
@@ -87163,21 +88302,52 @@
             }
           },
           {
+            "key": "hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 8,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "gate": {
+              "fieldKey": "available",
+              "equals": "yes"
+            },
+            "autoYesWhen": {
+              "fieldKey": "condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            }
+          },
+          {
             "key": "damages",
             "type": "damage-list",
             "label": "Damage Records",
-            "order": 8,
+            "order": 9,
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -87560,41 +88730,20 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 15,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": false
+                "required": true
               }
             ],
             "gate": {
-              "fieldKey": "available",
-              "equals": "yes"
-            }
-          },
-          {
-            "key": "hasDamage",
-            "type": "yesno",
-            "label": "Damage Present?",
-            "order": 9,
-            "options": [
-              {
-                "label": "Yes",
-                "value": "yes"
-              },
-              {
-                "label": "No",
-                "value": "no"
-              }
-            ],
-            "required": true,
-            "gate": {
-              "fieldKey": "available",
+              "fieldKey": "hasDefects",
               "equals": "yes"
             }
           },
@@ -87641,7 +88790,7 @@
     "propertyType": "public_assets",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "items",
@@ -87769,21 +88918,48 @@
             "required": true
           },
           {
+            "key": "hasDefects",
+            "type": "yesno",
+            "label": "Any damage / defects?",
+            "order": 5,
+            "required": true,
+            "options": [
+              {
+                "label": "Yes",
+                "value": "yes"
+              },
+              {
+                "label": "No",
+                "value": "no"
+              }
+            ],
+            "autoYesWhen": {
+              "fieldKey": "condition",
+              "equals": [
+                "average",
+                "poor"
+              ]
+            }
+          },
+          {
             "key": "cracks",
             "type": "damage-list",
             "label": "Cracks",
-            "order": 5,
+            "order": 6,
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -88166,58 +89342,28 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 15,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": false
-              }
-            ]
-          },
-          {
-            "key": "notableDamage",
-            "type": "yesno",
-            "label": "Notable Damage?",
-            "order": 6,
-            "options": [
-              {
-                "label": "Yes",
-                "value": "yes"
-              },
-              {
-                "label": "No",
-                "value": "no"
+                "required": true
               }
             ],
-            "required": true
-          },
-          {
-            "key": "notableCracking",
-            "type": "yesno",
-            "label": "Notable Cracking?",
-            "order": 7,
-            "options": [
-              {
-                "label": "Yes",
-                "value": "yes"
-              },
-              {
-                "label": "No",
-                "value": "no"
-              }
-            ],
-            "required": true
+            "gate": {
+              "fieldKey": "hasDefects",
+              "equals": "yes"
+            }
           },
           {
             "key": "obstructions",
             "type": "chip-multiselect",
             "label": "Obstructions",
-            "order": 8,
+            "order": 7,
             "options": [
               {
                 "label": "Vegetation",
@@ -88235,7 +89381,7 @@
             "key": "notes",
             "type": "textarea",
             "label": "Notes",
-            "order": 9,
+            "order": 8,
             "required": false,
             "maxLength": 500
           }
@@ -88431,7 +89577,7 @@
     "propertyType": "residential_house",
     "sectionKey": "custom_structure",
     "name": "Additional Structure / Room",
-    "version": 4,
+    "version": 5,
     "fields": [
       {
         "key": "description",
@@ -88520,11 +89666,11 @@
         "required": true
       },
       {
-        "key": "noDefects",
+        "key": "hasDefects",
         "type": "yesno",
-        "label": "No defects observed?",
+        "label": "Any damage / defects?",
         "order": 5,
-        "required": false,
+        "required": true,
         "options": [
           {
             "label": "Yes",
@@ -88535,11 +89681,11 @@
             "value": "no"
           }
         ],
-        "gate": {
+        "autoYesWhen": {
           "fieldKey": "condition",
-          "equalsAny": [
-            "satisfactory_with_typical_wear_and_tear",
-            "new"
+          "equals": [
+            "average",
+            "poor"
           ]
         }
       },
@@ -88551,14 +89697,17 @@
         "repeat": {
           "addable": true,
           "requireWhen": {
+            "fieldKey": "hasDefects",
             "equals": [
-              "average",
-              "poor"
-            ],
-            "fieldKey": "condition"
+              "yes"
+            ]
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "notes",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -88941,18 +90090,22 @@
           {
             "key": "notes",
             "type": "textarea",
-            "label": "Notes",
+            "label": "Description",
             "order": 15,
-            "required": false
+            "required": true
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photographs",
             "order": 16,
-            "required": false
+            "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       },
       {
         "key": "notes",
@@ -89628,7 +90781,7 @@
     "propertyType": "residential_house",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "present",
@@ -89772,11 +90925,11 @@
         "required": true
       },
       {
-        "key": "noDefects",
+        "key": "hasDefects",
         "type": "yesno",
-        "label": "No defects observed?",
+        "label": "Any damage / defects?",
         "order": 6,
-        "required": false,
+        "required": true,
         "options": [
           {
             "label": "Yes",
@@ -89788,18 +90941,22 @@
           }
         ],
         "gate": {
+          "equals": "yes",
+          "fieldKey": "present"
+        },
+        "autoYesWhen": {
           "fieldKey": "condition",
-          "equalsAny": [
-            "satisfactory_with_typical_wear_and_tear",
-            "new"
+          "equals": [
+            "average",
+            "poor"
           ]
         }
       },
       {
         "key": "damages",
         "gate": {
-          "equals": "yes",
-          "fieldKey": "present"
+          "fieldKey": "hasDefects",
+          "equals": "yes"
         },
         "type": "damage-list",
         "label": "Cracking / gaps / other deterioration — note the 2 or 3 most significant items",
@@ -89807,14 +90964,17 @@
         "repeat": {
           "addable": true,
           "requireWhen": {
+            "fieldKey": "hasDefects",
             "equals": [
-              "average",
-              "poor"
-            ],
-            "fieldKey": "condition"
+              "yes"
+            ]
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "notes",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -90159,24 +91319,24 @@
           {
             "key": "notes",
             "type": "textarea",
-            "label": "Notes",
+            "label": "Description",
             "order": 14,
-            "required": false
+            "required": true
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photographs",
             "order": 15,
-            "required": false
+            "required": true
           }
         ]
       },
       {
         "key": "crackingSummary",
         "gate": {
-          "equals": "yes",
-          "fieldKey": "present"
+          "fieldKey": "hasDefects",
+          "equals": "yes"
         },
         "type": "pill-select",
         "label": "Cracking overview",
@@ -90267,7 +91427,7 @@
     "propertyType": "residential_house",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 14,
+    "version": 15,
     "fields": [
       {
         "key": "sides",
@@ -90478,11 +91638,11 @@
             }
           },
           {
-            "key": "noDefects",
+            "key": "hasDefects",
             "type": "yesno",
-            "label": "No defects observed?",
+            "label": "Any damage / defects?",
             "order": 9,
-            "required": false,
+            "required": true,
             "options": [
               {
                 "label": "Yes",
@@ -90494,10 +91654,14 @@
               }
             ],
             "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            },
+            "autoYesWhen": {
               "fieldKey": "condition",
-              "equalsAny": [
-                "satisfactory_with_typical_wear_and_tear",
-                "new"
+              "equals": [
+                "average",
+                "poor"
               ]
             }
           },
@@ -90509,14 +91673,17 @@
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -90861,20 +92028,20 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 14,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 15,
-                "required": false
+                "required": true
               }
             ],
             "gate": {
-              "fieldKey": "inScope",
+              "fieldKey": "hasDefects",
               "equals": "yes"
             }
           },
@@ -90899,7 +92066,7 @@
             ],
             "required": true,
             "gate": {
-              "fieldKey": "inScope",
+              "fieldKey": "hasDefects",
               "equals": "yes"
             }
           },
@@ -91183,7 +92350,7 @@
     "propertyType": "residential_house",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 14,
+    "version": 15,
     "fields": [
       {
         "key": "items",
@@ -91330,11 +92497,11 @@
             "required": true
           },
           {
-            "key": "noDefects",
+            "key": "hasDefects",
             "type": "yesno",
-            "label": "No defects observed?",
+            "label": "Any damage / defects?",
             "order": 5,
-            "required": false,
+            "required": true,
             "options": [
               {
                 "label": "Yes",
@@ -91346,18 +92513,22 @@
               }
             ],
             "gate": {
+              "equals": "yes",
+              "fieldKey": "present"
+            },
+            "autoYesWhen": {
               "fieldKey": "condition",
-              "equalsAny": [
-                "satisfactory_with_typical_wear_and_tear",
-                "new"
+              "equals": [
+                "average",
+                "poor"
               ]
             }
           },
           {
             "key": "damages",
             "gate": {
-              "equals": "yes",
-              "fieldKey": "present"
+              "fieldKey": "hasDefects",
+              "equals": "yes"
             },
             "type": "damage-list",
             "label": "Damages",
@@ -91365,14 +92536,17 @@
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -91755,16 +92929,16 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 15,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": false
+                "required": true
               }
             ]
           },
@@ -91858,7 +93032,7 @@
     "propertyType": "residential_house",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 14,
+    "version": 15,
     "fields": [
       {
         "key": "structures",
@@ -92127,11 +93301,11 @@
             "required": true
           },
           {
-            "key": "noDefects",
+            "key": "hasDefects",
             "type": "yesno",
-            "label": "No defects observed?",
+            "label": "Any damage / defects?",
             "order": 9,
-            "required": false,
+            "required": true,
             "options": [
               {
                 "label": "Yes",
@@ -92143,18 +93317,22 @@
               }
             ],
             "gate": {
+              "equals": "yes",
+              "fieldKey": "present"
+            },
+            "autoYesWhen": {
               "fieldKey": "wallsCondition",
-              "equalsAny": [
-                "satisfactory_with_typical_wear_and_tear",
-                "new"
+              "equals": [
+                "average",
+                "poor"
               ]
             }
           },
           {
             "key": "damages",
             "gate": {
-              "equals": "yes",
-              "fieldKey": "present"
+              "fieldKey": "hasDefects",
+              "equals": "yes"
             },
             "type": "damage-list",
             "label": "Cracking / gaps / other deterioration — note the 2 or 3 most significant items",
@@ -92162,14 +93340,17 @@
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "wallsCondition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -92552,16 +93733,16 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 15,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": false
+                "required": true
               }
             ]
           },
@@ -92817,7 +93998,7 @@
     "propertyType": "residential_house",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 18,
+    "version": 19,
     "fields": [
       {
         "key": "rooms",
@@ -93009,11 +94190,11 @@
             "required": true
           },
           {
-            "key": "noDefects",
+            "key": "hasDefects",
             "type": "yesno",
-            "label": "No defects observed?",
+            "label": "Any damage / defects?",
             "order": 6,
-            "required": false,
+            "required": true,
             "options": [
               {
                 "label": "Yes",
@@ -93025,18 +94206,22 @@
               }
             ],
             "gate": {
+              "equals": "yes",
+              "fieldKey": "present"
+            },
+            "autoYesWhen": {
               "fieldKey": "generalCondition",
-              "equalsAny": [
-                "satisfactory_with_typical_wear_and_tear",
-                "new"
+              "equals": [
+                "average",
+                "poor"
               ]
             }
           },
           {
             "key": "damages",
             "gate": {
-              "equals": "yes",
-              "fieldKey": "present"
+              "fieldKey": "hasDefects",
+              "equals": "yes"
             },
             "type": "damage-list",
             "label": "Cracks / gaps / defects",
@@ -93044,14 +94229,17 @@
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "generalCondition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -93434,24 +94622,24 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 15,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": false
+                "required": true
               }
             ]
           },
           {
             "key": "damageSummary",
             "gate": {
-              "equals": "yes",
-              "fieldKey": "present"
+              "fieldKey": "hasDefects",
+              "equals": "yes"
             },
             "type": "pill-select",
             "label": "Damage overview",
@@ -93964,7 +95152,7 @@
     "propertyType": "residential_house",
     "sectionKey": "notes",
     "name": "Notes / Post Project / Defects",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "movement",
@@ -94052,14 +95240,41 @@
         ]
       },
       {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any damage / defects?",
+        "order": 2,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ]
+      },
+      {
         "key": "damages",
         "type": "damage-list",
         "label": "Additional damage records",
-        "order": 2,
+        "order": 3,
         "repeat": {
           "addable": true,
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requireWhen": {
+            "fieldKey": "hasDefects",
+            "equals": [
+              "yes"
+            ]
+          },
+          "requiredInEach": [
+            "notes",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -94442,24 +95657,28 @@
           {
             "key": "notes",
             "type": "textarea",
-            "label": "Notes",
+            "label": "Description",
             "order": 15,
-            "required": false
+            "required": true
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photographs",
             "order": 16,
-            "required": false
+            "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       },
       {
         "key": "additionalNotes",
         "type": "textarea",
         "label": "Additional notes",
-        "order": 3,
+        "order": 4,
         "required": true
       }
     ]
@@ -94469,7 +95688,7 @@
     "propertyType": "residential_house",
     "sectionKey": "paving_paths",
     "name": "Paving & Paths",
-    "version": 13,
+    "version": 14,
     "fields": [
       {
         "key": "areas",
@@ -94608,11 +95827,11 @@
             "required": true
           },
           {
-            "key": "noDefects",
+            "key": "hasDefects",
             "type": "yesno",
-            "label": "No defects observed?",
+            "label": "Any damage / defects?",
             "order": 5,
-            "required": false,
+            "required": true,
             "options": [
               {
                 "label": "Yes",
@@ -94624,18 +95843,22 @@
               }
             ],
             "gate": {
+              "equals": "yes",
+              "fieldKey": "present"
+            },
+            "autoYesWhen": {
               "fieldKey": "condition",
-              "equalsAny": [
-                "satisfactory_with_typical_wear_and_tear",
-                "new"
+              "equals": [
+                "average",
+                "poor"
               ]
             }
           },
           {
             "key": "damages",
             "gate": {
-              "equals": "yes",
-              "fieldKey": "present"
+              "fieldKey": "hasDefects",
+              "equals": "yes"
             },
             "type": "damage-list",
             "label": "Damages",
@@ -94643,14 +95866,17 @@
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -94995,16 +96221,16 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 14,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 15,
-                "required": false
+                "required": true
               }
             ]
           },
@@ -95068,7 +96294,7 @@
     "propertyType": "residential_house",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 12,
+    "version": 13,
     "fields": [
       {
         "key": "present",
@@ -95225,11 +96451,11 @@
         "required": true
       },
       {
-        "key": "noDefects",
+        "key": "hasDefects",
         "type": "yesno",
-        "label": "No defects observed?",
+        "label": "Any damage / defects?",
         "order": 7,
-        "required": false,
+        "required": true,
         "options": [
           {
             "label": "Yes",
@@ -95241,10 +96467,14 @@
           }
         ],
         "gate": {
+          "equals": "yes",
+          "fieldKey": "present"
+        },
+        "autoYesWhen": {
           "fieldKey": "condition",
-          "equalsAny": [
-            "satisfactory_with_typical_wear_and_tear",
-            "new"
+          "equals": [
+            "average",
+            "poor"
           ]
         }
       },
@@ -95256,14 +96486,17 @@
         "repeat": {
           "addable": true,
           "requireWhen": {
+            "fieldKey": "hasDefects",
             "equals": [
-              "average",
-              "poor"
-            ],
-            "fieldKey": "condition"
+              "yes"
+            ]
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "notes",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -95646,18 +96879,22 @@
           {
             "key": "notes",
             "type": "textarea",
-            "label": "Notes",
+            "label": "Description",
             "order": 15,
-            "required": false
+            "required": true
           },
           {
             "key": "photos",
             "type": "photos",
             "label": "Photographs",
             "order": 16,
-            "required": false
+            "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       },
       {
         "key": "obscuredBy",
@@ -95882,7 +97119,7 @@
     "propertyType": "residential_house",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 12,
+    "version": 13,
     "fields": [
       {
         "key": "present",
@@ -96018,11 +97255,11 @@
             "required": true
           },
           {
-            "key": "noDefects",
+            "key": "hasDefects",
             "type": "yesno",
-            "label": "No defects observed?",
+            "label": "Any damage / defects?",
             "order": 5,
-            "required": false,
+            "required": true,
             "options": [
               {
                 "label": "Yes",
@@ -96036,20 +97273,24 @@
             "gate": {
               "fieldKey": "condition",
               "equalsAny": [
-                "satisfactory_with_typical_wear_and_tear",
-                "new"
+                "fair",
+                "average",
+                "poor"
+              ]
+            },
+            "autoYesWhen": {
+              "fieldKey": "condition",
+              "equals": [
+                "average",
+                "poor"
               ]
             }
           },
           {
             "key": "damages",
             "gate": {
-              "fieldKey": "condition",
-              "equalsAny": [
-                "fair",
-                "average",
-                "poor"
-              ]
+              "fieldKey": "hasDefects",
+              "equals": "yes"
             },
             "type": "damage-list",
             "label": "Damages",
@@ -96057,14 +97298,17 @@
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -96409,16 +97653,16 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 14,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 15,
-                "required": false
+                "required": true
               }
             ]
           },
@@ -96498,7 +97742,7 @@
     "propertyType": "residential_house",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering & Chimneys",
-    "version": 13,
+    "version": 14,
     "fields": [
       {
         "key": "sections",
@@ -96666,11 +97910,11 @@
             }
           },
           {
-            "key": "noDefects",
+            "key": "hasDefects",
             "type": "yesno",
-            "label": "No defects observed?",
+            "label": "Any damage / defects?",
             "order": 5,
-            "required": false,
+            "required": true,
             "options": [
               {
                 "label": "Yes",
@@ -96682,10 +97926,14 @@
               }
             ],
             "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            },
+            "autoYesWhen": {
               "fieldKey": "condition",
-              "equalsAny": [
-                "satisfactory_with_typical_wear_and_tear",
-                "new"
+              "equals": [
+                "average",
+                "poor"
               ]
             }
           },
@@ -96697,14 +97945,17 @@
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "hasDefects",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "notes",
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -97049,20 +98300,20 @@
               {
                 "key": "notes",
                 "type": "textarea",
-                "label": "Notes",
+                "label": "Description",
                 "order": 14,
-                "required": false
+                "required": true
               },
               {
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
                 "order": 15,
-                "required": false
+                "required": true
               }
             ],
             "gate": {
-              "fieldKey": "inScope",
+              "fieldKey": "hasDefects",
               "equals": "yes"
             }
           },

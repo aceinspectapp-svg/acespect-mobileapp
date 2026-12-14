@@ -52,6 +52,8 @@ export interface RepeatConfig {
   itemNoun?: string;
   /** When set, at least one instance is required once the named sibling field's value is one of `equals` (e.g. Condition = Average/Poor requires a recorded defect). Soft validation -- same non-blocking treatment as `required` fields. */
   requireWhen?: { fieldKey: string; equals: string[] };
+  /** damage-list only: what every recorded defect must have answered before the section is complete (its description and a photo). Without it a defect's own blanks do not hold the section open. */
+  requiredInEach?: string[];
 }
 
 export interface TemplateField {
@@ -66,6 +68,8 @@ export interface TemplateField {
   requiredGroup?: string;
   /** Either/or groups only: while this question shows, it is the one that must be answered and the others in its group are optional ("Or under construction at stage" once the property is under construction). */
   requiredInGroup?: boolean;
+  /** yesno only: while the named sibling's answer is one of `equals`, this answer is Yes and locked ("Any damage / defects?" when the condition is Average or Poor). */
+  autoYesWhen?: { fieldKey: string; equals: string[] };
   readOnly?: boolean;
   placeholder?: string;
   maxLength?: number;

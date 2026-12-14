@@ -30,6 +30,7 @@ import {
   typically,
   wallNoun,
   wallsOf,
+  noDefectsSentence,
 } from "./dilapidation.residential_house";
 import { templateDamageSentences } from "./templateDamage";
 import type { ReportWording } from "./types";
@@ -124,10 +125,10 @@ function withSentence(body: string, extra: string): string {
 const withDefects =
   (compose: Composer, damageSentences: typeof external, extra?: (inst: AnswerTree) => string): Composer =>
   (inst, itemFields, label) => {
-    const body = compose({ ...inst, damages: [], notes: "" }, itemFields, label);
+    const body = compose({ ...inst, damages: [], notes: "", hasDefects: undefined }, itemFields, label);
     if (!body) return body;
     const notes = asString(inst.notes).trim();
-    return [withSentence(body, extra?.(inst) ?? ""), photosMark(inst, itemFields), damageSentences(inst, itemFields, { key: "damages" }), notes ? withPeriod(notes) : ""]
+    return [withSentence(body, extra?.(inst) ?? ""), photosMark(inst, itemFields), damageSentences(inst, itemFields, { key: "damages" }) || noDefectsSentence(itemFields, inst), notes ? withPeriod(notes) : ""]
       .filter(Boolean)
       .join("\n\n");
   };
@@ -326,7 +327,7 @@ const garageCarportSheds: Composer = (inst, itemFields, label) => {
   const obscuredBy = Array.isArray(rawObscured) ? (rawObscured as string[]) : typeof rawObscured === "string" && rawObscured ? [rawObscured] : [];
   const parked = obscuredBy.filter(isParked);
   let body = house.garage_carport_sheds!(
-    { ...inst, structureName: name, roof, walls, obscuredBy: obscuredBy.filter((v) => !isParked(v)), damages: [], notes: "" },
+    { ...inst, structureName: name, roof, walls, obscuredBy: obscuredBy.filter((v) => !isParked(v)), damages: [], notes: "", hasDefects: undefined },
     itemFields,
     label,
   );
@@ -341,7 +342,7 @@ const garageCarportSheds: Composer = (inst, itemFields, label) => {
     body = body.replace(/^(There is [^\n]*)$/m, `$1 ${sentence}`);
   }
   const notes = asString(inst.notes).trim();
-  return [`PART::${heading}`, body, photosMark(inst, itemFields), external(inst, itemFields, { key: "damages" }), notes ? withPeriod(notes) : ""].filter(Boolean).join("\n\n");
+  return [`PART::${heading}`, body, photosMark(inst, itemFields), external(inst, itemFields, { key: "damages" }) || noDefectsSentence(itemFields, inst), notes ? withPeriod(notes) : ""].filter(Boolean).join("\n\n");
 };
 
 /** "Front Elevation (north)", then the elevation's sentences: "Satisfactory and in typical condition." (any other grade: "It is in poor condition.") and the defects. */
@@ -350,7 +351,7 @@ const elevations: Composer = (inst, itemFields, label) => {
   const named = ownName(inst.elevationName, std);
   const partyWall = yesNo(inst, "partyWall");
   // A party wall is said the template's way (below), so the House sentence is worded as for any other elevation.
-  let body = house.elevations!({ ...inst, partyWall: "no", damages: [], notes: "" }, itemFields, std);
+  let body = house.elevations!({ ...inst, partyWall: "no", damages: [], notes: "", hasDefects: undefined }, itemFields, std);
   if (!body) return "";
   if (partyWall) {
     // "The left elevation is a party wall abutting the next property at No. 12. It is constructed of brick which is in fair condition."
@@ -380,7 +381,7 @@ const elevations: Composer = (inst, itemFields, label) => {
     body = body.replace(/^ROOMHEAD::[^\n]*/, `ROOMHEAD::${named}${orientation ? ` (${compassPhrase(orientation)})` : ""}`);
   }
   const notes = asString(inst.notes).trim();
-  return [body, photosMark(inst, itemFields), external(inst, itemFields, { key: "damages" }), notes ? withPeriod(notes) : ""].filter(Boolean).join("\n\n");
+  return [body, photosMark(inst, itemFields), external(inst, itemFields, { key: "damages" }) || noDefectsSentence(itemFields, inst), notes ? withPeriod(notes) : ""].filter(Boolean).join("\n\n");
 };
 
 // ---- Roof ----------------------------------------------------------------------------------
@@ -420,7 +421,7 @@ const roofChimneys: Composer = (inst, itemFields) => {
   const text = [main, ...seen, ...chimney].filter(Boolean).join(" ");
   if (text) parts.push(text);
   parts.push(photosMark(inst, itemFields, ["photos"]));
-  const damages = external(inst, itemFields, { key: "damages" });
+  const damages = external(inst, itemFields, { key: "damages" }) || noDefectsSentence(itemFields, inst);
   if (damages) parts.push(damages);
   const notes = asString(inst.notes).trim();
   if (notes) parts.push(withPeriod(notes));
@@ -585,6 +586,7 @@ const warehouseAndProduction: Composer = (inst, itemFields) => {
     blocks.push(photosMark(inst, itemFields, [`${p}_photos`]));
     const key = `${p}_damages`;
     if (hasDefects(inst, key)) blocks.push(internal(inst, itemFields, { key, indexOffset: offsets[key] ?? 0 }));
+    else blocks.push(noDefectsSentence(itemFields, inst, key));
     const notes = asString(inst[`${p}_notes`]).trim();
     if (notes) blocks.push(withPeriod(notes));
   }

@@ -60,7 +60,7 @@ for (const [a, { draft, types }] of Object.entries(APPS)) {
 
     it("an edit changes only the answer edited: the screen and every container copy the rest of the answers", () => {
       // Each level copies the answers as they are at that moment and changes one key (withAnswer). Run for real in acespect-*/tests/sections.test.mjs.
-      assert.match(src("screens/inspection/DynamicSectionScreen.tsx"), /change\(\(prev\) => \(\{ \.\.\.prev, \[key\]: applyChange\(prev\[key\], value\) \}\)\);/);
+      assert.match(src("screens/inspection/DynamicSectionScreen.tsx"), /change\(\(prev\) => \{\s+const next = \{ \.\.\.prev, \[key\]: applyChange\(prev\[key\], value\) \};/);
       assert.match(src("components/inspection/fieldRenderers/index.tsx"), /return \{ \.\.\.tree, \[key\]: applyChange\(tree\[key\], change\) \};/);
       // ... and the tab's scope is the stored instance itself, not a copy filtered by the form.
       assert.match(src("components/inspection/fieldRenderers/index.tsx"), /const instScope = record\[inst\.key\] \?\? \{\};/);
