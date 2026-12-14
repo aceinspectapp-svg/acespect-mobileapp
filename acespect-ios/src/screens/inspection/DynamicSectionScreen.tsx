@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Image, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ScrollIntoViewContext, useKeyboardAwareScroll } from '../../components/ui/KeyboardScroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,11 +8,14 @@ import { Button, ProgressBar } from '../../components/ui';
 import { InspectionHeader } from '../../components/inspection/InspectionHeader';
 import { SectionCard } from '../../components/inspection/SectionCard';
 import { FieldListRenderer, SectionNavRenderer } from '../../components/inspection/fieldRenderers';
-import { applyChange, type AnswerChange } from '../../components/inspection/fieldRenderers/types';
+import { applyChange, type AnswerChange, type AnswerTree } from '../../components/inspection/fieldRenderers/types';
 import { useSectionAnswers } from '../../hooks/useSectionAnswers';
 import { useInspectionDraft, BaselineSectionRef } from '../../context/InspectionDraftContext';
 import { ActiveTemplate, getActiveTemplateCached, TemplateField } from '../../services/templateApi';
-import { flattenSectionToDraft, meetsAllRequireWhen, meetsAllRequiredFields } from '../../utils/flattenSectionToDraft';
+import { flattenSectionToDraft } from '../../utils/flattenSectionToDraft';
+import { missingAnswers, missingList } from '../../utils/missingAnswers';
+import { screenStep } from '../../utils/answerPath';
+import { MissingContext, ScrollHereContext, useMissingAnswers, useScrollHere } from '../../components/inspection/fieldRenderers/missing';
 import { InspectionDraftSelection } from '../../types/inspection';
 import { INSPECTION_TYPES, PROPERTY_LABELS } from '../../constants/inspectionData';
 import { getSectionTitle } from '../../constants/inspectionSections';
@@ -97,11 +100,7 @@ export function DynamicSectionScreen({
   // section again, which remounts this screen) show a blank form even
   // though the answers were already captured.
   const { answers, change, latest, isOpen } = useSectionAnswers(sectionKey);
-  // Off until the inspector actually tries to leave an incomplete section --
-  // a fresh section shouldn't look like it's already full of errors. Once
-  // on, each still-missing field's outline clears itself as it gets filled
-  // in (recomputed fresh every render from the current `answers`).
-  const [showMissing, setShowMissing] = useState(false);
+  const scrollHere = useScrollHere(keyboardScroll.scrollRef);
 
   // Post-Dilapidation: this job is being assessed against an earlier
   // inspection. `undefined` = not checked yet, `null` = checked, no entry
@@ -222,8 +221,19 @@ export function DynamicSectionScreen({
   // Poor without a recorded defect is a real inspection gap, not a
   // forgotten nice-to-have, so it's the one thing in this screen that
   // actually blocks leaving rather than just nagging.
-  const defectsComplete = !!template && meetsAllRequireWhen(allFields, answers);
-  const requiredFieldsComplete = !!template && meetsAllRequiredFields(allFields, answers);
+  const missingIn = useCallback(
+    (tree: AnswerTree) => [
+      ...missingAnswers(template?.fields ?? [], tree, { nav: template?.layout?.mode === 'section-nav' }),
+      ...(isPostDilapidation ? missingAnswers(COMPARISON_FIELDS, tree) : []),
+    ],
+    [template, isPostDilapidation],
+  );
+  const missing = useMemo(() => missingIn(answers), [missingIn, answers]);
+  const defectsComplete = !!template && !missing.some((m) => m.kind === 'defect');
+  const requiredFieldsComplete = !!template && !missing.some((m) => m.kind === 'answer');
+  // The red marks are off until the inspector actually tries to leave an incomplete section -- a fresh section shouldn't look like it's
+  // already full of errors. Once on, each mark clears itself as its answer is filled in.
+  const marks = useMissingAnswers(missing);
 
   /** Pure save -- no navigation. Shared by every leave path below. */
   function persistSection(status: 'complete' | 'partial') {
@@ -243,8 +253,8 @@ export function DynamicSectionScreen({
 
   // What the autosave above writes: complete only when everything required is filled in, otherwise a draft ("partial").
   saveLatest.current = () => {
-    const now = latest(); // not `answers`: the screen may have closed since they were drawn
-    persistSection(meetsAllRequireWhen(allFields, now) && meetsAllRequiredFields(allFields, now) ? 'complete' : 'partial');
+    // latest(), not `answers`: the screen may have closed since they were drawn
+    persistSection(missingIn(latest()).length === 0 ? 'complete' : 'partial');
   };
 
   // The app going to the background may be the last thing it does: what the autosave was still waiting to save is saved now.
@@ -280,30 +290,30 @@ export function DynamicSectionScreen({
       return;
     }
     if (!defectsComplete) {
-      setShowMissing(true);
+      marks.show();
+      const defects = missing.filter((m) => m.kind === 'defect');
       Alert.alert(
         'Defect details required',
-        'The condition here is Average or Poor, so at least one defect must be recorded before you can leave this section.',
-        [{ text: 'OK' }],
+        `The condition here is Average or Poor, so at least one defect must be recorded before you can leave this section.\n\n${missingList(defects)}`,
+        [{ text: 'OK', onPress: () => marks.jumpTo(defects[0]) }],
       );
       return;
     }
     if (!requiredFieldsComplete) {
-      setShowMissing(true);
+      marks.show();
+      const keepEditing = () => marks.jumpTo(missing[0]);
       Alert.alert(
         'Section incomplete',
-        'Not everything here has been filled in yet. Save this as a draft and finish it later, or keep editing and complete it now.',
+        `Still to fill in:\n${missingList(missing)}\n\nSave this as a draft and finish it later, or keep editing and complete it now.`,
         [
-          // Closes the alert and stays on the screen, so it says so (it used to be labelled "Complete Section", which it does not do).
-          { text: 'Keep Editing', style: 'cancel' },
+          // Closes the alert, stays on the screen and goes to the first missing answer.
+          { text: 'Keep Editing', style: 'cancel', onPress: keepEditing },
           { text: 'Save as Draft', onPress: () => { persistSection('partial'); leaveFn(); } },
         ],
         // Tapping the dimmed area outside the box (Android only -- iOS's
         // native Alert has no backdrop-tap gesture at all) should count the
-        // same as tapping "Keep Editing": stay put, no save. That's
-        // already what "Keep Editing" itself does (no onPress), so
-        // `onDismiss` is a deliberate no-op, not a missed handler.
-        { cancelable: true, onDismiss: () => {} },
+        // same as tapping "Keep Editing": stay put, no save.
+        { cancelable: true, onDismiss: keepEditing },
       );
       return;
     }
@@ -369,7 +379,10 @@ export function DynamicSectionScreen({
           </View>
         ) : (
           <ScrollIntoViewContext.Provider value={keyboardScroll.value}>
+          <MissingContext.Provider value={marks.value}>
+          <ScrollHereContext.Provider value={scrollHere.value}>
           <ScrollView ref={keyboardScroll.scrollRef} onScroll={keyboardScroll.onScroll} scrollEventThrottle={16} keyboardShouldPersistTaps="handled" style={styles.body} contentContainerStyle={styles.bodyContent} showsVerticalScrollIndicator={false}>
+            <View ref={scrollHere.content} collapsable={false}>
             <PhotoBackupBar compact />
             {isPostDilapidation && baselineSection && (
               <View style={styles.baselineCard}>
@@ -402,7 +415,6 @@ export function DynamicSectionScreen({
                   scope={answers}
                   onChange={setAnswer}
                   path={[sectionKey]}
-                  showMissing={showMissing}
                 />
               ) : (
                 <FieldListRenderer
@@ -410,7 +422,6 @@ export function DynamicSectionScreen({
                   scope={answers}
                   onChange={setAnswer}
                   path={[sectionKey]}
-                  showMissing={showMissing}
                 />
               )}
             </SectionCard>
@@ -421,13 +432,15 @@ export function DynamicSectionScreen({
                   fields={COMPARISON_FIELDS}
                   scope={answers}
                   onChange={setAnswer}
-                  path={[sectionKey, 'comparison']}
-                  showMissing={showMissing}
+                  path={[sectionKey, screenStep('comparison')]}
                 />
               </SectionCard>
             )}
             <View style={{ height: keyboardScroll.extraBottom }} />
+            </View>
           </ScrollView>
+          </ScrollHereContext.Provider>
+          </MissingContext.Provider>
           </ScrollIntoViewContext.Provider>
         )}
 

@@ -303,14 +303,16 @@ for (const a of APPS) {
 
     it("an 'Obscured by' / observations list never blocks a section (Android now matches iOS)", () => {
       assert.match(src(a, "components/inspection/fieldRenderers/types.ts"), /export function isNothingValid/);
-      assert.match(src(a, "components/inspection/fieldRenderers/index.tsx"), /if \(!field\.required \|\| isNothingValid\(field\)\) return false;/);
-      assert.match(src(a, "utils/flattenSectionToDraft.ts"), /f\.required && !isNothingValid\(f\) && isGateSatisfied\(f, scope\)/);
+      // One list decides it for the red marks and the completeness check alike. Run for real in acespect-*/tests/missing.test.mjs.
+      assert.match(src(a, "utils/missingAnswers.ts"), /const needed = !!field\.required && !isNothingValid\(field\);/);
+      assert.match(src(a, "components/inspection/fieldRenderers/index.tsx"), /missing=\{is\(\[\.\.\.path, field\.key\]\)\}/);
+      assert.match(src(a, "utils/flattenSectionToDraft.ts"), /return !missingAnswers\(templateFields, answers\)\.some/);
     });
   });
 }
 
 describe("both apps behave the same", () => {
-  for (const p of ["services/drafts.ts", "components/inspection/UnfinishedInspections.tsx", "context/InspectionDraftContext.tsx", "services/liveSync.ts", "screens/inspection/ReturnedInspectionsScreen.tsx", "screens/inspection/AssignedJobsScreen.tsx", "screens/inspection/ReportSummaryScreen.tsx"]) {
+  for (const p of ["services/drafts.ts", "utils/missingAnswers.ts", "utils/flattenSectionToDraft.ts", "components/inspection/fieldRenderers/missing.tsx", "components/inspection/UnfinishedInspections.tsx", "context/InspectionDraftContext.tsx", "services/liveSync.ts", "screens/inspection/ReturnedInspectionsScreen.tsx", "screens/inspection/AssignedJobsScreen.tsx", "screens/inspection/ReportSummaryScreen.tsx"]) {
     it(`${p} is identical in Android and iOS`, () => {
       assert.equal(src("acespect-mobile", p), src("acespect-ios", p));
     });

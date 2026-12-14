@@ -11,13 +11,15 @@ import { PhotoBackupBar } from '../../components/inspection/PhotoBackupBar';
 import { FieldLabel, PillSelect, PlainTextInput } from '../../components/inspection/fieldKit';
 import { PhotosFieldRenderer } from '../../components/inspection/fieldRenderers/leafRenderers';
 import { applyChange, type AnswerTree, type AnswerValue } from '../../components/inspection/fieldRenderers/types';
+import { MissingContext, MissingMark, QuestionAnchor, ScrollHereContext, useMissing, useMissingAnswers, useScrollHere } from '../../components/inspection/fieldRenderers/missing';
+import { missingList } from '../../utils/missingAnswers';
 import { useSectionAnswers } from '../../hooks/useSectionAnswers';
 import { photoFilesIn } from '../../utils/answerPath';
 import { ScrollIntoViewContext, useKeyboardAwareScroll } from '../../components/ui/KeyboardScroll';
 import { Button, SegmentedToggle } from '../../components/ui';
 import { mediaUri } from '../../config/api';
 import { colors, radius, spacing } from '../../theme';
-import { findSection, paragraphGaps, sectionGaps, sectionKeyFor, sectionStatus, useOriginal } from '../../services/postDilap';
+import { findSection, paragraphGaps, sectionKeyFor, sectionStatus, unfinishedIn, useOriginal } from '../../services/postDilap';
 import type { BaselineParagraph, BaselinePhoto, NewObservation, ParagraphAnswer, ParagraphStatus, PostDilapAnswers, PreExisting } from '../../types/postDilap';
 
 /**
@@ -65,6 +67,9 @@ export function PostDilapSectionScreen({ navigation, route }: AppScreenProps<'Po
     ...(a as unknown as Partial<PostDilapAnswers>),
   });
   const answers = filled(stored);
+  const unfinished = section ? unfinishedIn(section, answers) : [];
+  const marks = useMissingAnswers(unfinished);
+  const scrollHere = useScrollHere(keyboardScroll.scrollRef);
 
   // Every change is made to the answers as they are at that moment (useSectionAnswers), not to the copy this screen last drew.
   const save = (make: (latest: PostDilapAnswers) => PostDilapAnswers) =>
@@ -82,14 +87,15 @@ export function PostDilapSectionScreen({ navigation, route }: AppScreenProps<'Po
 
   const finish = () => {
     if (!section) return;
-    const gaps = sectionGaps(section, answers);
+    const gaps = unfinished;
     save((a) => a); // records the status even when nothing was touched
     if (gaps.length === 0) {
       navigation.navigate({ name: 'InspectionSections', params: { completedId: key }, merge: true } as never);
       return;
     }
-    Alert.alert('Not finished yet', `${gaps.slice(0, 8).join('\n')}${gaps.length > 8 ? `\n…and ${gaps.length - 8} more` : ''}\n\nYou can come back to it later.`, [
-      { text: 'Keep going', style: 'cancel' },
+    marks.show();
+    Alert.alert('Not finished yet', `${missingList(gaps)}\n\nYou can come back to it later.`, [
+      { text: 'Keep going', style: 'cancel', onPress: () => marks.jumpTo(gaps[0]) },
       { text: 'Leave for now', onPress: () => navigation.goBack() },
     ]);
   };
@@ -105,6 +111,8 @@ export function PostDilapSectionScreen({ navigation, route }: AppScreenProps<'Po
           </View>
         ) : (
           <ScrollIntoViewContext.Provider value={keyboardScroll.value}>
+          <MissingContext.Provider value={marks.value}>
+          <ScrollHereContext.Provider value={scrollHere.value}>
             <ScrollView
               ref={keyboardScroll.scrollRef}
               onScroll={keyboardScroll.onScroll}
@@ -112,6 +120,7 @@ export function PostDilapSectionScreen({ navigation, route }: AppScreenProps<'Po
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={[styles.body, { paddingBottom: spacing.xxxl + keyboardScroll.extraBottom }]}
             >
+              <View ref={scrollHere.content} collapsable={false} style={styles.content}>
               <PhotoBackupBar compact />
 
               {(section.photoRef || section.photos.length > 0) && (
@@ -179,7 +188,10 @@ export function PostDilapSectionScreen({ navigation, route }: AppScreenProps<'Po
               )}
               <View style={{ height: spacing.md }} />
               <Button label="Done with this section" variant="successGradient" rightIcon="checkmark" onPress={finish} />
+              </View>
             </ScrollView>
+          </ScrollHereContext.Provider>
+          </MissingContext.Provider>
           </ScrollIntoViewContext.Provider>
         )}
       </KeyboardAvoidingView>
@@ -235,6 +247,8 @@ function ParagraphCard({ index, paragraph: p, answer, isDescription, photoPath, 
   const options = notInspected ? NOT_INSPECTED_OPTIONS : isDescription ? STATUS_OPTIONS.slice(0, 2) : STATUS_OPTIONS;
   const status = answer?.status;
   const gaps = paragraphGaps(answer);
+  const place = photoPath.slice(0, -1);
+  const unfinished = useMissing().has(place);
   const wantsPhotos = status === 'changed' || status === 'repaired' || status === 'inspected_now';
   const noteLabel =
     status === 'inspected_now' ? 'What you see now' :
@@ -243,7 +257,9 @@ function ParagraphCard({ index, paragraph: p, answer, isDescription, photoPath, 
     'Note (optional)';
 
   return (
-    <View style={[styles.card, status && gaps.length === 0 && styles.cardDone]}>
+    <View style={[styles.card, status && gaps.length === 0 && styles.cardDone, unfinished && styles.cardUnfinished]}>
+      <QuestionAnchor path={place} />
+      <MissingMark show={unfinished} />
       <Text style={styles.cardKicker}>
         {isDescription ? 'ORIGINAL DESCRIPTION' : notInspected ? `PARAGRAPH ${index + 1} · NOT INSPECTED LAST TIME` : `PARAGRAPH ${index + 1}`}
       </Text>
@@ -307,9 +323,13 @@ function ObservationCard({ index, observation: o, photoPath, onChange, onRemove 
     const n = Number(v.replace(',', '.'));
     return v.trim() === '' || Number.isNaN(n) ? undefined : n;
   };
+  const place = photoPath.slice(0, -1);
+  const unfinished = useMissing().has(place);
   return (
-    <View style={[styles.card, styles.newCard]}>
+    <View style={[styles.card, styles.newCard, unfinished && styles.cardUnfinished]}>
+      <QuestionAnchor path={place} />
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <MissingMark show={unfinished} />
         <Text style={[styles.cardKicker, { flex: 1, color: colors.danger }]}>NEW OBSERVATION {index + 1}</Text>
         <Pressable onPress={onRemove} accessibilityLabel="Remove new observation" hitSlop={10}>
           <Ionicons name="trash-outline" size={18} color={colors.danger} />
@@ -349,7 +369,9 @@ function ObservationCard({ index, observation: o, photoPath, onChange, onRemove 
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  body: { padding: spacing.lg, gap: spacing.md },
+  body: { padding: spacing.lg },
+  content: { gap: spacing.md },
+  cardUnfinished: { borderColor: colors.danger },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
   muted: { color: colors.textSecondary, fontSize: 13, textAlign: 'center' },
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },

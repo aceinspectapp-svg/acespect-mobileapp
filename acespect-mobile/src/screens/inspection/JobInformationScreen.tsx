@@ -16,7 +16,7 @@ import { useSystemStatus } from '../../hooks/useSystemStatus';
 import { useAuth } from '../../context/AuthContext';
 import { useInspectionDraft } from '../../context/InspectionDraftContext';
 import { ActiveTemplate, getActiveTemplateCached, TemplateField } from '../../services/templateApi';
-import { meetsAllRequiredFields } from '../../utils/flattenSectionToDraft';
+import { missingAnswers, missingText } from '../../utils/missingAnswers';
 import { pinAllSectionTemplates } from '../../utils/pinAllSectionTemplates';
 import { FieldListRenderer } from '../../components/inspection/fieldRenderers';
 import { applyChange, isGateSatisfied, type AnswerChange, type AnswerValue } from '../../components/inspection/fieldRenderers/types';
@@ -158,7 +158,8 @@ export function JobInformationScreen({
     .filter((f) => !handledKeys.has(f.key))
     .sort((a, b) => a.order - b.order);
 
-  const canContinue = !!template && meetsAllRequiredFields(template.fields, answers);
+  const missing = template ? missingAnswers(template.fields, answers) : [];
+  const canContinue = !!template && missing.length === 0;
 
   const onNext = () => {
     if (!template) return;
@@ -452,7 +453,7 @@ export function JobInformationScreen({
         </View>
         {template && !canContinue && (
           <Text style={styles.footerHint}>
-            Fill in all required fields to continue
+            Still to fill in: {missing.slice(0, 3).map(missingText).join(', ')}{missing.length > 3 ? ` and ${missing.length - 3} more` : ''}
           </Text>
         )}
       </SafeAreaView>

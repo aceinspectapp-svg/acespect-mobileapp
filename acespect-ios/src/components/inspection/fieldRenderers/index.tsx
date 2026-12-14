@@ -6,9 +6,11 @@ import { EmojiGlyph } from '../EmojiGlyph';
 import { colors, radius, spacing, typography } from '../../../theme';
 import { Button, ProgressBar } from '../../ui';
 import type { TemplateField, TemplateFieldType, TemplateLayout } from '../../../services/templateApi';
-import { AnswerChange, AnswerTree, AnswerValue, FieldRendererProps, applyChange, isGateSatisfied, isNothingValid, isRepeatRequirementMet, withoutHiddenAnswers } from './types';
+import { AnswerChange, AnswerTree, AnswerValue, FieldRendererProps, applyChange, isGateSatisfied, isRepeatRequirementMet, withoutHiddenAnswers } from './types';
 import { useInspectionDraft } from '../../../context/InspectionDraftContext';
 import { photoFilesIn, screenStep } from '../../../utils/answerPath';
+import { computeCategoryGroups, defaultInstanceLabel, instancesOf } from '../../../utils/missingAnswers';
+import { MissingMark, QuestionAnchor, WindowScroll, useMissing, useOpenForJump } from './missing';
 import { DEFECT_DETAIL_FIELDS, defectKey, defectScope, isDefectOpen } from './defectDetail';
 import { meetsAllRequiredFields } from '../../../utils/flattenSectionToDraft';
 import {
@@ -38,15 +40,14 @@ export function FieldListRenderer({
   scope,
   onChange,
   path,
-  showMissing,
 }: {
   fields: TemplateField[];
   scope: AnswerTree;
   onChange: (key: string, value: AnswerChange) => void;
   path: string[];
-  showMissing?: boolean;
 }) {
   // Hidden questions' saved answers set aside, so a chain of gates hides all the way down (see withoutHiddenAnswers).
+  const { has, is } = useMissing();
   const shown = withoutHiddenAnswers(fields, scope);
   const visible = [...fields].filter((f) => isGateSatisfied(f, shown)).sort((a, b) => a.order - b.order);
   // A section-letter band only earns its place when it's actually dividing
@@ -72,29 +73,30 @@ export function FieldListRenderer({
                 <Text style={styles.letterHeaderText}>
                   {field.sectionLetter && field.sectionLetter.length <= 2 ? `SECTION ${field.sectionLetter}` : field.sectionLetter}
                 </Text>
+                <MissingMark show={visible.some((f) => f.sectionLetter === field.sectionLetter && hasBelow(has, path, f))} />
               </View>
             )}
+            <QuestionAnchor path={[...path, field.key]} />
             <Renderer
               field={withGroupRequirement(field, visible, shown)}
               value={scope[field.key]}
               onChange={(v) => onChange(field.key, v)}
               path={[...path, field.key]}
               scope={shown}
-              missing={!!showMissing && isFieldMissing(field, visible, shown)}
-              showMissing={showMissing}
+              missing={is([...path, field.key])}
             />
             {isDefectOpen(field, scope) && (
               <View style={styles.defectCard}>
                 <View style={styles.defectHeader}>
                   <Ionicons name="warning" size={16} color={colors.primary} />
                   <Text style={styles.defectTitle}>Defect details</Text>
+                  <MissingMark show={has([...path, defectKey(field.key)])} />
                 </View>
                 <FieldListRenderer
                   fields={DEFECT_DETAIL_FIELDS}
                   scope={defectScope(field, scope)}
                   onChange={(k, v) => onChange(defectKey(field.key), (latest) => withAnswer(asAnswerTree(latest), k, v))}
                   path={[...path, defectKey(field.key)]}
-                  showMissing={showMissing}
                 />
               </View>
             )}
@@ -115,21 +117,18 @@ function withGroupRequirement(field: TemplateField, siblings: TemplateField[], s
   return otherAnswered ? { ...field, required: false } : field;
 }
 
-/**
- * Whether `field` is a currently-unmet required field within `siblings` (the
- * full sibling list at this level, needed to resolve either/or
- * `requiredGroup`s the same way `meetsAllRequiredFields` does) against
- * `scope`. A gated-off field is never "missing" -- it isn't asking anything
- * right now.
- */
-function isFieldMissing(field: TemplateField, siblings: TemplateField[], scope: AnswerTree): boolean {
-  if (!field.required || isNothingValid(field)) return false;
-  if (!isGateSatisfied(field, scope)) return false;
-  if (field.requiredGroup) {
-    const group = siblings.filter((f) => f.requiredGroup === field.requiredGroup);
-    return !group.some((f) => isAnswered(scope[f.key]));
-  }
-  return !isAnswered(scope[field.key]);
+/** Something is missing in this question, or in the defect details under it. */
+const hasBelow = (has: (path: string[]) => boolean, path: string[], field: TemplateField): boolean =>
+  has([...path, field.key]) || (!!field.defectOn?.length && has([...path, defectKey(field.key)]));
+
+/** The title of a repeating group, marked when something in one of its tabs / rooms / items is missing. */
+function GroupTitle({ label, missing }: { label: string; missing: boolean }) {
+  return (
+    <View style={styles.groupTitleRow}>
+      <Text style={[styles.groupLabel, styles.groupTitleText, missing && styles.missingText]}>{label}</Text>
+      <MissingMark show={missing} />
+    </View>
+  );
 }
 
 /**
@@ -158,14 +157,12 @@ export function SectionNavRenderer({
   scope,
   onChange,
   path,
-  showMissing,
 }: {
   fields: TemplateField[];
   layout: TemplateLayout;
   scope: AnswerTree;
   onChange: (key: string, value: AnswerChange) => void;
   path: string[];
-  showMissing?: boolean;
 }) {
   const [openLetter, setOpenLetter] = useState<string | null>(null);
 
@@ -182,6 +179,11 @@ export function SectionNavRenderer({
   }
   const chrome = new Map((layout.groups ?? []).map((g) => [g.letter, g]));
   const openFields = openLetter ? byLetter.get(openLetter) : undefined;
+  const { has } = useMissing();
+  useOpenForJump(path, (step) => {
+    const f = ordered.find((x) => x.key === step || defectKey(x.key) === step);
+    if (f) setOpenLetter(f.sectionLetter ?? 'General');
+  }, true);
 
   return (
     <>
@@ -189,20 +191,25 @@ export function SectionNavRenderer({
         const groupFields = byLetter.get(letter)!;
         const filled = groupFields.some((f) => isAnswered(scope[f.key]));
         const meta = chrome.get(letter);
+        const incomplete = groupFields.some((f) => hasBelow(has, path, f));
         return (
-          <Pressable key={letter} style={styles.navRow} onPress={() => setOpenLetter(letter)}>
+          <Pressable key={letter} style={[styles.navRow, incomplete && styles.rowIncomplete]} onPress={() => setOpenLetter(letter)}>
             <View style={styles.navRowIcon}>
               <EmojiGlyph text={meta?.icon ?? '📋'} size={20} color={colors.textSecondary} style={styles.navRowEmoji} />
             </View>
             <View style={styles.navRowText}>
-              <Text style={styles.navRowTitle}>{letter}</Text>
+              <Text style={[styles.navRowTitle, incomplete && styles.missingText]}>{letter}</Text>
               {!!meta?.hint && <Text style={styles.navRowHint} numberOfLines={1}>{meta.hint}</Text>}
             </View>
-            <Ionicons
-              name={filled ? 'checkmark-circle' : 'ellipse-outline'}
-              size={18}
-              color={filled ? colors.barBlue : colors.textMuted}
-            />
+            {incomplete ? (
+              <MissingMark show size={18} />
+            ) : (
+              <Ionicons
+                name={filled ? 'checkmark-circle' : 'ellipse-outline'}
+                size={18}
+                color={filled ? colors.barBlue : colors.textMuted}
+              />
+            )}
             <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
           </Pressable>
         );
@@ -217,17 +224,16 @@ export function SectionNavRenderer({
             <Text style={styles.categoryModalTitle} numberOfLines={1}>{openLetter}</Text>
             <View style={styles.categoryModalBack} />
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled" style={styles.categoryModalBody} contentContainerStyle={styles.categoryModalBodyContent}>
+          <WindowScroll style={styles.categoryModalBody} contentContainerStyle={styles.categoryModalBodyContent}>
             {openFields && (
               <FieldListRenderer
                 fields={openFields.map((f) => ({ ...f, sectionLetter: undefined }))}
                 scope={scope}
                 onChange={onChange}
                 path={[...path, screenStep(openLetter ?? '')]}
-                showMissing={showMissing}
               />
             )}
-          </ScrollView>
+          </WindowScroll>
           <View style={styles.categoryModalFooter}>
             <Button label="Back" variant="outline" leftIcon="chevron-back" fitContent onPress={() => setOpenLetter(null)} />
             <Button
@@ -259,13 +265,14 @@ export function RepeatingFieldRenderer(props: FieldRendererProps) {
   return <StripListRenderer {...props} />;
 }
 
-/** Fixed rows, each an implicit yes/no + conditional note (e.g. NotesPostProject's movement checklist). No hooks needed. */
-function ChecklistRenderer({ field, value, onChange, path, showMissing, missing }: FieldRendererProps) {
+/** Fixed rows, each an implicit yes/no + conditional note (e.g. NotesPostProject's movement checklist). */
+function ChecklistRenderer({ field, value, onChange, path, missing }: FieldRendererProps) {
   const itemFields = field.itemFields ?? [];
   const record = asAnswerTree(value) as unknown as Record<string, AnswerTree>;
+  const { has } = useMissing();
   return (
     <View style={[styles.block, missing && styles.missingBlock]}>
-      <Text style={styles.groupLabel}>{field.label}</Text>
+      <GroupTitle label={field.label} missing={has(path)} />
       {(field.repeat?.fixedInstances ?? []).map((inst) => {
         const instScope = record[inst.key] ?? {};
         return (
@@ -275,7 +282,6 @@ function ChecklistRenderer({ field, value, onChange, path, showMissing, missing 
               scope={instScope}
               onChange={(k, v) => onChange((latest) => withAnswer(asAnswerTree(latest), inst.key, (cur) => withAnswer(asAnswerTree(cur), k, v)))}
               path={[...path, inst.key]}
-              showMissing={showMissing}
             />
           </View>
         );
@@ -285,21 +291,17 @@ function ChecklistRenderer({ field, value, onChange, path, showMissing, missing 
 }
 
 /** Fixed named tabs (Elevations' 4 sides, RoofChimneys' 2) or a fixed set with addable extra instances (InternalAreas' room types). */
-function FixedTabsRenderer({ field, value, onChange, path, showMissing, missing }: FieldRendererProps) {
+function FixedTabsRenderer({ field, value, onChange, path, missing }: FieldRendererProps) {
   const repeat = field.repeat ?? { presentation: 'fixed-tabs' as const };
   const itemFields = field.itemFields ?? [];
   const record = asAnswerTree(value) as unknown as Record<string, AnswerTree>;
-  const fixedInstances = repeat.fixedInstances ?? [];
   // Derived from the answer tree rather than local state, so added instances
   // survive leaving and re-entering the section along with their answers.
-  const fixedKeys = new Set(fixedInstances.map((f) => f.key));
-  const base = fixedInstances[0]?.label ?? field.label;
-  const extraInstances = Object.keys(record)
-    .filter((k) => !fixedKeys.has(k))
-    .map((key, i) => ({ key, label: `${base} ${fixedInstances.length + i + 1}` }));
-  const allInstances = [...fixedInstances, ...extraInstances];
+  const allInstances = instancesOf(field, value);
   const [activeKey, setActiveKey] = useState<string>(allInstances[0]?.key ?? '');
   const active = allInstances.find((i) => i.key === activeKey) ?? allInstances[0];
+  const { has } = useMissing();
+  useOpenForJump(path, setActiveKey);
 
   function addInstance() {
     const key = `extra_${Date.now()}`;
@@ -309,17 +311,19 @@ function FixedTabsRenderer({ field, value, onChange, path, showMissing, missing 
 
   return (
     <View style={[styles.block, missing && styles.missingBlock]}>
-      <Text style={styles.groupLabel}>{field.label}</Text>
+      <GroupTitle label={field.label} missing={has(path)} />
       <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.tabStrip}>
         {allInstances.map((inst) => {
           const isActive = inst.key === active?.key;
+          const incomplete = has([...path, inst.key]);
           return (
             <Pressable
               key={inst.key}
               onPress={() => setActiveKey(inst.key)}
-              style={[styles.tab, isActive && styles.tabActive]}
+              style={[styles.tab, isActive && styles.tabActive, incomplete && styles.tabIncomplete]}
             >
-              <Text style={[styles.tabText, isActive && styles.tabTextActive]}>{inst.label}</Text>
+              <Text style={[styles.tabText, isActive && styles.tabTextActive, incomplete && styles.tabTextIncomplete]}>{inst.label}</Text>
+              <MissingMark show={incomplete} size={14} />
             </Pressable>
           );
         })}
@@ -344,40 +348,11 @@ function FixedTabsRenderer({ field, value, onChange, path, showMissing, missing 
             scope={{ ...(record[active.key] ?? {}), __instanceKey: active.key }}
             onChange={(k, v) => onChange((latest) => withAnswer(asAnswerTree(latest), active.key, (cur) => withAnswer(asAnswerTree(cur), k, v)))}
             path={[...path, active.key]}
-            showMissing={showMissing}
           />
         </View>
       )}
     </View>
   );
-}
-
-interface CategoryGroup {
-  letter: string;
-  label: string;
-  equalsValue: string;
-  fields: TemplateField[];
-}
-
-/** Buckets itemFields by `sectionLetter` (in first-seen order) and resolves each group's checklist option value from whichever of its fields gates directly on the selector. */
-function computeCategoryGroups(itemFields: TemplateField[], selectorField: TemplateField | undefined): CategoryGroup[] {
-  if (!selectorField) return [];
-  const order: string[] = [];
-  const byLetter = new Map<string, TemplateField[]>();
-  for (const f of itemFields) {
-    if (!f.sectionLetter) continue;
-    if (!byLetter.has(f.sectionLetter)) {
-      byLetter.set(f.sectionLetter, []);
-      order.push(f.sectionLetter);
-    }
-    byLetter.get(f.sectionLetter)!.push(f);
-  }
-  return order.map((letter) => {
-    const fields = byLetter.get(letter)!;
-    const equalsValue = fields.find((f) => f.gate?.fieldKey === selectorField.key)?.gate?.equals ?? '';
-    const label = selectorField.options?.find((o) => o.value === equalsValue)?.label ?? letter;
-    return { letter, label, equalsValue, fields };
-  });
 }
 
 function isAnswered(v: AnswerValue): boolean {
@@ -398,11 +373,8 @@ function humanizeList(values: string[]): string {
  * (chip-multiselect) field -- switching categories swaps which group's
  * fields render inline below the strip, no per-category modal round-trip
  * (was: tap a row, open a full-screen form, back out, tap the next row).
- * A tab's label turns red once the inspector has tried to leave the section
- * (`showMissing`) and that category still has an unanswered required field --
- * same "missing" signal every other field in the app already uses, just
- * surfaced on the tab itself so an incomplete category is visible without
- * having to open it first.
+ * A tab turns red once the inspector has tried to leave the section and that
+ * category still has something missing, as every other tab does.
  */
 function CategoryNavForm({
   itemFields,
@@ -410,14 +382,12 @@ function CategoryNavForm({
   scope,
   onChange,
   path,
-  showMissing,
 }: {
   itemFields: TemplateField[];
   selectorFieldKey: string;
   scope: AnswerTree;
   onChange: (key: string, value: AnswerChange) => void;
   path: string[];
-  showMissing?: boolean;
 }) {
   const leadFields = itemFields.filter((f) => !f.sectionLetter);
   const selectorField = itemFields.find((f) => f.key === selectorFieldKey);
@@ -427,17 +397,22 @@ function CategoryNavForm({
   const selectedGroups = groups.filter((g) => selected.includes(g.equalsValue));
   const [activeLetter, setActiveLetter] = useState<string | null>(null);
   const active = selectedGroups.find((g) => g.letter === activeLetter) ?? selectedGroups[0];
+  const { has } = useMissing();
+  useOpenForJump(path, (step) => {
+    const g = selectedGroups.find((x) => x.fields.some((f) => f.key === step || defectKey(f.key) === step));
+    if (g) setActiveLetter(g.letter);
+  });
 
   return (
     <>
-      <FieldListRenderer fields={leadFields} scope={scope} onChange={onChange} path={path} showMissing={showMissing} />
+      <FieldListRenderer fields={leadFields} scope={scope} onChange={onChange} path={path} />
       {selectedGroups.length > 0 && (
         <View style={styles.categoryNavBlock}>
           <Text style={styles.groupLabel}>Fill in each selected item</Text>
           <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.tabStrip}>
             {selectedGroups.map((g) => {
               const isActive = g.letter === active?.letter;
-              const incomplete = !!showMissing && g.fields.some((f) => isFieldMissing(f, g.fields, scope));
+              const incomplete = g.fields.some((f) => hasBelow(has, path, f));
               return (
                 <Pressable
                   key={g.letter}
@@ -453,6 +428,7 @@ function CategoryNavForm({
                   >
                     {g.label}
                   </Text>
+                  <MissingMark show={incomplete} size={14} />
                 </Pressable>
               );
             })}
@@ -464,7 +440,6 @@ function CategoryNavForm({
                 scope={scope}
                 onChange={onChange}
                 path={[...path, screenStep(active.letter)]}
-                showMissing={showMissing}
               />
             </View>
           )}
@@ -481,11 +456,10 @@ function CategoryNavForm({
  * gives no sense of how much is left. Each row opens its own full-screen form.
  * Opted into with `repeat.collapsible`.
  */
-function FixedListRenderer({ field, value, onChange, path, showMissing, missing }: FieldRendererProps) {
+function FixedListRenderer({ field, value, onChange, path, missing }: FieldRendererProps) {
   const repeat = field.repeat ?? { presentation: 'fixed-tabs' as const };
   const itemFields = field.itemFields ?? [];
   const record = asAnswerTree(value) as unknown as Record<string, AnswerTree>;
-  const fixedInstances = repeat.fixedInstances ?? [];
   const { removePhotos } = useInspectionDraft();
   const [openKey, setOpenKey] = useState<string | null>(null);
   const titleKey = repeat.titleFieldKey;
@@ -500,16 +474,11 @@ function FixedListRenderer({ field, value, onChange, path, showMissing, missing 
 
   // Added instances are derived from the answer tree, not local state, so they
   // survive leaving and re-entering the section the same way their answers do.
-  const fixedKeys = new Set(fixedInstances.map((f) => f.key));
-  const extraInstances = Object.keys(record)
-    .filter((k) => !fixedKeys.has(k))
-    .map((key, i) => ({ key, label: `${nounTitle} ${fixedInstances.length + i + 1}` }));
-
-  const allInstances = [...fixedInstances, ...extraInstances].map((inst) => ({
-    ...inst,
-    label: customName(inst.key) ?? inst.label,
-  }));
+  const allInstances = instancesOf(field, value);
   const open = allInstances.find((i) => i.key === openKey);
+  const { has } = useMissing();
+  const anyMissing = has(path);
+  useOpenForJump(path, setOpenKey, true);
 
   // Naming an instance isn't inspecting it -- a renamed but otherwise empty
   // room still reads as Pending.
@@ -539,7 +508,8 @@ function FixedListRenderer({ field, value, onChange, path, showMissing, missing 
     <View style={[styles.block, missing && styles.missingBlock]}>
       <View style={styles.progressCard}>
         <View style={styles.progressHeadRow}>
-          <Text style={styles.progressTitle}>{nounTitle} Progress</Text>
+          <Text style={[styles.progressTitle, anyMissing && styles.missingText]}>{nounTitle} Progress</Text>
+          <MissingMark show={anyMissing} />
           <Text style={styles.progressPct}>{pct}%</Text>
         </View>
         <ProgressBar progress={doneCount / total} />
@@ -551,20 +521,22 @@ function FixedListRenderer({ field, value, onChange, path, showMissing, missing 
 
       {allInstances.map((inst, idx) => {
         const recorded = isRecorded(inst.key);
+        const incomplete = has([...path, inst.key]);
         return (
-          <Pressable key={inst.key} style={styles.numberedRow} onPress={() => setOpenKey(inst.key)}>
+          <Pressable key={inst.key} style={[styles.numberedRow, incomplete && styles.rowIncomplete]} onPress={() => setOpenKey(inst.key)}>
             <View style={[styles.numberBubble, recorded && styles.numberBubbleDone]}>
               <Text style={[styles.numberBubbleText, recorded && styles.numberBubbleTextDone]}>{idx + 1}</Text>
             </View>
-            <Text style={styles.numberedRowLabel} numberOfLines={1}>
+            <Text style={[styles.numberedRowLabel, incomplete && styles.missingText]} numberOfLines={1}>
               {idx + 1}. {inst.label}
             </Text>
-            <View style={[styles.statusPill, recorded && styles.statusPillDone]}>
-              <Text style={[styles.statusPillText, recorded && styles.statusPillTextDone]}>
-                {recorded ? 'Recorded' : 'Pending'}
+            <MissingMark show={incomplete} />
+            <View style={[styles.statusPill, recorded && styles.statusPillDone, incomplete && styles.statusPillIncomplete]}>
+              <Text style={[styles.statusPillText, recorded && styles.statusPillTextDone, incomplete && styles.missingText]}>
+                {incomplete ? 'Incomplete' : recorded ? 'Recorded' : 'Pending'}
               </Text>
             </View>
-            {!fixedKeys.has(inst.key) && (
+            {inst.added && (
               <Pressable onPress={() => removeInstance(inst.key)} hitSlop={8}>
                 <Ionicons name="trash-outline" size={16} color={colors.textMuted} />
               </Pressable>
@@ -591,7 +563,7 @@ function FixedListRenderer({ field, value, onChange, path, showMissing, missing 
             <Text style={styles.categoryModalTitle} numberOfLines={1}>{open?.label}</Text>
             <View style={styles.categoryModalBack} />
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled" style={styles.categoryModalBody} contentContainerStyle={styles.categoryModalBodyContent}>
+          <WindowScroll style={styles.categoryModalBody} contentContainerStyle={styles.categoryModalBodyContent}>
             {open && (
               <FieldListRenderer
                 fields={itemFields}
@@ -618,10 +590,9 @@ function FixedListRenderer({ field, value, onChange, path, showMissing, missing 
                   )
                 }
                 path={[...path, open.key]}
-                showMissing={showMissing}
               />
             )}
-          </ScrollView>
+          </WindowScroll>
           <View style={styles.categoryModalFooter}>
             <Button label="Back" variant="outline" leftIcon="chevron-back" fitContent onPress={() => setOpenKey(null)} />
             <Button
@@ -641,7 +612,7 @@ function FixedListRenderer({ field, value, onChange, path, showMissing, missing 
 const asList = (v: AnswerValue): AnswerTree[] => (Array.isArray(v) ? (v as AnswerTree[]) : []);
 
 /** Scrollable, freely addable list of instances (most sections) or a damage-list. State mostly lives in the answer tree; only which modal (if any) is open is local. */
-function StripListRenderer({ field, value, onChange, path, scope, showMissing, missing }: FieldRendererProps) {
+function StripListRenderer({ field, value, onChange, path, scope, missing }: FieldRendererProps) {
   const itemFields = field.itemFields ?? [];
   const list = asList(value);
   const requirementMet = isRepeatRequirementMet(field, value, scope);
@@ -656,25 +627,11 @@ function StripListRenderer({ field, value, onChange, path, scope, showMissing, m
   const categoryNav = field.repeat?.categoryNav;
   const { removePhotos } = useInspectionDraft();
   const [openIdx, setOpenIdx] = useState<number | null>(null);
-
-  // "Part A", "Part B", ... when this group has a titleFieldKey -- the noun
-  // comes from repeat.itemNoun when a template sets it, else the addButtonLabel
-  // minus its "Add " prefix (e.g. "Add Part" -> "Part"), which every template
-  // using titleFieldKey here already has to set anyway. Mirrors FixedListRenderer's
-  // own default-name pattern (see its customName()) for the fixed-instance case;
-  // this is StripListRenderer's equivalent for a freely addable list.
-  function defaultInstanceLabel(idx: number): string {
-    const noun = field.repeat?.itemNoun ?? field.repeat?.addButtonLabel?.replace(/^Add\s+/i, '') ?? field.label;
-    return `${noun} ${String.fromCharCode(65 + idx)}`;
-  }
-
-  function titleFor(instScope: AnswerTree, idx: number): string {
-    const titleKey = field.repeat?.titleFieldKey;
-    const customTitle = titleKey ? (instScope[titleKey] as string | undefined) : undefined;
-    if (customTitle?.trim()) return customTitle;
-    if (field.type === 'damage-list') return `Item ${idx + 1}`;
-    return titleKey ? defaultInstanceLabel(idx) : `${field.label} ${idx + 1}`;
-  }
+  const { has } = useMissing();
+  const names = instancesOf(field, value).map((i) => i.label);
+  useOpenForJump(path, (step) => {
+    if (openInModal) setOpenIdx(Number(step));
+  }, true);
 
   function updateInstance(idx: number, k: string, v: AnswerChange) {
     onChange((latest) => {
@@ -684,7 +641,7 @@ function StripListRenderer({ field, value, onChange, path, scope, showMissing, m
       // The default name shown in the title box ("Part A") is saved with the instance's first answer, as FixedListRenderer does.
       const titleKey = field.repeat?.titleFieldKey;
       // Only where that default is shown (the instance opens in its own window), so other lists keep their old blank-title behaviour.
-      if (openInModal && titleKey && k !== titleKey && field.type !== 'damage-list' && !(inst[titleKey] as string | undefined)?.trim()) inst[titleKey] = defaultInstanceLabel(idx);
+      if (openInModal && titleKey && k !== titleKey && field.type !== 'damage-list' && !(inst[titleKey] as string | undefined)?.trim()) inst[titleKey] = defaultInstanceLabel(field, idx);
       next[idx] = inst;
       return next;
     });
@@ -732,7 +689,7 @@ function StripListRenderer({ field, value, onChange, path, scope, showMissing, m
     const openInst = openIdx !== null ? list[openIdx] : undefined;
     return (
       <View style={[styles.block, missing && styles.missingBlock]}>
-        <Text style={styles.groupLabel}>{field.label}</Text>
+        <GroupTitle label={field.label} missing={has(path)} />
         {!requirementMet && requireWhen && (
           <View style={styles.requireWarning}>
             <Ionicons name="alert-circle" size={16} color={colors.danger} />
@@ -741,11 +698,12 @@ function StripListRenderer({ field, value, onChange, path, scope, showMissing, m
             </Text>
           </View>
         )}
-        {list.map((instScope, idx) => (
-          <Pressable key={idx} style={styles.categoryRow} onPress={() => setOpenIdx(idx)}>
+        {list.map((_, idx) => (
+          <Pressable key={idx} style={[styles.categoryRow, has([...path, String(idx)]) && styles.rowIncomplete]} onPress={() => setOpenIdx(idx)}>
             <View style={styles.instanceHeaderTitleRow}>
               <Ionicons name="document-text-outline" size={18} color={colors.barBlue} />
-              <Text style={styles.categoryRowLabel}>{titleFor(instScope, idx)}</Text>
+              <Text style={[styles.categoryRowLabel, has([...path, String(idx)]) && styles.missingText]}>{names[idx]}</Text>
+              <MissingMark show={has([...path, String(idx)])} />
             </View>
             <View style={styles.categoryRowActions}>
               {(list.length > 1 || field.type === 'damage-list') && (
@@ -771,11 +729,11 @@ function StripListRenderer({ field, value, onChange, path, scope, showMissing, m
                 <Text style={styles.categoryModalBackText}>Back</Text>
               </Pressable>
               <Text style={styles.categoryModalTitle} numberOfLines={1}>
-                {openIdx !== null ? titleFor(list[openIdx] ?? {}, openIdx) : ''}
+                {openIdx !== null ? names[openIdx] : ''}
               </Text>
               <View style={styles.categoryModalBack} />
             </View>
-            <ScrollView keyboardShouldPersistTaps="handled" style={styles.categoryModalBody} contentContainerStyle={styles.categoryModalBodyContent}>
+            <WindowScroll style={styles.categoryModalBody} contentContainerStyle={styles.categoryModalBodyContent}>
               {openInst && openIdx !== null && (() => {
                 // Display-only default so a new instance's name field isn't
                 // just sitting blank -- nothing is written to the answer
@@ -784,7 +742,7 @@ function StripListRenderer({ field, value, onChange, path, scope, showMissing, m
                 // FixedListRenderer's own version of this below).
                 const titleKey = field.repeat?.titleFieldKey;
                 const prefilledScope = titleKey && !(openInst[titleKey] as string | undefined)?.trim()
-                  ? { ...openInst, [titleKey]: defaultInstanceLabel(openIdx) }
+                  ? { ...openInst, [titleKey]: defaultInstanceLabel(field, openIdx) }
                   : openInst;
                 return categoryNav ? (
                   <CategoryNavForm
@@ -793,7 +751,6 @@ function StripListRenderer({ field, value, onChange, path, scope, showMissing, m
                     scope={prefilledScope}
                     onChange={(k, v) => updateInstance(openIdx, k, v)}
                     path={[...path, String(openIdx)]}
-                    showMissing={showMissing}
                   />
                 ) : (
                   <FieldListRenderer
@@ -801,11 +758,10 @@ function StripListRenderer({ field, value, onChange, path, scope, showMissing, m
                     scope={prefilledScope}
                     onChange={(k, v) => updateInstance(openIdx, k, v)}
                     path={[...path, String(openIdx)]}
-                    showMissing={showMissing}
                   />
                 );
               })()}
-            </ScrollView>
+            </WindowScroll>
             <View style={styles.categoryModalFooter}>
               <Button label="Back" variant="outline" leftIcon="chevron-back" fitContent onPress={closeOpenInstance} />
               <Button
@@ -824,7 +780,7 @@ function StripListRenderer({ field, value, onChange, path, scope, showMissing, m
 
   return (
     <View style={[styles.block, missing && styles.missingBlock]}>
-      <Text style={styles.groupLabel}>{field.label}</Text>
+      <GroupTitle label={field.label} missing={has(path)} />
       {!requirementMet && requireWhen && (
         <View style={styles.requireWarning}>
           <Ionicons name="alert-circle" size={16} color={colors.danger} />
@@ -836,7 +792,10 @@ function StripListRenderer({ field, value, onChange, path, scope, showMissing, m
       {list.map((instScope, idx) => (
         <View key={idx} style={styles.instanceCard}>
           <View style={styles.instanceHeader}>
-            <Text style={styles.instanceTitle}>{titleFor(instScope, idx)}</Text>
+            <View style={styles.instanceHeaderTitleRow}>
+              <Text style={[styles.instanceTitle, has([...path, String(idx)]) && styles.missingText]}>{names[idx]}</Text>
+              <MissingMark show={has([...path, String(idx)])} />
+            </View>
             {(list.length > 1 || field.type === 'damage-list') && (
               <Pressable onPress={() => removeInstance(idx)} hitSlop={8}>
                 <Ionicons name="trash-outline" size={16} color={colors.textMuted} />
@@ -848,7 +807,6 @@ function StripListRenderer({ field, value, onChange, path, scope, showMissing, m
             scope={instScope}
             onChange={(k, v) => updateInstance(idx, k, v)}
             path={[...path, String(idx)]}
-            showMissing={showMissing}
           />
         </View>
       ))}
@@ -907,6 +865,8 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
   },
   letterHeaderBand: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: colors.accentBlue,
     borderLeftWidth: 4,
     borderLeftColor: colors.barBlue,
@@ -923,9 +883,15 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
+  groupTitleRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  groupTitleText: { flexShrink: 1 },
+  missingText: { color: colors.danger },
+  rowIncomplete: { borderColor: colors.danger },
+  statusPillIncomplete: { backgroundColor: colors.primaryTint },
   groupLabel: { ...typography.label, color: colors.textSecondary, marginBottom: spacing.sm },
   tabStrip: { marginBottom: spacing.md },
   tab: {
+    flexDirection: 'row',
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,

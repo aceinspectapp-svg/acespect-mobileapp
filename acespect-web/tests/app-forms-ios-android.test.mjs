@@ -126,7 +126,7 @@ for (const a of APPS) {
       assert.match(jobInfo, /field\.options\?\.length \? field\.options : \[\{ value: 'yes', label: 'Yes' \}, \{ value: 'no', label: 'No' \}\]/));
     it("a room's standard name is saved with its first answer", () => assert.match(renderers, /if \(titleKey && k !== titleKey && !\(typeof title === 'string' && title\.trim\(\)\)\) inst\[titleKey\] = open\.label;/));
     it("a list that opens in a window saves its default name ('Part A') with the first answer -- not a damage list", () =>
-      assert.match(renderers, /if \(openInModal && titleKey && k !== titleKey && field\.type !== 'damage-list' && [^\n]*inst\[titleKey\] = defaultInstanceLabel\(idx\);/));
+      assert.match(renderers, /if \(openInModal && titleKey && k !== titleKey && field\.type !== 'damage-list' && [^\n]*inst\[titleKey\] = defaultInstanceLabel\(field, idx\);/));
     it("each tab gets its own inputs", () => assert.match(renderers, /<View key=\{active\.key\} style=\{styles\.instanceCard\}>/));
     it("the form hides answers behind a hidden question", () => assert.match(renderers, /const shown = withoutHiddenAnswers\(fields, scope\);/));
   });
