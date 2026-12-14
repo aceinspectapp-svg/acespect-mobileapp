@@ -158,3 +158,19 @@ test('after a section is left unfinished, Next goes to the one after it, not bac
   assert.equal(await next(), 's1');
   await ui.stop();
 });
+
+test('a section that is not finished marks its unfinished paragraphs, and Keep going goes to the first', async () => {
+  const ui = await openJob();
+  await ui.openSection();
+  await ui.tap('No visible significant change'); // the last button: paragraph 2
+  const marks = () => ui.marks();
+  assert.equal(marks(), 0);
+  await ui.tap('Done with this section');
+  assert.match(ui.native.lastAlert().message, /^• Paragraph 1: an answer\n/);
+  assert.equal(marks(), 1);
+  await ui.answer('Keep going');
+  for (let i = 0; i < 6; i++) await ui.sleep(90);
+  assert.ok(ui.scrolls > 0);
+  assert.deepEqual(ui.went, []);
+  await ui.stop();
+});

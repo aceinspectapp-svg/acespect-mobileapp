@@ -45,10 +45,13 @@ export async function startApp(before) {
   const h = React.createElement;
   before?.(native);
   const ui = { ...app, sleep: (ms = 30) => act(() => new Promise((r) => setTimeout(r, ms))) };
+  // Enough of a native view for a question to be scrolled to; `ui.scrolls` counts the times one was.
+  ui.scrolls = 0;
+  const node = () => ({ measureLayout: (_to, ok) => ok(0, 500, 0, 0), measureInWindow: () => {}, scrollTo: () => { ui.scrolls += 1; } });
   const Grab = () => { ui.draft = app.useInspectionDraft(); return null; };
   let tree;
   const page = (screen) => h(app.InspectionDraftProvider, null, h(Grab), screen);
-  await act(async () => { tree = TestRenderer.create(page(null)); });
+  await act(async () => { tree = TestRenderer.create(page(null), { createNodeMock: node }); });
   ui.show = async (screen) => { await act(async () => tree.update(page(screen))); await ui.sleep(); };
   ui.stop = () => act(() => tree.unmount());
 
@@ -97,6 +100,18 @@ export async function startApp(before) {
     await ui.sleep();
   };
   ui.act = act;
+  /** The red mark is on the button (tab, row) whose text is or starts with this. */
+  ui.marked = (label) => {
+    const b = host('Pressable').filter((n) => textOf(n).trim().startsWith(label) && textOf(n).trim().length < label.length + 12);
+    if (!b.length) throw new Error(`no tab or row "${label}"`);
+    return b.some(hasMark);
+  };
+  const hasMark = (n) => n.findAll((x) => x.type === 'Ionicons' && x.props.name === 'alert-circle').length > 0;
+  ui.marks = () => host('Ionicons').filter((n) => n.props.accessibilityLabel === 'Answers missing here').length;
+  /** The red mark is beside this title. */
+  ui.titleMarked = (title) => host('Text').filter((n) => textOf(n).trim() === title).some((n) => hasMark(n.parent) || hasMark(n.parent.parent));
+  /** The questions outlined in red, by label. */
+  ui.outlined = () => [...new Set(tree.root.findAll((n) => typeof n.type === 'function' && n.props.missing === true && n.props.field).map((n) => n.props.field.label))];
   return ui;
 }
 
@@ -126,17 +141,21 @@ export const ELEVATIONS = {
 };
 
 /** The app with the Elevations section open. `went` lists the ways it was left. */
-export async function openElevations(before) {
+export const openElevations = (before) => openSection(ELEVATIONS, { before });
+
+/** The app with one section open, `answers` already in it. */
+export async function openSection(template, { before, key = 'elevations', property = 'residential_house', inspection = 'dilapidation', answers, top } = {}) {
   const ui = await startApp(before);
   ui.went = [];
-  ui.draft.setTop({ inspectionTypeId: 'dilapidation', propertyTypeId: 'residential_house' });
-  ui.draft.setActiveTemplate('dilapidation:residential_house:elevations', ELEVATIONS);
+  ui.draft.setTop({ inspectionTypeId: inspection, propertyTypeId: property, ...top });
+  ui.draft.setActiveTemplate(`${inspection}:${property}:${key}`, template);
+  if (answers) ui.draft.setAnswers(key, answers);
   ui.section = () => ui.React.createElement(ui.DynamicSectionScreen, {
-    sectionKey: 'elevations', sectionName: 'Elevations', icon: '', order: 9,
+    sectionKey: key, sectionName: key, icon: '', order: 9,
     onBack: () => ui.went.push('back'), onComplete: () => ui.went.push('complete'), onGoHome: () => ui.went.push('home'),
   });
   await ui.show(ui.section());
-  ui.answers = () => ui.draft.getAnswers('elevations') ?? {};
+  ui.answers = () => ui.draft.getAnswers(key) ?? {};
   ui.sent = () => JSON.stringify(ui.draft.buildPayload((u) => u).sections);
   return ui;
 }

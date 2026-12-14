@@ -14,6 +14,7 @@ import {
   type ParagraphAnswer,
   type PostDilapAnswers,
 } from '../types/postDilap';
+import { missingText, type MissingAnswer } from '../utils/missingAnswers';
 
 /**
  * Post-dilapidation on the phone: the ORIGINAL report the office split and checked, which the inspector walks paragraph by paragraph.
@@ -140,19 +141,21 @@ export function observationGaps(o: NewObservation): string[] {
   return gaps;
 }
 
-/** Every gap in a section, in plain words, for the "not finished" message. */
-export function sectionGaps(section: BaselineSection, a: PostDilapAnswers | undefined): string[] {
-  const out: string[] = [];
+/** Every paragraph and new observation of a section that is not finished: where it is in the answers, and what it needs. */
+export function unfinishedIn(section: BaselineSection, a: PostDilapAnswers | undefined): MissingAnswer[] {
+  const out: MissingAnswer[] = [];
+  const add = (steps: string[], name: string, gaps: string[]) => gaps.length && out.push({ steps, also: [], where: [name], label: gaps.join(', '), kind: 'answer' });
   section.paragraphs.forEach((p, i) => {
-    const gaps = paragraphGaps(a?.paragraphs?.[p.id]);
-    if (gaps.length) out.push(`Paragraph ${i + 1}: ${gaps.join(', ')}`);
+    add(['paragraphs', p.id], `Paragraph ${i + 1}`, paragraphGaps(a?.paragraphs?.[p.id]));
   });
   (a?.newObservations ?? []).forEach((o, i) => {
-    const gaps = observationGaps(o);
-    if (gaps.length) out.push(`New observation ${i + 1}: ${gaps.join(', ')}`);
+    add(['newObservations', String(i)], `New observation ${i + 1}`, observationGaps(o));
   });
   return out;
 }
+
+/** The same in plain words, for the "not finished" message. */
+export const sectionGaps = (section: BaselineSection, a: PostDilapAnswers | undefined): string[] => unfinishedIn(section, a).map(missingText);
 
 export function sectionStatus(section: BaselineSection, a: PostDilapAnswers | undefined): 'complete' | 'partial' | 'pending' {
   const touched = !!a && (Object.keys(a.paragraphs ?? {}).length > 0 || (a.newObservations?.length ?? 0) > 0 || (a.sectionPhotos?.length ?? 0) > 0);

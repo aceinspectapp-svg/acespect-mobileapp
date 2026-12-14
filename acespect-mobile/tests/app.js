@@ -7,7 +7,8 @@ export { InspectionDraftProvider, useInspectionDraft } from '../src/context/Insp
 export { DynamicSectionScreen } from '../src/screens/inspection/DynamicSectionScreen';
 export { InspectionSectionsScreen } from '../src/screens/inspection/InspectionSectionsScreen';
 export { PhotoAnnotator } from '../src/components/inspection/PhotoAnnotator';
-export { meetsAllRequiredFields } from '../src/utils/flattenSectionToDraft';
+export { meetsAllRequireWhen, meetsAllRequiredFields } from '../src/utils/flattenSectionToDraft';
+export { missingAnswers, missingList, missingText } from '../src/utils/missingAnswers';
 export { getPhotoNumber } from '../src/services/photoNumbers';
 export { listDrafts, loadDraft } from '../src/services/drafts';
 export { PostDilapSectionScreen } from '../src/screens/inspection/PostDilapSectionScreen';
