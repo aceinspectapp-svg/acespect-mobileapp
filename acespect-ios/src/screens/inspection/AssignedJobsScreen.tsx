@@ -73,7 +73,7 @@ export function AssignedJobsScreen({ navigation }: AppScreenProps<'AssignedJobs'
     <View style={styles.root}>
       <StatusBar style="light" />
       <InspectionHeader title="Assigned Jobs" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <Text style={styles.helper}>
           Post-Dilapidation jobs pushed to you for comparison against a previous report.
         </Text>

@@ -77,7 +77,7 @@ export function ReturnedInspectionsScreen({ navigation }: AppScreenProps<'Return
     <View style={styles.root}>
       <StatusBar style="light" />
       <InspectionHeader title="Returned to you" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <Text style={styles.helper}>
           Your reviewer sent these back to be corrected. Open one, make the changes, then submit it again — it goes back to the same reviewer.
         </Text>

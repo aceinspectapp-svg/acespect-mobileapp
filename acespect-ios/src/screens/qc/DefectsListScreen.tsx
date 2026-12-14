@@ -64,6 +64,7 @@ export function QcDefectsListScreen({ navigation, route }: AppScreenProps<'QcDef
       )}
 
       <FlatList
+        keyboardShouldPersistTaps="handled"
         data={defects}
         keyExtractor={(d) => d.id}
         contentContainerStyle={styles.list}

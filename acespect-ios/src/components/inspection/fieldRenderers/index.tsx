@@ -197,7 +197,7 @@ export function SectionNavRenderer({
             <Text style={styles.categoryModalTitle} numberOfLines={1}>{openLetter}</Text>
             <View style={styles.categoryModalBack} />
           </View>
-          <ScrollView style={styles.categoryModalBody} contentContainerStyle={styles.categoryModalBodyContent}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.categoryModalBody} contentContainerStyle={styles.categoryModalBodyContent}>
             {openFields && (
               <FieldListRenderer
                 fields={openFields.map((f) => ({ ...f, sectionLetter: undefined }))}
@@ -290,7 +290,7 @@ function FixedTabsRenderer({ field, value, onChange, path, showMissing, missing 
   return (
     <View style={[styles.block, missing && styles.missingBlock]}>
       <Text style={styles.groupLabel}>{field.label}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabStrip}>
+      <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.tabStrip}>
         {allInstances.map((inst) => {
           const isActive = inst.key === active?.key;
           return (
@@ -414,7 +414,7 @@ function CategoryNavForm({
       {selectedGroups.length > 0 && (
         <View style={styles.categoryNavBlock}>
           <Text style={styles.groupLabel}>Fill in each selected item</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabStrip}>
+          <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.tabStrip}>
             {selectedGroups.map((g) => {
               const isActive = g.letter === active?.letter;
               const incomplete = !!showMissing && g.fields.some((f) => isFieldMissing(f, g.fields, scope));
@@ -567,7 +567,7 @@ function FixedListRenderer({ field, value, onChange, path, showMissing, missing 
             <Text style={styles.categoryModalTitle} numberOfLines={1}>{open?.label}</Text>
             <View style={styles.categoryModalBack} />
           </View>
-          <ScrollView style={styles.categoryModalBody} contentContainerStyle={styles.categoryModalBodyContent}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.categoryModalBody} contentContainerStyle={styles.categoryModalBodyContent}>
             {open && (
               <FieldListRenderer
                 fields={itemFields}
@@ -739,7 +739,7 @@ function StripListRenderer({ field, value, onChange, path, scope, showMissing, m
               </Text>
               <View style={styles.categoryModalBack} />
             </View>
-            <ScrollView style={styles.categoryModalBody} contentContainerStyle={styles.categoryModalBodyContent}>
+            <ScrollView keyboardShouldPersistTaps="handled" style={styles.categoryModalBody} contentContainerStyle={styles.categoryModalBodyContent}>
               {openInst && openIdx !== null && (() => {
                 // Display-only default so a new instance's name field isn't
                 // just sitting blank -- nothing is written to the answer

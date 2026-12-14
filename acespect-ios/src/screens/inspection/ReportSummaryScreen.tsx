@@ -321,7 +321,7 @@ export function ReportSummaryScreen({ navigation, route }: AppScreenProps<'Repor
         </SafeAreaView>
       </LinearGradient>
 
-      <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={styles.body} contentContainerStyle={styles.bodyContent} showsVerticalScrollIndicator={false}>
         {/* Stats */}
         <View style={styles.statsRow}>
           <StatCard value={completedCount} label="Completed" color={colors.success} icon="checkmark-circle-outline" />

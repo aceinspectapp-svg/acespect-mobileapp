@@ -196,7 +196,7 @@ export function PostDilapSectionScreen({ navigation, route }: AppScreenProps<'Po
 function OriginalPhotos({ photos, onView }: { photos: BaselinePhoto[]; onView: (url: string) => void }) {
   if (photos.length === 0) return null;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: spacing.sm }}>
+    <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: spacing.sm }}>
       {photos.map((ph, i) => (
         <Pressable key={`${ph.id}-${i}`} onPress={() => onView(ph.url)} accessibilityLabel="Open original photo">
           <Image source={{ uri: mediaUri(ph.url) }} style={styles.thumb} />

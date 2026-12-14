@@ -358,7 +358,7 @@ export function DynamicSectionScreen({
                   {baselineSection.reportText || 'No summary was recorded for this section.'}
                 </Text>
                 {baselineSection.photos.length > 0 && (
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.baselinePhotos}>
+                  <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.baselinePhotos}>
                     {baselineSection.photos.map((uri) => (
                       <Image key={uri} source={{ uri: mediaUri(uri) }} style={styles.baselinePhoto} onError={reloadBaseline} />
                     ))}
