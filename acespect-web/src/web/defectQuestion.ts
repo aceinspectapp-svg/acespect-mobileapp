@@ -1,5 +1,5 @@
 import type { AnswerTree, AnswerValue, TemplateField } from "./templateFields";
-import { isGateSatisfied, withoutHiddenAnswers } from "./templateFields";
+import { isGateSatisfied, otherAnswerText, withoutHiddenAnswers } from "./templateFields";
 import { isRetiredField } from "./retiredFields";
 
 /**
@@ -133,10 +133,71 @@ export function withoutDeniedDefects(fields: TemplateField[], answers: AnswerTre
   return out;
 }
 
-/** True when the item (or, with `listKey`, the area whose defects that list holds) was answered "Any damage / defects? No". */
+// ---- "No defects were observed." is not said of an item whose other answers describe damage --------------------------------------------
+
+/** Tick-lists of what is wrong. Anything ticked or typed counts, except the answers that say there is nothing or only ordinary weathering. */
+const DAMAGE_LISTS = new Set([
+  "cladding", "windowsDoors", "eaves", "downpipesGutters", // House and Commercial elevations and garages
+  "conditionDetails", // House and Commercial fences and retaining walls: decayed, loose or missing palings, leaning
+  "generalCondition", "generalObservations", // House and Commercial roofs: rust, cracked tiles, gaps at flashings, the chimney
+  "with", "chimneyWith", "alsoNoted", "details", // Apartment roof and chimney, elevations, retaining walls
+  "damageSummary", // Commercial roof underside: water stains, cracks and gaps
+  "defects", "moistureObservations", // Public Assets paths and internal areas
+]);
+const NOT_DAMAGE = new Set(["no_visible_significant_damage", "not_applicable_item", "typical_weathering", "typical_weathering_and_some_gaps", "satisfactory_to_fair_with_typical_weathering"]);
+/** The condition of another part of the same item (its own condition already sets the answer to Yes). */
+const OTHER_PARTS = new Set(["lowerCondition", "chimneyCondition", "pavingCondition", "fenceCondition"]);
+const WORSE = ["average", "poor"];
+/** Single answers that say something is wrong. */
+const DAMAGE_ANSWERS: Record<string, string[]> = {
+  significantDamage: ["yes"],
+  safetyHazard: ["yes"],
+  fenceSafety: ["not_safe", "no_does_not_appear_to_be_safe"],
+  drainage: ["minor_issue", "major_issue"],
+};
+/** Typed words that say there is nothing: "None", "N/A", "No visible damage noted". */
+const NOTHING_TYPED = /^(none|nil|nothing|n\/?a|not applicable|ok|okay|-+|no|no( (visible|significant|notable|obvious))*( (damage|defects?|issues?))?)( (noted|observed|seen|visible))?[.\s]*$/i;
+const saysDamage = (typed: unknown): boolean => typeof typed === "string" && !!typed.trim() && !NOTHING_TYPED.test(typed.trim());
+
+const ticksDamage = (value: AnswerValue): boolean =>
+  Array.isArray(value) &&
+  (value as unknown[]).some((v) => typeof v === "string" && !NOT_DAMAGE.has(v) && saysDamage(otherAnswerText(v) ?? v));
+
+/** A street asset that prints (its count is not Nil) with a defect noted, or in Average or Poor condition. */
+function assetIsDamaged(field: TemplateField, asset: AnswerTree): boolean {
+  const count = field.itemFields?.find((f) => f.key === "count")?.options?.find((o) => o.value === asset.count)?.label;
+  if (!Number(count)) return false;
+  return (!blank(asset.defectKind) && asset.defectKind !== "ok") || WORSE.includes(asset.condition as string);
+}
+
+/**
+ * True when another answer on the item describes damage, so the report must not add that no defects were observed. `prefix`: the area of
+ * a form that holds several ("wh_", "footpaths_"); only that area's answers are its own. Free notes are not read.
+ */
+export function describesDamage(fields: TemplateField[], answers: AnswerTree, prefix = ""): boolean {
+  const shown = withoutHiddenAnswers(fields, answers);
+  return fields.some((f) => {
+    const value = shown[f.key];
+    if (blank(value) || !isGateSatisfied(f, shown)) return false;
+    // Public Assets prints the guard rails, retaining walls and bridges with the road surface, each with its own defects.
+    if (prefix === "roadsurface_" && f.type === "damage-list" && ["guardRailsDamages", "retainingWallsDamages", "bridgesDamages"].includes(f.key)) return Array.isArray(value) && value.length > 0;
+    if (!f.key.startsWith(prefix)) return false;
+    const key = f.key.slice(prefix.length);
+    if (f.type === "chip-multiselect") return DAMAGE_LISTS.has(key) && ticksDamage(value);
+    if (f.type === "color-select" && OTHER_PARTS.has(key)) return WORSE.includes(value as string);
+    if (key === "worstItem") return saysDamage(value);
+    if (key === "assets" && Array.isArray(value)) return (value as AnswerTree[]).some((asset) => assetIsDamaged(f, asset));
+    return !!DAMAGE_ANSWERS[key]?.includes(value as string);
+  });
+}
+
+/**
+ * True when the report says no defects were observed: the item (or, with `listKey`, the area whose defects that list holds) was answered
+ * "Any damage / defects? No" and none of its other answers describes damage.
+ */
 export function saidNoDefects(fields: TemplateField[], inst: AnswerTree, listKey?: string): boolean {
   const list = fields.find((f) => f.type === "damage-list" && (listKey ? f.key === listKey : f.key === "damages" || f.key === "cracks"));
   const q = list && fields.find((f) => isDefectQuestion(f) && opens(f, list));
   // An app from before the lock could send No for an Average or Poor item: the report does not say it.
-  return !!q && inst[q.key] === "no" && !isAutoYes(q, inst);
+  return !!q && inst[q.key] === "no" && !isAutoYes(q, inst) && !describesDamage(fields, inst, q.key.slice(0, -DEFECT_QUESTION.length));
 }

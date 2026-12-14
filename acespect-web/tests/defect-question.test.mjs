@@ -15,7 +15,7 @@ after(() => server.close());
 const { createElement } = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
 const web = await server.ssrLoadModule("/src/web/templateFields.ts");
-const { asLevel, markOlderForm, withAutoAnswers } = await server.ssrLoadModule("/src/web/defectQuestion.ts");
+const { asLevel, markOlderForm, withAutoAnswers, describesDamage } = await server.ssrLoadModule("/src/web/defectQuestion.ts");
 const { withRetiredFields } = await server.ssrLoadModule("/src/web/retiredFields.ts");
 const { toolGroups } = await server.ssrLoadModule("/src/web/photoToolGroups.ts");
 const { SectionFieldEditor } = await server.ssrLoadModule("/src/web/components/SectionFieldEditor.tsx");
@@ -46,12 +46,16 @@ const LEVELS = FORMS.flatMap((form) => {
   );
 });
 
+const CLEAN = ["no_visible_significant_damage", "typical_weathering", "typical_weathering_and_some_gaps", "satisfactory_to_fair_with_typical_weathering"];
+/** Tick-lists with no answer for "nothing": left blank by an item without damage. */
+const ONLY_DAMAGE = ["alsoNoted", "details", "defects", "moistureObservations", "roofin_damageSummary", "worstItem"];
 /** A plausible item: everything the question depends on answered so it shows, the condition as given, one defect recorded. */
 function item({ level, list, q }, condition, extra = {}) {
   const a = {};
   for (const f of level) {
+    if (ONLY_DAMAGE.includes(f.key)) continue;
     if (f.type === "pill-select" || f.type === "color-select" || f.type === "select-tiles") a[f.key] = f.options[0].value;
-    else if (f.type === "chip-multiselect") a[f.key] = [f.options[0].value];
+    else if (f.type === "chip-multiselect") a[f.key] = [(f.options.find((o) => CLEAN.includes(o.value)) ?? f.options[0]).value];
     else if (f.type === "text" || f.type === "textarea") a[f.key] = "sample";
   }
   const open = (f) => {
@@ -168,11 +172,163 @@ describe("the report", () => {
   });
 });
 
+describe('"No defects were observed." beside an answer that already describes damage', () => {
+  // Every answer that counts, as "form section question: answers" -- the whole list, checked against the real forms below.
+  const CLADDING = "paint_is_weathered paint_is_flaking_from_sections timber_is_cracked";
+  const DOORS = "paint_flaking_from_timber gaps_at_windows_cladding decay_to_some_frames_or_sashes broken_glazing door_delaminating";
+  const COUNTS = {
+    "residential_house elevations cladding": "paint_is_flaking_from_sections timber_is_cracked decay_to_some_boards",
+    "residential_house elevations windowsDoors": DOORS,
+    "residential_house elevations eaves": "water_stains dark_mould gaps_at_sheet_joins gaps_at_quads cracked",
+    "residential_house elevations downpipesGutters": "rusted sagging_or_loose not_connected_to_stormwater_system",
+    "residential_house garage_carport_sheds cladding": `${CLADDING} there_is_decay_to_some_boards`,
+    "residential_house garage_carport_sheds windowsDoors": DOORS,
+    "residential_house garage_carport_sheds eaves": "water_stains dark_mould gaps_at_sheet_joins gaps_at_quads broken_or_cracked_eave_linings",
+    "residential_house garage_carport_sheds downpipesGutters": "rust sagging_or_loose not_connected_to_stormwater_system",
+    "residential_house fences conditionDetails": "decayed loose_or_missing_palings leaning",
+    "residential_house retaining_walls conditionDetails": "decayed loose_or_missing_palings leaning",
+    "residential_house roof_chimneys generalCondition": "some_surface_rust cracked_tiles gaps_at_flashings gaps_cracking_to_chimney_brickwork chimney_appears_unstable",
+    "residential_house roof_chimneys chimneyCondition": "average poor",
+    "residential_house pool_spa pavingCondition": "average poor",
+    "residential_house pool_spa fenceCondition": "average poor",
+    "residential_house pool_spa fenceSafety": "no_does_not_appear_to_be_safe",
+    "commercial_properties elevations cladding": `${CLADDING} decay_to_some_boards`,
+    "commercial_properties elevations windowsDoors": DOORS,
+    "commercial_properties elevations downpipesGutters": "rusted sagging_or_loose not_connected_to_stormwater_system",
+    "commercial_properties garage_carport_sheds cladding": `${CLADDING} decay_to_some_boards`,
+    "commercial_properties garage_carport_sheds windowsDoors": DOORS,
+    "commercial_properties garage_carport_sheds downpipesGutters": "rusted sagging_or_loose not_connected_to_stormwater_system",
+    "commercial_properties fences conditionDetails": "decayed loose_or_missing_palings leaning",
+    "commercial_properties fences worstItem": "(typed)",
+    "commercial_properties retaining_walls conditionDetails": "decayed leaning",
+    "commercial_properties retaining_walls worstItem": "(typed)",
+    "commercial_properties roof_chimneys generalObservations": "some_surface_rust gaps_at_flashings gaps_cracking_to_chimney_brickwork chimney_appears_unstable",
+    "commercial_properties internal_areas roofin_damageSummary": "water_stains cracks_and_gaps items_of_damage_throughout",
+    "apartment custom_structure significantDamage": "yes",
+    "apartment garage_carport_sheds significantDamage": "yes",
+    "apartment elevations alsoNoted": "paint_is_peeling_from_weatherboards downpipe_is_not_connected_to_the_stormwater_system eaves_have_water_stains eaves_have_mould",
+    "apartment retaining_walls details": "there_is_some_decay the_wall_is_bowed the_wall_is_leaning",
+    "apartment roof_chimneys with": "some_surface_rust cracked_tiles gaps_at_flashings loose_sheets",
+    "apartment roof_chimneys chimneyWith": "gaps_and_cracking_to_the_brickwork loose_flashings",
+    "apartment roof_chimneys lowerCondition": "average poor",
+    "apartment roof_chimneys chimneyCondition": "average poor",
+    "apartment pool_spa fenceSafety": "not_safe",
+    "public_assets pool_spa fenceSafety": "not_safe",
+    "public_assets driveway safetyHazard": "yes",
+    "public_assets paving_paths defects": "trip_hazard surface_wear settlement",
+    "public_assets paving_paths drainage": "minor_issue major_issue",
+    "public_assets internal_areas moistureObservations": "staining musty_odour",
+  };
+  const prefixOf = (x) => x.q.key.replace(/hasDefects$/, "");
+  const own = (x) => x.q.autoYesWhen?.fieldKey;
+  /** The item answered No, with one more answer; whatever that question needs to show is answered too. */
+  const no = (x, extra) => {
+    const a = item(x, "fair", { [x.q.key]: "no" });
+    for (let f = x.level.find((y) => y.key === Object.keys(extra)[0]); f?.gate && f.gate.fieldKey !== "__instanceKey"; ) {
+      const on = x.level.find((y) => y.key === f.gate.fieldKey);
+      if (!on) break;
+      const value = f.gate.equals ?? f.gate.equalsAny[0];
+      a[on.key] = on.type === "chip-multiselect" ? [value] : value;
+      f = on;
+    }
+    return { ...a, ...extra };
+  };
+  const instanceOf = (x, f) => (f.gate?.fieldKey === "__instanceKey" ? { __instanceKey: f.gate.equalsAny?.[0] ?? f.gate.equals } : {});
+  const without = (x, answers) => !text(x, x.wrap(answers)).reportText.includes(NONE);
+
+  it("counts exactly these answers, of every choice beside the question in the 51 lists", () => {
+    const found = {};
+    for (const x of LEVELS.filter((l) => l.key !== "notes")) {
+      for (const f of x.level.filter((y) => y.key.startsWith(prefixOf(x)) && y.key !== x.q.key && y.key !== own(x) && y.gate?.fieldKey !== x.q.key)) {
+        const options = f.type === "yesno" ? ["yes", "no"] : ["chip-multiselect", "pill-select", "color-select"].includes(f.type) ? f.options.map((o) => o.value) : [];
+        const hit = options.filter((v) => describesDamage(x.level, { ...no(x, { [f.key]: f.type === "chip-multiselect" ? [v] : v }), ...instanceOf(x, f) }, prefixOf(x)));
+        if (["text", "textarea"].includes(f.type) && describesDamage(x.level, no(x, { [f.key]: "Leaning panels" }), prefixOf(x))) hit.push("(typed)");
+        if (hit.length) found[`${x.propertyType} ${x.key} ${f.key}`] = hit.sort().join(" ");
+      }
+    }
+    assert.deepEqual(found, Object.fromEntries(Object.entries(COUNTS).map(([k, v]) => [k, v.split(" ").sort().join(" ")])));
+  });
+
+  it("is left out of the report for each of them, and nothing else changes", () => {
+    let checked = 0;
+    for (const [id, values] of Object.entries(COUNTS)) {
+      const [propertyType, key, field] = id.split(" ");
+      const x = LEVELS.find((l) => l.propertyType === propertyType && l.key === key && l.level.some((f) => f.key === field) && field.startsWith(prefixOf(l)) && (prefixOf(l) || !field.includes("_")));
+      const f = x.level.find((y) => y.key === field);
+      // Asked of one structure only (the Apartment shed): that structure is the one filled in.
+      const at = instanceOf(x, f).__instanceKey;
+      const wrap = at ? (a) => ({ [x.now.find((g) => g.type === "repeating-group").key]: { [at]: a } }) : x.wrap;
+      for (const v of values.split(" ")) {
+        const answers = wrap(no(x, { [field]: f.type === "chip-multiselect" ? [v] : v === "(typed)" ? "Leaning panels at the gate" : v }));
+        const report = text(x, answers).reportText;
+        assert.ok(!report.includes(NONE), `${id} ${v}: ${report}`);
+        // The same answers with the question answered Yes and nothing recorded: the same words.
+        const yes = JSON.parse(JSON.stringify(answers).replaceAll(`"${x.q.key}":"no"`, `"${x.q.key}":"yes"`), (k, value) => (k === x.list.key ? [] : value));
+        if (worded(x) && x.propertyType !== "public_assets") assert.equal(report, text(x, yes).reportText, `${id} ${v}`);
+        checked += 1;
+      }
+    }
+    assert.ok(checked > 100, String(checked));
+  });
+
+  it("still prints for no damage, not applicable, ordinary weathering, forklift scuffs and worn line markings", () => {
+    const find = (id) => LEVELS.find((l) => name(l) === id);
+    for (const [id, extra] of [
+      ["residential_house elevations damages", { cladding: ["no_visible_significant_damage"], windowsDoors: ["not_applicable_item"], eaves: [], downpipesGutters: ["__other__:None observed"] }],
+      ["residential_house fences damages", { conditionDetails: ["typical_weathering_and_some_gaps"] }],
+      ["commercial_properties roof_chimneys damages", { generalObservations: ["satisfactory_to_fair_with_typical_weathering"] }],
+      ["commercial_properties fences damages", { worstItem: "No visible damage noted." }],
+      ["commercial_properties fences damages", { worstItem: "N/A" }],
+      ["commercial_properties internal_areas hard_damages", { hard_scuffMarks: "yes", hard_lineMarkings: "worn" }],
+      ["apartment custom_structure damages", { significantDamage: "no" }],
+    ]) assert.ok(!without(find(id), no(find(id), extra)), `${id} ${JSON.stringify(extra)}`);
+  });
+
+  it('reads a typed "Other" in a damage list, and not an answer whose question no longer shows', () => {
+    const x = LEVELS.find((l) => name(l) === "residential_house elevations damages");
+    assert.ok(without(x, no(x, { cladding: ["__other__:Hole near the meter box"] })));
+    assert.equal(describesDamage(x.level, { inScope: "no", hasDefects: "no", cladding: ["timber_is_cracked"] }), false);
+  });
+
+  it("is judged item by item: the next side, area or category keeps its own sentence", () => {
+    const x = LEVELS.find((l) => name(l) === "residential_house elevations damages");
+    const side = (extra) => no(x, extra);
+    const sides = { sides: { front: side({ cladding: ["timber_is_cracked"] }), rear: side({ cladding: ["no_visible_significant_damage"] }) } };
+    assert.equal(text(x, sides).reportText.split(NONE).length - 1, 1);
+    const roofin = LEVELS.find((l) => name(l) === "commercial_properties internal_areas roofin_damages");
+    const areas = no(roofin, { roofin_damageSummary: ["water_stains"], wh_hasDefects: "no", wh_generalCondition: "fair" });
+    assert.equal(text(roofin, areas).reportText.split(NONE).length - 1, 1);
+  });
+
+  it("Public Assets: a damaged street asset, or a recorded guard rail, retaining wall or bridge defect, under the same heading", () => {
+    const x = LEVELS.find((l) => name(l) === "public_assets elevations naturestrip_damages");
+    const asset = (extra) => no(x, { naturestrip_assets: [{ assetType: "item2", count: "item1", condition: "satisfactory_with_typical_wear_and_tear", defectKind: "ok", ...extra }] });
+    assert.ok(!without(x, asset({})));
+    for (const defectKind of ["crack", "subsidence", "gap", "chipping", "leaning", "damage", "rust", "graffiti"]) assert.ok(without(x, asset({ defectKind })), defectKind);
+    for (const condition of ["average", "poor"]) assert.ok(without(x, asset({ condition })), condition);
+    assert.ok(!without(x, asset({ defectKind: "leaning", count: "item0" })), "Nil: the asset does not print");
+    const road = LEVELS.find((l) => name(l) === "public_assets elevations roadsurface_damages");
+    for (const [flag, list] of [["guardRails", "guardRailsDamages"], ["retainingWalls", "retainingWallsDamages"], ["bridges", "bridgesDamages"]]) {
+      const d = [{ location: "the bend", damageType: "impact_damage" }];
+      assert.ok(without(road, no(road, { [list]: d, [flag]: "yes" })), list);
+      assert.ok(!without(road, no(road, { [list]: d, [flag]: "no" })), `${list}: not there`);
+    }
+  });
+
+  it('leaves the Apartment "Is there visible significant damage?" sentence as it was', () => {
+    const x = LEVELS.find((l) => name(l) === "apartment custom_structure damages");
+    assert.match(text(x, no(x, { significantDamage: "no" })).reportText, /There is no visible significant damage\.\n\nNo defects were observed\./);
+    const yes = text(x, no(x, { significantDamage: "yes" })).reportText;
+    assert.match(yes, /There is visible significant damage\./);
+    assert.ok(!yes.includes(NONE));
+  });
+});
+
 describe("the website editor", () => {
   const html = (x, answers) => renderToStaticMarkup(createElement(SectionFieldEditor, { fields: x.level, scope: answers, onChange() {}, readOnly: false, showMissing: true }));
   // A level with several lists (a warehouse's) has a question for each: the others are answered No.
   const others = (x) => Object.fromEntries(x.level.filter((f) => f.label === ASK && f.key !== x.q.key).map((f) => [f.key, "no"]));
-  const missing = (x, answers) => web.listMissingItems(x.level, answers).filter((m) => m === ASK || /defect/i.test(m));
+  const missing = (x, answers) => web.listMissingItems(x.level, answers).filter((m) => m === ASK || (/defect/i.test(m) && m !== "Defects")); // "Defects": a question of its own on Public Assets paths
   it("shows the list on Yes only, locks the answer on Average / Poor, and asks every defect for a description and a photo", () => {
     for (const x of LEVELS) {
       const a = (condition, extra) => item(x, condition, { ...others(x), [x.list.key]: [], ...extra });
