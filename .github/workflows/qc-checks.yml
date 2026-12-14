@@ -104,3 +104,4 @@ jobs:
       # audit-gate.mjs (no fixed version exists yet and the package does not run in the app; each entry lapses on its date).
       - run: node ../.github/scripts/audit-gate.mjs
       - run: npx tsc --noEmit
+      - run: npm test

@@ -19,7 +19,8 @@ import { ActiveTemplate, getActiveTemplateCached, TemplateField } from '../../se
 import { meetsAllRequiredFields } from '../../utils/flattenSectionToDraft';
 import { pinAllSectionTemplates } from '../../utils/pinAllSectionTemplates';
 import { FieldListRenderer } from '../../components/inspection/fieldRenderers';
-import { isGateSatisfied, type AnswerTree, type AnswerValue } from '../../components/inspection/fieldRenderers/types';
+import { applyChange, isGateSatisfied, type AnswerChange, type AnswerValue } from '../../components/inspection/fieldRenderers/types';
+import { useSectionAnswers } from '../../hooks/useSectionAnswers';
 import { INSPECTION_TYPES, PROPERTY_LABELS } from '../../constants/inspectionData';
 import { CONSTRUCTION_STAGE_BY_ID } from '../../constants/constructionStages';
 
@@ -57,9 +58,7 @@ export function JobInformationScreen({
   // plain string (text/date/select-tiles/yesno, hand-rendered below), but not
   // all any more -- e.g. Weather is a chip-multiselect (string[]) -- so this
   // is the general AnswerTree shape, not narrowed to string.
-  const [answers, setAnswers] = useState<AnswerTree>(
-    () => (draft.getAnswers(SECTION_KEY) as AnswerTree | undefined) ?? {},
-  );
+  const { answers, change } = useSectionAnswers(SECTION_KEY);
 
   const pinKey = `${selection.inspectionTypeId}:${selection.propertyTypeId}:${SECTION_KEY}`;
 
@@ -119,7 +118,7 @@ export function JobInformationScreen({
     const d = new Date();
     const todayIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const inspectorName = user?.name || user?.email || '';
-    setAnswers((prev) => {
+    change((prev) => {
       const next = { ...prev };
       // Which stage this is -- the template's Stage choices are gated on it, so each stage shows its own two options.
       if (selection.stageId) next.constructionStage = selection.stageId;
@@ -129,21 +128,15 @@ export function JobInformationScreen({
         else if (f.key === 'assignedInspector') next[f.key] = selection.stageId ? initialsOf(inspectorName) : inspectorName;
         else next[f.key] = '';
       }
-      draft.setAnswers(SECTION_KEY, next);
       return next;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [template, user]);
 
-  const setAnswer = (key: string) => (value: AnswerValue) =>
-    setAnswers((a) => {
-      const next = { ...a, [key]: value };
-      // Persisted live (not just on Next) so navigating away mid-fill and
-      // reopening this screen -- from the hub or the Back button -- restores
-      // what was typed, the same guarantee every other section already has.
-      draft.setAnswers(SECTION_KEY, next);
-      return next;
-    });
+  // Persisted live (not just on Next) so navigating away mid-fill and
+  // reopening this screen -- from the hub or the Back button -- restores
+  // what was typed, the same guarantee every other section already has.
+  const setAnswer = (key: string) => (value: AnswerChange) => change((latest) => ({ ...latest, [key]: applyChange(latest[key], value) }));
 
   const textFields = (template?.fields ?? [])
     .filter((f) => f.type === 'text' || f.type === 'date')

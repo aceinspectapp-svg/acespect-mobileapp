@@ -114,7 +114,9 @@ for (const a of APPS) {
 }
 
 describe("the Android and iOS copies are the same", () => {
-  for (const p of ["services/postDilap.ts", "types/postDilap.ts", "screens/inspection/PostDilapSectionScreen.tsx", "navigation/AppNavigator.tsx"]) {
+  for (const p of ["services/postDilap.ts", "types/postDilap.ts", "screens/inspection/PostDilapSectionScreen.tsx", "navigation/AppNavigator.tsx",
+    // How photos are taken, saved, numbered, removed and put back (the InspectionDraftContext is checked in app-multiple-drafts).
+    "hooks/usePhotoCapture.ts", "hooks/useSectionAnswers.ts", "services/pendingCapture.ts", "services/recoverCapture.ts", "services/photoFiles.ts", "services/photoNumbers.ts", "utils/answerPath.ts", "utils/nextSection.ts"]) {
     it(p, () => assert.equal(src("acespect-ios", p), src("acespect-mobile", p)));
   }
 });

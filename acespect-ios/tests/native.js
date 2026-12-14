@@ -1,0 +1,107 @@
+// Stand-ins for the native modules, so the real screens and services run in Node. One object per bundle load; tests drive it through `native`.
+const listeners = { app: new Set(), back: [] };
+const native = {
+  os: 'ios',
+  alerts: [], // Alert.alert calls: { title, message, buttons }
+  files: new Map(), // path -> size
+  storage: new Map(), // AsyncStorage
+  picks: [], // camera / gallery calls still waiting: { kind, give(uris), cancel() }
+  pending: null, // what ImagePicker.getPendingResultAsync returns
+  copyFails: false,
+  puts: [],
+  server: {}, // what a GET answers, by address
+  appState(state) { listeners.app.forEach((l) => l(state)); },
+  /** Android's back button: the last listener added that returns true handles it. False: nobody did, the system would leave the screen. */
+  hardwareBack() { return [...listeners.back].reverse().some((l) => l() === true); },
+  lastAlert() { return native.alerts[native.alerts.length - 1]; },
+};
+const result = (uris) => ({ canceled: false, assets: uris.map((uri) => ({ uri, width: 1, height: 1 })) });
+native.result = result;
+
+const launch = (kind) => new Promise((resolve) => {
+  native.picks.push({
+    kind,
+    give(uris) { for (const u of uris) native.files.set(u, 100); resolve(result(uris)); },
+    cancel() { resolve({ canceled: true, assets: null }); },
+  });
+});
+
+class File {
+  constructor(...parts) { this.uri = parts.map((p) => (typeof p === 'string' ? p : p.uri)).join('/').replace(/([^:/])\/+/g, '$1/'); }
+  get exists() { return native.files.has(this.uri); }
+  get size() { return native.files.get(this.uri) ?? null; }
+  // Asynchronous, as in expo-file-system 56 and later: the copy is there only once the promise has resolved.
+  async copy(dest) {
+    const size = native.files.get(this.uri);
+    await new Promise((r) => setTimeout(r, 5));
+    if (native.copyFails || size === undefined) throw new Error('No space left on device');
+    native.files.set(dest.uri, size);
+  }
+  delete() { if (!native.files.delete(this.uri)) throw new Error('not found'); }
+}
+class Directory { constructor(...parts) { this.uri = new File(...parts).uri; this.exists = true; } create() {} }
+
+const React = require('react');
+// Any component not given here is a plain element of its own name (<View>, <Pressable> ...). Held in the prototype: the bundler copies a
+// module's own properties when it is imported, and keeps its prototype.
+const components = new Proxy({}, { get: (_, k) => (typeof k === 'string' && /^[A-Z]/.test(k) ? k : undefined) });
+const open = (bag) => Object.assign(Object.create(components), { __esModule: true }, bag);
+const flat = (s) => (Array.isArray(s) ? Object.assign({}, ...s.map(flat)) : s || {});
+const anim = () => ({ start: (cb) => cb && cb({ finished: true }), stop() {} });
+
+module.exports = {
+  native,
+  'react-native': open({
+    Platform: { get OS() { return native.os; }, Version: 34, select: (o) => o[native.os] ?? o.native ?? o.default },
+    StyleSheet: { create: (s) => s, flatten: flat, absoluteFill: {}, absoluteFillObject: {}, hairlineWidth: 1 },
+    Alert: { alert: (title, message, buttons) => native.alerts.push({ title, message, buttons: buttons ?? [] }) },
+    AppState: { currentState: 'active', addEventListener: (_, l) => { listeners.app.add(l); return { remove: () => listeners.app.delete(l) }; } },
+    BackHandler: { addEventListener: (_, l) => { listeners.back.push(l); return { remove: () => listeners.back.splice(listeners.back.indexOf(l), 1) }; } },
+    Keyboard: { addListener: () => ({ remove() {} }), dismiss() {} },
+    Dimensions: { get: () => ({ width: 400, height: 800 }), addEventListener: () => ({ remove() {} }) },
+    useWindowDimensions: () => ({ width: 400, height: 800 }),
+    PanResponder: { create: (config) => ({ panHandlers: { pan: config } }) },
+    Animated: { Value: class { setValue() {} interpolate() { return 0; } }, timing: anim, spring: anim, loop: anim, sequence: anim, View: 'View', Text: 'Text' },
+    UIManager: {}, NativeModules: {}, Linking: { openURL: async () => {} },
+    Modal: ({ visible, children, ...p }) => (visible === false ? null : React.createElement('Modal', p, children)),
+  }),
+  'react-native-safe-area-context': open({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }),
+  'react-native-svg': open({ default: 'Svg' }),
+  'react-native-view-shot': { __esModule: true, captureRef: async () => { native.files.set('file:///tmp/marked.jpg', 50); return 'file:///tmp/marked.jpg'; } },
+  '@expo/vector-icons': open({}),
+  'expo-status-bar': open({}),
+  'expo-linear-gradient': open({}),
+  'expo-constants': { __esModule: true, default: { expoConfig: { extra: {} } }, ExecutionEnvironment: {} },
+  'expo-crypto': { __esModule: true, randomUUID: () => require('node:crypto').randomUUID() },
+  'expo-file-system': { __esModule: true, File, Directory, Paths: { document: { uri: 'file:///docs' }, availableDiskSpace: 1e12 } },
+  'expo-network': { __esModule: true, getNetworkStateAsync: async () => ({ isConnected: true, type: 'WIFI' }), addNetworkStateListener: () => ({ remove() {} }), NetworkStateType: { WIFI: 'WIFI' } },
+  'expo-keep-awake': { __esModule: true, activateKeepAwakeAsync: async () => {}, deactivateKeepAwake: async () => {} },
+  'expo-image-picker': {
+    __esModule: true,
+    requestCameraPermissionsAsync: async () => ({ granted: true }),
+    requestMediaLibraryPermissionsAsync: async () => ({ granted: true }),
+    launchCameraAsync: () => launch('camera'),
+    launchImageLibraryAsync: () => launch('library'),
+    getPendingResultAsync: async () => { const r = native.pending; native.pending = null; return r; },
+    UIImagePickerPreferredAssetRepresentationMode: { Compatible: 'compatible' },
+  },
+  '@react-native-async-storage/async-storage': {
+    __esModule: true,
+    default: {
+      getItem: async (k) => native.storage.get(k) ?? null,
+      setItem: async (k, v) => void native.storage.set(k, v),
+      removeItem: async (k) => void native.storage.delete(k),
+    },
+  },
+  '@react-navigation/native': { __esModule: true, useFocusEffect: (cb) => React.useEffect(cb, [cb]), useIsFocused: () => true, useNavigation: () => ({}) },
+  // The app's own server client and local database.
+  apiClient: {
+    __esModule: true,
+    api: {
+      get: async (url) => ({ data: native.server[url] ?? {} }),
+      post: async () => ({ data: {} }),
+      put: async (url, body) => { native.puts.push({ url, body }); return { data: {} }; },
+    },
+  },
+  db: { __esModule: true, database: null },
+};

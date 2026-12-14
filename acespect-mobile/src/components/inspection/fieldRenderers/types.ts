@@ -12,10 +12,19 @@ export interface AnswerTree {
   [fieldKey: string]: AnswerValue;
 }
 
+/**
+ * A new value, or what to make of the value as it is when the change is applied. Anything that waits (a photo being taken) must use the
+ * second form: other answers can change in the meantime, and a value worked out beforehand would undo them.
+ */
+export type AnswerChange = AnswerValue | ((latest: AnswerValue) => AnswerValue);
+export function applyChange(latest: AnswerValue, change: AnswerChange): AnswerValue {
+  return typeof change === 'function' ? change(latest) : change;
+}
+
 export interface FieldRendererProps {
   field: TemplateField;
   value: AnswerValue;
-  onChange: (value: AnswerValue) => void;
+  onChange: (value: AnswerChange) => void;
   /** Field path so far, including this field's own key -- used for React keys and photo sectionKeys. */
   path: string[];
   /**
