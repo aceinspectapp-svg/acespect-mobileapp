@@ -154,16 +154,15 @@ function walk(fields: TemplateField[], answers: AnswerTree, steps: string[], whe
       const fixedTabs = field.repeat?.presentation === 'fixed-tabs';
       const inside: MissingAnswer[] = [];
       let opened = 0;
-      for (const inst of instancesOf(field, value)) {
+      // A recorded defect's own blank details do not hold the section open, so they are not listed or marked either.
+      for (const inst of field.type === 'damage-list' ? [] : instancesOf(field, value)) {
         // A fixed side (Front / Left / Rear / Right) the inspector never opened is simply not inspected -- it must not block the section.
         // A side they did start still has to be finished. Naming a room is not inspecting it.
         if (fixedTabs && Object.keys(inst.scope).every((k) => k === field.repeat?.titleFieldKey)) continue;
         opened += 1;
-        const name = field.type === 'damage-list' ? `${field.label}, ${inst.label.toLowerCase()}` : inst.label;
-        // A question can depend on which tab it is asked on (`__instanceKey`). Only FixedTabsRenderer asks those, so only there do they count.
-        const tabs = !field.repeat?.collapsible && (fixedTabs || field.repeat?.presentation === 'nested');
-        const instScope = tabs ? { ...inst.scope, __instanceKey: inst.key } : inst.scope;
-        inside.push(...walk(instanceItemFields(field), instScope, [...at, inst.key], [...here, name], false, field.repeat?.categoryNav?.selectorFieldKey));
+        // A question that depends on which tab it is asked on (`__instanceKey`, e.g. "Party wall abutting next property?") never holds the
+        // section open: that key is not given here, so such a question counts as hidden.
+        inside.push(...walk(instanceItemFields(field), inst.scope, [...at, inst.key], [...here, inst.label], false, field.repeat?.categoryNav?.selectorFieldKey));
       }
       out.push(...inside);
       // ...but at least one side has to be recorded, or the section is empty.

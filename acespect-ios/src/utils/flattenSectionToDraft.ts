@@ -160,7 +160,7 @@ export function meetsAllRequireWhen(templateFields: TemplateField[], answers: An
   return !missingAnswers(templateFields, answers).some((m) => m.kind === 'defect');
 }
 
-/** True when every required answer is given, at this level and inside every tab, room, list item and defect. See missingAnswers. */
+/** True when every required answer is given, at this level and inside every tab, room and list item. See missingAnswers. */
 export function meetsAllRequiredFields(templateFields: TemplateField[], answers: AnswerTree): boolean {
   return !missingAnswers(templateFields, answers).some((m) => m.kind === 'answer');
 }

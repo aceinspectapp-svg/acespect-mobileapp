@@ -100,7 +100,7 @@ test('House Internal Areas, one room incomplete: its row is marked and its windo
   await ui.stop();
 });
 
-test('a recorded defect missing its details is incomplete, and is marked up to its side', async () => {
+test('an Average / Poor side with no defect recorded blocks leaving, and OK goes to it', async () => {
   const form = template('residential_house', 'elevations');
   const damages = form.fields[0].itemFields.find((f) => f.type === 'damage-list');
   const trigger = damages.repeat.requireWhen;
@@ -120,18 +120,30 @@ test('a recorded defect missing its details is incomplete, and is marked up to i
   assert.ok(ui.scrolls > 0);
   await ui.stop();
 
-  // A defect with one detail left out.
-  answers = finish(form.fields, put(answers, ['sides', 'left', damages.key], [{}]), 'location');
+  // Once a defect is recorded the section is complete, even with the defect's own details left blank: nothing is marked or listed.
+  answers = put(answers, ['sides', 'left', damages.key], [{}]);
+  assert.deepEqual(missingAnswers(form.fields, answers), []);
   ui = await openSection(form, { answers });
+  await ui.tap('Left');
   await ui.tap('Complete Section');
-  assert.equal(ui.native.lastAlert().title, 'Section incomplete');
-  assert.equal(lines(ui).length, 1);
-  assert.match(lines(ui)[0], new RegExp(`^• Left › ${damages.label}, item 1: `));
-  assert.ok(ui.marked('Left') && !ui.marked('Front'));
-  await ui.answer('Keep Editing');
-  await settle(ui);
-  assert.ok(ui.titleMarked('Item 1') && ui.titleMarked(damages.label));
-  assert.equal(ui.outlined().length, 1);
+  assert.equal(ui.native.lastAlert(), undefined);
+  assert.deepEqual(ui.went, ['complete']);
+  assert.equal(ui.marks(), 0);
+  assert.deepEqual(ui.outlined(), []);
+  await ui.stop();
+});
+
+test('"Party wall abutting next property?" never holds a section open, so it is not marked or listed', async () => {
+  const form = template('residential_house', 'elevations');
+  const answers = finish(form.fields, { sides: { left: { inScope: 'yes' } } }, 'partialInspection');
+  const { label } = form.fields[0].itemFields.find((f) => f.key === 'partyWall');
+  const ui = await openSection(form, { answers });
+  await ui.tap('Left');
+  assert.ok(ui.text().includes(label), 'it is asked on this side');
+  assert.equal(ui.answers().sides.left.partyWall, undefined);
+  await ui.tap('Complete Section');
+  assert.deepEqual(lines(ui), ['• Left: Could only be partly inspected to the']);
+  assert.deepEqual(ui.outlined(), ['Could only be partly inspected to the']);
   await ui.stop();
 });
 
