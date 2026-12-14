@@ -5,6 +5,7 @@ import { join } from 'path';
 import { alignSection, assertLocalDatabase, assertProfile, DATA, PROFILES, putInOrder, sectionsOf } from './align-dilap-form-dec2026-2';
 import type { Field } from './lib/align-helpers';
 import { alignSection as alignInspectorRequests } from './align-dilap-inspector-requests-dec2026';
+import { alignSection as alignFloorOther, PROFILES as FLOOR_PROFILES, SECTIONS as FLOOR_SECTIONS } from './align-dilap-floor-other-dec2026';
 
 type Row = { inspectionType: string; propertyType: string; sectionKey: string; fields: Field[] };
 const snapshot: Row[] = JSON.parse(readFileSync(join(__dirname, '..', '..', 'prisma', 'templates-snapshot.json'), 'utf-8'));
@@ -18,6 +19,7 @@ const ordered = (fields: Field[]): string[] => [...fields].sort((a, b) => a.orde
 const group = (fields: Field[], key: string): Field[] => fields.find((f) => f.key === key)!.itemFields!;
 
 test('run on the forms as they were, it makes exactly the snapshot', () => {
+  const floorChanged: string[] = [];
   for (const [k, { fields }] of Object.entries(pre)) {
     const [it, pt, section] = k.split('|') as [string, string, string];
     const f = copy(fields);
@@ -26,8 +28,12 @@ test('run on the forms as they were, it makes exactly the snapshot', () => {
     assert.deepEqual(r.skipped, [], k);
     // The snapshot also has the later Dec 2026 inspector requests (Not obscured, Not applicable, House elevations put back).
     if (it === 'dilapidation') alignInspectorRequests(section, f, pt);
+    // ... and then the "Other" button on the floor level questions, on the sections that script is run for.
+    const floorRun = FLOOR_PROFILES.some((p) => p.inspectionType === it && p.propertyType === pt) && (FLOOR_SECTIONS as readonly string[]).includes(section);
+    if (floorRun && alignFloorOther(section, f)) floorChanged.push(`${pt} ${section}`);
     assert.equal(JSON.stringify(f), JSON.stringify(row(`${it}/${pt}`, section).fields), k);
   }
+  assert.deepEqual(floorChanged.sort(), ['commercial_properties internal_areas', 'commercial_properties pool_spa', 'public_assets internal_areas', 'residential_house internal_areas']);
 });
 
 test('the snapshot is already aligned: a second run changes nothing (idempotent)', () => {
