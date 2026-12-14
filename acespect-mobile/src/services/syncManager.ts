@@ -147,6 +147,19 @@ export function rememberUploadedPhotos(entries: { uri: string; url: string; sect
 /** Photos being sent right now: the background saver and the final submit can reach the same photo together, and it must only be sent once. */
 const photoInFlight = new Map<string, Promise<string>>();
 
+/** A photo was removed from the inspection: once any upload of it has ended, its file on this phone goes too. Nothing points at it any more. */
+export async function forgetRemovedPhoto(uri: string): Promise<void> {
+  for (const photos of bySection.values()) photos.delete(uri); // not one to send any more
+  emitBackup();
+  await photoInFlight.get(uri)?.catch(() => undefined);
+  photoCache.delete(uri);
+  photoMeta.delete(uri);
+  lostInBackup.delete(uri);
+  saveCacheSoon();
+  if (isLocalUri(uri)) await deleteLocalFile(uri);
+  emitBackup();
+}
+
 /** The photo's file is no longer on this phone (cleared storage, deleted from the gallery): it can never be sent. */
 export class PhotoFileMissing extends Error {
   constructor(public readonly uri: string, reason = 'The photo file is no longer on this phone') {

@@ -246,9 +246,17 @@ export function meetsAllRequiredFields(templateFields: TemplateField[], answers:
   for (const field of templateFields) {
     if (field.type !== 'repeating-group') continue;
     if (!isGateSatisfied(field, scope)) continue;
+    const fixedTabs = field.repeat?.presentation === 'fixed-tabs';
+    let opened = 0;
     for (const { scope: inst } of resolveInstances(field, scope[field.key])) {
+      // A fixed side (Front / Left / Rear / Right) the inspector never opened is simply not inspected -- it must not block the section.
+      // A side they did start still has to be finished.
+      if (fixedTabs && Object.keys(inst).every((k) => k === field.repeat?.titleFieldKey)) continue; // naming a room is not inspecting it
+      opened += 1;
       if (!meetsAllRequiredFields(instanceItemFields(field), inst)) return false;
     }
+    // ...but at least one side has to be recorded, or the section is empty.
+    if (fixedTabs && field.required && opened === 0) return false;
   }
   return true;
 }

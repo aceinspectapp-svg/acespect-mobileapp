@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Image, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ScrollIntoViewContext, useKeyboardAwareScroll } from '../../components/ui/KeyboardScroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -8,7 +8,8 @@ import { Button, ProgressBar } from '../../components/ui';
 import { InspectionHeader } from '../../components/inspection/InspectionHeader';
 import { SectionCard } from '../../components/inspection/SectionCard';
 import { FieldListRenderer, SectionNavRenderer } from '../../components/inspection/fieldRenderers';
-import type { AnswerTree, AnswerValue } from '../../components/inspection/fieldRenderers/types';
+import { applyChange, type AnswerChange } from '../../components/inspection/fieldRenderers/types';
+import { useSectionAnswers } from '../../hooks/useSectionAnswers';
 import { useInspectionDraft, BaselineSectionRef } from '../../context/InspectionDraftContext';
 import { ActiveTemplate, getActiveTemplateCached, TemplateField } from '../../services/templateApi';
 import { flattenSectionToDraft, meetsAllRequireWhen, meetsAllRequiredFields } from '../../utils/flattenSectionToDraft';
@@ -95,7 +96,7 @@ export function DynamicSectionScreen({
   // here is what made revisiting a section (hub -> section -> hub -> same
   // section again, which remounts this screen) show a blank form even
   // though the answers were already captured.
-  const [answers, setAnswers] = useState<AnswerTree>(() => draft.getAnswers(sectionKey) ?? {});
+  const { answers, change, latest, isOpen } = useSectionAnswers(sectionKey);
   // Off until the inspector actually tries to leave an incomplete section --
   // a fresh section shouldn't look like it's already full of errors. Once
   // on, each still-missing field's outline clears itself as it gets filled
@@ -186,12 +187,8 @@ export function DynamicSectionScreen({
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveLatest = useRef<() => void>(() => undefined);
 
-  function setAnswer(key: string, value: AnswerValue) {
-    setAnswers((prev) => {
-      const next = { ...prev, [key]: value };
-      draft.setAnswers(sectionKey, next);
-      return next;
-    });
+  function setAnswer(key: string, value: AnswerChange) {
+    change((prev) => ({ ...prev, [key]: applyChange(prev[key], value) }));
     if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
     autosaveTimer.current = setTimeout(() => {
       autosaveTimer.current = null;
@@ -227,12 +224,11 @@ export function DynamicSectionScreen({
   // actually blocks leaving rather than just nagging.
   const defectsComplete = !!template && meetsAllRequireWhen(allFields, answers);
   const requiredFieldsComplete = !!template && meetsAllRequiredFields(allFields, answers);
-  const canComplete = defectsComplete && requiredFieldsComplete;
 
   /** Pure save -- no navigation. Shared by every leave path below. */
   function persistSection(status: 'complete' | 'partial') {
-    if (!template) return;
-    const { fields, damages, reportText } = flattenSectionToDraft(allFields, answers);
+    if (!template || !isOpen()) return;
+    const { fields, damages, reportText } = flattenSectionToDraft(allFields, latest());
     draft.setSection({
       key: sectionKey,
       name: displayName,
@@ -246,7 +242,22 @@ export function DynamicSectionScreen({
   }
 
   // What the autosave above writes: complete only when everything required is filled in, otherwise a draft ("partial").
-  saveLatest.current = () => persistSection(canComplete ? 'complete' : 'partial');
+  saveLatest.current = () => {
+    const now = latest(); // not `answers`: the screen may have closed since they were drawn
+    persistSection(meetsAllRequireWhen(allFields, now) && meetsAllRequiredFields(allFields, now) ? 'complete' : 'partial');
+  };
+
+  // The app going to the background may be the last thing it does: what the autosave was still waiting to save is saved now.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'background' || !autosaveTimer.current) return;
+      clearTimeout(autosaveTimer.current);
+      autosaveTimer.current = null;
+      saveLatest.current();
+      void draft.flush();
+    });
+    return () => sub.remove();
+  }, [draft]);
 
   /**
    * Gate for every way to leave this screen -- the header/footer Back, the

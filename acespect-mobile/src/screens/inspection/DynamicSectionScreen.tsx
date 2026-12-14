@@ -1,14 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, AppState, BackHandler, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ScrollIntoViewContext, useKeyboardAwareScroll } from '../../components/ui/KeyboardScroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { colors, radius, spacing, typography } from '../../theme';
 import { Button, ProgressBar } from '../../components/ui';
 import { InspectionHeader } from '../../components/inspection/InspectionHeader';
 import { SectionCard } from '../../components/inspection/SectionCard';
 import { FieldListRenderer, SectionNavRenderer } from '../../components/inspection/fieldRenderers';
-import type { AnswerTree, AnswerValue } from '../../components/inspection/fieldRenderers/types';
+import { applyChange, type AnswerChange } from '../../components/inspection/fieldRenderers/types';
+import { useSectionAnswers } from '../../hooks/useSectionAnswers';
 import { useInspectionDraft, BaselineSectionRef } from '../../context/InspectionDraftContext';
 import { ActiveTemplate, getActiveTemplateCached, TemplateField } from '../../services/templateApi';
 import { flattenSectionToDraft, meetsAllRequireWhen, meetsAllRequiredFields } from '../../utils/flattenSectionToDraft';
@@ -94,7 +96,7 @@ export function DynamicSectionScreen({
   // here is what made revisiting a section (hub -> section -> hub -> same
   // section again, which remounts this screen) show a blank form even
   // though the answers were already captured.
-  const [answers, setAnswers] = useState<AnswerTree>(() => draft.getAnswers(sectionKey) ?? {});
+  const { answers, change, latest, isOpen } = useSectionAnswers(sectionKey);
   // Off until the inspector actually tries to leave an incomplete section --
   // a fresh section shouldn't look like it's already full of errors. Once
   // on, each still-missing field's outline clears itself as it gets filled
@@ -185,12 +187,8 @@ export function DynamicSectionScreen({
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveLatest = useRef<() => void>(() => undefined);
 
-  function setAnswer(key: string, value: AnswerValue) {
-    setAnswers((prev) => {
-      const next = { ...prev, [key]: value };
-      draft.setAnswers(sectionKey, next);
-      return next;
-    });
+  function setAnswer(key: string, value: AnswerChange) {
+    change((prev) => ({ ...prev, [key]: applyChange(prev[key], value) }));
     if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
     autosaveTimer.current = setTimeout(() => {
       autosaveTimer.current = null;
@@ -226,12 +224,11 @@ export function DynamicSectionScreen({
   // actually blocks leaving rather than just nagging.
   const defectsComplete = !!template && meetsAllRequireWhen(allFields, answers);
   const requiredFieldsComplete = !!template && meetsAllRequiredFields(allFields, answers);
-  const canComplete = defectsComplete && requiredFieldsComplete;
 
   /** Pure save -- no navigation. Shared by every leave path below. */
   function persistSection(status: 'complete' | 'partial') {
-    if (!template) return;
-    const { fields, damages, reportText } = flattenSectionToDraft(allFields, answers);
+    if (!template || !isOpen()) return;
+    const { fields, damages, reportText } = flattenSectionToDraft(allFields, latest());
     draft.setSection({
       key: sectionKey,
       name: displayName,
@@ -245,7 +242,22 @@ export function DynamicSectionScreen({
   }
 
   // What the autosave above writes: complete only when everything required is filled in, otherwise a draft ("partial").
-  saveLatest.current = () => persistSection(canComplete ? 'complete' : 'partial');
+  saveLatest.current = () => {
+    const now = latest(); // not `answers`: the screen may have closed since they were drawn
+    persistSection(meetsAllRequireWhen(allFields, now) && meetsAllRequiredFields(allFields, now) ? 'complete' : 'partial');
+  };
+
+  // The app going to the background may be the last thing it does: what the autosave was still waiting to save is saved now.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'background' || !autosaveTimer.current) return;
+      clearTimeout(autosaveTimer.current);
+      autosaveTimer.current = null;
+      saveLatest.current();
+      void draft.flush();
+    });
+    return () => sub.remove();
+  }, [draft]);
 
   /**
    * Gate for every way to leave this screen -- the header/footer Back, the
@@ -280,15 +292,16 @@ export function DynamicSectionScreen({
       setShowMissing(true);
       Alert.alert(
         'Section incomplete',
-        'Not everything here has been filled in yet. Save this as a draft and finish it later, or stay and complete it now.',
+        'Not everything here has been filled in yet. Save this as a draft and finish it later, or keep editing and complete it now.',
         [
-          { text: 'Complete Section', style: 'cancel' },
+          // Closes the alert and stays on the screen, so it says so (it used to be labelled "Complete Section", which it does not do).
+          { text: 'Keep Editing', style: 'cancel' },
           { text: 'Save as Draft', onPress: () => { persistSection('partial'); leaveFn(); } },
         ],
         // Tapping the dimmed area outside the box (Android only -- iOS's
         // native Alert has no backdrop-tap gesture at all) should count the
-        // same as tapping "Complete Section": stay put, no save. That's
-        // already what "Complete Section" itself does (no onPress), so
+        // same as tapping "Keep Editing": stay put, no save. That's
+        // already what "Keep Editing" itself does (no onPress), so
         // `onDismiss` is a deliberate no-op, not a missed handler.
         { cancelable: true, onDismiss: () => {} },
       );
@@ -301,6 +314,20 @@ export function DynamicSectionScreen({
   const handleBack = () => attemptLeave(onBack);
   const handleGoHome = () => attemptLeave(onGoHome);
   const handleComplete = () => attemptLeave(onComplete);
+
+  // Android's own back button (or back gesture) leaves the screen like Back does, so it goes through the same check. It used to skip it.
+  // Only while this screen is the one on top; an open room / defect window closes first (its own onRequestClose).
+  const onSystemBack = useRef(handleBack);
+  onSystemBack.current = handleBack;
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        onSystemBack.current();
+        return true;
+      });
+      return () => sub.remove();
+    }, []),
+  );
 
   return (
     <View style={styles.root}>

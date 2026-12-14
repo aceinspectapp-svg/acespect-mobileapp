@@ -6,7 +6,9 @@ import { EmojiGlyph } from '../EmojiGlyph';
 import { colors, radius, spacing, typography } from '../../../theme';
 import { Button, ProgressBar } from '../../ui';
 import type { TemplateField, TemplateFieldType, TemplateLayout } from '../../../services/templateApi';
-import { AnswerTree, AnswerValue, FieldRendererProps, isGateSatisfied, isNothingValid, isRepeatRequirementMet, withoutHiddenAnswers } from './types';
+import { AnswerChange, AnswerTree, AnswerValue, FieldRendererProps, applyChange, isGateSatisfied, isNothingValid, isRepeatRequirementMet, withoutHiddenAnswers } from './types';
+import { useInspectionDraft } from '../../../context/InspectionDraftContext';
+import { photoFilesIn, screenStep } from '../../../utils/answerPath';
 import { DEFECT_DETAIL_FIELDS, defectKey, defectScope, isDefectOpen } from './defectDetail';
 import { meetsAllRequiredFields } from '../../../utils/flattenSectionToDraft';
 import {
@@ -40,7 +42,7 @@ export function FieldListRenderer({
 }: {
   fields: TemplateField[];
   scope: AnswerTree;
-  onChange: (key: string, value: AnswerValue) => void;
+  onChange: (key: string, value: AnswerChange) => void;
   path: string[];
   showMissing?: boolean;
 }) {
@@ -73,7 +75,7 @@ export function FieldListRenderer({
               </View>
             )}
             <Renderer
-              field={field}
+              field={withGroupRequirement(field, visible, shown)}
               value={scope[field.key]}
               onChange={(v) => onChange(field.key, v)}
               path={[...path, field.key]}
@@ -90,7 +92,7 @@ export function FieldListRenderer({
                 <FieldListRenderer
                   fields={DEFECT_DETAIL_FIELDS}
                   scope={defectScope(field, scope)}
-                  onChange={(k, v) => onChange(defectKey(field.key), { ...defectScope(field, scope), [k]: v })}
+                  onChange={(k, v) => onChange(defectKey(field.key), (latest) => withAnswer(asAnswerTree(latest), k, v))}
                   path={[...path, defectKey(field.key)]}
                   showMissing={showMissing}
                 />
@@ -101,6 +103,16 @@ export function FieldListRenderer({
       })}
     </>
   );
+}
+
+/**
+ * An either/or question (`requiredGroup`) shows as optional -- no "*" -- once another question in its group is answered: filling
+ * one makes the others optional (e.g. "Constructed — year or decade" / "Or under construction at stage"). Otherwise unchanged.
+ */
+function withGroupRequirement(field: TemplateField, siblings: TemplateField[], scope: AnswerTree): TemplateField {
+  if (!field.required || !field.requiredGroup || isAnswered(scope[field.key])) return field;
+  const otherAnswered = siblings.some((f) => f !== field && f.requiredGroup === field.requiredGroup && isAnswered(scope[f.key]));
+  return otherAnswered ? { ...field, required: false } : field;
 }
 
 /**
@@ -118,6 +130,14 @@ function isFieldMissing(field: TemplateField, siblings: TemplateField[], scope: 
     return !group.some((f) => isAnswered(scope[f.key]));
   }
   return !isAnswered(scope[field.key]);
+}
+
+/**
+ * `tree` with one answer changed. Every list / tab / room below builds its new value this way, from the value as it is when the change is
+ * applied (see AnswerChange) -- never from the one it last drew.
+ */
+function withAnswer(tree: AnswerTree, key: string, change: AnswerChange): AnswerTree {
+  return { ...tree, [key]: applyChange(tree[key], change) };
 }
 
 function asAnswerTree(v: AnswerValue): AnswerTree {
@@ -143,7 +163,7 @@ export function SectionNavRenderer({
   fields: TemplateField[];
   layout: TemplateLayout;
   scope: AnswerTree;
-  onChange: (key: string, value: AnswerValue) => void;
+  onChange: (key: string, value: AnswerChange) => void;
   path: string[];
   showMissing?: boolean;
 }) {
@@ -203,7 +223,7 @@ export function SectionNavRenderer({
                 fields={openFields.map((f) => ({ ...f, sectionLetter: undefined }))}
                 scope={scope}
                 onChange={onChange}
-                path={[...path, openLetter ?? '']}
+                path={[...path, screenStep(openLetter ?? '')]}
                 showMissing={showMissing}
               />
             )}
@@ -253,7 +273,7 @@ function ChecklistRenderer({ field, value, onChange, path, showMissing, missing 
             <FieldListRenderer
               fields={itemFields.map((f) => (f.key === 'value' ? { ...f, label: inst.label } : f))}
               scope={instScope}
-              onChange={(k, v) => onChange({ ...record, [inst.key]: { ...instScope, [k]: v } })}
+              onChange={(k, v) => onChange((latest) => withAnswer(asAnswerTree(latest), inst.key, (cur) => withAnswer(asAnswerTree(cur), k, v)))}
               path={[...path, inst.key]}
               showMissing={showMissing}
             />
@@ -283,7 +303,7 @@ function FixedTabsRenderer({ field, value, onChange, path, showMissing, missing 
 
   function addInstance() {
     const key = `extra_${Date.now()}`;
-    onChange({ ...record, [key]: {} });
+    onChange((latest) => ({ ...asAnswerTree(latest), [key]: {} }));
     setActiveKey(key);
   }
 
@@ -322,7 +342,7 @@ function FixedTabsRenderer({ field, value, onChange, path, showMissing, missing 
             // property?" only makes physical sense on a Left/Right elevation,
             // never Front/Rear: gate {fieldKey:"__instanceKey", equalsAny:["left","right"]}).
             scope={{ ...(record[active.key] ?? {}), __instanceKey: active.key }}
-            onChange={(k, v) => onChange({ ...record, [active.key]: { ...(record[active.key] ?? {}), [k]: v } })}
+            onChange={(k, v) => onChange((latest) => withAnswer(asAnswerTree(latest), active.key, (cur) => withAnswer(asAnswerTree(cur), k, v)))}
             path={[...path, active.key]}
             showMissing={showMissing}
           />
@@ -395,7 +415,7 @@ function CategoryNavForm({
   itemFields: TemplateField[];
   selectorFieldKey: string;
   scope: AnswerTree;
-  onChange: (key: string, value: AnswerValue) => void;
+  onChange: (key: string, value: AnswerChange) => void;
   path: string[];
   showMissing?: boolean;
 }) {
@@ -443,7 +463,7 @@ function CategoryNavForm({
                 fields={active.fields}
                 scope={scope}
                 onChange={onChange}
-                path={[...path, active.letter]}
+                path={[...path, screenStep(active.letter)]}
                 showMissing={showMissing}
               />
             </View>
@@ -466,6 +486,7 @@ function FixedListRenderer({ field, value, onChange, path, showMissing, missing 
   const itemFields = field.itemFields ?? [];
   const record = asAnswerTree(value) as unknown as Record<string, AnswerTree>;
   const fixedInstances = repeat.fixedInstances ?? [];
+  const { removePhotos } = useInspectionDraft();
   const [openKey, setOpenKey] = useState<string | null>(null);
   const titleKey = repeat.titleFieldKey;
   const noun = repeat.itemNoun ?? 'item';
@@ -500,14 +521,17 @@ function FixedListRenderer({ field, value, onChange, path, showMissing, missing 
 
   function addInstance() {
     const key = `extra_${Date.now()}`;
-    onChange({ ...record, [key]: {} });
+    onChange((latest) => ({ ...asAnswerTree(latest), [key]: {} }));
     setOpenKey(key);
   }
 
   function removeInstance(key: string) {
-    const next = { ...record };
-    delete next[key];
-    onChange(next);
+    onChange((latest) => {
+      const next = { ...asAnswerTree(latest) };
+      delete next[key];
+      return next;
+    });
+    removePhotos(photoFilesIn(record[key])); // its photos go with it
     if (openKey === key) setOpenKey(null);
   }
 
@@ -583,11 +607,16 @@ function FixedListRenderer({ field, value, onChange, path, showMissing, missing 
                 }
                 // The standard name shown in the title box is saved with the room's first answer, so the office sees the same name the
                 // inspector saw (a blank title used to reach the server, and a template marking it required held the section open).
-                onChange={(k, v) => {
-                  const inst = { ...(record[open.key] ?? {}), [k]: v };
-                  if (titleKey && k !== titleKey && !customName(open.key)) inst[titleKey] = open.label;
-                  onChange({ ...record, [open.key]: inst });
-                }}
+                onChange={(k, v) =>
+                  onChange((latest) =>
+                    withAnswer(asAnswerTree(latest), open.key, (cur) => {
+                      const inst = withAnswer(asAnswerTree(cur), k, v);
+                      const title = titleKey ? inst[titleKey] : undefined;
+                      if (titleKey && k !== titleKey && !(typeof title === 'string' && title.trim())) inst[titleKey] = open.label;
+                      return inst;
+                    }),
+                  )
+                }
                 path={[...path, open.key]}
                 showMissing={showMissing}
               />
@@ -609,10 +638,12 @@ function FixedListRenderer({ field, value, onChange, path, showMissing, missing 
   );
 }
 
+const asList = (v: AnswerValue): AnswerTree[] => (Array.isArray(v) ? (v as AnswerTree[]) : []);
+
 /** Scrollable, freely addable list of instances (most sections) or a damage-list. State mostly lives in the answer tree; only which modal (if any) is open is local. */
 function StripListRenderer({ field, value, onChange, path, scope, showMissing, missing }: FieldRendererProps) {
   const itemFields = field.itemFields ?? [];
-  const list = Array.isArray(value) ? (value as AnswerTree[]) : [];
+  const list = asList(value);
   const requirementMet = isRepeatRequirementMet(field, value, scope);
   const requireWhen = field.repeat?.requireWhen;
   // "collapsible" means: don't render instances inline at all -- show a
@@ -623,6 +654,7 @@ function StripListRenderer({ field, value, onChange, path, scope, showMissing, m
   // Part).
   const openInModal = !!field.repeat?.collapsible;
   const categoryNav = field.repeat?.categoryNav;
+  const { removePhotos } = useInspectionDraft();
   const [openIdx, setOpenIdx] = useState<number | null>(null);
 
   // "Part A", "Part B", ... when this group has a titleFieldKey -- the noun
@@ -644,22 +676,26 @@ function StripListRenderer({ field, value, onChange, path, scope, showMissing, m
     return titleKey ? defaultInstanceLabel(idx) : `${field.label} ${idx + 1}`;
   }
 
-  function updateInstance(idx: number, k: string, v: AnswerValue) {
-    const next = [...list];
-    const inst: AnswerTree = { ...(next[idx] ?? {}), [k]: v };
-    // The default name shown in the title box ("Part A") is saved with the instance's first answer, as FixedListRenderer does.
-    const titleKey = field.repeat?.titleFieldKey;
-    // Only where that default is shown (the instance opens in its own window), so other lists keep their old blank-title behaviour.
-    if (openInModal && titleKey && k !== titleKey && field.type !== 'damage-list' && !(inst[titleKey] as string | undefined)?.trim()) inst[titleKey] = defaultInstanceLabel(idx);
-    next[idx] = inst;
-    onChange(next);
+  function updateInstance(idx: number, k: string, v: AnswerChange) {
+    onChange((latest) => {
+      const next = [...asList(latest)];
+      if (idx >= next.length) return latest; // it was removed in the meantime
+      const inst = withAnswer(next[idx] ?? {}, k, v);
+      // The default name shown in the title box ("Part A") is saved with the instance's first answer, as FixedListRenderer does.
+      const titleKey = field.repeat?.titleFieldKey;
+      // Only where that default is shown (the instance opens in its own window), so other lists keep their old blank-title behaviour.
+      if (openInModal && titleKey && k !== titleKey && field.type !== 'damage-list' && !(inst[titleKey] as string | undefined)?.trim()) inst[titleKey] = defaultInstanceLabel(idx);
+      next[idx] = inst;
+      return next;
+    });
   }
   function addInstance() {
-    onChange([...list, {}]);
+    onChange((latest) => [...asList(latest), {}]);
     if (openInModal) setOpenIdx(list.length);
   }
   function removeInstance(idx: number) {
-    onChange(list.filter((_, i) => i !== idx));
+    onChange((latest) => asList(latest).filter((_, i) => i !== idx));
+    removePhotos(photoFilesIn(list[idx])); // its photos go with it
     if (openIdx === idx) setOpenIdx(null);
   }
 

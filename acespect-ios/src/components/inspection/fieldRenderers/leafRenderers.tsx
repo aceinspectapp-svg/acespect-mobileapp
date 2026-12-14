@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppTextInput, DateField, SegmentedToggle } from '../../ui';
 import { ChoiceTileGrid, ChoiceTileMultiGrid, TileOption } from '../ChoiceTile';
@@ -8,7 +8,9 @@ import { colors, radius, spacing } from '../../../theme';
 import { tileIconFor } from '../../../constants/tileIcons';
 import { usePhotoCapture } from '../../../hooks/usePhotoCapture';
 import { PhotoAnnotator } from '../PhotoAnnotator';
-import { getPhotoNumber, transferPhotoNumber } from '../../../services/photoNumbers';
+import { useInspectionDraft } from '../../../context/InspectionDraftContext';
+import { getPhotoNumber } from '../../../services/photoNumbers';
+import { answerStepsOf } from '../../../utils/answerPath';
 import type { AnswerValue, FieldRendererProps } from './types';
 
 const asString = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -228,52 +230,65 @@ export function TileMultiSelectFieldRenderer({ field, value, onChange, missing }
 export function PhotosFieldRenderer({ field, value, onChange, path, missing }: FieldRendererProps) {
   const [busy, setBusy] = useState(false);
   const { takePhoto, pickFromLibrary } = usePhotoCapture();
+  const { removePhotos, replacePhoto } = useInspectionDraft();
   const uris = asStringArray(value);
-  const sectionKey = path.join(':');
+  const steps = answerStepsOf(path);
+  const sectionKey = steps.join(':');
   // The photo currently open in the annotator, if any -- null closes it.
   const [annotating, setAnnotating] = useState<string | null>(null);
 
-  // The phone's own camera app owns its capture/confirm screen -- there's no
-  // way for this app to offer annotation before that "tick", so the earliest
-  // possible moment is the instant the photo lands back here. A camera shot
-  // is always exactly one photo, so jump straight into annotating it instead
-  // of making the inspector tap its thumbnail again afterward.
-  async function onTakePhoto() {
-    if (busy) return;
+  // Photos are added to the answers as they are when the photo arrives, not as they were when the camera was opened: `uris` is that old
+  // copy, and writing it back undid whatever had been filled in (or photographed) in the meantime.
+  async function add(get: typeof takePhoto): Promise<string[]> {
+    if (busy) return [];
     setBusy(true);
     try {
-      const shots = await takePhoto({ sectionKey, sortOrder: uris.length, caption: field.label });
-      if (shots?.length) {
-        const newUri = shots[0]!.uri;
-        onChange([...uris, newUri]);
-        setAnnotating(newUri);
-      }
+      const shots = await get({ sectionKey, steps, sortOrder: uris.length, caption: field.label });
+      const added = (shots ?? []).map((s) => s.uri);
+      if (added.length) onChange((latest) => [...asStringArray(latest), ...added]);
+      return added;
     } finally {
       setBusy(false);
     }
+  }
+
+  // Dec 2026: an accepted camera photo goes straight into the form. The editor no longer opens by itself every time; the inspector taps
+  // "Edit" on the photo when it needs marking up.
+  async function onTakePhoto() {
+    await add(takePhoto);
   }
 
   // A library pick can return several photos at once -- auto-opening the
   // annotator for every one of them would be more annoying than helpful, so
   // this path stays tap-to-annotate from the grid, same as any other photo.
   async function onPickFromLibrary() {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const shots = await pickFromLibrary({ sectionKey, sortOrder: uris.length, caption: field.label });
-      if (shots?.length) onChange([...uris, ...shots.map((s) => s.uri)]);
-    } finally {
-      setBusy(false);
-    }
+    await add(pickFromLibrary);
   }
 
   // Saving replaces the tapped photo in place with the flattened, marked-up
   // version -- same position in the array, so it stays wherever it already
-  // was relative to the others.
+  // was relative to the others. It keeps the photo's number.
   function onAnnotated(newUri: string) {
-    if (annotating) transferPhotoNumber(annotating, newUri); // the marked-up copy keeps the photo's number
-    onChange(uris.map((u) => (u === annotating ? newUri : u)));
+    const oldUri = annotating;
     setAnnotating(null);
+    if (!oldUri) return;
+    onChange((latest) => asStringArray(latest).map((u) => (u === oldUri ? newUri : u)));
+    replacePhoto(oldUri, newUri);
+  }
+
+  function onRemove(uri: string) {
+    const n = getPhotoNumber(uri);
+    Alert.alert(n === undefined ? 'Remove this photo?' : `Remove photo ${n}?`, 'It will be taken out of this inspection and deleted from the app. This cannot be undone.', [
+      { text: 'Keep', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () => {
+          onChange((latest) => asStringArray(latest).filter((u) => u !== uri));
+          removePhotos([uri]);
+        },
+      },
+    ]);
   }
 
   return (
@@ -281,17 +296,23 @@ export function PhotosFieldRenderer({ field, value, onChange, path, missing }: F
       <FieldLabel required={field.required}>{field.label}</FieldLabel>
       <View style={styles.photoGrid}>
         {uris.map((uri) => (
-          <Pressable key={uri} onPress={() => setAnnotating(uri)} accessibilityLabel="Mark up photo">
-            <Image source={{ uri }} style={styles.photoThumb} />
-            <View style={styles.photoThumbBadge}>
-              <Ionicons name="create-outline" size={15} color={colors.white} />
-            </View>
-            {getPhotoNumber(uri) !== undefined && (
-              <View style={{ position: 'absolute', left: 4, bottom: 4, backgroundColor: 'rgba(0,0,0,0.65)', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 }}>
-                <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{getPhotoNumber(uri)}</Text>
+          <View key={uri}>
+            <Pressable onPress={() => setAnnotating(uri)} accessibilityLabel="Edit photo">
+              <Image source={{ uri }} style={styles.photoThumb} />
+              <View style={styles.photoThumbBadge}>
+                <Ionicons name="create-outline" size={12} color={colors.white} />
+                <Text style={styles.photoThumbBadgeText}>Edit</Text>
               </View>
-            )}
-          </Pressable>
+              {getPhotoNumber(uri) !== undefined && (
+                <View style={{ position: 'absolute', left: 4, bottom: 4, backgroundColor: 'rgba(0,0,0,0.65)', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 }}>
+                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{getPhotoNumber(uri)}</Text>
+                </View>
+              )}
+            </Pressable>
+            <Pressable style={styles.photoRemove} onPress={() => onRemove(uri)} hitSlop={6} accessibilityRole="button" accessibilityLabel="Remove photo">
+              <Ionicons name="close" size={16} color={colors.white} />
+            </Pressable>
+          </View>
         ))}
         <Pressable style={styles.photoAddBtn} onPress={onTakePhoto} disabled={busy} accessibilityLabel="Take a photo">
           <Ionicons name="camera" size={26} color={colors.barBlue} />
@@ -326,15 +347,29 @@ const styles = StyleSheet.create({
   photoThumbBadge: {
     position: 'absolute',
     right: 3,
-    bottom: 3,
-    width: 24,
-    height: 24,
+    top: 3,
+    flexDirection: 'row',
+    gap: 2,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
     borderRadius: 12,
-    backgroundColor: 'rgba(0,0,0,0.55)',
+    backgroundColor: 'rgba(0,0,0,0.65)',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  photoThumbBadgeText: { color: colors.white, fontSize: 11, fontWeight: '700' },
   photoAddLabel: { fontSize: 11, fontWeight: '600', color: colors.barBlue, marginTop: 2 },
+  photoRemove: {
+    position: 'absolute',
+    bottom: 3,
+    right: 3,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   photoAddBtn: {
     width: 76,
     height: 76,

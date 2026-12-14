@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { originalInMemory, postDilapGroups } from '../../services/postDilap';
 import {
   ActivityIndicator,
   Alert,
@@ -159,11 +160,15 @@ export function ReportSummaryScreen({ navigation, route }: AppScreenProps<'Repor
     systemStatus: { startedAt: '', gpsLocation: '', photoSequence: '', cloudSync: 'Offline', offlineSave: 'Inactive' },
   };
 
-  const sectionGroups = getSectionGroupsForProperty(
-    data.selection.propertyTypeId,
-    data.selection.inspectionTypeId,
-    data.selection.stageId ?? draft.getTop().stageId,
-  );
+  const { baselineReportId, assignmentId } = draft.getTop();
+  const postDilapOriginal = baselineReportId ? originalInMemory(assignmentId) : undefined;
+  const sectionGroups = postDilapOriginal
+    ? postDilapGroups(postDilapOriginal)
+    : getSectionGroupsForProperty(
+        data.selection.propertyTypeId,
+        data.selection.inspectionTypeId,
+        data.selection.stageId ?? draft.getTop().stageId,
+      );
   const sections = sectionGroups.flatMap((g) => g.sections);
   const totalSections = sections.length;
 
