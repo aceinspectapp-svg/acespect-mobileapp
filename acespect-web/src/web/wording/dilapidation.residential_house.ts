@@ -980,8 +980,9 @@ const description: Composer = (inst, itemFields) => {
   const constructionType = one(itemFields, inst, ["constructionIs"]);
   const streetFrontage = one(itemFields, inst, ["streetFrontage"]);
   const blockSlope = one(itemFields, inst, ["blockSlope"]);
-  const constructedYear = asString(inst.constructedYear).trim();
-  const underConstructionStage = asString(inst.underConstructionStage);
+  // "Is the property under construction?" decides which of the two is said; without an answer (before the question), the year comes first.
+  const constructedYear = inst.underConstruction === "yes" ? "" : asString(inst.constructedYear).trim();
+  const underConstructionStage = inst.underConstruction === "no" ? "" : asString(inst.underConstructionStage);
   // "Not applicable" is the first-floor cladding's way of saying there is no first floor -- it isn't a material.
   const wallGround = materialWords(many(itemFields, inst, ["wallCladdingGround"]).map(lower));
   const wallFirst = materialWords(

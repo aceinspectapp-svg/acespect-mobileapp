@@ -64,6 +64,8 @@ export interface TemplateField {
   required?: boolean;
   /** Fields sharing a requiredGroup are "either/or" required -- satisfied once any one of them has an answer. Ignored unless `required` is also set. */
   requiredGroup?: string;
+  /** Either/or groups only: while this question shows, it is the one that must be answered and the others in its group are optional ("Or under construction at stage" once the property is under construction). */
+  requiredInGroup?: boolean;
   readOnly?: boolean;
   placeholder?: string;
   maxLength?: number;

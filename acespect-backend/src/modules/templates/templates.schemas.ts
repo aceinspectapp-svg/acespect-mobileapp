@@ -110,6 +110,9 @@ const baseFieldShape = {
   // year" OR "Under construction at stage" -- exactly one usually applies).
   // Ignored unless `required` is also set on the field.
   requiredGroup: z.string().max(80).optional(),
+  // Either/or groups only: while this question shows, it alone must be answered and the rest of its group is optional ("Or under
+  // construction at stage" once the property is under construction). Apps that predate it keep the plain either/or rule.
+  requiredInGroup: z.boolean().optional(),
   readOnly: z.boolean().optional(),
   placeholder: z.string().max(200).optional(),
   maxLength: z.number().int().positive().optional(),
@@ -186,6 +189,7 @@ export interface TemplateField {
   order: number;
   required?: boolean;
   requiredGroup?: string;
+  requiredInGroup?: boolean;
   readOnly?: boolean;
   placeholder?: string;
   maxLength?: number;

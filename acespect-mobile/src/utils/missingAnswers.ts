@@ -1,6 +1,6 @@
 import type { TemplateField } from '../services/templateApi';
 import type { AnswerTree, AnswerValue } from '../components/inspection/fieldRenderers/types';
-import { isGateSatisfied, isNothingValid, isRepeatRequirementMet, withoutHiddenAnswers } from '../components/inspection/fieldRenderers/types';
+import { isGateSatisfied, isNothingValid, isRepeatRequirementMet, withGroupLeads, withoutHiddenAnswers } from '../components/inspection/fieldRenderers/types';
 import { DEFECT_DETAIL_FIELDS, defectKey, defectScope, isDefectOpen } from '../components/inspection/fieldRenderers/defectDetail';
 
 /**
@@ -132,8 +132,9 @@ export function missingAnswers(fields: TemplateField[], answers: AnswerTree, { n
   return walk(fields, answers, [], [], nav, undefined);
 }
 
-function walk(fields: TemplateField[], answers: AnswerTree, steps: string[], where: string[], nav: boolean, selectorKey: string | undefined): MissingAnswer[] {
-  const scope = withoutHiddenAnswers(fields, answers);
+function walk(allFields: TemplateField[], answers: AnswerTree, steps: string[], where: string[], nav: boolean, selectorKey: string | undefined): MissingAnswer[] {
+  const scope = withoutHiddenAnswers(allFields, answers);
+  const fields = withGroupLeads(allFields, scope);
   const visible = (f: TemplateField) => isGateSatisfied(f, scope);
   const out: MissingAnswer[] = [];
   const groupsSeen = new Set<string>();

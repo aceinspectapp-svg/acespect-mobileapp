@@ -192,6 +192,7 @@ export function serializeInspection(i: InspectionWithSections, withSections = tr
     inspectorId: i.inspectorId,
     reviewerId: i.reviewerId,
     date: i.date.toISOString().slice(0, 10),
+    createdAt: i.createdAt.toISOString(),
     submittedAt: i.submittedAt ? i.submittedAt.toISOString() : null,
     type: i.inspectionType,
     propertyType: i.propertyType,

@@ -8,6 +8,7 @@ import {
   asStringArray,
   isFieldMissing,
   isGateSatisfied,
+  withGroupLeads,
   withoutHiddenAnswers,
   isRepeatRequirementMet,
   resolveInstances,
@@ -65,7 +66,8 @@ export function SectionFieldEditor({
   disablePhotoEditing?: boolean;
 }) {
   // A question removed from the form (retiredFields.ts) shows only where this inspection answered it.
-  const visible = [...fields].filter((f) => isGateSatisfied(f, withoutHiddenAnswers(fields, scope)) && showRetired(f, scope)).sort((a, b) => a.order - b.order);
+  const shown = withoutHiddenAnswers(fields, scope);
+  const visible = withGroupLeads(fields, shown).filter((f) => isGateSatisfied(f, shown) && showRetired(f, scope)).sort((a, b) => a.order - b.order);
   let lastLetter: string | undefined;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>

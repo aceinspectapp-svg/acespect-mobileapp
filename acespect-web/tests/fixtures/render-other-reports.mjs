@@ -78,7 +78,9 @@ async function printAll(webRoot, server) {
   const PRE_DEC2026 = JSON.parse(readFileSync(resolve(webRoot, "tests/fixtures/dilap-house-templates-pre-dec2026.json"), "utf8")).sections;
   // The same for every section align-dilap-form-dec2026-2.ts changed (questions put in order, the movement question split): answers made
   // from the form as it was print exactly as before.
-  const PRE_DEC2026_2 = JSON.parse(readFileSync(resolve(webRoot, "tests/fixtures/templates-pre-dec2026-2.json"), "utf8")).sections;
+  // And for the Description forms before "Is the property under construction?" (align-dilap-construction-stage-dec2026.ts).
+  const preForms = (file) => JSON.parse(readFileSync(resolve(webRoot, "tests/fixtures", file), "utf8")).sections;
+  const PRE_DEC2026_2 = { ...preForms("templates-pre-dec2026-2.json"), ...preForms("description-pre-construction-stage.json") };
   const answerFields = (p, key, fields) =>
     p === "dilapidation|residential_house" && PRE_DEC2026[key] ? PRE_DEC2026[key].fields : PRE_DEC2026_2[`${p}|${key}`]?.fields ?? fields;
 

@@ -148,10 +148,11 @@ export const makeDescription =
     const streetFrontage = one(itemFields, inst, ["streetFrontage"]);
     const blockSlope = one(itemFields, inst, ["blockSlope"]);
     // A decade is said as the template says it: "around the 1990s"; "N/A" or "-" typed into a required box is no year.
-    const yearTyped = asString(inst.constructedYear).trim();
+    // "Is the property under construction?" decides which of the two is said; without an answer (before the question), the year comes first.
+    const yearTyped = inst.underConstruction === "yes" ? "" : asString(inst.constructedYear).trim();
     const constructedYear = /^(n\/?a|none|nil|-+|unknown)$/i.test(yearTyped) ? "" : /^\d{4}'?s$/i.test(yearTyped) ? `the ${yearTyped.replace("'", "")}` : yearTyped;
     const design = lower(one(itemFields, inst, ["buildingDesign"]));
-    const stageTyped = asString(inst.underConstructionStage).trim();
+    const stageTyped = inst.underConstruction === "no" ? "" : asString(inst.underConstructionStage).trim();
     const underConstructionStage = /^(n\/?a|none|nil|no|-+)$/i.test(stageTyped) ? "" : stageTyped;
     // "Not applicable" is the first-floor cladding's way of saying there is no first floor -- it isn't a material.
     const wallGround = materialWords(many(itemFields, inst, ["wallCladdingGround"]).map(lower).map(wallMaterial));

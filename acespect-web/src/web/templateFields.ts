@@ -2,6 +2,7 @@ import { API_BASE, fetchWithRefresh, getToken } from "./api";
 import { atLocation, damageSentences, isNotPresent, stripKeepMarks } from "./wording/shared";
 import { toSlug, type ReportProfile } from "./wording/profile";
 import { withRetiredFields } from "./retiredFields";
+import { withConstructionAge } from "./constructionAge";
 import { inReportOrder } from "./reportFieldOrder";
 import { withItemPhotoMarks } from "./reportParts";
 import { wordingFor } from "./wording/registry";
@@ -64,6 +65,8 @@ export interface TemplateField {
   order: number;
   required?: boolean;
   requiredGroup?: string;
+  /** Either/or groups only: while this question shows, it is the one that must be answered and the others in its group are optional ("Or under construction at stage" once the property is under construction). */
+  requiredInGroup?: boolean;
   readOnly?: boolean;
   placeholder?: string;
   maxLength?: number;
@@ -85,6 +88,7 @@ export interface ActiveTemplate {
   propertyType: string;
   sectionKey: string;
   version: number;
+  publishedAt?: string | null;
   fields: TemplateField[];
 }
 
@@ -211,6 +215,20 @@ export function withoutHiddenAnswers(fields: TemplateField[], scope: AnswerTree)
   return out;
 }
 
+/**
+ * `fields` with the either/or groups that have a decided question settled: while a question marked `requiredInGroup` shows, that question is
+ * required on its own and the others of its group are optional. Every other group stays either/or. The same array when nothing changes.
+ * `scope` is this level's answers, without those of hidden questions.
+ */
+export function withGroupLeads(fields: TemplateField[], scope: AnswerTree): TemplateField[] {
+  const leads = fields.filter((f) => f.requiredInGroup && f.required && f.requiredGroup && isGateSatisfied(f, scope));
+  if (!leads.length) return fields;
+  return fields.map((f) => {
+    if (leads.includes(f)) return { ...f, requiredGroup: undefined };
+    return f.requiredGroup && leads.some((l) => l.requiredGroup === f.requiredGroup) ? { ...f, required: false } : f;
+  });
+}
+
 export function meetsAllRequireWhen(templateFields: TemplateField[], answers: AnswerTree): boolean {
   const scope = withoutHiddenAnswers(templateFields, answers);
   for (const field of templateFields) {
@@ -233,8 +251,9 @@ export function meetsAllRequireWhen(templateFields: TemplateField[], answers: An
  * by its own `gate` doesn't block completion while invisible, and fields
  * sharing a `requiredGroup` are "either/or".
  */
-export function meetsAllRequiredFields(templateFields: TemplateField[], answers: AnswerTree): boolean {
-  const scope = withoutHiddenAnswers(templateFields, answers);
+export function meetsAllRequiredFields(allFields: TemplateField[], answers: AnswerTree): boolean {
+  const scope = withoutHiddenAnswers(allFields, answers);
+  const templateFields = withGroupLeads(allFields, scope);
   const required = templateFields.filter((f) => f.required && isGateSatisfied(f, scope));
   const grouped = new Map<string, TemplateField[]>();
   const ungrouped: TemplateField[] = [];
@@ -290,8 +309,9 @@ export function instanceItemFields(field: TemplateField): TemplateField[] {
  * group are prefixed with that instance's own label ("Front: Condition").
  * Fields sharing a `requiredGroup` (either/or) are listed once, joined with "or".
  */
-export function listMissingItems(templateFields: TemplateField[], answers: AnswerTree, context = ""): string[] {
-  const scope = withoutHiddenAnswers(templateFields, answers);
+export function listMissingItems(allFields: TemplateField[], answers: AnswerTree, context = ""): string[] {
+  const scope = withoutHiddenAnswers(allFields, answers);
+  const templateFields = withGroupLeads(allFields, scope);
   const out: string[] = [];
   const named = (label: string) => (context ? `${context}: ${label}` : label);
   const seenGroups = new Set<string>();
@@ -315,7 +335,7 @@ export function listMissingItems(templateFields: TemplateField[], answers: Answe
     if (field.requiredGroup) {
       if (seenGroups.has(field.requiredGroup)) continue;
       seenGroups.add(field.requiredGroup);
-      const labels = templateFields.filter((f) => f.requiredGroup === field.requiredGroup).map((f) => f.label);
+      const labels = templateFields.filter((f) => f.requiredGroup === field.requiredGroup && isGateSatisfied(f, scope)).map((f) => f.label);
       out.push(named(labels.join(" or ")));
     } else {
       out.push(named(field.label));
@@ -592,6 +612,8 @@ export function flattenSectionToDraft(
   const wording = wordingFor(profile);
   // Questions since removed from the form still print for an inspection that answered them (retiredFields.ts).
   templateFields = withRetiredFields(profile, sectionKey, templateFields);
+  // An inspection from before "Is the property under construction?" still prints the stage it recorded (constructionAge.ts).
+  templateFields = withConstructionAge(templateFields, answers);
   // The report reads the questions in their old form order, so moving a question on the form never moves report text (reportFieldOrder.ts).
   templateFields = inReportOrder(profile, sectionKey, templateFields);
   const draft = walk(templateFields, answers, [], sectionKey, wording);

@@ -6,7 +6,7 @@ import { EmojiGlyph } from '../EmojiGlyph';
 import { colors, radius, spacing, typography } from '../../../theme';
 import { Button, ProgressBar } from '../../ui';
 import type { TemplateField, TemplateFieldType, TemplateLayout } from '../../../services/templateApi';
-import { AnswerChange, AnswerTree, AnswerValue, FieldRendererProps, applyChange, isGateSatisfied, isRepeatRequirementMet, withoutHiddenAnswers } from './types';
+import { AnswerChange, AnswerTree, AnswerValue, FieldRendererProps, applyChange, isGateSatisfied, isRepeatRequirementMet, withGroupLeads, withoutHiddenAnswers } from './types';
 import { useInspectionDraft } from '../../../context/InspectionDraftContext';
 import { photoFilesIn, screenStep } from '../../../utils/answerPath';
 import { computeCategoryGroups, defaultInstanceLabel, instancesOf } from '../../../utils/missingAnswers';
@@ -49,7 +49,7 @@ export function FieldListRenderer({
   // Hidden questions' saved answers set aside, so a chain of gates hides all the way down (see withoutHiddenAnswers).
   const { has, is } = useMissing();
   const shown = withoutHiddenAnswers(fields, scope);
-  const visible = [...fields].filter((f) => isGateSatisfied(f, shown)).sort((a, b) => a.order - b.order);
+  const visible = withGroupLeads(fields, shown).filter((f) => isGateSatisfied(f, shown)).sort((a, b) => a.order - b.order);
   // A section-letter band only earns its place when it's actually dividing
   // this list into more than one named group -- a template where every
   // field shares the same letter (e.g. Job Information's whole form under

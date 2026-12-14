@@ -65533,7 +65533,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "description",
     "name": "Description & Overview",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "businessSignagePhotos",
@@ -65605,10 +65605,28 @@
         "sectionLetter": "Property Description"
       },
       {
+        "key": "underConstruction",
+        "type": "yesno",
+        "label": "Is the property under construction?",
+        "order": 4,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ],
+        "sectionLetter": "Property Description"
+      },
+      {
         "key": "constructedYear",
         "type": "text",
         "label": "Constructed — year or decade",
-        "order": 4,
+        "order": 5,
         "required": true,
         "sectionLetter": "Property Description",
         "requiredGroup": "constructionAge"
@@ -65617,10 +65635,15 @@
         "key": "underConstructionStage",
         "type": "text",
         "label": "Or under construction at stage",
-        "order": 5,
+        "order": 6,
         "required": true,
         "sectionLetter": "Property Description",
-        "requiredGroup": "constructionAge"
+        "requiredGroup": "constructionAge",
+        "gate": {
+          "fieldKey": "underConstruction",
+          "equals": "yes"
+        },
+        "requiredInGroup": true
       },
       {
         "key": "buildingDesign",
@@ -65647,13 +65670,13 @@
           }
         ],
         "sectionLetter": "Property Description",
-        "order": 6
+        "order": 7
       },
       {
         "key": "streetFrontage",
         "type": "pill-select",
         "label": "Street frontage",
-        "order": 7,
+        "order": 8,
         "options": [
           {
             "label": "North",
@@ -65679,7 +65702,7 @@
         "key": "blockSlope",
         "type": "pill-select",
         "label": "The block is",
-        "order": 8,
+        "order": 9,
         "options": [
           {
             "label": "Steep sloping",
@@ -65701,7 +65724,7 @@
         "key": "wallCladdingGround",
         "type": "chip-multiselect",
         "label": "Wall cladding — Ground floor",
-        "order": 9,
+        "order": 10,
         "options": [
           {
             "label": "Concrete panels",
@@ -65732,7 +65755,7 @@
         "key": "wallCladdingFirst",
         "type": "chip-multiselect",
         "label": "Wall cladding — First floor",
-        "order": 10,
+        "order": 11,
         "options": [
           {
             "label": "Not applicable",
@@ -65767,7 +65790,7 @@
         "key": "foundations",
         "type": "pill-select",
         "label": "Foundations",
-        "order": 11,
+        "order": 12,
         "options": [
           {
             "label": "Concrete slab",
@@ -65788,7 +65811,7 @@
         },
         "type": "textarea",
         "label": "If Other — please specify",
-        "order": 12,
+        "order": 13,
         "required": true,
         "sectionLetter": "Property Description"
       },
@@ -65796,7 +65819,7 @@
         "key": "roofDesign",
         "type": "pill-select",
         "label": "Roof design",
-        "order": 13,
+        "order": 14,
         "options": [
           {
             "label": "Pitched",
@@ -65825,7 +65848,7 @@
         },
         "type": "textarea",
         "label": "If Other — please specify",
-        "order": 14,
+        "order": 15,
         "required": true,
         "sectionLetter": "Property Description"
       },
@@ -65833,7 +65856,7 @@
         "key": "roofCovering",
         "type": "chip-multiselect",
         "label": "Roof covering",
-        "order": 15,
+        "order": 16,
         "options": [
           {
             "label": "Tile",
@@ -65864,7 +65887,7 @@
         "key": "windows",
         "type": "pill-select",
         "label": "Windows are",
-        "order": 16,
+        "order": 17,
         "options": [
           {
             "label": "Aluminium",
@@ -65897,7 +65920,7 @@
         },
         "type": "textarea",
         "label": "If Other — please specify",
-        "order": 17,
+        "order": 18,
         "required": true,
         "sectionLetter": "Property Description"
       },
@@ -65907,7 +65930,7 @@
         "label": "Is there an extension?",
         "required": false,
         "sectionLetter": "Property Description",
-        "order": 18
+        "order": 19
       },
       {
         "key": "extensionLocation",
@@ -65937,7 +65960,7 @@
           }
         ],
         "sectionLetter": "Property Description",
-        "order": 19
+        "order": 20
       },
       {
         "key": "extensionYear",
@@ -65949,7 +65972,7 @@
           "equals": "yes"
         },
         "sectionLetter": "Property Description",
-        "order": 20
+        "order": 21
       },
       {
         "key": "extensionWalls",
@@ -65983,7 +66006,7 @@
           }
         ],
         "sectionLetter": "Property Description",
-        "order": 21
+        "order": 22
       },
       {
         "key": "extensionFoundations",
@@ -66001,7 +66024,7 @@
           }
         ],
         "sectionLetter": "Property Description",
-        "order": 22
+        "order": 23
       },
       {
         "key": "extensionRoofDesign",
@@ -66027,7 +66050,7 @@
           }
         ],
         "sectionLetter": "Property Description",
-        "order": 23
+        "order": 24
       },
       {
         "key": "extensionRoofCovering",
@@ -66061,13 +66084,13 @@
           }
         ],
         "sectionLetter": "Property Description",
-        "order": 24
+        "order": 25
       },
       {
         "key": "proposedWorksType",
         "type": "pill-select",
         "label": "The proposed works are to",
-        "order": 25,
+        "order": 26,
         "options": [
           {
             "label": "Residential property",
@@ -66112,7 +66135,7 @@
         },
         "type": "textarea",
         "label": "If Other — please specify",
-        "order": 26,
+        "order": 27,
         "required": true,
         "sectionLetter": "Scope, Safety and Limitations"
       },
@@ -66120,7 +66143,7 @@
         "key": "projectSiteAddress",
         "type": "text",
         "label": "Project site address",
-        "order": 27,
+        "order": 28,
         "required": true,
         "sectionLetter": "Scope, Safety and Limitations"
       },
@@ -66128,7 +66151,7 @@
         "key": "siteSide",
         "type": "pill-select",
         "label": "In relation to the property inspected is to the",
-        "order": 28,
+        "order": 29,
         "options": [
           {
             "label": "Left-hand side",
@@ -66154,7 +66177,7 @@
         "key": "siteDirection",
         "type": "pill-select",
         "label": "Which is approximately",
-        "order": 29,
+        "order": 30,
         "options": [
           {
             "label": "North",
@@ -66196,7 +66219,7 @@
         "key": "scopeForInspection",
         "type": "chip-multiselect",
         "label": "Scope for inspection — confirm on day of inspection",
-        "order": 30,
+        "order": 31,
         "options": [
           {
             "label": "External and internal to all structures",
@@ -66223,7 +66246,7 @@
         "key": "scopeDetail",
         "type": "text",
         "label": "If part / internal only / external only — specify where",
-        "order": 31,
+        "order": 32,
         "required": true,
         "sectionLetter": "Scope, Safety and Limitations"
       },
@@ -66231,7 +66254,7 @@
         "key": "scopeChanges",
         "type": "textarea",
         "label": "Changes to scope?",
-        "order": 32,
+        "order": 33,
         "required": true,
         "sectionLetter": "Scope, Safety and Limitations"
       },
@@ -66239,7 +66262,7 @@
         "key": "scopeLimitations",
         "type": "yesno",
         "label": "Any limitations to scope?",
-        "order": 33,
+        "order": 34,
         "required": true,
         "sectionLetter": "Scope, Safety and Limitations"
       },
@@ -66251,7 +66274,7 @@
         },
         "type": "textarea",
         "label": "If yes, describe",
-        "order": 34,
+        "order": 35,
         "required": true,
         "sectionLetter": "Scope, Safety and Limitations"
       },
@@ -66259,7 +66282,7 @@
         "key": "safetyIssues",
         "type": "yesno",
         "label": "Any safety issues?",
-        "order": 35,
+        "order": 36,
         "required": true,
         "sectionLetter": "Scope, Safety and Limitations"
       },
@@ -66271,7 +66294,7 @@
         },
         "type": "textarea",
         "label": "If yes, describe",
-        "order": 36,
+        "order": 37,
         "required": true,
         "sectionLetter": "Scope, Safety and Limitations"
       }
@@ -88945,7 +88968,7 @@
     "propertyType": "residential_house",
     "sectionKey": "description",
     "name": "Description & Overview",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "front_elevation",
@@ -88998,10 +89021,28 @@
         "sectionLetter": "Property Description"
       },
       {
+        "key": "underConstruction",
+        "type": "yesno",
+        "label": "Is the property under construction?",
+        "order": 3,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ],
+        "sectionLetter": "Property Description"
+      },
+      {
         "key": "constructedYear",
         "type": "text",
         "label": "Constructed — year or decade",
-        "order": 3,
+        "order": 4,
         "required": true,
         "requiredGroup": "constructionAge",
         "sectionLetter": "Property Description"
@@ -89010,16 +89051,21 @@
         "key": "underConstructionStage",
         "type": "text",
         "label": "Or under construction at stage",
-        "order": 4,
+        "order": 5,
         "required": true,
         "requiredGroup": "constructionAge",
-        "sectionLetter": "Property Description"
+        "sectionLetter": "Property Description",
+        "gate": {
+          "fieldKey": "underConstruction",
+          "equals": "yes"
+        },
+        "requiredInGroup": true
       },
       {
         "key": "streetFrontage",
         "type": "pill-select",
         "label": "Street frontage",
-        "order": 5,
+        "order": 6,
         "options": [
           {
             "label": "North",
@@ -89061,7 +89107,7 @@
         "key": "blockSlope",
         "type": "pill-select",
         "label": "The block is",
-        "order": 6,
+        "order": 7,
         "options": [
           {
             "label": "Steep sloping",
@@ -89083,7 +89129,7 @@
         "key": "wallCladdingGround",
         "type": "chip-multiselect",
         "label": "Wall cladding — Ground floor",
-        "order": 7,
+        "order": 8,
         "options": [
           {
             "label": "Brick veneer",
@@ -89130,7 +89176,7 @@
         },
         "type": "textarea",
         "label": "If Other — specify material",
-        "order": 8,
+        "order": 9,
         "required": true,
         "sectionLetter": "Property Description"
       },
@@ -89138,7 +89184,7 @@
         "key": "wallCladdingFirst",
         "type": "chip-multiselect",
         "label": "Wall cladding — First floor",
-        "order": 9,
+        "order": 10,
         "options": [
           {
             "label": "Not applicable",
@@ -89189,7 +89235,7 @@
         },
         "type": "textarea",
         "label": "If Other — specify material",
-        "order": 10,
+        "order": 11,
         "required": true,
         "sectionLetter": "Property Description"
       },
@@ -89197,7 +89243,7 @@
         "key": "foundations",
         "type": "pill-select",
         "label": "Foundations",
-        "order": 11,
+        "order": 12,
         "options": [
           {
             "label": "Concrete slab",
@@ -89224,7 +89270,7 @@
         },
         "type": "textarea",
         "label": "If Other — specify material",
-        "order": 12,
+        "order": 13,
         "required": true,
         "sectionLetter": "Property Description"
       },
@@ -89232,7 +89278,7 @@
         "key": "roofDesign",
         "type": "pill-select",
         "label": "Roof design",
-        "order": 13,
+        "order": 14,
         "options": [
           {
             "label": "Pitched",
@@ -89259,7 +89305,7 @@
         },
         "type": "textarea",
         "label": "If Other — specify details",
-        "order": 14,
+        "order": 15,
         "required": true,
         "sectionLetter": "Property Description"
       },
@@ -89267,7 +89313,7 @@
         "key": "roofCovering",
         "type": "chip-multiselect",
         "label": "Roof covering",
-        "order": 15,
+        "order": 16,
         "options": [
           {
             "label": "Tile",
@@ -89302,7 +89348,7 @@
         },
         "type": "textarea",
         "label": "If Other — specify material",
-        "order": 16,
+        "order": 17,
         "required": true,
         "sectionLetter": "Property Description"
       },
@@ -89310,7 +89356,7 @@
         "key": "windows",
         "type": "chip-multiselect",
         "label": "Windows are",
-        "order": 17,
+        "order": 18,
         "options": [
           {
             "label": "Aluminium",
@@ -89341,7 +89387,7 @@
         },
         "type": "textarea",
         "label": "If Other — specify material",
-        "order": 18,
+        "order": 19,
         "required": true,
         "sectionLetter": "Property Description"
       },
@@ -89349,7 +89395,7 @@
         "key": "proposedWorksType",
         "type": "pill-select",
         "label": "The proposed works are to",
-        "order": 19,
+        "order": 20,
         "options": [
           {
             "label": "Residential property",
@@ -89394,7 +89440,7 @@
         },
         "type": "textarea",
         "label": "If Other — please specify",
-        "order": 20,
+        "order": 21,
         "required": true,
         "sectionLetter": "Scope, Safety and Limitations"
       },
@@ -89402,7 +89448,7 @@
         "key": "projectSiteAddress",
         "type": "text",
         "label": "Project site address",
-        "order": 21,
+        "order": 22,
         "required": true,
         "sectionLetter": "Scope, Safety and Limitations"
       },
@@ -89410,7 +89456,7 @@
         "key": "siteSide",
         "type": "pill-select",
         "label": "In relation to the property inspected is to the",
-        "order": 22,
+        "order": 23,
         "options": [
           {
             "label": "Left-hand side",
@@ -89436,7 +89482,7 @@
         "key": "siteDirection",
         "type": "pill-select",
         "label": "Which is approximately",
-        "order": 23,
+        "order": 24,
         "options": [
           {
             "label": "North",
@@ -89478,7 +89524,7 @@
         "key": "scopeForInspection",
         "type": "pill-select",
         "label": "Scope for inspection — confirm on day of inspection",
-        "order": 24,
+        "order": 25,
         "options": [
           {
             "label": "External and internal to all structures",
@@ -89508,7 +89554,7 @@
         },
         "type": "text",
         "label": "Which part of the property?",
-        "order": 25,
+        "order": 26,
         "required": true,
         "sectionLetter": "Scope, Safety and Limitations"
       },
@@ -89523,7 +89569,7 @@
         },
         "type": "text",
         "label": "If internal only or external only — specify where",
-        "order": 26,
+        "order": 27,
         "required": true,
         "sectionLetter": "Scope, Safety and Limitations"
       },
@@ -89531,7 +89577,7 @@
         "key": "scopeChanges",
         "type": "textarea",
         "label": "Changes to scope?",
-        "order": 27,
+        "order": 28,
         "required": true,
         "sectionLetter": "Scope, Safety and Limitations"
       },
@@ -89539,7 +89585,7 @@
         "key": "scopeLimitations",
         "type": "yesno",
         "label": "Any limitations to scope?",
-        "order": 28,
+        "order": 29,
         "required": true,
         "sectionLetter": "Scope, Safety and Limitations"
       },
@@ -89551,7 +89597,7 @@
         },
         "type": "textarea",
         "label": "If yes, describe",
-        "order": 29,
+        "order": 30,
         "required": true,
         "sectionLetter": "Scope, Safety and Limitations"
       },
@@ -89559,7 +89605,7 @@
         "key": "safetyIssues",
         "type": "yesno",
         "label": "Any safety issues?",
-        "order": 30,
+        "order": 31,
         "required": true,
         "sectionLetter": "Scope, Safety and Limitations"
       },
@@ -89571,7 +89617,7 @@
         },
         "type": "textarea",
         "label": "If yes, describe",
-        "order": 31,
+        "order": 32,
         "required": true,
         "sectionLetter": "Scope, Safety and Limitations"
       }

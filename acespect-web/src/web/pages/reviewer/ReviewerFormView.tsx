@@ -36,6 +36,7 @@ import { constructionPhotoGroups, withPhotoAdded, type PhotoGroup } from "../../
 import { ConstructionPhotoPicker } from "../../components/ConstructionPhotoPicker";
 import { ReviewerPhotoPanel } from "../../components/ReviewerPhotoPanel";
 import { ActiveTemplate, AnswerTree, AnswerValue, TemplateFieldOption, flattenSectionToDraft, fetchActiveTemplate, listMissingItems } from "../../templateFields";
+import { startedOnOlderForm, withConstructionAge } from "../../constructionAge";
 import { inspectionIdFromTitle, propertyIdFromTitle } from "../../constants/inspectionData";
 import { reportProfileOf } from "../../wording/profile";
 import { api, resolveMediaUrl } from "../../api";
@@ -1120,6 +1121,10 @@ export function ReviewerFormView() {
    * `excludedPhotoUrls` is untouched here -- exclusion stays exclusively
    * that separate mechanism's job.
    */
+  // The form with the rules it had when this inspection was filled in (constructionAge.ts).
+  const formOf = (section: FormSection, template: ActiveTemplate, answers: AnswerTree) =>
+    withConstructionAge(template.fields, answers, startedOnOlderForm(section, inspection!, template));
+
   // What the inspector still has to complete in a section that isn't marked
   // complete -- shown on its list row and, outlined in red, in its Field
   // Data card, so a reviewer can say exactly what to finish instead of only
@@ -1130,7 +1135,7 @@ export function ReviewerFormView() {
     const template = templates[key];
     if (!template || key.startsWith("job-info") || section.status === "complete") return [];
     const answers = answerEdits[section.id] ?? ((section.answers as AnswerTree | null | undefined) ?? {});
-    return listMissingItems(template.fields, answers);
+    return listMissingItems(formOf(section, template, answers), answers);
   }
 
   /**
@@ -1803,7 +1808,7 @@ export function ReviewerFormView() {
                               from conflicting with that separate mechanism. */}
                           <PhotoUploadContext.Provider value={{ inspectionId: inspection!.id, sectionKey: selectedSection.key ?? selectedSection.id }}>
                             <SectionFieldEditor
-                              fields={template.fields}
+                              fields={formOf(selectedSection, template, currentAnswers)}
                               scope={currentAnswers}
                               onChange={(key, value) => setSectionAnswer(selectedSection, key, value)}
                               readOnly={false}

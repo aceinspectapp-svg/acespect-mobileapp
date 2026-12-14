@@ -91,6 +91,20 @@ export function withoutHiddenAnswers(fields: TemplateField[], scope: AnswerTree)
 }
 
 /**
+ * `fields` with the either/or groups that have a decided question settled: while a question marked `requiredInGroup` shows, that question is
+ * required on its own and the others of its group are optional. Every other group stays either/or. The same array when nothing changes.
+ * `scope` is this level's answers, without those of hidden questions.
+ */
+export function withGroupLeads(fields: TemplateField[], scope: AnswerTree): TemplateField[] {
+  const leads = fields.filter((f) => f.requiredInGroup && f.required && f.requiredGroup && isGateSatisfied(f, scope));
+  if (!leads.length) return fields;
+  return fields.map((f) => {
+    if (leads.includes(f)) return { ...f, requiredGroup: undefined };
+    return f.requiredGroup && leads.some((l) => l.requiredGroup === f.requiredGroup) ? { ...f, required: false } : f;
+  });
+}
+
+/**
  * True when a repeating-group/damage-list's `repeat.requireWhen` condition is
  * satisfied -- i.e. either it doesn't apply (the trigger sibling isn't one of
  * the named values), or it applies and at least one instance has been added.
