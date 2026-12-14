@@ -137,7 +137,7 @@ export function QcTaskDetailScreen({ navigation, route }: AppScreenProps<'QcTask
   return (
     <View style={styles.root}>
       <InspectionHeader title={task.defect.title ?? task.defect.summary ?? 'Untitled defect'} subtitle={task.defect.property.name} onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <View style={styles.field}>
           <Text style={styles.fieldLabel}>Status</Text>
           <Pressable

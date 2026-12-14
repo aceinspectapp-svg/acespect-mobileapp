@@ -297,7 +297,9 @@ function InspectionRow({
 
   return (
     <tr
-      style={{ borderBottom: isLast ? "none" : "1px solid #f1f5f9" }}
+      // The whole row opens the inspection, as on the Inspections page; its buttons and lists (last cell) do only their own job.
+      onClick={onReview}
+      style={{ borderBottom: isLast ? "none" : "1px solid #f1f5f9", cursor: "pointer" }}
       onMouseEnter={e => (e.currentTarget.style.background = "#f8fafc")}
       onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
     >
@@ -358,7 +360,7 @@ function InspectionRow({
       </td>
 
       {/* Action */}
-      <td style={{ padding: "13px 16px", fontSize: "13px", textAlign: "center" }}>
+      <td style={{ padding: "13px 16px", fontSize: "13px", textAlign: "center" }} onClick={e => e.stopPropagation()}>
         {!isApproved && (
           <button
             onClick={onReview}

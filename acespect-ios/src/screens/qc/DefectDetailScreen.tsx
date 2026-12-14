@@ -166,7 +166,7 @@ export function QcDefectDetailScreen({ navigation, route }: AppScreenProps<'QcDe
       )}
 
       {detail && defect && (
-        <ScrollView contentContainerStyle={styles.body}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
           <View style={styles.field}>
             <View style={styles.pillRow}>
               <StatusBadge status={defect.status} />

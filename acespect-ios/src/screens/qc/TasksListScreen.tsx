@@ -85,7 +85,7 @@ export function QcTasksListScreen({ navigation, route }: AppScreenProps<'QcTasks
       />
 
       <View style={styles.filterWrap}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+        <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
           {FILTERS.map((f) => {
             const active = filter === f;
             return (
@@ -114,6 +114,7 @@ export function QcTasksListScreen({ navigation, route }: AppScreenProps<'QcTasks
       )}
 
       <FlatList
+        keyboardShouldPersistTaps="handled"
         data={filtered}
         keyExtractor={(t) => t.id}
         contentContainerStyle={styles.list}

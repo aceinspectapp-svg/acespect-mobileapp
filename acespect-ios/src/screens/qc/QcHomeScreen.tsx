@@ -143,6 +143,7 @@ export function QcHomeScreen({ navigation }: AppScreenProps<'QcHome'>) {
       )}
 
       <FlatList
+        keyboardShouldPersistTaps="handled"
         data={properties}
         ListHeaderComponent={
           <View>

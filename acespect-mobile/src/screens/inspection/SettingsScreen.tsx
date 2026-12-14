@@ -71,7 +71,7 @@ export function SettingsScreen({ navigation }: AppScreenProps<'Settings'>) {
       <StatusBar style="light" />
       <InspectionHeader title="Settings" onBack={() => navigation.goBack()} />
 
-      <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={styles.body} contentContainerStyle={styles.bodyContent} showsVerticalScrollIndicator={false}>
         <View style={styles.card}>
           <Text style={styles.cardTitle}>TEMPLATES</Text>
           <Pressable style={styles.linkRow} onPress={() => navigation.navigate('TemplateUpdates')}>
