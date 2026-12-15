@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { startApp } from './load.mjs';
+import { openElevations, startApp } from './load.mjs';
 
 // Continue on another device (Stage D), with two phones. Each phone is its own copy of the app with its own storage; they share one
 // stand-in server (below), which keeps the save number the way the real one does (backend inspections/saveNumber.ts) and signs out every
@@ -302,4 +302,43 @@ test('an assigned job already started on another phone opens the server copy, no
   assert.ok(went.includes('InspectionSections'));
   await A.stop();
   await B.stop();
+});
+
+test('in-app camera and reused photos: sent with the save number, and never sent from an older copy', async () => {
+  const server = makeServer();
+  server.current = 'A';
+  const A = await openElevations((n) => { n.puts.length = 0; n.uploads.length = 0; n.online = true; n.putFails = null; n.handle = server.as('A', n); });
+  A.name = 'A';
+  await A.act(async () => { A.setCurrentUserId(USER); });
+  A.draft.setAnswers('job-info', { jobNumber: 'V-1' });
+  const id = A.draft.getTop().draftId;
+  await (await A.pick('Section photos', 'camera')).give('shot');
+  await A.tap('Done');
+  A.draft.setSection({ key: 'elevations', name: 'Elevations', order: 2, status: 'complete', fields: {} });
+  await until(A, () => A.native.uploads.length === 1 && server.rows.get(id)?.saveNumber >= 2);
+  const sent = A.native.puts.filter((p) => p.body.section.key === 'elevations');
+  assert.ok(sent.every((p) => p.body.deviceId), 'every save says which phone');
+  assert.ok(sent.slice(1).every((p) => typeof p.body.baseSaveNumber === 'number'), 'every save after the first says which copy it is based on');
+  assert.ok(sent.length >= 2, 'text first, then again with the photo');
+
+  // Saved elsewhere meanwhile: this copy is now older. A photo reused on it stays on this phone, listed as never sent.
+  Object.assign(server.rows.get(id), { saveNumber: 9, lastDevice: 'other-phone' });
+  await A.tap('Photos from this inspection', A.photos('Side photos'));
+  await A.tap('Photo 1');
+  await A.tap('Add 1 photo');
+  A.draft.setSection({ key: 'elevations', name: 'Elevations', order: 2, status: 'complete', fields: {} });
+  await until(A, async () => (await A.heldCopy(id))?.reason === 'newer-elsewhere');
+  // (That photo's file may already have been backed up: the phone could not know yet. It is not in any saved copy on the server.)
+  const before = A.native.uploads.length;
+  // Known to be older now: another shot stays on this phone.
+  await (await A.pick('Section photos', 'camera')).give('later');
+  await A.tap('Done');
+  A.draft.setSection({ key: 'elevations', name: 'Elevations', order: 2, status: 'complete', fields: {} });
+  A.sendNow();
+  await A.sleep(1800);
+  assert.equal(A.native.uploads.length, before, 'no photo of an older copy is sent');
+  assert.ok((await A.unsentPartOf(id)).photos >= 1);
+  assert.equal(server.rows.get(id).saveNumber, 9, 'the newer copy is untouched');
+  assert.ok(!JSON.stringify(server.rows.get(id).sections).includes('later'));
+  await A.stop();
 });

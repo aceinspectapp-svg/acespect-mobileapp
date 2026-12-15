@@ -4,13 +4,13 @@ import { isWithOtherInspector, WITH_OTHER_INSPECTOR_MESSAGE } from '../utils/wit
 import type { DraftSection } from '../context/InspectionDraftContext';
 import type { AnswerTree } from '../components/inspection/fieldRenderers/types';
 import type { DraftSnapshot } from './offlineStorage';
-import { onConnectionBack, photoFileGone, resolveSectionForServer, uploadedUrl } from './syncManager';
+import { onConnectionBack, photoFileGone, resolveSectionForServer, resumePhotoBackup, setPhotoBackupHeldCheck, uploadedUrl } from './syncManager';
 import { buildPayloadFromSnapshot } from './draftPayload';
 import { loadDraft } from './drafts';
 import { isMine, subscribeCurrentUser } from './owner';
 import { reportProblem } from './problemReport';
 import { recordEvent } from './auditEvents';
-import { heldCopy, heldText, isStaleCopy, markHeld, setKnownSaveNumber, setUnsentDescriber, staleDetails, stampFor, type UnsentPart } from './serverCopy';
+import { allHeld, heldCopy, heldText, isHeldNow, isStaleCopy, markHeld, setKnownSaveNumber, setUnsentDescriber, staleDetails, stampFor, type UnsentPart } from './serverCopy';
 
 /**
  * Keeps the server holding every inspection while the inspector works. Each time a section is saved on the phone it is sent to the server
@@ -137,6 +137,8 @@ export function initLiveSync(): void {
   if (started) return;
   started = true;
   setUnsentDescriber((draftId) => unsentPartOf(draftId));
+  setPhotoBackupHeldCheck(() => { const d = openDraftId(); return !!d && isHeldNow(d); });
+  void allHeld().catch(() => undefined); // read once, so the check above knows at once
   onConnectionBack(() => sendNow());
   // Someone signed in: send what is waiting for them.
   subscribeCurrentUser((who) => { if (who) sendNow(); else refreshStatus(); });
@@ -147,6 +149,7 @@ export function initLiveSync(): void {
 export function heldReleased(draftId: string): void {
   stopped.delete(draftId);
   sendNow();
+  resumePhotoBackup();
 }
 
 /** A section was saved on the phone: send it to the server soon. */

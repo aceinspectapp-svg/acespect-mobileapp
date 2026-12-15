@@ -486,7 +486,18 @@ export function resetPhotoBackup(): void {
 const setAside = new Set<string>();
 const failures = new Map<string, number>();
 
+/** True while the open inspection is an older copy than the server's (services/serverCopy.ts): its photos are not sent either. Set by liveSync. */
+let openCopyHeld: () => boolean = () => false;
+export function setPhotoBackupHeldCheck(f: () => boolean): void {
+  openCopyHeld = f;
+}
+/** The open inspection is no longer held: its photos may go. */
+export function resumePhotoBackup(): void {
+  startBackup();
+}
+
 function nextToSend(): [string, PhotoMeta] | undefined {
+  if (openCopyHeld()) return undefined;
   for (const m of bySection.values()) {
     for (const [uri, meta] of m) if (!photoCache.has(uri) && !photoInFlight.has(uri) && !lostInBackup.has(uri) && !setAside.has(uri)) return [uri, meta];
   }
