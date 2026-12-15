@@ -54,8 +54,13 @@ for (const [a, { draft, types }] of Object.entries(APPS)) {
     });
 
     it("hiding unanswered questions never drops an answer the form has no question for", () => {
-      const shown = types.withoutHiddenAnswers(sidesFields, OLD_FRONT);
+      // Cladding, Windows / Doors and Eaves are asked on "Any damage / defects? Yes" only (Dec 15 2026): the old answers wait behind that
+      // question, which the inspector must answer anyway, and show again on Yes. Nothing is removed from the saved answers meanwhile.
+      const before = JSON.stringify(OLD_FRONT);
+      const shown = types.withoutHiddenAnswers(sidesFields, { ...OLD_FRONT, hasDefects: "yes" });
       for (const k of OLD_KEYS) assert.deepEqual(shown[k], OLD_FRONT[k], k);
+      types.withoutHiddenAnswers(sidesFields, OLD_FRONT);
+      assert.equal(JSON.stringify(OLD_FRONT), before);
     });
 
     it("an edit changes only the answer edited: the screen and every container copy the rest of the answers", () => {

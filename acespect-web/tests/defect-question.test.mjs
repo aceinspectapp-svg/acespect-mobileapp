@@ -75,6 +75,8 @@ const text = (x, answers, fields = x.now) => web.flattenSectionToDraft(fields, a
 /** Public Assets' reports have only these sections; the rest of its forms are never printed as sentences. */
 const worded = (x) => x.propertyType !== "public_assets" || ["elevations", "custom_structure"].includes(x.key);
 const name = (x) => `${x.propertyType} ${x.key} ${x.list.key}`;
+/** House and Commercial elevations and garages ask these on "Any damage / defects? Yes" only (align-dilap-elevation-items-dec2026.ts). */
+const ON_YES_ITEM = /^(cladding|windowsDoors|eaves|downpipesGutters)(Photos)?$/;
 
 describe("the forms", () => {
   it("ask the question above every one of the 51 lists, straight after the condition, and no longer ask the ones it replaced", () => {
@@ -137,7 +139,7 @@ describe("old inspections (no answer to the question)", () => {
 describe("the report", () => {
   for (const x of LEVELS) {
     it(`${name(x)}: No says "${NONE}" once and nothing that was recorded; Yes prints the defects; the question never prints`, () => {
-      const overviews = x.level.filter((f) => f.gate?.fieldKey === x.q.key && f.type !== "damage-list");
+      const overviews = x.level.filter((f) => f.gate?.fieldKey === x.q.key && f.type !== "damage-list" && !ON_YES_ITEM.test(f.key));
       const shown = Object.fromEntries(overviews.map((f) => [f.key, f.options[1].value]));
       // House retaining walls ask for defects from Fair down, as before.
       const ok = "fair";
@@ -177,14 +179,8 @@ describe('"No defects were observed." beside an answer that already describes da
   const CLADDING = "paint_is_weathered paint_is_flaking_from_sections timber_is_cracked";
   const DOORS = "paint_flaking_from_timber gaps_at_windows_cladding decay_to_some_frames_or_sashes broken_glazing door_delaminating";
   const COUNTS = {
-    "residential_house elevations cladding": "paint_is_flaking_from_sections timber_is_cracked decay_to_some_boards",
-    "residential_house elevations windowsDoors": DOORS,
-    "residential_house elevations eaves": "water_stains dark_mould gaps_at_sheet_joins gaps_at_quads cracked",
-    "residential_house elevations downpipesGutters": "rusted sagging_or_loose not_connected_to_stormwater_system",
-    "residential_house garage_carport_sheds cladding": `${CLADDING} there_is_decay_to_some_boards`,
-    "residential_house garage_carport_sheds windowsDoors": DOORS,
-    "residential_house garage_carport_sheds eaves": "water_stains dark_mould gaps_at_sheet_joins gaps_at_quads broken_or_cracked_eave_linings",
-    "residential_house garage_carport_sheds downpipesGutters": "rust sagging_or_loose not_connected_to_stormwater_system",
+    // House and Commercial elevation / garage Cladding, Windows / Doors, Eaves and Downpipes are no longer beside the question: they are
+    // asked on Yes only (Dec 15 2026), so they cannot sit beside a No.
     "residential_house fences conditionDetails": "decayed loose_or_missing_palings leaning",
     "residential_house retaining_walls conditionDetails": "decayed loose_or_missing_palings leaning",
     "residential_house roof_chimneys generalCondition": "some_surface_rust cracked_tiles gaps_at_flashings gaps_cracking_to_chimney_brickwork chimney_appears_unstable",
@@ -192,12 +188,6 @@ describe('"No defects were observed." beside an answer that already describes da
     "residential_house pool_spa pavingCondition": "average poor",
     "residential_house pool_spa fenceCondition": "average poor",
     "residential_house pool_spa fenceSafety": "no_does_not_appear_to_be_safe",
-    "commercial_properties elevations cladding": `${CLADDING} decay_to_some_boards`,
-    "commercial_properties elevations windowsDoors": DOORS,
-    "commercial_properties elevations downpipesGutters": "rusted sagging_or_loose not_connected_to_stormwater_system",
-    "commercial_properties garage_carport_sheds cladding": `${CLADDING} decay_to_some_boards`,
-    "commercial_properties garage_carport_sheds windowsDoors": DOORS,
-    "commercial_properties garage_carport_sheds downpipesGutters": "rusted sagging_or_loose not_connected_to_stormwater_system",
     "commercial_properties fences conditionDetails": "decayed loose_or_missing_palings leaning",
     "commercial_properties fences worstItem": "(typed)",
     "commercial_properties retaining_walls conditionDetails": "decayed leaning",
@@ -268,13 +258,12 @@ describe('"No defects were observed." beside an answer that already describes da
         checked += 1;
       }
     }
-    assert.ok(checked > 100, String(checked));
+    assert.ok(checked > 50, String(checked)); // 61 since the House / Commercial elevation and garage items moved behind Yes (Dec 15)
   });
 
   it("still prints for no damage, not applicable, ordinary weathering, forklift scuffs and worn line markings", () => {
     const find = (id) => LEVELS.find((l) => name(l) === id);
     for (const [id, extra] of [
-      ["residential_house elevations damages", { cladding: ["no_visible_significant_damage"], windowsDoors: ["not_applicable_item"], eaves: [], downpipesGutters: ["__other__:None observed"] }],
       ["residential_house fences damages", { conditionDetails: ["typical_weathering_and_some_gaps"] }],
       ["commercial_properties roof_chimneys damages", { generalObservations: ["satisfactory_to_fair_with_typical_weathering"] }],
       ["commercial_properties fences damages", { worstItem: "No visible damage noted." }],
@@ -284,6 +273,20 @@ describe('"No defects were observed." beside an answer that already describes da
     ]) assert.ok(!without(find(id), no(find(id), extra)), `${id} ${JSON.stringify(extra)}`);
   });
 
+  it("House and Commercial elevations and garages answered No: Cladding, Windows / Doors, Eaves and Downpipes are not asked, and an answer left from before prints nothing", () => {
+    for (const id of ["residential_house elevations damages", "residential_house garage_carport_sheds damages", "commercial_properties elevations damages", "commercial_properties garage_carport_sheds damages"]) {
+      const x = LEVELS.find((l) => name(l) === id);
+      const items = x.level.filter((f) => ON_YES_ITEM.test(f.key));
+      assert.ok(items.length >= 6, id);
+      for (const f of items) assert.equal(f.gate.fieldKey, x.q.key, `${id} ${f.key}`);
+      const leftover = Object.fromEntries(items.filter((f) => f.type === "chip-multiselect").map((f) => [f.key, [f.options.at(-1).value]]));
+      const answers = x.wrap({ ...item(x, "fair", { [x.q.key]: "no" }), ...leftover });
+      const plain = x.wrap(item(x, "fair", { [x.q.key]: "no" }));
+      assert.equal(text(x, answers).reportText, text(x, plain).reportText, id);
+      assert.equal(text(x, answers).reportText.split(NONE).length - 1, 1, id);
+    }
+  });
+
   it('reads a typed "Other" in a damage list, and not an answer whose question no longer shows', () => {
     const x = LEVELS.find((l) => name(l) === "residential_house elevations damages");
     assert.ok(without(x, no(x, { cladding: ["__other__:Hole near the meter box"] })));
@@ -291,9 +294,9 @@ describe('"No defects were observed." beside an answer that already describes da
   });
 
   it("is judged item by item: the next side, area or category keeps its own sentence", () => {
-    const x = LEVELS.find((l) => name(l) === "residential_house elevations damages");
+    const x = LEVELS.find((l) => name(l) === "residential_house fences damages");
     const side = (extra) => no(x, extra);
-    const sides = { sides: { front: side({ cladding: ["timber_is_cracked"] }), rear: side({ cladding: ["no_visible_significant_damage"] }) } };
+    const sides = { items: { front: side({ conditionDetails: ["leaning"] }), rear: side({ conditionDetails: ["typical_weathering_and_some_gaps"] }) } };
     assert.equal(text(x, sides).reportText.split(NONE).length - 1, 1);
     const roofin = LEVELS.find((l) => name(l) === "commercial_properties internal_areas roofin_damages");
     const areas = no(roofin, { roofin_damageSummary: ["water_stains"], wh_hasDefects: "no", wh_generalCondition: "fair" });

@@ -597,7 +597,7 @@ function scrubMarks(v: unknown): unknown {
  */
 function liveScope(inst: AnswerTree, itemFields: TemplateField[]): AnswerTree {
   const gateKey = asString(inst.present) === "no" ? "present" : asString(inst.available) === "no" ? "available" : "";
-  if (!gateKey) return inst;
+  if (!gateKey) return withoutNoDefectItems(inst, itemFields);
   const hidden = new Set<string>();
   for (let grew = true; grew; ) {
     grew = false;
@@ -609,6 +609,20 @@ function liveScope(inst: AnswerTree, itemFields: TemplateField[]): AnswerTree {
     }
   }
   return Object.fromEntries(Object.entries(inst).filter(([k]) => !hidden.has(k)));
+}
+
+/**
+ * An elevation or garage answered "Any damage / defects? No": its Cladding, Windows / Doors, Eaves and Downpipes / gutters questions are
+ * asked on Yes only (align-dilap-elevation-items-dec2026.ts), so answers entered before switching to No stay saved but hidden on the form
+ * and must not reach the report. Only where the inspection's own form asks them on Yes: older forms print as they did.
+ */
+function withoutNoDefectItems(inst: AnswerTree, itemFields: TemplateField[]): AnswerTree {
+  if (asString(inst.hasDefects) !== "no") return inst;
+  const hidden = itemFields.filter((f) => f.type !== "damage-list" && f.gate?.fieldKey === "hasDefects" && f.gate.equals === "yes" && /^(cladding|windowsDoors|eaves|downpipesGutters)(Photos)?$/.test(f.key) && f.key in inst);
+  if (!hidden.length) return inst;
+  const out = { ...inst };
+  for (const f of hidden) delete out[f.key];
+  return out;
 }
 
 /**
