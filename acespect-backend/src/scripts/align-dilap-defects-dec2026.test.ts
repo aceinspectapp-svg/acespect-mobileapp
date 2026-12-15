@@ -5,6 +5,7 @@ import { join } from 'path';
 import { alignDefects, assertProfile, LEFT_ALONE, PROPERTY_TYPES, REPLACED } from './align-dilap-defects-dec2026';
 import { updateTemplateSchema } from '../modules/templates/templates.schemas';
 import type { Field } from './lib/align-helpers';
+import { alignSection as alignElevationItems } from './align-dilap-elevation-items-dec2026';
 
 type Row = { inspectionType: string; propertyType: string; sectionKey: string; version: number; fields: Field[] };
 const root = join(__dirname, '..', '..', '..');
@@ -14,14 +15,20 @@ const snapshot: Row[] = read('acespect-backend/prisma/templates-snapshot.json');
 const before: [string, { version: number; fields: Field[] }][] = Object.entries(read('acespect-web/tests/fixtures/dilap-forms-pre-defect-question.json').sections);
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const now = (id: string): Row => snapshot.find((r) => `${r.inspectionType}|${r.propertyType}|${r.sectionKey}` === id)!;
+/** The later Dec 15 2026 step on the snapshot (items on "Any damage? Yes" only): true when it changed the section. */
+const later = (id: string, fields: Field[]): boolean => {
+  const [, pt, section] = id.split('|') as [string, string, string];
+  return ['residential_house', 'commercial_properties'].includes(pt) && alignElevationItems(section, fields);
+};
 
 test('each section: the old form becomes the snapshot\'s, twice is the same as once, and the template editor keeps the new settings', () => {
   assert.equal(before.length, 41);
   for (const [id, old] of before) {
     const fields = copy(old.fields);
     assert.ok(alignDefects(fields).changes.length, id);
+    const steps = later(id, fields) ? 2 : 1;
     assert.deepEqual(fields, now(id).fields, id);
-    assert.equal(now(id).version, old.version + 1, id);
+    assert.equal(now(id).version, old.version + steps, id);
     assert.deepEqual(alignDefects(fields).changes, [], id);
     assert.deepEqual(fields, now(id).fields, id);
     const settings = (list: unknown) => JSON.stringify(list).match(/"(autoYesWhen|requiredInEach)":[[{][^\]}]*/g);

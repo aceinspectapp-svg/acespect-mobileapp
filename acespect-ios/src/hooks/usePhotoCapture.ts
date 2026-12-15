@@ -25,7 +25,7 @@ import { recordEvent } from '../services/auditEvents';
  */
 
 /** Copies the picked photos into document storage, one by one, and waits for each copy. Those that could not be saved are counted, not returned. */
-async function savePicked(assets: ImagePicker.ImagePickerAsset[], opts?: CaptureOptions): Promise<{ photos: CapturedPhoto[]; failed: number }> {
+async function savePicked(assets: { uri: string }[], opts?: CaptureOptions): Promise<{ photos: CapturedPhoto[]; failed: number }> {
   const photos: CapturedPhoto[] = [];
   let failed = 0;
   for (const asset of assets) {
@@ -172,5 +172,35 @@ export function usePhotoCapture() {
     [capture],
   );
 
-  return { takePhoto, pickFromLibrary };
+  /**
+   * Files a list of photo files with the inspection, as a camera or gallery photo is: copied into the app's own storage, numbered in that
+   * order and registered under the question. Used by the in-app camera (each shot as it is taken; it stays open) and to reuse a photo
+   * already in this inspection somewhere else (a copy of its own, with its own number, so removing one never removes the other).
+   */
+  const addFiles = useCallback(
+    async (uris: string[], source: 'camera' | 'inspection', opts?: CaptureOptions): Promise<CapturedPhoto[]> => {
+      if (!uris.length) return [];
+      const { draftId } = getTop();
+      const { photos } = await savePicked(uris.map((uri) => ({ uri })), opts);
+      if (photos.length === 0 || getTop().draftId !== draftId) return [];
+      photos.forEach((p) => numberPhoto(p.uri));
+      await register(photos, opts);
+      recordEvent('photo.captured', {
+        inspectionId: getFolderId(),
+        message: source === 'camera' ? `${photos.length} photo taken with the camera` : `${photos.length} photo(s) reused from this inspection`,
+        metadata: { count: photos.length, source, section: opts?.sectionKey },
+      });
+      return photos;
+    },
+    [register, getFolderId, getTop],
+  );
+
+  /** Camera access for the in-app camera (the same permission the phone's camera app needs). */
+  const askCamera = useCallback(async (): Promise<boolean> => {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) Alert.alert('Camera access needed', 'Enable camera access in Settings to capture inspection photos.');
+    return perm.granted;
+  }, []);
+
+  return { takePhoto, pickFromLibrary, addFiles, askCamera };
 }

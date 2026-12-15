@@ -43,6 +43,13 @@
         }
       ],
       [
+        "expo-camera",
+        {
+          "cameraPermission": "ACE SPECT uses your camera to capture inspection photos.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "ACE SPECT uses your location to GPS-stamp inspections and confirm the property address."

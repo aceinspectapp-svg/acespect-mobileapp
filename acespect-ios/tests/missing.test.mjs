@@ -44,30 +44,30 @@ const lines = (ui) => ui.native.lastAlert().message.split('\n').filter((l) => l.
 test('House Elevations, one side incomplete: its tab is marked, the alert names it, Keep Editing opens it', async () => {
   const form = template('residential_house', 'elevations');
   const front = finish(form.fields, { sides: { front: { inScope: 'yes' } } });
-  const answers = finish(form.fields, put(front, ['sides', 'left'], { inScope: 'yes' }), 'partialInspection');
+  const answers = finish(form.fields, put(front, ['sides', 'left'], { inScope: 'yes' }), 'orientation');
   const ui = await openSection(form, { answers });
   const tabs = ['Front', 'Left', 'Rear', 'Right'];
   assert.deepEqual(tabs.filter(ui.marked), [], 'nothing is marked before trying to leave');
 
   await ui.tap('Complete Section');
   assert.equal(ui.native.lastAlert().title, 'Section incomplete');
-  assert.deepEqual(lines(ui), ['• Left: Could only be partly inspected to the']);
+  assert.deepEqual(lines(ui), ['• Left: Orientation']);
   assert.deepEqual(tabs.filter(ui.marked), ['Left'], 'the sides never opened are not marked');
   assert.ok(ui.titleMarked(form.fields[0].label), 'and the group itself is');
   assert.deepEqual(ui.outlined(), [], 'Front is open and has nothing missing');
 
   await ui.answer('Keep Editing');
   await settle(ui);
-  assert.deepEqual(ui.outlined(), ['Could only be partly inspected to the']);
+  assert.deepEqual(ui.outlined(), ['Orientation']);
   assert.ok(ui.scrolls > 0);
   assert.deepEqual(ui.went, []);
 
   // Another tab can be opened freely afterwards, and filling the answer in clears every mark.
-  await ui.tap('Front');
+  await ui.tab('Front');
   await settle(ui);
   assert.deepEqual(ui.outlined(), []);
-  await ui.tap('Left');
-  const { options } = fieldAt(form.fields, ['sides', 'left', 'partialInspection']);
+  await ui.tab('Left');
+  const { options } = fieldAt(form.fields, ['sides', 'left', 'orientation']);
   await ui.tap(options.find((o) => !tabs.includes(o.label)).label);
   assert.deepEqual(tabs.filter(ui.marked), []);
   await ui.tap('Complete Section');
@@ -204,15 +204,15 @@ test('"Any damage / defects?" in all four Dilapidation forms: what it asks for, 
 
 test('"Party wall abutting next property?" never holds a section open, so it is not marked or listed', async () => {
   const form = template('residential_house', 'elevations');
-  const answers = finish(form.fields, { sides: { left: { inScope: 'yes' } } }, 'partialInspection');
+  const answers = finish(form.fields, { sides: { left: { inScope: 'yes' } } }, 'orientation');
   const { label } = form.fields[0].itemFields.find((f) => f.key === 'partyWall');
   const ui = await openSection(form, { answers });
   await ui.tap('Left');
   assert.ok(ui.text().includes(label), 'it is asked on this side');
   assert.equal(ui.answers().sides.left.partyWall, undefined);
   await ui.tap('Complete Section');
-  assert.deepEqual(lines(ui), ['• Left: Could only be partly inspected to the']);
-  assert.deepEqual(ui.outlined(), ['Could only be partly inspected to the']);
+  assert.deepEqual(lines(ui), ['• Left: Orientation']);
+  assert.deepEqual(ui.outlined(), ['Orientation']);
   await ui.stop();
 });
 

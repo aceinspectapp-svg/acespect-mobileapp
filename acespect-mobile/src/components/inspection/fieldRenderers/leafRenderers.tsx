@@ -7,6 +7,8 @@ import { ChipMultiSelect, ColorSelect, FieldLabel, PillSelect, PlainTextInput } 
 import { colors, radius, spacing } from '../../../theme';
 import { usePhotoCapture } from '../../../hooks/usePhotoCapture';
 import { PhotoAnnotator } from '../PhotoAnnotator';
+import { ContinuousCamera } from '../ContinuousCamera';
+import { InspectionPhotoPicker } from '../InspectionPhotoPicker';
 import { useInspectionDraft } from '../../../context/InspectionDraftContext';
 import { getPhotoNumber } from '../../../services/photoNumbers';
 import { answerStepsOf } from '../../../utils/answerPath';
@@ -229,8 +231,10 @@ export function TileMultiSelectFieldRenderer({ field, value, onChange, missing }
  */
 export function PhotosFieldRenderer({ field, value, onChange, path, missing }: FieldRendererProps) {
   const [busy, setBusy] = useState(false);
-  const { takePhoto, pickFromLibrary } = usePhotoCapture();
+  const { pickFromLibrary, addFiles, askCamera } = usePhotoCapture();
   const { removePhotos, replacePhoto } = useInspectionDraft();
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [reuseOpen, setReuseOpen] = useState(false);
   const uris = asStringArray(value);
   const steps = answerStepsOf(path);
   const sectionKey = steps.join(':');
@@ -239,7 +243,7 @@ export function PhotosFieldRenderer({ field, value, onChange, path, missing }: F
 
   // Photos are added to the answers as they are when the photo arrives, not as they were when the camera was opened: `uris` is that old
   // copy, and writing it back undid whatever had been filled in (or photographed) in the meantime.
-  async function add(get: typeof takePhoto): Promise<string[]> {
+  async function add(get: typeof pickFromLibrary): Promise<string[]> {
     if (busy) return [];
     setBusy(true);
     try {
@@ -252,10 +256,32 @@ export function PhotosFieldRenderer({ field, value, onChange, path, missing }: F
     }
   }
 
-  // Dec 2026: an accepted camera photo goes straight into the form. The editor no longer opens by itself every time; the inspector taps
-  // "Edit" on the photo when it needs marking up.
+  // Dec 2026: the in-app camera stays open (no OK / Cancel after each shot): each photo goes straight into the form as it is taken, so the
+  // photo backup starts sending it. The editor never opens by itself; the inspector taps "Edit" on the photo when it needs marking up.
   async function onTakePhoto() {
-    await add(takePhoto);
+    if (busy || !(await askCamera())) return;
+    setCameraOpen(true);
+  }
+
+  // Shots arrive one at a time, in order: each is numbered after the photos already in the question.
+  async function onShot(tempUri: string): Promise<string | null> {
+    const [photo] = await addFiles([tempUri], 'camera', { sectionKey, steps, sortOrder: asStringArray(value).length, caption: field.label });
+    if (!photo) return null;
+    onChange((latest) => [...asStringArray(latest), photo.uri]);
+    return photo.uri;
+  }
+
+  // Photos already taken elsewhere in this inspection, filed here as copies of their own (own number; removing one leaves the other).
+  async function onReuse(picked: string[]) {
+    setReuseOpen(false);
+    if (!picked.length) return;
+    setBusy(true);
+    try {
+      const photos = await addFiles(picked, 'inspection', { sectionKey, steps, sortOrder: uris.length, caption: field.label });
+      if (photos.length) onChange((latest) => [...asStringArray(latest), ...photos.map((p) => p.uri)]);
+    } finally {
+      setBusy(false);
+    }
   }
 
   // A library pick can return several photos at once -- auto-opening the
@@ -320,7 +346,12 @@ export function PhotosFieldRenderer({ field, value, onChange, path, missing }: F
         <Pressable style={styles.photoAddBtn} onPress={onPickFromLibrary} disabled={busy}>
           <Ionicons name="images" size={18} color={colors.barBlue} />
         </Pressable>
+        <Pressable style={styles.photoAddBtn} onPress={() => setReuseOpen(true)} disabled={busy} accessibilityRole="button" accessibilityLabel="Photos from this inspection">
+          <Ionicons name="albums-outline" size={18} color={colors.barBlue} />
+        </Pressable>
       </View>
+      <ContinuousCamera visible={cameraOpen} title={field.label} onShot={onShot} onClose={() => setCameraOpen(false)} />
+      <InspectionPhotoPicker visible={reuseOpen} exclude={uris} onPick={onReuse} onClose={() => setReuseOpen(false)} />
       <PhotoAnnotator
         visible={annotating !== null}
         uri={annotating}

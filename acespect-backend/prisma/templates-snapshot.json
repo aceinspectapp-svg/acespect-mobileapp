@@ -67350,7 +67350,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 16,
+    "version": 17,
     "fields": [
       {
         "key": "sides",
@@ -67537,7 +67537,7 @@
                 "value": "to_parapet_above_the_roof_line"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true,
             "gate": {
               "fieldKey": "inScope",
@@ -68137,8 +68137,12 @@
             "required": false,
             "allowOther": true,
             "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
+              "fieldKey": "hasDefects",
+              "equals": "yes",
+              "also": {
+                "fieldKey": "inScope",
+                "equals": "yes"
+              }
             }
           },
           {
@@ -68148,8 +68152,12 @@
             "order": 17,
             "required": false,
             "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
+              "fieldKey": "hasDefects",
+              "equals": "yes",
+              "also": {
+                "fieldKey": "inScope",
+                "equals": "yes"
+              }
             }
           },
           {
@@ -68192,8 +68200,12 @@
             "required": false,
             "allowOther": true,
             "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
+              "fieldKey": "hasDefects",
+              "equals": "yes",
+              "also": {
+                "fieldKey": "inScope",
+                "equals": "yes"
+              }
             }
           },
           {
@@ -68203,8 +68215,12 @@
             "order": 19,
             "required": false,
             "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
+              "fieldKey": "hasDefects",
+              "equals": "yes",
+              "also": {
+                "fieldKey": "inScope",
+                "equals": "yes"
+              }
             }
           },
           {
@@ -68239,8 +68255,12 @@
             "required": false,
             "allowOther": true,
             "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
+              "fieldKey": "hasDefects",
+              "equals": "yes",
+              "also": {
+                "fieldKey": "inScope",
+                "equals": "yes"
+              }
             }
           },
           {
@@ -68250,8 +68270,12 @@
             "order": 21,
             "required": false,
             "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
+              "fieldKey": "hasDefects",
+              "equals": "yes",
+              "also": {
+                "fieldKey": "inScope",
+                "equals": "yes"
+              }
             }
           },
           {
@@ -68981,7 +69005,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage & Other Structures",
-    "version": 14,
+    "version": 15,
     "fields": [
       {
         "key": "structures",
@@ -69736,8 +69760,12 @@
           {
             "key": "cladding",
             "gate": {
+              "fieldKey": "hasDefects",
               "equals": "yes",
-              "fieldKey": "present"
+              "also": {
+                "equals": "yes",
+                "fieldKey": "present"
+              }
             },
             "type": "chip-multiselect",
             "label": "Cladding",
@@ -69746,6 +69774,11 @@
               {
                 "label": "No visible significant damage",
                 "value": "no_visible_significant_damage",
+                "exclusive": true
+              },
+              {
+                "value": "not_applicable_item",
+                "label": "Not applicable",
                 "exclusive": true
               },
               {
@@ -69765,25 +69798,33 @@
                 "value": "decay_to_some_boards"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true
           },
           {
             "key": "claddingPhotos",
             "gate": {
+              "fieldKey": "hasDefects",
               "equals": "yes",
-              "fieldKey": "present"
+              "also": {
+                "equals": "yes",
+                "fieldKey": "present"
+              }
             },
             "type": "photos",
             "label": "Cladding pics",
             "order": 14,
-            "required": true
+            "required": false
           },
           {
             "key": "windowsDoors",
             "gate": {
+              "fieldKey": "hasDefects",
               "equals": "yes",
-              "fieldKey": "present"
+              "also": {
+                "equals": "yes",
+                "fieldKey": "present"
+              }
             },
             "type": "chip-multiselect",
             "label": "Windows / Doors",
@@ -69792,6 +69833,11 @@
               {
                 "label": "No visible significant damage",
                 "value": "no_visible_significant_damage",
+                "exclusive": true
+              },
+              {
+                "value": "not_applicable_item",
+                "label": "Not applicable",
                 "exclusive": true
               },
               {
@@ -69815,25 +69861,33 @@
                 "value": "door_delaminating"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true
           },
           {
             "key": "windowsDoorsPhotos",
             "gate": {
+              "fieldKey": "hasDefects",
               "equals": "yes",
-              "fieldKey": "present"
+              "also": {
+                "equals": "yes",
+                "fieldKey": "present"
+              }
             },
             "type": "photos",
             "label": "Windows / Doors pics",
             "order": 16,
-            "required": true
+            "required": false
           },
           {
             "key": "downpipesGutters",
             "gate": {
+              "fieldKey": "hasDefects",
               "equals": "yes",
-              "fieldKey": "present"
+              "also": {
+                "equals": "yes",
+                "fieldKey": "present"
+              }
             },
             "type": "chip-multiselect",
             "label": "Downpipes / gutters",
@@ -69842,6 +69896,11 @@
               {
                 "label": "No visible significant damage",
                 "value": "no_visible_significant_damage",
+                "exclusive": true
+              },
+              {
+                "value": "not_applicable_item",
+                "label": "Not applicable",
                 "exclusive": true
               },
               {
@@ -69857,19 +69916,23 @@
                 "value": "not_connected_to_stormwater_system"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true
           },
           {
             "key": "downpipesGuttersPhotos",
             "gate": {
+              "fieldKey": "hasDefects",
               "equals": "yes",
-              "fieldKey": "present"
+              "also": {
+                "equals": "yes",
+                "fieldKey": "present"
+              }
             },
             "type": "photos",
             "label": "Downpipes / gutters pics",
             "order": 18,
-            "required": true
+            "required": false
           },
           {
             "key": "notes",
@@ -91427,7 +91490,7 @@
     "propertyType": "residential_house",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 15,
+    "version": 16,
     "fields": [
       {
         "key": "sides",
@@ -91573,7 +91636,7 @@
                 "value": "to_parapet_above_the_roof_line"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true,
             "gate": {
               "fieldKey": "inScope",
@@ -92133,8 +92196,12 @@
             "order": 14,
             "allowOther": true,
             "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
+              "fieldKey": "hasDefects",
+              "equals": "yes",
+              "also": {
+                "fieldKey": "inScope",
+                "equals": "yes"
+              }
             },
             "options": [
               {
@@ -92168,8 +92235,12 @@
             "label": "Cladding pics",
             "order": 15,
             "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
+              "fieldKey": "hasDefects",
+              "equals": "yes",
+              "also": {
+                "fieldKey": "inScope",
+                "equals": "yes"
+              }
             },
             "required": false
           },
@@ -92180,8 +92251,12 @@
             "order": 16,
             "allowOther": true,
             "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
+              "fieldKey": "hasDefects",
+              "equals": "yes",
+              "also": {
+                "fieldKey": "inScope",
+                "equals": "yes"
+              }
             },
             "options": [
               {
@@ -92223,8 +92298,12 @@
             "label": "Windows / Doors pics",
             "order": 17,
             "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
+              "fieldKey": "hasDefects",
+              "equals": "yes",
+              "also": {
+                "fieldKey": "inScope",
+                "equals": "yes"
+              }
             },
             "required": false
           },
@@ -92235,8 +92314,12 @@
             "order": 18,
             "allowOther": true,
             "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
+              "fieldKey": "hasDefects",
+              "equals": "yes",
+              "also": {
+                "fieldKey": "inScope",
+                "equals": "yes"
+              }
             },
             "options": [
               {
@@ -92278,8 +92361,12 @@
             "label": "Eaves pics",
             "order": 19,
             "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
+              "fieldKey": "hasDefects",
+              "equals": "yes",
+              "also": {
+                "fieldKey": "inScope",
+                "equals": "yes"
+              }
             },
             "required": false
           },
@@ -92315,8 +92402,12 @@
             "required": false,
             "allowOther": true,
             "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
+              "fieldKey": "hasDefects",
+              "equals": "yes",
+              "also": {
+                "fieldKey": "inScope",
+                "equals": "yes"
+              }
             }
           },
           {
@@ -92326,8 +92417,12 @@
             "order": 21,
             "required": false,
             "gate": {
-              "fieldKey": "inScope",
-              "equals": "yes"
+              "fieldKey": "hasDefects",
+              "equals": "yes",
+              "also": {
+                "fieldKey": "inScope",
+                "equals": "yes"
+              }
             }
           },
           {
@@ -93032,7 +93127,7 @@
     "propertyType": "residential_house",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 15,
+    "version": 16,
     "fields": [
       {
         "key": "structures",
@@ -93793,8 +93888,12 @@
           {
             "key": "cladding",
             "gate": {
+              "fieldKey": "hasDefects",
               "equals": "yes",
-              "fieldKey": "present"
+              "also": {
+                "equals": "yes",
+                "fieldKey": "present"
+              }
             },
             "type": "chip-multiselect",
             "label": "Cladding",
@@ -93803,6 +93902,11 @@
               {
                 "label": "No visible significant damage",
                 "value": "no_visible_significant_damage",
+                "exclusive": true
+              },
+              {
+                "value": "not_applicable_item",
+                "label": "Not applicable",
                 "exclusive": true
               },
               {
@@ -93822,25 +93926,33 @@
                 "value": "there_is_decay_to_some_boards"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true
           },
           {
             "key": "claddingPhotos",
             "gate": {
+              "fieldKey": "hasDefects",
               "equals": "yes",
-              "fieldKey": "present"
+              "also": {
+                "equals": "yes",
+                "fieldKey": "present"
+              }
             },
             "type": "photos",
             "label": "Cladding pics",
             "order": 14,
-            "required": true
+            "required": false
           },
           {
             "key": "windowsDoors",
             "gate": {
+              "fieldKey": "hasDefects",
               "equals": "yes",
-              "fieldKey": "present"
+              "also": {
+                "equals": "yes",
+                "fieldKey": "present"
+              }
             },
             "type": "chip-multiselect",
             "label": "Windows / Doors",
@@ -93849,6 +93961,11 @@
               {
                 "label": "No visible significant damage",
                 "value": "no_visible_significant_damage",
+                "exclusive": true
+              },
+              {
+                "value": "not_applicable_item",
+                "label": "Not applicable",
                 "exclusive": true
               },
               {
@@ -93872,25 +93989,33 @@
                 "value": "door_delaminating"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true
           },
           {
             "key": "windowsDoorsPhotos",
             "gate": {
+              "fieldKey": "hasDefects",
               "equals": "yes",
-              "fieldKey": "present"
+              "also": {
+                "equals": "yes",
+                "fieldKey": "present"
+              }
             },
             "type": "photos",
             "label": "Windows / Doors pics",
             "order": 16,
-            "required": true
+            "required": false
           },
           {
             "key": "eaves",
             "gate": {
+              "fieldKey": "hasDefects",
               "equals": "yes",
-              "fieldKey": "present"
+              "also": {
+                "equals": "yes",
+                "fieldKey": "present"
+              }
             },
             "type": "chip-multiselect",
             "label": "Eaves",
@@ -93899,6 +94024,11 @@
               {
                 "label": "No visible significant damage",
                 "value": "no_visible_significant_damage",
+                "exclusive": true
+              },
+              {
+                "value": "not_applicable_item",
+                "label": "Not applicable",
                 "exclusive": true
               },
               {
@@ -93922,25 +94052,33 @@
                 "value": "broken_or_cracked_eave_linings"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true
           },
           {
             "key": "eavesPhotos",
             "gate": {
+              "fieldKey": "hasDefects",
               "equals": "yes",
-              "fieldKey": "present"
+              "also": {
+                "equals": "yes",
+                "fieldKey": "present"
+              }
             },
             "type": "photos",
             "label": "Eaves pics",
             "order": 18,
-            "required": true
+            "required": false
           },
           {
             "key": "downpipesGutters",
             "gate": {
+              "fieldKey": "hasDefects",
               "equals": "yes",
-              "fieldKey": "present"
+              "also": {
+                "equals": "yes",
+                "fieldKey": "present"
+              }
             },
             "type": "chip-multiselect",
             "label": "Downpipes / gutters",
@@ -93949,6 +94087,11 @@
               {
                 "label": "No visible significant damage",
                 "value": "no_visible_significant_damage",
+                "exclusive": true
+              },
+              {
+                "value": "not_applicable_item",
+                "label": "Not applicable",
                 "exclusive": true
               },
               {
@@ -93964,19 +94107,23 @@
                 "value": "rust"
               }
             ],
-            "required": true,
+            "required": false,
             "allowOther": true
           },
           {
             "key": "downpipesGuttersPhotos",
             "gate": {
+              "fieldKey": "hasDefects",
               "equals": "yes",
-              "fieldKey": "present"
+              "also": {
+                "equals": "yes",
+                "fieldKey": "present"
+              }
             },
             "type": "photos",
             "label": "Downpipes / gutters pics",
             "order": 20,
-            "required": true
+            "required": false
           },
           {
             "key": "notes",
