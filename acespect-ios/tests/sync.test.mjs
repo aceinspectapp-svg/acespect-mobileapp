@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { startApp } from './load.mjs';
+import { openElevations, startApp } from './load.mjs';
 
 // Sync reliability (Stage A) and owner tagging / sign-out (Stage B). The server is the stand-in in native.js: `puts` are the background
 // saves it received, `uploads` the photo files, `putFails` / `uploadFails` / `network()` make it unreachable.
@@ -215,5 +215,52 @@ test('an inspection downloaded onto the phone (returned, assigned) is the signed
   assert.equal(ui.draft.getTop().ownerId, 'insp-1');
   saveSection(ui, 'driveway');
   await until(ui, () => saved(ui, 'driveway').some((p) => p.url === `/inspections/${id}/sync`));
+  await ui.stop();
+});
+
+test('photos from the in-app camera and reused from this inspection go through the same saved queue, tagged with their inspector', async () => {
+  // No connection while they are taken, and the app is closed before it comes back.
+  const first = await openElevations((n) => { n.puts.length = 0; n.uploads.length = 0; n.online = false; });
+  await first.act(async () => { first.setCurrentUserId('insp-1'); });
+  first.draft.setAnswers('job-info', { jobNumber: 'V-1' });
+  await (await first.pick('Section photos', 'camera')).give('shot');
+  await first.tap('Done');
+  await first.tap('Photos from this inspection', first.photos('Side photos'));
+  await first.tap('Photo 1');
+  await first.tap('Add 1 photo');
+  const [shot] = first.answers().photos;
+  const [copy] = first.answers().sides.front.photos;
+  assert.ok(shot && copy && shot !== copy);
+  first.draft.setSection({ key: 'elevations', name: 'Elevations', order: 2, status: 'complete', fields: {} });
+  await first.draft.flush();
+  await first.sleep(1700);
+  const { draftId } = first.draft.getTop();
+  assert.equal(first.draft.getTop().ownerId, 'insp-1');
+  assert.deepEqual(JSON.parse(first.native.storage.get(PENDING_KEY)), { [draftId]: ['elevations'] }, 'waiting in the saved queue');
+  assert.equal(first.native.uploads.length, 0);
+  await first.stop();
+
+  // Started again with the connection back: both photos go up, then the section, under its inspector.
+  const again = await signedIn('insp-1', (n) => { n.storage = new Map(first.native.storage); n.files = new Map(first.native.files); });
+  await until(again, () => saved(again, 'elevations').some((p) => p.body.pendingPhotos === 0 || p.body.pendingPhotos === undefined) && again.native.uploads.length === 2, 8000);
+  assert.deepEqual(new Set(again.native.uploads), new Set([shot, copy]));
+  const last = saved(again, 'elevations').at(-1).body;
+  assert.equal(last.ownerId, 'insp-1');
+  assert.ok(!JSON.stringify(last.section).includes('file:'), 'sent with the server addresses of both photos');
+  await again.stop();
+});
+
+test("a camera photo in another inspector's draft is not sent while someone else is signed in", async () => {
+  const ui = await openElevations((n) => { n.puts.length = 0; n.uploads.length = 0; n.online = true; });
+  await ui.act(async () => { ui.setCurrentUserId('insp-1'); });
+  ui.draft.setAnswers('job-info', { jobNumber: 'V-1' });
+  await ui.act(async () => { ui.setCurrentUserId('insp-2'); });
+  ui.draft.setTop({ ownerId: 'insp-1' });
+  await (await ui.pick('Section photos', 'camera')).give('shot');
+  await ui.tap('Done');
+  ui.draft.setSection({ key: 'elevations', name: 'Elevations', order: 2, status: 'complete', fields: {} });
+  await ui.sleep(1800);
+  assert.equal(saved(ui, 'elevations').length, 0);
+  assert.equal(ui.native.uploads.length, 0);
   await ui.stop();
 });
