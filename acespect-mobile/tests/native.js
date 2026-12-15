@@ -22,6 +22,8 @@ const native = {
   /** The phone's connection changes. */
   network(online) { native.online = online; native.netListeners.forEach((l) => l({ isConnected: online, isInternetReachable: online, type: 'WIFI' })); },
   server: {}, // what a GET answers, by address
+  /** A test's own server, shared by two phones: (method, url, body) => its answer, undefined (not handled), or it throws (an error answer). */
+  handle: null,
   appState(state) { listeners.app.forEach((l) => l(state)); },
   /** Android's back button: the last listener added that returns true handles it. False: nobody did, the system would leave the screen. */
   hardwareBack() { return [...listeners.back].reverse().some((l) => l() === true); },
@@ -120,7 +122,10 @@ module.exports = {
   apiClient: {
     __esModule: true,
     api: {
-      get: async (url) => ({ data: native.server[url] ?? {} }),
+      get: async (url) => {
+        const r = native.handle ? await native.handle('get', url) : undefined;
+        return { data: r !== undefined ? r : native.server[url] ?? {} };
+      },
       post: async (url, body) => {
         if (url === '/inspections/photos') {
           const file = body.parts?.find((p) => p[0] === 'photo')?.[1]?.uri;
@@ -131,14 +136,16 @@ module.exports = {
           const id = body.parts.find((p) => p[0] === 'photoId')?.[1] ?? require('node:crypto').randomUUID();
           return { data: { url: `/api/v1/media/${id}` } };
         }
+        const r = native.handle ? await native.handle('post', url, body) : undefined;
         native.posts.push({ url, body });
-        return { data: {} };
+        return { data: r ?? {} };
       },
       put: async (url, body) => {
         const fail = !native.online ? {} : native.putFails?.(url, body);
         if (fail) throw Object.assign(new Error(fail.status ? `Request failed with status code ${fail.status}` : 'Network Error'), fail.status ? { response: { status: fail.status, data: { error: { code: fail.code, message: fail.message } } } } : {});
+        const r = native.handle ? await native.handle('put', url, body) : undefined;
         native.puts.push({ url, body });
-        return { data: {} };
+        return { data: r ?? {} };
       },
     },
     ensureFreshAccessToken: async () => {},

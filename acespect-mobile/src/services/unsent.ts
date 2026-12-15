@@ -3,6 +3,7 @@ import { listDrafts, loadDraft, localPhotoFiles, pendingServerDiscards, processS
 import { queueSectionsWithUnsentPhotos, sendAllNow, unsentSections } from './liveSync';
 import { getQueueSnapshot, photoFileGone, processQueue, uploadedUrl } from './syncManager';
 import { recordEvent } from './auditEvents';
+import { allHeld } from './serverCopy';
 
 /**
  * What the signed-in inspector has on this phone that the server does not have yet: shown on each unfinished inspection, and checked
@@ -33,7 +34,10 @@ export async function unsentByDraft(): Promise<Record<string, DraftUnsent>> {
 
 export async function unsentTotal(): Promise<Unsent> {
   const total: Unsent = { sections: 0, photos: 0, submissions: 0, discards: 0 };
-  for (const u of Object.values(await unsentByDraft())) {
+  // Held copies (older than the server's) can never be sent: they are not "waiting to send".
+  const held = await allHeld();
+  for (const [draftId, u] of Object.entries(await unsentByDraft())) {
+    if (held[draftId]) continue;
     total.sections += u.sections;
     total.photos += u.photos;
   }

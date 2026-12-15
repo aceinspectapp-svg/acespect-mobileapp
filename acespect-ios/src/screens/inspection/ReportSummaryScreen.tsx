@@ -22,6 +22,8 @@ import { INSPECTION_TYPES } from '../../constants/inspectionData';
 import { AppScreenProps } from '../../navigation/types';
 import { useInspectionDraft } from '../../context/InspectionDraftContext';
 import { runSubmission, enqueueSubmission, receiptMatches } from '../../services/syncManager';
+import { heldCopy, heldText, isStaleCopy, markHeld, staleDetails, type HeldCopy } from '../../services/serverCopy';
+import { unsentPartOf } from '../../services/liveSync';
 import { reportProblem, reportStep } from '../../services/problemReport';
 import { beginCorrelation } from '../../services/auditEvents';
 import { PhotoBackupBar } from '../../components/inspection/PhotoBackupBar';
@@ -253,6 +255,15 @@ export function ReportSummaryScreen({ navigation, route }: AppScreenProps<'Repor
     // just-submitted one's hub.
     const goHome = () => navigation.popToTop();
 
+    // An older copy than the server's (the inspection was carried on on another device): never submitted. It stays on the phone, read-only,
+    // and is not taken off the list (services/serverCopy.ts).
+    const olderCopy = async (h?: HeldCopy) => {
+      setSubmitting(false);
+      Alert.alert('Not submitted: older copy', `${h ? heldText(h) : 'This inspection was changed on another device since this copy was saved.'} Open "Unfinished inspections" and use Continue to carry on from the newer copy.`, [{ text: 'OK' }]);
+    };
+    const heldNow = await heldCopy(draft.getTop().draftId);
+    if (heldNow) return olderCopy(heldNow);
+
     // No signal at all -- don't bother attempting uploads that would just
     // hang/time out. Save the finished inspection for the sync queue to pick
     // up the moment connectivity returns (foreground-triggered; see
@@ -285,6 +296,11 @@ export function ReportSummaryScreen({ navigation, route }: AppScreenProps<'Repor
         { cancelable: false },
       );
     } catch (err) {
+      if (isStaleCopy(err)) {
+        const id = draft.getTop().draftId;
+        await markHeld(id, { reason: 'newer-elsewhere', ...staleDetails(err), rowId: payload.assignmentId ?? payload.id ?? id, unsent: await unsentPartOf(id) });
+        return olderCopy(await heldCopy(id));
+      }
       // A live attempt failed partway (e.g. connection dropped mid-upload) --
       // rather than a dead-end "Submit failed" with no recovery, save it the
       // same way an offline submit would be and let the sync queue retry.

@@ -105,6 +105,9 @@ const schema = z.object({
   // Can anyone create an account from the phone app (POST /auth/register, Google sign-up)? Off by default: accounts come from an administrator's
   // invitation (Admin -> Users). Set SELF_SIGNUP=on only for local tests.
   SELF_SIGNUP: z.enum(['on', 'off']).default('off'),
+  // One phone per inspector in the Houspect app: signing in on a phone signs the inspector's previous phone out (it is told "You signed in on
+  // another device"). The web portal, reviewers and admins are not affected. Off by default, so nobody is signed out when this is released.
+  SINGLE_MOBILE_SESSION: z.enum(['on', 'off']).default('off'),
   // Allowed Microsoft Entra (Azure AD) application IDs for SSO; empty = disabled.
   MICROSOFT_CLIENT_IDS: z.string().default(''),
   // Versions of the privacy collection notice and terms of use users accept at activation.

@@ -18,3 +18,9 @@ export { getLiveSyncStatus, sendNow, unsentSections } from '../src/services/live
 export { describeUnsent, sendEverything, unsentByDraft, unsentTotal } from '../src/services/unsent';
 export { claimQueueFor, enqueueSubmission, getQueueSnapshot, initSyncManager, processQueue } from '../src/services/syncManager';
 export { UnfinishedInspections } from '../src/components/inspection/UnfinishedInspections';
+export { compareWithServer, allHeld, heldCopy, knownSaveNumber, markHeld, resetServerCopy } from '../src/services/serverCopy';
+export { holdUnsentWork } from '../src/services/signedInElsewhere';
+export { continueOnThisPhone } from '../src/services/returnedInspection';
+export { unsentPartOf } from '../src/services/liveSync';
+export { submitInspection } from '../src/services/inspectionApi';
+export { AssignedJobsScreen } from '../src/screens/inspection/AssignedJobsScreen';

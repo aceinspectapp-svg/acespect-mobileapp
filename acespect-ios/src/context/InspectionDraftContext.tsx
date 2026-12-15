@@ -10,6 +10,7 @@ import { buildPayloadFromSnapshot } from '../services/draftPayload';
 import { getCurrentUserId, subscribeCurrentUser } from '../services/owner';
 import { forgetRemovedPhoto, noteSectionAnswers, resetPhotoBackup } from '../services/syncManager';
 import { recordEvent } from '../services/auditEvents';
+import { heldCopy, knownSaveNumber, releaseHeld } from '../services/serverCopy';
 import { recoverInterruptedCapture } from '../services/recoverCapture';
 import { forgetPhotoNumber, resetPhotoNumbers, restorePhotoNumbers, snapshotPhotoNumbers, transferPhotoNumber } from '../services/photoNumbers';
 
@@ -130,6 +131,8 @@ interface DraftValue {
   startNew: () => void;
   /** The open inspection was submitted (sent, or saved to upload later): take it off the unfinished list and start afresh. */
   finishCurrent: () => void;
+  /** Saves the open inspection as it is and closes it (it stays on the list): before a newer copy of it is downloaded (Continue). */
+  closeCurrent: () => Promise<void>;
   /**
    * Throw away one unfinished inspection (the open one or any other on the list): its answers, and the photo files no other inspection
    * uses. One started on this phone also has its server copy removed (once the background backup has stopped; later if offline).
@@ -330,6 +333,12 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
     void setActiveDraftId(null);
   }, [persistNow, fresh]);
 
+  const closeCurrent = useCallback(async () => {
+    await persistNow();
+    fresh();
+    await setActiveDraftId(null);
+  }, [persistNow, fresh]);
+
   const finishCurrent = useCallback(() => {
     const id = topRef.current.draftId;
     fresh();
@@ -348,8 +357,12 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
     await liveSyncIdle();
     await removeDraft(draftId, { deletePhotos: true });
     recordEvent('draft.discarded', { inspectionId: draftId, message: 'Unfinished inspection discarded on the phone' });
-    if (startedOnPhone(snapshot)) {
-      await queueServerDiscard(draftId, snapshot?.top.ownerId);
+    // An older copy than the server's (carried on on another device) is removed from this phone only: the newer work stays on the server.
+    const held = await heldCopy(draftId);
+    await releaseHeld(draftId);
+    if (startedOnPhone(snapshot) && !held) {
+      // Says which copy is discarded: the server keeps a newer one saved on another device since.
+      await queueServerDiscard(draftId, snapshot?.top.ownerId, await knownSaveNumber(draftId));
       void processServerDiscards();
     }
   }, [snapshotNow, fresh]);
@@ -474,6 +487,7 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
       replacePhoto,
       startNew,
       finishCurrent,
+      closeCurrent,
       discard,
       flush: persistNow,
       collectPhotoUris,
@@ -499,6 +513,7 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
       replacePhoto,
       startNew,
       finishCurrent,
+      closeCurrent,
       discard,
       persistNow,
       collectPhotoUris,

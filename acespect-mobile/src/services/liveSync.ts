@@ -10,6 +10,7 @@ import { loadDraft } from './drafts';
 import { isMine, subscribeCurrentUser } from './owner';
 import { reportProblem } from './problemReport';
 import { recordEvent } from './auditEvents';
+import { heldCopy, heldText, isStaleCopy, markHeld, setKnownSaveNumber, setUnsentDescriber, staleDetails, stampFor, type UnsentPart } from './serverCopy';
 
 /**
  * Keeps the server holding every inspection while the inspector works. Each time a section is saved on the phone it is sent to the server
@@ -25,6 +26,8 @@ import { recordEvent } from './auditEvents';
  *   that keeps failing never holds up the text of this or any other section.
  * - It sends at once when the app goes to the background, and when the connection comes back (not only after the next retry gap).
  * - It only sends the signed-in inspector's own inspections (services/owner.ts).
+ * - Each save says which copy it is based on (services/serverCopy.ts). A copy the server has moved past (the inspector carried on on
+ *   another device) is never sent: it is held on the phone, read-only, with what it never sent listed by section.
  *
  * Nothing here ever blocks the inspector: a failed save is retried quietly (with growing gaps) and the final submit sends the whole
  * inspection regardless. The status below is what the sections screen shows for the open inspection.
@@ -133,10 +136,17 @@ let started = false;
 export function initLiveSync(): void {
   if (started) return;
   started = true;
+  setUnsentDescriber((draftId) => unsentPartOf(draftId));
   onConnectionBack(() => sendNow());
   // Someone signed in: send what is waiting for them.
   subscribeCurrentUser((who) => { if (who) sendNow(); else refreshStatus(); });
   void load().then(() => { refreshStatus(); sendNow(); });
+}
+
+/** A held copy was let go (the server copy is unchanged after all): send what it has waiting. */
+export function heldReleased(draftId: string): void {
+  stopped.delete(draftId);
+  sendNow();
 }
 
 /** A section was saved on the phone: send it to the server soon. */
@@ -188,6 +198,17 @@ export async function unsentSections(): Promise<Record<string, number>> {
   return out;
 }
 
+/** What this phone has not sent of a draft, by section, and how many of its photos are not on the server. */
+export async function unsentPartOf(draftId: string, snapshot?: DraftSnapshot | null): Promise<UnsentPart> {
+  await load();
+  const snap = snapshot ?? (await snapshotOf(draftId));
+  const keys = pending[draftId] ?? [];
+  const sections = keys.map((key) => ({ key, name: snap?.sections?.[key]?.name ?? key }));
+  let photos = 0;
+  if (snap) for (const s of buildPayloadFromSnapshot(snap, (u) => u).sections) for (const u of localPhotos(s)) if (!uploadedUrl(u) && !photoFileGone(u)) photos += 1;
+  return { sections, photos };
+}
+
 /** Marks every saved section that still holds an unsent photo as waiting, so its photos are sent too (before signing out). */
 export async function queueSectionsWithUnsentPhotos(snapshot: DraftSnapshot): Promise<void> {
   await load();
@@ -219,7 +240,7 @@ async function ownWaiting(): Promise<number> {
   let n = 0;
   for (const [d, keys] of Object.entries(pending)) {
     const snap = await snapshotOf(d);
-    if (snap && isMine(snap.top.ownerId)) n += keys.filter((k) => !refused.has(id2(d, k))).length;
+    if (snap && isMine(snap.top.ownerId) && !(await heldCopy(d))) n += keys.filter((k) => !refused.has(id2(d, k))).length;
   }
   return n;
 }
@@ -284,15 +305,26 @@ function body(snap: DraftSnapshot, section: Sec, pendingPhotos: number) {
   };
 }
 
-/** One save; sorts the answer into done, refused (this section only), final (this whole draft), or a failure to retry later (thrown). */
-async function put(snap: DraftSnapshot, key: string, payload: object): Promise<'ok' | 'refused' | 'final'> {
+/**
+ * One save; sorts the answer into done, refused (this section only), final (this whole draft), held (an older copy than the server's: kept
+ * on the phone with what it never sent), or a failure to retry later (thrown).
+ */
+async function put(snap: DraftSnapshot, key: string, payload: object): Promise<'ok' | 'refused' | 'final' | 'held'> {
   const d = snap.top.draftId;
   try {
-    await api.put(`/inspections/${rowOf(snap)}/sync`, payload, { timeout: 60000 });
+    const res = await api.put(`/inspections/${rowOf(snap)}/sync`, { ...payload, ...(await stampFor(rowOf(snap))) }, { timeout: 60000 });
+    await setKnownSaveNumber(rowOf(snap), (res?.data as { saveNumber?: number } | undefined)?.saveNumber);
     return 'ok';
   } catch (err) {
     const e = err as { response?: { status?: number; data?: { error?: { message?: string; code?: string } } } };
     const st = e.response?.status;
+    if (isStaleCopy(err)) {
+      await markHeld(d, { reason: 'newer-elsewhere', ...staleDetails(err), rowId: rowOf(snap), unsent: await unsentPartOf(d, snap) });
+      const h = await heldCopy(d);
+      stopped.set(d, h ? heldText(h) : 'Older copy on this phone.');
+      recordEvent('sync.older_copy', { inspectionId: rowOf(snap), severity: 'notice', message: 'Not sent: the server holds a newer copy saved on another device', metadata: { sections: (pending[d] ?? []).length } });
+      return 'held';
+    }
     if (isWithOtherInspector(err)) { stopped.set(d, WITH_OTHER_INSPECTOR_MESSAGE); return 'final'; }
     // Already sent for review, or not this inspector's: saving more of it can never work.
     if (e.response?.data?.error?.code === 'NOT_A_DRAFT' || st === 403) return 'final';
@@ -320,6 +352,10 @@ async function run(): Promise<void> {
         const snap = await snapshotOf(d);
         if (!snap) { delete pending[d]; await persist(); continue; } // no longer on the phone
         if (!isMine(snap.top.ownerId)) continue; // another inspector's, or nobody signed in: it waits for its inspector
+        // Held (older than the server's copy, or this phone was signed out by another): never sent, its list kept as it is.
+        const held = await heldCopy(d);
+        if (held) { stopped.set(d, heldText(held)); continue; }
+        stopped.delete(d);
         for (const key of [...(pending[d] ?? [])]) {
           if (refused.has(id2(d, key))) continue;
           const section = sectionOf(snap, key);
@@ -331,6 +367,7 @@ async function run(): Promise<void> {
           if (sentText.get(id2(d, key)) !== text) {
             const r = await put(snap, key, body(snap, copy, waiting));
             if (!(d in pending)) break; // discarded while it was on its way: nothing more for it
+            if (r === 'held') break;
             if (r === 'final') { delete pending[d]; await persist(); break; }
             if (r === 'refused') continue;
             sentText.set(id2(d, key), text);
@@ -347,7 +384,7 @@ async function run(): Promise<void> {
       for (const [d, key] of needPhotos) {
         if (!(pending[d] ?? []).includes(key)) continue;
         const snap = await snapshotOf(d);
-        if (!snap || !isMine(snap.top.ownerId)) continue;
+        if (!snap || !isMine(snap.top.ownerId) || (await heldCopy(d))) continue;
         const section = sectionOf(snap, key);
         if (!section) continue;
         const full = JSON.stringify(section);
@@ -358,11 +395,12 @@ async function run(): Promise<void> {
           // Some photos went up before one failed: the server hears about those now (and how many are still to come), not at the next try.
           const { copy, waiting } = textOnly(section);
           const text = `${waiting}|${JSON.stringify(copy)}`;
-          if (d in pending && sentText.get(id2(d, key)) !== text && (await put(snap, key, body(snap, copy, waiting))) === 'ok') sentText.set(id2(d, key), text);
+          if (d in pending && !(await heldCopy(d)) && sentText.get(id2(d, key)) !== text && (await put(snap, key, body(snap, copy, waiting))) === 'ok') sentText.set(id2(d, key), text);
           throw err;
         }
         if (!(d in pending)) continue;
         const r = await put(snap, key, body(snap, resolved, 0));
+        if (r === 'held') continue;
         if (r === 'final') { delete pending[d]; await persist(); continue; }
         if (r === 'refused') continue;
         sent.set(id2(d, key), full);

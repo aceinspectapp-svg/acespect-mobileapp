@@ -49,8 +49,11 @@ router.post('/photos', requireAuth, requireHouspect, upload.single('photo'), reb
 // Post-Dilapidation jobs admin has pushed to the calling inspector, not yet
 // picked up -- must come before the /:id routes below.
 router.get('/assigned', requireAuth, requireHouspect, inspectionsController.listAssigned);
+router.get('/in-progress', requireAuth, requireHouspect, inspectionsController.listInProgress);
+router.post('/states', requireAuth, requireHouspect, inspectionsController.draftStates);
 router.get('/returned', requireAuth, requireHouspect, inspectionsController.listReturned);
 router.get('/:id/returned-edit', requireAuth, requireHouspect, inspectionsController.getReturnedForEdit);
+router.get('/:id/continue', requireAuth, requireHouspect, inspectionsController.getForContinue);
 // Draft editing + hand-off to review, both restricted to the owning inspector.
 router.patch('/:id', requireAuth, requireHouspect, validate(updateInspectionSchema), inspectionsController.update);
 router.post('/:id/finalize', requireAuth, requireHouspect, inspectionsController.finalize);

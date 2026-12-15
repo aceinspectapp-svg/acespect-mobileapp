@@ -61,7 +61,9 @@ async function performRefresh(): Promise<string | null> {
     await tokenStorage.setTokens(data.accessToken, data.refreshToken);
     return data.accessToken as string;
   } catch (e) {
-    if ((e as AxiosError<{ error?: { code?: string } }>).response?.data?.error?.code === 'ACCOUNT_INACTIVE') endedReason = 'ACCOUNT_INACTIVE';
+    const code = (e as AxiosError<{ error?: { code?: string } }>).response?.data?.error?.code;
+    // Switched off by an administrator, or this inspector signed in on another phone (only one phone at a time): the app says which.
+    if (code === 'ACCOUNT_INACTIVE' || code === 'SIGNED_IN_ELSEWHERE') endedReason = code;
     await tokenStorage.clear();
     return null;
   }

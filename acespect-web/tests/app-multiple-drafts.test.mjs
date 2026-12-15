@@ -280,7 +280,8 @@ for (const a of APPS) {
     it("a discard waits for the background saving to stop before asking the server, and only for drafts started on the phone", () => {
       const body = ctx.slice(ctx.indexOf("const discard = useCallback"), ctx.indexOf("const hydrateFromSnapshot"));
       assert.ok(body.indexOf("await liveSyncIdle()") < body.indexOf("queueServerDiscard"), "after the saver stopped");
-      assert.match(body, /if \(startedOnPhone\(snapshot\)\) \{/);
+      // ...and not for an older copy than the server's (carried on on another device): only the phone's copy goes.
+      assert.match(body, /if \(startedOnPhone\(snapshot\) && !held\) \{/);
     });
 
     it("a returned inspection no longer blocks while another is unfinished", () => {

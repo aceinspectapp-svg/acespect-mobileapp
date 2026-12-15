@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { API_URL } from '../config/api';
 import { api } from './apiClient';
+import { appHeaders } from './auditEvents';
 import { AuthResponse, AuthUser, InvitationInfo, LoginInput, LoginResult, RegisterInput } from '../types/auth';
 
 /**
@@ -11,6 +12,12 @@ import { AuthResponse, AuthUser, InvitationInfo, LoginInput, LoginResult, Regist
  * `me` uses the authenticated `api` so it benefits from auto-refresh.
  */
 const bare = axios.create({ baseURL: API_URL, timeout: 15000 });
+// Says it is the phone app, and which phone (the server keeps one phone signed in per inspector, and names it).
+bare.interceptors.request.use((config) => {
+  config.headers['X-App-Client'] = 'mobile';
+  for (const [k, v] of Object.entries(appHeaders())) config.headers[k] = v;
+  return config;
+});
 
 export const authApi = {
   register: (input: RegisterInput): Promise<AuthResponse> =>

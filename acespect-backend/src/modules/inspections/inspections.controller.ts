@@ -17,6 +17,8 @@ import { signAccessToken, verifyAccessToken } from '../../utils/jwt';
 import { canViewDetail } from '../web/assignment.rules';
 import { discardDraft } from './discardDraft';
 import { assertOwnDraft } from './holder';
+import { assertStillThisPhone } from '../../middleware/auth';
+import { draftStatesSchema } from './inspections.schemas';
 
 /** A reviewer may open (and download the report of) an inspection that is theirs or unassigned, not one another reviewer holds. */
 function assertReviewerMayOpen(user: { id: string; role: string }, inspection: { reviewerId: string | null; status: string }) {
@@ -90,6 +92,7 @@ export const inspectionsController = {
       { inspectorId: req.user.id, jobNo: body.jobNo },
       { draftId: body.id, sections: body.sections?.length ?? 0 },
     );
+    await assertStillThisPhone(req.user);
     const { inspection, mode } = await inspectionsService.submit(req.user.id, req.body);
     await flushPhotoBatches(inspection.id); // the photo summary comes before the submit it belongs to
     logSubmit(
@@ -168,6 +171,8 @@ export const inspectionsController = {
     const { id } = req.params;
     if (!id) throw ApiError.badRequest('Inspection id is required');
     assertOwnDraft(req.user.id, (req.body as { ownerId?: unknown }).ownerId);
+    // Signed out a moment ago by a sign-in on another phone: nothing more from this one (requireAuth's answer can be 20 s old).
+    await assertStillThisPhone(req.user);
     const result = await inspectionsService.syncSection(req.user.id, id, req.body);
     res.status(200).json(result);
   }),
@@ -178,7 +183,13 @@ export const inspectionsController = {
     const { id } = req.params;
     if (!id) throw ApiError.badRequest('Inspection id is required');
     assertOwnDraft(req.user.id, (req.body as { ownerId?: unknown } | undefined)?.ownerId);
-    res.status(200).json(await discardDraft(req.user.id, id));
+    await assertStillThisPhone(req.user);
+    const b = (req.body ?? {}) as { baseSaveNumber?: unknown; deviceId?: unknown };
+    const stamp = {
+      ...(typeof b.baseSaveNumber === 'number' && Number.isInteger(b.baseSaveNumber) && b.baseSaveNumber >= 0 ? { baseSaveNumber: b.baseSaveNumber } : {}),
+      ...(typeof b.deviceId === 'string' && b.deviceId ? { deviceId: b.deviceId.slice(0, 80) } : {}),
+    };
+    res.status(200).json(await discardDraft(req.user.id, id, stamp));
   }),
 
   update: asyncHandler(async (req: Request, res: Response) => {
@@ -199,6 +210,7 @@ export const inspectionsController = {
     if (!req.user) throw ApiError.unauthorized();
     const { id } = req.params;
     if (!id) throw ApiError.badRequest('Inspection id is required');
+    await assertStillThisPhone(req.user);
     const { inspection, reviewJob } = await inspectionsService.finalize(id, req.user.id);
     logSubmit(
       'finalized',
@@ -230,6 +242,30 @@ export const inspectionsController = {
     const inspection = await inspectionsService.getReturnedForEdit(id, req.user.id);
     await audit({ category: 'mobile', action: 'inspection.returned_opened', inspectionId: id, jobNo: inspection.jobNo, target: { type: 'Inspection', id, label: inspection.jobNo }, message: 'Returned inspection opened on the phone for changes', metadata: { sections: inspection.sections.length, photos: inspection.photoCount } });
     res.status(200).json({ inspection });
+  }),
+
+  /** The inspector's unfinished inspections on the server, for "On another device" on a phone that does not hold them. */
+  listInProgress: asyncHandler(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    res.status(200).json({ inspections: await inspectionsService.listInProgress(req.user.id) });
+  }),
+
+  /** One unfinished inspection, in full, for a phone to carry on with it (Continue). */
+  getForContinue: asyncHandler(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    const { id } = req.params;
+    if (!id) throw ApiError.badRequest('Inspection id is required');
+    const inspection = await inspectionsService.getForContinue(id, req.user.id);
+    await audit({ category: 'mobile', action: 'inspection.continued', inspectionId: id, jobNo: inspection.jobNo, target: { type: 'Inspection', id, label: inspection.jobNo }, message: 'Unfinished inspection opened on another phone to carry on', metadata: { sections: inspection.sections.length, photos: inspection.photoCount, saveNumber: inspection.saveNumber, photosStillToCome: inspection.pendingPhotos } });
+    res.status(200).json({ inspection });
+  }),
+
+  /** How each of the phone's unfinished inspections stands on the server (asked after signing in). */
+  draftStates: asyncHandler(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    const parsed = draftStatesSchema.safeParse(req.body ?? {});
+    if (!parsed.success) throw ApiError.badRequest('ids must be a list of inspection ids');
+    res.status(200).json({ states: await inspectionsService.draftStates(req.user.id, parsed.data.ids, parsed.data.deviceId) });
   }),
 
   listAssigned: asyncHandler(async (req: Request, res: Response) => {

@@ -1,29 +1,49 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, typography } from '../../theme';
 import { useInspectionDraft } from '../../context/InspectionDraftContext';
 import type { DraftSnapshot } from '../../services/offlineStorage';
 import { draftSpace, formatBytes, listDrafts, loadDraft, startedOnPhone, type DraftSpace, type DraftSummary } from '../../services/drafts';
-import { subscribeCurrentUser } from '../../services/owner';
+import { getCurrentUserId, subscribeCurrentUser } from '../../services/owner';
 import { unsentByDraft, type DraftUnsent } from '../../services/unsent';
+import { allHeld, heldText, subscribeHeld, type HeldCopy } from '../../services/serverCopy';
+import { getInProgressInspections, type InProgressInspection } from '../../services/inspectionApi';
+import { continueOnThisPhone, PhotoDownloadFailed } from '../../services/returnedInspection';
+import { pinAllSectionTemplates } from '../../utils/pinAllSectionTemplates';
 
 const edited = (iso: string) => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 };
 
+const savedAt = (iso: string) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const today = new Date().toDateString() === d.toDateString();
+  return today ? d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) : edited(iso);
+};
+
 /**
  * "Unfinished inspections": every inspection on this phone not yet submitted (services/drafts.ts), newest first. Each can be resumed, or
  * discarded after a confirmation. Starting a new inspection never throws one of these away. Shows the photo space they use, and warns when
  * the phone is low on space or the drafts hold a lot of photos.
+ *
+ * Continue on another device:
+ * - "On another device": the inspector's unfinished inspections on the server that this phone does not hold (started or carried on on
+ *   another phone, or on the web), with "Last saved 10:42" and Continue, which downloads the latest copy with its photos and opens it.
+ * - A copy on this phone that the server has moved past ("Older copy on this phone") is read-only: it lists what it never sent, by
+ *   section, and is never sent or deleted by itself. Continue downloads the newer copy (the older one is kept beside it).
  */
 export function UnfinishedInspections({ onResume }: { onResume: (snapshot: DraftSnapshot) => void }) {
   const draft = useInspectionDraft();
   const [items, setItems] = useState<DraftSummary[]>([]);
   const [space, setSpace] = useState<DraftSpace | null>(null);
   const [unsent, setUnsent] = useState<Record<string, DraftUnsent>>({});
+  const [held, setHeld] = useState<Record<string, HeldCopy>>({});
+  const [elsewhere, setElsewhere] = useState<InProgressInspection[]>([]);
+  const [opening, setOpening] = useState<{ id: string; done: number; total: number } | null>(null);
 
   const load = useCallback(() => {
     // The open inspection's latest changes are saved first, so its line is up to date.
@@ -31,13 +51,69 @@ export function UnfinishedInspections({ onResume }: { onResume: (snapshot: Draft
       listDrafts().then(setItems).catch(() => setItems([]));
       draftSpace().then(setSpace).catch(() => setSpace(null));
       unsentByDraft().then(setUnsent).catch(() => setUnsent({}));
+      allHeld().then(setHeld).catch(() => setHeld({}));
     });
+    // Without a connection the list from the server is left as it was.
+    if (getCurrentUserId()) getInProgressInspections().then((list) => setElsewhere(Array.isArray(list) ? list : [])).catch(() => undefined);
+    else setElsewhere([]);
   }, [draft]);
   useFocusEffect(load);
   // Only the signed-in inspector's inspections are listed: look again when that changes.
   useEffect(() => subscribeCurrentUser(() => load()), [load]);
+  // A copy found to be older than the server's (after signing in, or refused by the server).
+  useEffect(() => subscribeHeld(() => { allHeld().then(setHeld).catch(() => undefined); }), []);
+
+  /** Download the server's copy and open it (asks first when some of its photos have not reached the server yet). */
+  const continueHere = async (id: string, label: string, pendingPhotos: number) => {
+    if (opening) return;
+    if (pendingPhotos > 0) {
+      const go = await new Promise<boolean>((done) =>
+        Alert.alert(
+          'Some photos are not here yet',
+          `${label}\n\n${pendingPhotos} photo${pendingPhotos === 1 ? ' has' : 's have'} not reached the server yet. ${pendingPhotos === 1 ? 'It is' : 'They are'} still on the phone ${pendingPhotos === 1 ? 'it was' : 'they were'} taken on, and ${pendingPhotos === 1 ? 'arrives' : 'arrive'} when that phone is next online. Open it now anyway?`,
+          [
+            { text: 'Cancel', style: 'cancel', onPress: () => done(false) },
+            { text: 'Open', onPress: () => done(true) },
+          ],
+          { cancelable: true, onDismiss: () => done(false) },
+        ),
+      );
+      if (!go) return;
+    }
+    setOpening({ id, done: 0, total: 0 });
+    try {
+      const snapshot = await continueOnThisPhone(draft, id, (done, total) => setOpening({ id, done, total }));
+      onResume(snapshot);
+      const { inspectionTypeId, propertyTypeId, stageId } = snapshot.top;
+      if (inspectionTypeId && propertyTypeId) pinAllSectionTemplates(draft, inspectionTypeId, propertyTypeId, stageId);
+    } catch (e) {
+      const status = (e as { response?: { status?: number } }).response?.status;
+      Alert.alert(
+        'Could not open it',
+        e instanceof PhotoDownloadFailed ? e.message
+          : status === 409 ? 'This inspection is no longer unfinished: it was submitted, or passed to another inspector.'
+          : status === 404 ? 'This inspection is no longer on the server.'
+          : 'Check the connection and try again.',
+      );
+    } finally {
+      setOpening(null);
+      load();
+    }
+  };
+
+  /** A held copy is read-only: tapping it says why, and what it never sent. */
+  const showHeld = (item: DraftSummary, h: HeldCopy) => {
+    const label = item.jobNo || item.address || `${item.inspectionType} (${item.propertyType})`;
+    const lines = [heldText(h)];
+    const never = neverSent(h, unsent[item.draftId]);
+    if (never) lines.push(`Never sent from this phone: ${never}.`);
+    lines.push('This copy is kept on this phone, read-only. It is never sent, and only removed if you discard it.');
+    Alert.alert(label, lines.join('\n\n'), [{ text: 'OK' }]);
+  };
 
   const resume = async (item: DraftSummary) => {
+    const h = held[item.draftId];
+    if (h) return showHeld(item, h);
     const snapshot = await loadDraft(item.draftId).catch(() => null);
     if (!snapshot) {
       Alert.alert('Could not open it', 'This unfinished inspection could not be read on this phone.');
@@ -50,7 +126,9 @@ export function UnfinishedInspections({ onResume }: { onResume: (snapshot: Draft
   const confirmDiscard = async (item: DraftSummary) => {
     const snapshot = await loadDraft(item.draftId).catch(() => null);
     const label = item.jobNo || item.address || `${item.inspectionType} (${item.propertyType})`;
-    const serverNote = startedOnPhone(snapshot)
+    const serverNote = held[item.draftId]
+      ? ' Only this older copy is removed: the copy on the server stays as it is.'
+      : startedOnPhone(snapshot)
       ? ' Its backup copy on the server is removed too, unless it has already been reviewed or linked to another job.'
       : item.returned
         ? ' The copy your reviewer sent back stays on the server; you can open it again from "Returned to you".'
@@ -74,7 +152,10 @@ export function UnfinishedInspections({ onResume }: { onResume: (snapshot: Draft
     );
   };
 
-  if (items.length === 0) return null;
+  // On the server and not on this phone (a copy set aside as older does not count: Continue is offered on it as well).
+  const here = new Set(items.filter((d) => !held[d.draftId]?.keptAside).flatMap((d) => [d.draftId, d.assignmentId].filter((x): x is string => !!x)));
+  const others = elsewhere.filter((e) => !here.has(e.id));
+  if (items.length === 0 && others.length === 0) return null;
   const warn = space && (space.lowStorage || space.manyPhotos);
 
   return (
@@ -109,24 +190,85 @@ export function UnfinishedInspections({ onResume }: { onResume: (snapshot: Draft
             <Text style={styles.when}>
               Last edited {edited(item.updatedAt)} · {item.photoCount} photo{item.photoCount === 1 ? '' : 's'}
             </Text>
-            {notSent(unsent[item.draftId]) && (
+            {held[item.draftId] ? (
+              <>
+                <Text testID={`held-${item.draftId}`} style={styles.unsent}>{heldText(held[item.draftId]!)}</Text>
+                {!!neverSent(held[item.draftId]!, unsent[item.draftId]) && (
+                  <Text testID={`never-sent-${item.draftId}`} style={styles.meta}>Never sent: {neverSent(held[item.draftId]!, unsent[item.draftId])}</Text>
+                )}
+              </>
+            ) : notSent(unsent[item.draftId]) ? (
               <Text testID={`unsent-${item.draftId}`} style={styles.unsent}>
                 Not sent yet: {notSent(unsent[item.draftId])}
               </Text>
-            )}
+            ) : null}
           </Pressable>
           <View style={styles.actions}>
-            <Pressable testID={`resume-${item.draftId}`} style={styles.resume} onPress={() => void resume(item)} hitSlop={6}>
-              <Text style={styles.resumeText}>Resume</Text>
-            </Pressable>
+            {held[item.draftId] ? (
+              held[item.draftId]!.reason === 'newer-elsewhere' && held[item.draftId]!.rowId ? (
+                <Pressable
+                  testID={`continue-${item.draftId}`}
+                  style={styles.resume}
+                  onPress={() => void continueHere(held[item.draftId]!.rowId!, item.jobNo || item.address || 'Inspection', 0)}
+                  hitSlop={6}
+                >
+                  {opening?.id === held[item.draftId]!.rowId ? <ActivityIndicator color={colors.accentBlueFg} /> : <Text style={styles.resumeText}>Continue</Text>}
+                </Pressable>
+              ) : null
+            ) : (
+              <Pressable testID={`resume-${item.draftId}`} style={styles.resume} onPress={() => void resume(item)} hitSlop={6}>
+                <Text style={styles.resumeText}>Resume</Text>
+              </Pressable>
+            )}
             <Pressable testID={`discard-${item.draftId}`} style={styles.discard} onPress={() => void confirmDiscard(item)} hitSlop={6} accessibilityLabel="Discard">
               <Ionicons name="trash-outline" size={18} color={colors.danger} />
             </Pressable>
           </View>
         </View>
       ))}
+      {others.length > 0 && (
+        <View testID="on-another-device">
+          <Text style={[styles.title, styles.otherTitle]}>On another device</Text>
+          {others.map((e) => {
+            const label = e.jobNo || e.address || `${e.inspectionType} (${e.propertyType})`;
+            return (
+              <View key={e.id} testID={`elsewhere-${e.id}`} style={styles.card}>
+                <View style={styles.main}>
+                  <Text style={styles.job} numberOfLines={1}>{e.jobNo || 'No job number yet'}</Text>
+                  {!!e.address && <Text style={styles.meta} numberOfLines={1}>{e.address}</Text>}
+                  <Text style={styles.meta} numberOfLines={1}>
+                    {e.inspectionType} · {e.propertyType}{e.assignmentId ? ' · Assigned' : ''}
+                  </Text>
+                  <Text testID={`last-saved-${e.id}`} style={styles.when}>
+                    Last saved {savedAt(e.lastSavedAt)}{e.lastSavedFrom === 'web' ? ' on the web' : ''} · {e.sections} section{e.sections === 1 ? '' : 's'} · {e.photos} photo{e.photos === 1 ? '' : 's'}
+                  </Text>
+                  {e.pendingPhotos > 0 && (
+                    <Text style={styles.unsent}>{e.pendingPhotos} photo{e.pendingPhotos === 1 ? '' : 's'} not on the server yet</Text>
+                  )}
+                  {opening?.id === e.id && opening.total > 0 && (
+                    <Text style={styles.meta}>Downloading photos {opening.done} of {opening.total}…</Text>
+                  )}
+                </View>
+                <View style={styles.actions}>
+                  <Pressable testID={`continue-${e.id}`} style={styles.resume} onPress={() => void continueHere(e.id, label, e.pendingPhotos)} hitSlop={6} accessibilityLabel={`Continue ${label}`}>
+                    {opening?.id === e.id ? <ActivityIndicator color={colors.accentBlueFg} /> : <Text style={styles.resumeText}>Continue</Text>}
+                  </Pressable>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      )}
     </View>
   );
+}
+
+/** What a held copy never sent: its sections by name, and its photos. */
+function neverSent(h: HeldCopy, now: DraftUnsent | undefined): string {
+  const names = h.unsent?.sections.map((s) => s.name) ?? [];
+  const photos = h.unsent?.photos ?? now?.photos ?? 0;
+  const parts = [names.length ? names.join(', ') : now?.sections ? `${now.sections} section${now.sections === 1 ? '' : 's'}` : '', photos ? `${photos} photo${photos === 1 ? '' : 's'}` : ''];
+  return parts.filter(Boolean).join(' · ');
 }
 
 /** "2 sections, 5 photos", or nothing when the server has it all. */
@@ -171,4 +313,5 @@ const styles = StyleSheet.create({
   resume: { backgroundColor: colors.accentBlue, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   resumeText: { ...typography.bodySm, fontWeight: '700', color: colors.accentBlueFg },
   discard: { padding: spacing.sm },
+  otherTitle: { marginTop: spacing.sm, marginBottom: spacing.sm },
 });

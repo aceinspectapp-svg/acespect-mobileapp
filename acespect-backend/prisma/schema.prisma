@@ -49,6 +49,12 @@ model User {
   mfaSecret         String?
   mfaBackupCodes    String[]  @default([])
   tokenVersion      Int       @default(0)
+  /// The one phone signed in to the Houspect app as this inspector (SINGLE_MOBILE_SESSION=on): a new sign-in on a phone replaces it and
+  /// the phone before is signed out (401 SIGNED_IN_ELSEWHERE). The web portal is not affected. Null: no phone session recorded.
+  mobileSessionId   String?
+  /// That phone, as it describes itself ("Samsung SM-S911B"), and when it signed in.
+  mobileDevice      String?
+  mobileSignedInAt  DateTime?
   lastSignInAt      DateTime?
   passwordChangedAt DateTime?
   termsVersion      String?
@@ -167,6 +173,9 @@ model RefreshToken {
   /// leeway after this, presenting it again still renews the login, so a renewal whose answer was lost does not end the session.
   rotatedAt DateTime?
   createdAt DateTime  @default(now())
+  /// "web" or "mobile" (the X-App-Client of the sign-in), and the phone sign-in it belongs to (users.mobileSessionId) -- kept through renewals.
+  clientType String?
+  sessionId  String?
 
   @@index([userId])
   @@map("refresh_tokens")
@@ -252,6 +261,17 @@ model Inspection {
   /// "Send to…" another inspector: who holds it now while it is a draft again (null = the inspector who did it, `inspectorId`). The report
   /// always names `inspectorId`. Cleared when it is sent for review again or returned to the original inspector.
   withInspectorId String?
+  /// Counts every save of the draft (a phone section save, a web draft save, a return or "Send to…"). A device saves on top of the
+  /// number it last saw; a save based on an older number is refused (409 STALE_COPY), so an old copy on another phone never overwrites
+  /// newer work. Who saved last and when, for "Last saved 10:42" on the inspector's other device.
+  saveNumber      Int              @default(0)
+  lastSavedById   String?
+  lastSavedAt     DateTime?
+  /// The device that made the last save: a phone's own install id, "web", or null (a return or "Send to…"). A phone resending a save whose
+  /// answer it lost is the same device, so it is not refused as an old copy.
+  lastSavedDevice String?
+  /// When the phone last submitted it (the inspection is then checked on the dashboard and sent for review); null if it never was.
+  submittedFromPhoneAt DateTime?
   /// The first reviewer it was given to, kept when it is passed to another reviewer (set by a database trigger whenever reviewerId is set).
   originalReviewerId String?
 

@@ -5,6 +5,7 @@ import type { SubmitPayload } from '../context/InspectionDraftContext';
 import type { AnswerTree } from '../components/inspection/fieldRenderers/types';
 import { getSyncQueue, setSyncQueue, getWifiOnlySync, QueuedSubmission } from './offlineStorage';
 import { submitInspection, uploadPhoto, type SubmitResult } from './inspectionApi';
+import { heldCopy, heldText, isStaleCopy, markHeld, staleDetails } from './serverCopy';
 import { getPhotoNumber, mergePhotoNumbers } from './photoNumbers';
 import { reportProblem } from './problemReport';
 import { migrateDrafts, processServerDiscards } from './drafts';
@@ -719,6 +720,16 @@ export async function processQueue(opts?: { force?: boolean }): Promise<void> {
         if ((err as { response?: { data?: { error?: { code?: string } } } })?.response?.data?.error?.code === 'BLANK_DUPLICATE') {
           recordEvent('queue.dropped', { inspectionId: entry.payload.id, jobNo: entry.payload.jobNo, severity: 'notice', message: 'A blank leftover was not sent: the real inspection is already on the server' });
           queueCache = queueCache.filter((e) => e.id !== id);
+          await persist();
+          continue;
+        }
+        // An older copy than the server's (carried on on another device): never sent. Kept on the phone, marked, and not retried.
+        if (isStaleCopy(err)) {
+          const draftId = entry.payload.draftId ?? entry.id;
+          if (!(await heldCopy(draftId))) await markHeld(draftId, { reason: 'newer-elsewhere', ...staleDetails(err), rowId: entry.payload.assignmentId ?? entry.payload.id ?? draftId, unsent: { sections: entry.payload.sections.map((s) => ({ key: s.key, name: s.name })), photos: 0 } });
+          const why = heldText((await heldCopy(draftId))!);
+          recordEvent('queue.final', { inspectionId: entry.payload.id, jobNo: entry.payload.jobNo, severity: 'notice', message: why });
+          queueCache = queueCache.map((e) => (e.id === id ? { ...e, attempts: e.attempts + 1, lastError: why, final: why } : e));
           await persist();
           continue;
         }

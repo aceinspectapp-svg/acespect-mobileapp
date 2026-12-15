@@ -253,7 +253,7 @@ export function InspectorFormEditor() {
     setBusy(true);
     setSaveError(null);
     try {
-      await saveInspectionDraft(inspection!.id, { sections: buildSectionsPayload() });
+      await saveInspectionDraft(inspection!.id, { sections: buildSectionsPayload(), baseSaveNumber: inspection!.saveNumber });
       setAnswerEdits(prev => {
         const next = { ...prev };
         for (const [k, v] of Object.entries(answerSnapshot)) if (next[k] === v) delete next[k];
@@ -266,7 +266,10 @@ export function InspectorFormEditor() {
       });
       return true;
     } catch (e) {
-      setSaveError(e instanceof Error ? e.message : "Failed to save");
+      // Saved on the inspector's phone since this page loaded it: nothing here overwrote it.
+      setSaveError((e as { code?: string }).code === "STALE_COPY"
+        ? "This inspection was saved on the phone since you opened it, so these changes were not saved. Reload the page to see the latest copy."
+        : e instanceof Error ? e.message : "Failed to save");
       return false;
     } finally {
       setBusy(false);
@@ -303,7 +306,7 @@ export function InspectorFormEditor() {
     setSaveError(null);
     try {
       const combined = inspection.notes ? `${inspection.notes}\n${note.trim()}` : note.trim();
-      await saveInspectionDraft(inspection.id, { notes: combined });
+      await saveInspectionDraft(inspection.id, { notes: combined, baseSaveNumber: inspection.saveNumber });
       setNote("");
       setNoteSaved(true);
       setTimeout(() => setNoteSaved(false), 2000);

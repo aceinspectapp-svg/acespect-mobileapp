@@ -3,6 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import { api } from './apiClient';
 import { recordEvent } from './auditEvents';
 import { getCurrentUserId, isMine } from './owner';
+import { deviceId } from './deviceId';
 import type { DraftSnapshot, QueuedSubmission } from './offlineStorage';
 
 /**
@@ -56,6 +57,8 @@ interface PendingDiscard {
   lastError?: string;
   /** The inspector who discarded it: only sent while they are signed in. */
   ownerId?: string;
+  /** Which copy was discarded (services/serverCopy.ts): the server keeps a newer one saved on another device. */
+  baseSaveNumber?: number;
 }
 
 async function readJson<T>(key: string): Promise<T | null> {
@@ -329,11 +332,13 @@ export function formatBytes(bytes: number): string {
  * reviewer or assigned by the office. Made offline, the request waits here and is sent once the phone is back online. The server answers
  * 200 when the copy is gone (or was never there) and 409 when it keeps it on purpose; either way, and on 403 / 404, it is done.
  */
-export async function queueServerDiscard(id: string, ownerId?: string): Promise<void> {
+export async function queueServerDiscard(id: string, ownerId?: string, baseSaveNumber?: number): Promise<void> {
   const owner = ownerId ?? getCurrentUserId() ?? undefined;
   await serial(async () => {
     const list = (await readJson<PendingDiscard[]>(DISCARDS_KEY)) ?? [];
-    if (!list.some((d) => d.id === id)) await writeJson(DISCARDS_KEY, [...list, { id, queuedAt: new Date().toISOString(), attempts: 0, ...(owner ? { ownerId: owner } : {}) }]);
+    if (!list.some((d) => d.id === id)) {
+      await writeJson(DISCARDS_KEY, [...list, { id, queuedAt: new Date().toISOString(), attempts: 0, ...(owner ? { ownerId: owner } : {}), ...(baseSaveNumber !== undefined ? { baseSaveNumber } : {}) }]);
+    }
   });
 }
 
@@ -353,7 +358,11 @@ export async function processServerDiscards(): Promise<void> {
     for (const d of list) {
       if (!isMine(d.ownerId)) continue; // another inspector's, or nobody signed in: waits for its inspector
       try {
-        const res = await api.post(`/inspections/${encodeURIComponent(d.id)}/discard`, { ownerId: d.ownerId }, { timeout: 30000 });
+        const res = await api.post(
+          `/inspections/${encodeURIComponent(d.id)}/discard`,
+          { ownerId: d.ownerId, deviceId: await deviceId(), ...(d.baseSaveNumber !== undefined ? { baseSaveNumber: d.baseSaveNumber } : {}) },
+          { timeout: 30000 },
+        );
         const body = res.data as { discarded?: boolean } | undefined;
         recordEvent('draft.server_discarded', { inspectionId: d.id, message: body?.discarded ? 'Server copy of a discarded inspection removed' : 'Discarded inspection had no server copy' });
         done.add(d.id);
@@ -361,7 +370,8 @@ export async function processServerDiscards(): Promise<void> {
         const e = err as { response?: { status?: number; data?: { error?: { code?: string; message?: string } } }; message?: string };
         const status = e.response?.status;
         if (status === 409 || status === 403 || status === 404) {
-          // Kept on purpose (sent for review, returned, assigned, reviewed ...) or not this inspector's: only the phone copy was removed.
+          // Kept on purpose (sent for review, returned, assigned, reviewed, carried on on another device ...) or not this inspector's: only
+          // the phone copy was removed.
           recordEvent('draft.server_kept', { inspectionId: d.id, severity: 'notice', message: e.response?.data?.error?.message ?? `Server kept it (${status})`, metadata: { code: e.response?.data?.error?.code } });
           done.add(d.id);
         } else {

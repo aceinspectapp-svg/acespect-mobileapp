@@ -1,3 +1,4 @@
+import { savedFrom, takeSaveNumber } from './saveNumber';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { ApiError } from '../../utils/ApiError';
@@ -8,7 +9,7 @@ import { noteResubmitted, storedRevisions } from '../web/returnToInspector.servi
 import { SubmitInspectionInput, SyncSectionInput, UpdateInspectionInput } from './inspections.schemas';
 import { sectionCreateData } from './sectionCreateData';
 import { mergeSections, MergeResult } from './sectionMerge';
-import { assertHolder } from './holder';
+import { assertHolder, holderOf } from './holder';
 
 export { sectionCreateData } from './sectionCreateData';
 
@@ -50,10 +51,12 @@ async function syncSection(inspectorId: string, id: string, input: SyncSectionIn
   }
   // Saving a section again replaces its content -- but keeps the reviewer's work on it when its answers and photos did not change
   // (sectionMerge.ts). Saves of the same inspection take turns.
-  const merged = await prisma.$transaction(async (tx) => {
+  // A save based on an older copy than the server holds (the inspector carried on on another device) is refused (saveNumber.ts).
+  const { merged, saveNumber } = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM inspections WHERE id = ${id} FOR UPDATE`;
+    const saveNumber = await takeSaveNumber(tx, id, inspectorId, input);
     await tx.inspection.update({ where: { id }, data: top });
-    return mergeSections(tx, id, [input.section], { full: false, actorId: inspectorId });
+    return { merged: await mergeSections(tx, id, [input.section], { full: false, actorId: inspectorId }), saveNumber };
   });
   await auditChangedSections(id, input.jobNo ?? existing?.jobNo ?? null, merged, 'mobile', inspectorId);
   // The photo folder is placed once, when the inspection is first created or its job number changes -- not on every section.
@@ -75,7 +78,7 @@ async function syncSection(inspectorId: string, id: string, input: SyncSectionIn
       metadata: { sectionKey: input.section.key, status: input.section.status, photos: receipt.photos, sections: receipt.sections, savesInThisMinute: saves },
     });
   }
-  return { inspectionId: id, ...receipt };
+  return { inspectionId: id, ...receipt, saveNumber };
 }
 
 export interface RoundChanges {
@@ -170,6 +173,8 @@ async function submit(inspectorId: string, input: SubmitInspectionInput) {
     notes: input.notes ?? '',
     overallProgress: input.overallProgress ?? 0,
     status: 'DRAFT' as const,
+    // The phone's final submit (the inspection is then checked on the dashboard and sent for review): "submitted from phone".
+    submittedFromPhoneAt: new Date(),
     ...(input.payload ? { payload: input.payload as Prisma.InputJsonValue } : {}),
     sections: { create: input.sections.map(sectionCreateData) },
   };
@@ -192,6 +197,7 @@ async function submit(inspectorId: string, input: SubmitInspectionInput) {
     let merged: MergeResult | null = null;
     const inspection = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM inspections WHERE id = ${existing.id} FOR UPDATE`;
+      await takeSaveNumber(tx, existing.id, inspectorId, input);
       const updated = await tx.inspection.update({ where: { id: existing.id }, data: fields });
       merged = await mergeSections(tx, existing.id, input.sections, { full: true, actorId: inspectorId });
       return updated;
@@ -203,7 +209,7 @@ async function submit(inspectorId: string, input: SubmitInspectionInput) {
 
   const inspection = await prisma.inspection.create({
     // A client-supplied id (the phone's draft id, made at the start of the inspection) is what its photos were uploaded under.
-    data: { ...data, inspectorId, ...(input.id ? { id: input.id } : {}) },
+    data: { ...data, inspectorId, ...(input.id ? { id: input.id } : {}), saveNumber: 1, lastSavedById: inspectorId, lastSavedAt: new Date(), lastSavedDevice: input.deviceId ?? null },
   });
   // The folder was created under that draft-local id the moment the first
   // photo was taken, well before the job number was known -- now that it
@@ -265,10 +271,12 @@ async function update(id: string, inspectorId: string, input: UpdateInspectionIn
 
   let merged: MergeResult | null = null;
   const updated = await prisma.$transaction(async (tx) => {
+    // Saves of the same draft take turns. The editor autosaves a second after typing stops and has a Save Draft button (and a draft
+    // can be open in two tabs), so two saves can overlap. Locking the row makes the second save wait until the first has committed.
+    await tx.$queryRaw`SELECT id FROM inspections WHERE id = ${id} FOR UPDATE`;
+    // Saved on the inspector's phone since this page loaded it: refused, so the page never overwrites newer work (saveNumber.ts).
+    await takeSaveNumber(tx, id, inspectorId, { baseSaveNumber: input.baseSaveNumber, deviceId: input.deviceId ?? 'web' });
     if (input.sections) {
-      // Saves of the same draft take turns. The editor autosaves a second after typing stops and has a Save Draft button (and a draft
-      // can be open in two tabs), so two saves can overlap. Locking the row makes the second save wait until the first has committed.
-      await tx.$queryRaw`SELECT id FROM inspections WHERE id = ${id} FOR UPDATE`;
       // Each section keeps its review when its answers and photos did not change; one missing from the set was removed (sectionMerge.ts).
       merged = await mergeSections(tx, id, input.sections, { full: true, actorId: inspectorId });
     }
@@ -372,6 +380,7 @@ async function listAssigned(inspectorId: string) {
       ],
     },
     include: {
+      _count: { select: { sections: true } },
       baselineInspection: { select: { id: true, jobNo: true, address: true, client: true, propertyType: true } },
       baselineReport: { select: { id: true, originalJobNo: true, originalDateText: true, address: true, meta: true } },
     },
@@ -385,6 +394,10 @@ async function listAssigned(inspectorId: string) {
     address: r.address,
     suburb: r.suburb,
     client: r.client,
+    // Already started (on this or another phone, or on the web): opening it carries on from the server's copy (GET /inspections/:id/continue).
+    started: r._count.sections > 0,
+    saveNumber: r.saveNumber,
+    lastSavedAt: r.lastSavedAt ? r.lastSavedAt.toISOString() : null,
     baseline: r.baselineInspection,
     baselineReport: r.baselineReport
       ? {
@@ -436,13 +449,27 @@ export function photoNumberOfKey(storageKey: string | null | undefined): number 
  * which number the next new photo should get, so a photo taken now never reuses an existing photo's name.
  */
 async function getReturnedForEdit(id: string, inspectorId: string) {
+  return draftForEdit(id, inspectorId, 'returned');
+}
+
+/**
+ * The same, for any unfinished inspection the inspector holds (Continue on another phone): started on one phone, carried on on another
+ * -- A -> B -> A any number of times -- each time from the latest copy on the server. Says how many photos have not reached the server
+ * yet (the phone they were taken on still holds them), so the phone can say so before opening it.
+ */
+async function getForContinue(id: string, inspectorId: string) {
+  return draftForEdit(id, inspectorId, 'continue');
+}
+
+async function draftForEdit(id: string, inspectorId: string, mode: 'returned' | 'continue') {
   const row = await prisma.inspection.findUnique({
     where: { id },
     include: { sections: { orderBy: { order: 'asc' }, include: { damages: { orderBy: { order: 'asc' } } } } },
   });
   if (!row) throw ApiError.notFound('Inspection not found');
   assertHolder(row, inspectorId);
-  if (row.status !== 'DRAFT' || !row.returnedAt) throw new ApiError(409, 'This inspection is not waiting for your changes.', 'NOT_RETURNED');
+  if (mode === 'returned' && (row.status !== 'DRAFT' || !row.returnedAt)) throw new ApiError(409, 'This inspection is not waiting for your changes.', 'NOT_RETURNED');
+  if (mode === 'continue' && row.status !== 'DRAFT') throw new ApiError(409, 'This inspection has already been sent for review', 'NOT_A_DRAFT');
   const ids = referencedPhotoIds(row.sections);
   let maxNumber = 0;
   for (let i = 0; i < ids.length; i += 1000) {
@@ -462,20 +489,97 @@ async function getReturnedForEdit(id: string, inspectorId: string) {
     notes: row.notes,
     overallProgress: row.overallProgress,
     baselineInspectionId: row.baselineInspectionId,
+    // A Post-Dilapidation job from an original report: the phone reads the original through this job's own id.
+    baselineReportId: row.baselineReportId,
     payload: row.payload ?? null,
-    returnedAt: row.returnedAt.toISOString(),
+    returnedAt: row.returnedAt ? row.returnedAt.toISOString() : null,
     returnedBy: row.returnedById ? names.get(row.returnedById) ?? null : null,
     reason: row.returnReason ?? '',
     revisions: storedRevisions(row.returnRevisions),
     nextPhotoNumber: maxNumber + 1,
     photoCount: ids.length,
+    // Which copy this is (saveNumber.ts): the phone's next save is based on it.
+    saveNumber: row.saveNumber,
+    lastSavedAt: row.lastSavedAt ? row.lastSavedAt.toISOString() : null,
+    lastSavedFrom: savedFrom(row.lastSavedDevice),
+    pendingPhotos: row.sections.reduce((n, s) => n + (s.pendingPhotos ?? 0), 0),
     sections: row.sections.map((s) => ({
       key: s.key, name: s.name, icon: s.icon, order: s.order,
       status: s.status === 'COMPLETE' ? 'complete' : s.status === 'PARTIAL' ? 'partial' : 'pending',
       reportText: s.reportText, fields: s.fields ?? {}, answers: s.answers ?? null, photos: s.photos ?? [],
+      pendingPhotos: s.pendingPhotos ?? 0,
       damages: s.damages.map((d) => ({ type: d.type, location: d.location, direction: d.direction, widthMm: d.widthMm, lengthMm: d.lengthMm, notes: d.notes, photos: d.photos ?? [] })),
     })),
   }, RETURNED_LINK_MINUTES);
+}
+
+/** The unfinished inspections this inspector holds (not ones returned by a reviewer, listed under "Returned to you"), newest save first. */
+const heldBy = (inspectorId: string): Prisma.InspectionWhereInput => ({ OR: [{ withInspectorId: inspectorId }, { inspectorId, withInspectorId: null }] });
+
+/**
+ * The inspector's unfinished inspections on the server: what another phone lists as "On another device" (the ones it does not hold), with
+ * "Last saved 10:42" and how much is in each. An assigned job nobody has started yet is not here (it is under Assigned Jobs).
+ */
+async function listInProgress(inspectorId: string) {
+  const rows = await prisma.inspection.findMany({
+    where: { status: 'DRAFT', returnedAt: null, submittedAt: null, submittedFromPhoneAt: null, ...heldBy(inspectorId), sections: { some: {} } },
+    orderBy: [{ lastSavedAt: { sort: 'desc', nulls: 'last' } }, { updatedAt: 'desc' }],
+    take: 200,
+    select: {
+      id: true, inspectionType: true, propertyType: true, jobNo: true, address: true, suburb: true, client: true, date: true, createdAt: true, updatedAt: true,
+      saveNumber: true, lastSavedAt: true, lastSavedDevice: true, baselineInspectionId: true, baselineReportId: true,
+      sections: { select: { key: true, status: true, pendingPhotos: true, answers: true, photos: true, damages: { select: { photos: true } } } },
+    },
+  });
+  return rows.map((r) => ({
+    id: r.id, inspectionType: r.inspectionType, propertyType: r.propertyType, jobNo: r.jobNo, address: r.address, suburb: r.suburb, client: r.client,
+    date: r.date.toISOString().slice(0, 10),
+    sections: r.sections.filter((s) => s.key !== 'job-info').length,
+    completeSections: r.sections.filter((s) => s.key !== 'job-info' && s.status === 'COMPLETE').length,
+    photos: referencedPhotoIds(r.sections).length,
+    pendingPhotos: r.sections.reduce((n, s) => n + (s.pendingPhotos ?? 0), 0),
+    saveNumber: r.saveNumber,
+    lastSavedAt: (r.lastSavedAt ?? r.updatedAt).toISOString(),
+    lastSavedFrom: savedFrom(r.lastSavedDevice),
+    assignmentId: r.baselineInspectionId || r.baselineReportId ? r.id : null,
+    baselineInspectionId: r.baselineInspectionId,
+    baselineReportId: r.baselineReportId,
+  }));
+}
+
+export type DraftState =
+  | { state: 'draft'; saveNumber: number; lastSavedAt: string | null; lastSavedFrom: 'phone' | 'web' | 'office'; byThisPhone: boolean; returned: boolean }
+  | { state: 'submitted'; submittedAt: string | null }
+  | { state: 'passed-on' }
+  | { state: 'gone' };
+
+/**
+ * How each of a phone's unfinished inspections stands on the server, asked right after signing in: still a draft (and which copy the server
+ * holds, so the phone can tell whether its own copy is still the latest), already sent for review, passed to another inspector, or not on
+ * the server (never sent, or discarded). Another inspector's inspection reads as "gone": it says nothing about it.
+ */
+async function draftStates(inspectorId: string, ids: string[], deviceId?: string): Promise<Record<string, DraftState>> {
+  const rows = ids.length
+    ? await prisma.inspection.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, status: true, inspectorId: true, withInspectorId: true, submittedAt: true, submittedFromPhoneAt: true, returnedAt: true, saveNumber: true, lastSavedAt: true, lastSavedDevice: true },
+      })
+    : [];
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const out: Record<string, DraftState> = {};
+  for (const id of ids) {
+    const r = byId.get(id);
+    if (!r || (r.inspectorId !== inspectorId && r.withInspectorId !== inspectorId)) { out[id] = { state: 'gone' }; continue; }
+    if (r.status !== 'DRAFT') { out[id] = { state: 'submitted', submittedAt: r.submittedAt ? r.submittedAt.toISOString() : null }; continue; }
+    // Submitted from a phone (waiting on the dashboard to be sent for review), and not returned since.
+    if (r.submittedFromPhoneAt && (!r.returnedAt || r.submittedFromPhoneAt > r.returnedAt)) { out[id] = { state: 'submitted', submittedAt: r.submittedFromPhoneAt.toISOString() }; continue; }
+    if (holderOf(r) !== inspectorId) { out[id] = { state: 'passed-on' }; continue; }
+    out[id] = {
+      state: 'draft', saveNumber: r.saveNumber, lastSavedAt: r.lastSavedAt ? r.lastSavedAt.toISOString() : null, lastSavedFrom: savedFrom(r.lastSavedDevice),
+      byThisPhone: !!deviceId && r.lastSavedDevice === deviceId, returned: !!r.returnedAt,
+    };
+  }
+  return out;
 }
 
 /** Long enough for a phone on a slow connection to download every photo of a large inspection. */
@@ -606,6 +710,9 @@ async function getInspectionPhotos(inspectionId: string): Promise<{ jobNo: strin
 export const inspectionsService = {
   listReturned,
   getReturnedForEdit,
+  getForContinue,
+  listInProgress,
+  draftStates,
   syncSection,
   submit,
   update,
