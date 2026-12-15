@@ -15,6 +15,10 @@ import { toSlug, type ReportProfile } from "./wording/profile";
  *
  * Dilapidation / Residential House and Commercial, December 2026 (round 2): Internal Areas' single "Bouncy floors / sloping floors / binding
  * doors & windows" question became four questions (align-dilap-form-dec2026-2.ts).
+ *
+ * Dilapidation, December 2026: "Any damage / defects?" replaced "No defects observed?" (House), "Damage Present?", "Notable Damage?" and
+ * "Notable Cracking?" (Apartment, Public Assets) -- align-dilap-defects-dec2026.ts. Once an item answers the new question, its answer to
+ * the old one is no longer read (defectQuestion.ts).
  */
 const inScope = { fieldKey: "inScope", equals: "yes" };
 /** The old combined movement question, as it was (`prefix` "" for House, "gen_" for Commercial). */
@@ -26,17 +30,48 @@ const oldMovement = (prefix: string, whereLabel: string): TemplateField[] => [
 const roomsNotAccessed = (prefix: string): TemplateField[] => [
   { key: `${prefix}roomsNotAccessed`, type: "textarea", label: "Any rooms not accessed \u2014 which rooms & why no access?", order: 7, sectionLetter: "General" } as TemplateField,
 ];
+const YES_NO = [
+  { label: "Yes", value: "yes" },
+  { label: "No", value: "no" },
+];
+const available = { fieldKey: "available", equals: "yes" };
+/** House's "No defects observed?", shown when the condition was Satisfactory or New. */
+const noDefects = (condition: string): TemplateField[] => [
+  { key: "noDefects", type: "yesno", label: "No defects observed?", order: 5, options: YES_NO, gate: { fieldKey: condition, equalsAny: ["satisfactory_with_typical_wear_and_tear", "new"] } },
+];
+const damagePresent: TemplateField[] = [{ key: "hasDamage", type: "yesno", label: "Damage Present?", order: 9, options: YES_NO, gate: available }];
+const notableDamage: TemplateField = { key: "notableDamage", type: "yesno", label: "Notable Damage?", order: 6, options: YES_NO };
+const notableCracking: TemplateField = { key: "notableCracking", type: "yesno", label: "Notable Cracking?", order: 7, options: YES_NO };
+
 /** `group` null: the section's own questions; otherwise a repeating group's. */
 const RETIRED: Record<string, { group: string | null; before: string; fields: TemplateField[] }[]> = {
   "dilapidation|residential_house|internal_areas": [
     { group: null, before: "bouncyFloors", fields: roomsNotAccessed("") },
     { group: null, before: "bouncyFloors", fields: oldMovement("", "Where? Describe") },
+    { group: "rooms", before: "hasDefects", fields: noDefects("generalCondition") },
   ],
   "dilapidation|commercial_properties|internal_areas": [
     { group: null, before: "gen_bouncyFloors", fields: roomsNotAccessed("gen_") },
     { group: null, before: "gen_bouncyFloors", fields: oldMovement("gen_", "Where? Describe issues") },
   ],
+  "dilapidation|residential_house|custom_structure": [{ group: null, before: "hasDefects", fields: noDefects("condition") }],
+  "dilapidation|residential_house|driveway": [{ group: null, before: "hasDefects", fields: noDefects("condition") }],
+  "dilapidation|residential_house|pool_spa": [{ group: null, before: "hasDefects", fields: noDefects("condition") }],
+  "dilapidation|residential_house|fences": [{ group: "items", before: "hasDefects", fields: noDefects("condition") }],
+  "dilapidation|residential_house|garage_carport_sheds": [{ group: "structures", before: "hasDefects", fields: noDefects("wallsCondition") }],
+  "dilapidation|residential_house|paving_paths": [{ group: "areas", before: "hasDefects", fields: noDefects("condition") }],
+  "dilapidation|residential_house|retaining_walls": [{ group: "items", before: "hasDefects", fields: noDefects("condition") }],
+  "dilapidation|residential_house|roof_chimneys": [{ group: "sections", before: "hasDefects", fields: noDefects("condition") }],
+  "dilapidation|apartment|pool_spa": [{ group: "items", before: "obstructions", fields: damagePresent }],
+  "dilapidation|public_assets|driveway": [{ group: "items", before: "safetyHazard", fields: [notableDamage] }],
+  "dilapidation|public_assets|fences": [{ group: "items", before: "obstructions", fields: [notableDamage, notableCracking] }],
+  "dilapidation|public_assets|retaining_walls": [{ group: "items", before: "obstructions", fields: [notableDamage, notableCracking] }],
+  "dilapidation|public_assets|garage_carport_sheds": [{ group: "structures", before: "obstructions", fields: damagePresent.map((f) => ({ ...f, sectionLetter: "E" })) }],
+  "dilapidation|public_assets|internal_areas": [{ group: "rooms", before: "moistureObservations", fields: damagePresent }],
+  "dilapidation|public_assets|paving_paths": [{ group: "areas", before: "drainage", fields: [notableCracking] }],
+  "dilapidation|public_assets|pool_spa": [{ group: "items", before: "obstructions", fields: damagePresent }],
   "dilapidation|residential_house|elevations": [
+    { group: "sides", before: "hasDefects", fields: noDefects("condition") },
     {
       group: "sides",
       before: "downpipesGutters",
@@ -104,7 +139,9 @@ export function isRetiredField(field: TemplateField): boolean {
  * that removed some. Any other template comes back as the same array, untouched.
  */
 export function withRetiredFields(profile: ReportProfile, sectionKey: string | undefined, fields: TemplateField[]): TemplateField[] {
-  const entries = sectionKey ? RETIRED[`${toSlug(profile.inspectionType)}|${toSlug(profile.propertyType)}|${sectionKey}`] : undefined;
+  // An added structure ("custom_water_tank") uses the "custom_structure" form.
+  const form = sectionKey?.startsWith("custom_") ? "custom_structure" : sectionKey;
+  const entries = form ? RETIRED[`${toSlug(profile.inspectionType)}|${toSlug(profile.propertyType)}|${form}`] : undefined;
   if (!entries) return fields;
   let out = fields;
   for (const { group, before, fields: retired } of entries) {

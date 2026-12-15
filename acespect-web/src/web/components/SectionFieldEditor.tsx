@@ -8,6 +8,7 @@ import {
   asStringArray,
   isFieldMissing,
   isGateSatisfied,
+  withGroupLeads,
   withoutHiddenAnswers,
   isRepeatRequirementMet,
   resolveInstances,
@@ -15,6 +16,7 @@ import {
 import { api, resolveMediaUrl } from "../api";
 import { DEFECT_DETAIL_FIELDS, defectKey, defectScope, isDefectAnswer } from "../construction/defectDetail";
 import { showRetired } from "../retiredFields";
+import { asLevel, isAutoYes, withAutoAnswers } from "../defectQuestion";
 
 /**
  * Which inspection/section a "photos" field's uploads belong to, so an
@@ -39,8 +41,8 @@ export const PhotoUploadContext = createContext<{ inspectionId: string; sectionK
  * instead of leaving a section screen.
  */
 export function SectionFieldEditor({
-  fields,
-  scope,
+  fields: formFields,
+  scope: given,
   onChange,
   readOnly,
   showMissing,
@@ -65,7 +67,11 @@ export function SectionFieldEditor({
   disablePhotoEditing?: boolean;
 }) {
   // A question removed from the form (retiredFields.ts) shows only where this inspection answered it.
-  const visible = [...fields].filter((f) => isGateSatisfied(f, withoutHiddenAnswers(fields, scope)) && showRetired(f, scope)).sort((a, b) => a.order - b.order);
+  // An item from before "Any damage / defects?" keeps the questions and rules it had (defectQuestion.ts).
+  const fields = asLevel(formFields, given);
+  const scope = withAutoAnswers(formFields, given);
+  const shown = withoutHiddenAnswers(fields, scope);
+  const visible = withGroupLeads(fields, shown).filter((f) => isGateSatisfied(f, shown) && showRetired(f, scope)).sort((a, b) => a.order - b.order);
   let lastLetter: string | undefined;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
@@ -73,6 +79,7 @@ export function SectionFieldEditor({
         const showLetter = field.sectionLetter && field.sectionLetter !== lastLetter;
         lastLetter = field.sectionLetter;
         const missing = !!showMissing && isFieldMissing(field, visible, scope);
+        const locked = isAutoYes(field, shown);
         return (
           <div key={field.key}>
             {showLetter && (
@@ -95,14 +102,15 @@ export function SectionFieldEditor({
             )}
             <div style={missing ? { border: "1.5px solid #dc2626", borderRadius: "8px", padding: "10px" } : undefined}>
               <FieldRenderer
-                field={field}
-                value={scope[field.key]}
+                field={locked ? { ...field, readOnly: true } : field}
+                value={locked ? "yes" : scope[field.key]}
                 scope={scope}
                 onChange={(v) => onChange(field.key, v)}
                 readOnly={readOnly}
                 showMissing={showMissing}
                 disablePhotoEditing={disablePhotoEditing}
               />
+              {locked && <p style={{ fontSize: "12px", color: "#64748b", margin: "6px 0 0" }}>Set to Yes because the condition is {humanizeList(field.autoYesWhen!.equals)}.</p>}
               {/* A row answered "Defect" carries its own details and photos (the same form the iOS app opens under the row), printed as that row's defect. */}
               {isDefectAnswer(field, scope[field.key]) && (
                 <DefectDetail
@@ -624,7 +632,7 @@ function RepeatingField({ field, value, onChange, scope, readOnly, showMissing, 
             fontWeight: 600,
           }}
         >
-          Add at least one defect — required because {requireWhen.fieldKey} is {humanizeList(requireWhen.equals)}.
+          {field.repeat?.requiredInEach ? "Add at least one defect, with a description and a photo." : `Add at least one defect — required because ${requireWhen.fieldKey} is ${humanizeList(requireWhen.equals)}.`}
         </div>
       )}
       {instances.length === 0 && <p style={{ fontSize: "12px", color: "#c1c9d4", margin: 0 }}>None recorded</p>}

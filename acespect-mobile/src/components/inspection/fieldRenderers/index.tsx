@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, typography } from '../../../theme';
 import { Button, ProgressBar } from '../../ui';
 import type { TemplateField, TemplateFieldType, TemplateLayout } from '../../../services/templateApi';
-import { AnswerChange, AnswerTree, AnswerValue, FieldRendererProps, applyChange, isGateSatisfied, isRepeatRequirementMet, withoutHiddenAnswers } from './types';
+import { AnswerChange, AnswerTree, AnswerValue, FieldRendererProps, applyChange, isAutoYes, isGateSatisfied, isRepeatRequirementMet, withGroupLeads, withoutHiddenAnswers } from './types';
 import { useInspectionDraft } from '../../../context/InspectionDraftContext';
 import { photoFilesIn, screenStep } from '../../../utils/answerPath';
 import { computeCategoryGroups, defaultInstanceLabel, instancesOf } from '../../../utils/missingAnswers';
@@ -47,7 +47,7 @@ export function FieldListRenderer({
   // Hidden questions' saved answers set aside, so a chain of gates hides all the way down (see withoutHiddenAnswers).
   const { has, is } = useMissing();
   const shown = withoutHiddenAnswers(fields, scope);
-  const visible = [...fields].filter((f) => isGateSatisfied(f, shown)).sort((a, b) => a.order - b.order);
+  const visible = withGroupLeads(fields, shown).filter((f) => isGateSatisfied(f, shown)).sort((a, b) => a.order - b.order);
   // A section-letter band only earns its place when it's actually dividing
   // this list into more than one named group -- a template where every
   // field shares the same letter (e.g. Job Information's whole form under
@@ -81,6 +81,7 @@ export function FieldListRenderer({
               path={[...path, field.key]}
               scope={shown}
               missing={is([...path, field.key])}
+              locked={isAutoYes(field, shown)}
             />
             {isDefectOpen(field, scope) && (
               <View style={styles.defectCard}>
@@ -362,6 +363,13 @@ function humanizeList(values: string[]): string {
   const titled = values.map((v) => v.charAt(0).toUpperCase() + v.slice(1));
   if (titled.length <= 1) return titled[0] ?? '';
   return `${titled.slice(0, -1).join(', ')} or ${titled[titled.length - 1]}`;
+}
+
+/** Why a defect list still needs a defect. */
+function requirementText(field: TemplateField): string {
+  const when = field.repeat?.requireWhen;
+  if (field.repeat?.requiredInEach) return 'Add at least one defect, with a description and a photo.';
+  return when ? `Add at least one defect — required because ${when.fieldKey} is ${humanizeList(when.equals)}.` : '';
 }
 
 /**
@@ -662,7 +670,7 @@ function StripListRenderer({ field, value, onChange, path, scope, missing }: Fie
           <View style={styles.requireWarning}>
             <Ionicons name="alert-circle" size={16} color={colors.danger} />
             <Text style={styles.requireWarningText}>
-              Add at least one defect — required because {requireWhen.fieldKey} is {humanizeList(requireWhen.equals)}.
+              {requirementText(field)}
             </Text>
           </View>
         )}
@@ -753,7 +761,7 @@ function StripListRenderer({ field, value, onChange, path, scope, missing }: Fie
         <View style={styles.requireWarning}>
           <Ionicons name="alert-circle" size={16} color={colors.danger} />
           <Text style={styles.requireWarningText}>
-            Add at least one defect — required because {requireWhen.fieldKey} is {humanizeList(requireWhen.equals)}.
+            {requirementText(field)}
           </Text>
         </View>
       )}

@@ -90,14 +90,15 @@ export function TextareaFieldRenderer({ field, value, onChange, missing }: Field
   );
 }
 
-export function YesNoFieldRenderer({ field, value, onChange, missing }: FieldRendererProps) {
+export function YesNoFieldRenderer({ field, value, onChange, missing, locked }: FieldRendererProps) {
   const options = (field.options?.length ? field.options : [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]).map(
     (o) => ({ value: o.value, label: o.label }),
   );
   return (
     <View style={blockStyle(missing)}>
       <FieldLabel required={field.required}>{field.label}</FieldLabel>
-      <SegmentedToggle options={options} value={(value as string) ?? null} onChange={onChange} />
+      <SegmentedToggle options={options} value={(value as string) ?? null} onChange={onChange} disabled={locked} />
+      {locked && <Text style={styles.lockedNote}>Set to Yes because the condition is Average or Poor.</Text>}
     </View>
   );
 }
@@ -334,6 +335,7 @@ export function PhotosFieldRenderer({ field, value, onChange, path, missing }: F
 }
 
 const styles = StyleSheet.create({
+  lockedNote: { marginTop: spacing.xs, fontSize: 12, color: colors.textSecondary },
   block: { marginBottom: spacing.lg },
   // See `blockStyle()` above.
   missingBlock: {

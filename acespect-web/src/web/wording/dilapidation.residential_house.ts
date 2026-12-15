@@ -39,7 +39,9 @@ import {
   proposedWorksParagraph,
   scopeAndSafetyParagraphs,
   yesNo,
+  NO_DEFECTS_SENTENCE,
 } from "./shared";
+import { saidNoDefects } from "../defectQuestion";
 import type { ReportWording } from "./types";
 
 /**
@@ -252,14 +254,14 @@ export function houseDamageSentences(
     .join("\n\n");
 }
 
-export const NO_DEFECTS_SENTENCE = "No defects were observed.";
-
 /**
  * "No defects were observed." for an item the inspector marked "No defects observed?" Yes (noDefects, Dec 2026) -- only while the
  * question is showing (its condition is Satisfactory or New) and only when no defect was added after all: recorded defects are
- * always listed instead.
+ * always listed instead. The same for "Any damage / defects?" No, which replaced that question on the Dilapidation forms
+ * (defectQuestion.ts); `listKey` names the list when the item has several.
  */
-export function noDefectsSentence(itemFields: TemplateField[], inst: AnswerTree): string {
+export function noDefectsSentence(itemFields: TemplateField[], inst: AnswerTree, listKey?: string): string {
+  if (saidNoDefects(itemFields, inst, listKey)) return NO_DEFECTS_SENTENCE;
   if (inst.noDefects !== "yes") return "";
   const field = itemFields.find((f) => f.key === "noDefects");
   if (!field || !isGateSatisfied(field, inst)) return "";
@@ -980,8 +982,9 @@ const description: Composer = (inst, itemFields) => {
   const constructionType = one(itemFields, inst, ["constructionIs"]);
   const streetFrontage = one(itemFields, inst, ["streetFrontage"]);
   const blockSlope = one(itemFields, inst, ["blockSlope"]);
-  const constructedYear = asString(inst.constructedYear).trim();
-  const underConstructionStage = asString(inst.underConstructionStage);
+  // "Is the property under construction?" decides which of the two is said; without an answer (before the question), the year comes first.
+  const constructedYear = inst.underConstruction === "yes" ? "" : asString(inst.constructedYear).trim();
+  const underConstructionStage = inst.underConstruction === "no" ? "" : asString(inst.underConstructionStage);
   // "Not applicable" is the first-floor cladding's way of saying there is no first floor -- it isn't a material.
   const wallGround = materialWords(many(itemFields, inst, ["wallCladdingGround"]).map(lower));
   const wallFirst = materialWords(

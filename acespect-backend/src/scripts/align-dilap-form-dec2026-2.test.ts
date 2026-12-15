@@ -6,6 +6,7 @@ import { alignSection, assertLocalDatabase, assertProfile, DATA, PROFILES, putIn
 import type { Field } from './lib/align-helpers';
 import { alignSection as alignInspectorRequests } from './align-dilap-inspector-requests-dec2026';
 import { alignSection as alignFloorOther, PROFILES as FLOOR_PROFILES, SECTIONS as FLOOR_SECTIONS } from './align-dilap-floor-other-dec2026';
+import { alignDefects, PROPERTY_TYPES as DEFECT_TYPES } from './align-dilap-defects-dec2026';
 
 type Row = { inspectionType: string; propertyType: string; sectionKey: string; fields: Field[] };
 const snapshot: Row[] = JSON.parse(readFileSync(join(__dirname, '..', '..', 'prisma', 'templates-snapshot.json'), 'utf-8'));
@@ -31,6 +32,8 @@ test('run on the forms as they were, it makes exactly the snapshot', () => {
     // ... and then the "Other" button on the floor level questions, on the sections that script is run for.
     const floorRun = FLOOR_PROFILES.some((p) => p.inspectionType === it && p.propertyType === pt) && (FLOOR_SECTIONS as readonly string[]).includes(section);
     if (floorRun && alignFloorOther(section, f)) floorChanged.push(`${pt} ${section}`);
+    // ... and last, "Any damage / defects?" above every defect list.
+    if (it === 'dilapidation' && (DEFECT_TYPES as readonly string[]).includes(pt)) alignDefects(f);
     assert.equal(JSON.stringify(f), JSON.stringify(row(`${it}/${pt}`, section).fields), k);
   }
   assert.deepEqual(floorChanged.sort(), ['commercial_properties internal_areas', 'commercial_properties pool_spa', 'public_assets internal_areas', 'residential_house internal_areas']);

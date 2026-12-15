@@ -217,9 +217,11 @@ describe("Apartment: INTERNAL and NOTES (template lines 119-225)", () => {
     );
   });
 
-  it("asks the defects only what the template's defect line says (no severity, direction or notes)", () => {
-    const list = fieldsOf("driveway").find((f) => f.type === "damage-list").itemFields.map((f) => f.key);
-    for (const gone of ["sub_cracking", "direction", "notes"]) assert.ok(!list.includes(gone), gone);
+  it("asks the defects only what the template's defect line says (no severity or direction), and for its description (Dec 2026)", () => {
+    const items = fieldsOf("driveway").find((f) => f.type === "damage-list").itemFields;
+    const list = items.map((f) => f.key);
+    assert.deepEqual([items.find((f) => f.key === "notes")].map((f) => [f.label, f.required]), [["Description", true]]);
+    for (const gone of ["sub_cracking", "direction"]) assert.ok(!list.includes(gone), gone);
     for (const kept of ["location", "damageType", "crackStartLocation", "crackEndLocation", "widthMm", "lengthMm", "photos"]) assert.ok(list.includes(kept), kept);
   });
 });

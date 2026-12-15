@@ -9,7 +9,7 @@ import { Button, ProgressBar } from '../../components/ui';
 import { InspectionHeader } from '../../components/inspection/InspectionHeader';
 import { SectionCard } from '../../components/inspection/SectionCard';
 import { FieldListRenderer, SectionNavRenderer } from '../../components/inspection/fieldRenderers';
-import { applyChange, type AnswerChange, type AnswerTree } from '../../components/inspection/fieldRenderers/types';
+import { applyChange, withAutoAnswers, type AnswerChange, type AnswerTree } from '../../components/inspection/fieldRenderers/types';
 import { useSectionAnswers } from '../../hooks/useSectionAnswers';
 import { useInspectionDraft, BaselineSectionRef } from '../../context/InspectionDraftContext';
 import { ActiveTemplate, getActiveTemplateCached, TemplateField } from '../../services/templateApi';
@@ -72,6 +72,9 @@ export interface DynamicSectionScreenProps {
   selection?: InspectionDraftSelection;
 }
 
+/** The form asks "Any damage / defects?" before its defects, at any depth. */
+const asksDefects = (fields: TemplateField[]): boolean => fields.some((f) => !!f.repeat?.requiredInEach || asksDefects(f.itemFields ?? []));
+
 /**
  * Generic section screen driven entirely by an admin-published template.
  * Replaces the hardcoded per-section screens: fetches (and pins, for the
@@ -99,7 +102,11 @@ export function DynamicSectionScreen({
   // here is what made revisiting a section (hub -> section -> hub -> same
   // section again, which remounts this screen) show a blank form even
   // though the answers were already captured.
-  const { answers, change, latest, isOpen } = useSectionAnswers(sectionKey);
+  const { answers: saved, change, latest: latestSaved, isOpen } = useSectionAnswers(sectionKey);
+  // "Any damage / defects?" follows the condition: shown, checked and saved as the form sets it (withAutoAnswers).
+  const formFields = template?.fields;
+  const answers = useMemo(() => (formFields ? withAutoAnswers(formFields, saved) : saved), [formFields, saved]);
+  const latest = () => (formFields ? withAutoAnswers(formFields, latestSaved()) : latestSaved());
   const scrollHere = useScrollHere(keyboardScroll.scrollRef);
 
   // Post-Dilapidation: this job is being assessed against an earlier
@@ -187,7 +194,10 @@ export function DynamicSectionScreen({
   const saveLatest = useRef<() => void>(() => undefined);
 
   function setAnswer(key: string, value: AnswerChange) {
-    change((prev) => ({ ...prev, [key]: applyChange(prev[key], value) }));
+    change((prev) => {
+      const next = { ...prev, [key]: applyChange(prev[key], value) };
+      return formFields ? withAutoAnswers(formFields, next) : next;
+    });
     if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
     autosaveTimer.current = setTimeout(() => {
       autosaveTimer.current = null;
@@ -238,7 +248,9 @@ export function DynamicSectionScreen({
   /** Pure save -- no navigation. Shared by every leave path below. */
   function persistSection(status: 'complete' | 'partial') {
     if (!template || !isOpen()) return;
-    const { fields, damages, reportText } = flattenSectionToDraft(allFields, latest());
+    const tree = latest();
+    if (tree !== latestSaved()) change(() => tree);
+    const { fields, damages, reportText } = flattenSectionToDraft(allFields, tree);
     draft.setSection({
       key: sectionKey,
       name: displayName,
@@ -294,7 +306,8 @@ export function DynamicSectionScreen({
       const defects = missing.filter((m) => m.kind === 'defect');
       Alert.alert(
         'Defect details required',
-        `The condition here is Average or Poor, so at least one defect must be recorded before you can leave this section.\n\n${missingList(defects)}`,
+        // A form with "Any damage / defects?" asks for a defect on Yes, whatever the condition.
+        `${asksDefects(template.fields) ? '"Any damage / defects?" is Yes' : 'The condition here is Average or Poor'}, so at least one defect must be recorded before you can leave this section.\n\n${missingList(defects)}`,
         [{ text: 'OK', onPress: () => marks.jumpTo(defects[0]) }],
       );
       return;

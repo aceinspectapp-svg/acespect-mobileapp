@@ -9,6 +9,7 @@
 import type { AnswerTree, AnswerValue, TemplateField } from "./templateFields";
 import { asAnswerTree, asString, asStringArray, isGateSatisfied, resolveInstances } from "./templateFields";
 import { photoKey } from "./reportParts";
+import { asLevel } from "./defectQuestion";
 
 export type AnswerPath = (string | number)[];
 
@@ -44,7 +45,8 @@ const clean = (label: string) =>
 export function toolGroups(fields: TemplateField[], answers: AnswerTree | null | undefined, sectionPhotos: string[]): ToolGroup[] {
   const groups: ToolGroup[] = [];
 
-  const walk = (list: TemplateField[], scope: AnswerTree, prefix: AnswerPath, crumbs: string[], detail?: string, defect = false): void => {
+  const walk = (formList: TemplateField[], scope: AnswerTree, prefix: AnswerPath, crumbs: string[], detail?: string, defect = false): void => {
+    const list = asLevel(formList, scope, true);
     const visible = [...list].filter((f) => isGateSatisfied(f, scope)).sort((a, b) => a.order - b.order);
     for (const f of visible) {
       const category = gateLabel(f, list);

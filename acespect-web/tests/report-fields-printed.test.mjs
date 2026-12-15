@@ -124,7 +124,7 @@ function unprintedFields(w) {
         if (gating?.options && f.gate.equals !== "other" && !gating.options.some((o) => o.value === f.gate.equals)) continue;
       }
       // printed on the Description page itself (ReportDescription), not in the saved text
-      if (t.sectionKey === "description" && ["projectSiteAddress", "siteSide", "siteSideOther", "siteDirection", "siteDirectionOther", "scopeForInspection", "scopeDetail", "scopePartDetail", "scopeConfirmed", "underConstructionStage"].includes(f.key)) continue;
+      if (t.sectionKey === "description" && ["projectSiteAddress", "siteSide", "siteSideOther", "siteDirection", "siteDirectionOther", "scopeForInspection", "scopeDetail", "scopePartDetail", "scopeConfirmed"].includes(f.key)) continue;
       // only for the report types whose app flow includes the section (Public Assets surveys only job info, description and survey parts)
       if (profile.propertyType === "public_assets" && !["description", "elevations"].includes(t.sectionKey)) continue;
       let variants = [];
@@ -147,6 +147,8 @@ function unprintedFields(w) {
           while (cur?.gate) { chain.push({ g: cur.gate, tr: curTr }); cur = lookup(cur.gate.fieldKey, curTr); }
           for (const { g, tr: gtr } of chain.reverse()) setAt(a, gtr, g.fieldKey, g.equals !== undefined ? g.equals : g.equalsAny?.[0], null);
         }
+        // the year prints for an established property; the stage prints instead of it on "Is the property under construction?" Yes
+        if (f.key === "constructedYear" && "underConstruction" in a) a.underConstruction = "no";
         setAt(a, trail, f.key, v, null);
         try { outs.add(render(fields, a, t.sectionKey, profile)); } catch (e) { outs.add("ERR" + v); }
       }

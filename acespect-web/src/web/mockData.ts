@@ -104,6 +104,8 @@ export interface Inspection {
   restricted?: boolean;
   /** The latest change to the inspection or any of its sections (ISO time). */
   updatedAt?: string;
+  /** When the inspection first reached the server (ISO time). */
+  createdAt?: string;
   /** Sent back to the inspector to be corrected (a draft again; the reviewer is kept): when, by whom and why. Null otherwise. */
   returned?: { at: string; byId: string | null; reason: string; revisions?: { key: string; name: string; comment: string }[] } | null;
   /** How many times it has been sent back. */

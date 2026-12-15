@@ -1,7 +1,9 @@
 import { API_BASE, fetchWithRefresh, getToken } from "./api";
-import { atLocation, damageSentences, isNotPresent, stripKeepMarks } from "./wording/shared";
+import { NO_DEFECTS_SENTENCE, atLocation, damageSentences, isNotPresent, stripKeepMarks } from "./wording/shared";
 import { toSlug, type ReportProfile } from "./wording/profile";
 import { withRetiredFields } from "./retiredFields";
+import { withConstructionAge } from "./constructionAge";
+import { asLevel, hasDefectQuestion, saidNoDefects, withAutoAnswers, withoutDeniedDefects } from "./defectQuestion";
 import { inReportOrder } from "./reportFieldOrder";
 import { withItemPhotoMarks } from "./reportParts";
 import { wordingFor } from "./wording/registry";
@@ -55,6 +57,8 @@ export interface RepeatConfig {
   categoryNav?: { selectorFieldKey: string };
   itemNoun?: string;
   requireWhen?: { fieldKey: string; equals: string[] };
+  /** damage-list only: what every recorded defect must have answered (its description and a photo). Without it a defect's own blanks do not hold the section open. */
+  requiredInEach?: string[];
 }
 
 export interface TemplateField {
@@ -64,6 +68,10 @@ export interface TemplateField {
   order: number;
   required?: boolean;
   requiredGroup?: string;
+  /** Either/or groups only: while this question shows, it is the one that must be answered and the others in its group are optional ("Or under construction at stage" once the property is under construction). */
+  requiredInGroup?: boolean;
+  /** yesno only: while the named sibling's answer is one of `equals`, this answer is Yes and locked (defectQuestion.ts). */
+  autoYesWhen?: { fieldKey: string; equals: string[] };
   readOnly?: boolean;
   placeholder?: string;
   maxLength?: number;
@@ -85,6 +93,7 @@ export interface ActiveTemplate {
   propertyType: string;
   sectionKey: string;
   version: number;
+  publishedAt?: string | null;
   fields: TemplateField[];
 }
 
@@ -211,8 +220,23 @@ export function withoutHiddenAnswers(fields: TemplateField[], scope: AnswerTree)
   return out;
 }
 
-export function meetsAllRequireWhen(templateFields: TemplateField[], answers: AnswerTree): boolean {
-  const scope = withoutHiddenAnswers(templateFields, answers);
+/**
+ * `fields` with the either/or groups that have a decided question settled: while a question marked `requiredInGroup` shows, that question is
+ * required on its own and the others of its group are optional. Every other group stays either/or. The same array when nothing changes.
+ * `scope` is this level's answers, without those of hidden questions.
+ */
+export function withGroupLeads(fields: TemplateField[], scope: AnswerTree): TemplateField[] {
+  const leads = fields.filter((f) => f.requiredInGroup && f.required && f.requiredGroup && isGateSatisfied(f, scope));
+  if (!leads.length) return fields;
+  return fields.map((f) => {
+    if (leads.includes(f)) return { ...f, requiredGroup: undefined };
+    return f.requiredGroup && leads.some((l) => l.requiredGroup === f.requiredGroup) ? { ...f, required: false } : f;
+  });
+}
+
+export function meetsAllRequireWhen(allFields: TemplateField[], answers: AnswerTree): boolean {
+  const templateFields = asLevel(allFields, answers);
+  const scope = withoutHiddenAnswers(templateFields, withAutoAnswers(allFields, answers));
   for (const field of templateFields) {
     if (!isGateSatisfied(field, scope)) continue;
     const value = scope[field.key];
@@ -226,6 +250,15 @@ export function meetsAllRequireWhen(templateFields: TemplateField[], answers: An
   return true;
 }
 
+/** What each recorded defect still needs, by the list's `requiredInEach`: "Defect 2: Description". */
+function blankDefectAnswers(field: TemplateField, value: AnswerValue): string[] {
+  const keys = field.repeat?.requiredInEach ?? [];
+  if (!keys.length) return [];
+  return resolveInstances(field, value).flatMap(({ scope: d }, i) =>
+    keys.filter((k) => !isAnswered(d[k])).map((k) => `Defect ${i + 1}: ${field.itemFields?.find((f) => f.key === k)?.label ?? k}`),
+  );
+}
+
 /**
  * True when every `required` field is satisfied, at this level AND inside
  * every instance of every repeating-group -- ported from
@@ -233,8 +266,10 @@ export function meetsAllRequireWhen(templateFields: TemplateField[], answers: An
  * by its own `gate` doesn't block completion while invisible, and fields
  * sharing a `requiredGroup` are "either/or".
  */
-export function meetsAllRequiredFields(templateFields: TemplateField[], answers: AnswerTree): boolean {
-  const scope = withoutHiddenAnswers(templateFields, answers);
+export function meetsAllRequiredFields(formFields: TemplateField[], answers: AnswerTree): boolean {
+  const allFields = asLevel(formFields, answers);
+  const scope = withoutHiddenAnswers(allFields, withAutoAnswers(formFields, answers));
+  const templateFields = withGroupLeads(allFields, scope);
   const required = templateFields.filter((f) => f.required && isGateSatisfied(f, scope));
   const grouped = new Map<string, TemplateField[]>();
   const ungrouped: TemplateField[] = [];
@@ -253,6 +288,7 @@ export function meetsAllRequiredFields(templateFields: TemplateField[], answers:
   }
 
   for (const field of templateFields) {
+    if (field.type === "damage-list" && isGateSatisfied(field, scope) && blankDefectAnswers(field, scope[field.key]).length) return false;
     if (field.type !== "repeating-group") continue;
     if (!isGateSatisfied(field, scope)) continue;
     for (const { scope: inst } of resolveInstances(field, scope[field.key])) {
@@ -290,8 +326,10 @@ export function instanceItemFields(field: TemplateField): TemplateField[] {
  * group are prefixed with that instance's own label ("Front: Condition").
  * Fields sharing a `requiredGroup` (either/or) are listed once, joined with "or".
  */
-export function listMissingItems(templateFields: TemplateField[], answers: AnswerTree, context = ""): string[] {
-  const scope = withoutHiddenAnswers(templateFields, answers);
+export function listMissingItems(formFields: TemplateField[], answers: AnswerTree, context = ""): string[] {
+  const allFields = asLevel(formFields, answers);
+  const scope = withoutHiddenAnswers(allFields, withAutoAnswers(formFields, answers));
+  const templateFields = withGroupLeads(allFields, scope);
   const out: string[] = [];
   const named = (label: string) => (context ? `${context}: ${label}` : label);
   const seenGroups = new Set<string>();
@@ -311,11 +349,12 @@ export function listMissingItems(templateFields: TemplateField[], answers: Answe
       out.push(named("record at least one defect"));
       continue;
     }
+    if (field.type === "damage-list") out.push(...blankDefectAnswers(field, value).map(named));
     if (field.type === "repeating-group" || !isFieldMissing(field, templateFields, scope)) continue;
     if (field.requiredGroup) {
       if (seenGroups.has(field.requiredGroup)) continue;
       seenGroups.add(field.requiredGroup);
-      const labels = templateFields.filter((f) => f.requiredGroup === field.requiredGroup).map((f) => f.label);
+      const labels = templateFields.filter((f) => f.requiredGroup === field.requiredGroup && isGateSatisfied(f, scope)).map((f) => f.label);
       out.push(named(labels.join(" or ")));
     } else {
       out.push(named(field.label));
@@ -592,8 +631,12 @@ export function flattenSectionToDraft(
   const wording = wordingFor(profile);
   // Questions since removed from the form still print for an inspection that answered them (retiredFields.ts).
   templateFields = withRetiredFields(profile, sectionKey, templateFields);
+  // An inspection from before "Is the property under construction?" still prints the stage it recorded (constructionAge.ts).
+  templateFields = withConstructionAge(templateFields, answers);
   // The report reads the questions in their old form order, so moving a question on the form never moves report text (reportFieldOrder.ts).
   templateFields = inReportOrder(profile, sectionKey, templateFields);
+  // "Any damage / defects? No": whatever was recorded before stays saved, and none of it is reported (defectQuestion.ts).
+  answers = withoutDeniedDefects(templateFields, answers);
   const draft = walk(templateFields, answers, [], sectionKey, wording);
   // A whole section answered "Not applicable (N/A)" (e.g. "Is there a pool or spa?") prints nothing of its own: the report lists it in the
   // Scope of Inspection instead (notApplicable.ts).
@@ -612,6 +655,8 @@ function walk(
   sectionKey: string | undefined,
   wording: ReportWording,
 ): FlattenedSection {
+  // An item from before "Any damage / defects?" is read by the form it was filled in with (defectQuestion.ts).
+  templateFields = asLevel(templateFields, scope, true);
   const fields: Record<string, unknown> = {};
   const damages: FlattenedSection["damages"] = [];
   const textParts: string[] = [];
@@ -731,30 +776,31 @@ function walk(
       for (const item of instances) {
         const { label, scope: inst } = item;
         const { sub, damageBase } = walked.get(item)!;
+        const itemFields = asLevel(field.itemFields ?? [], inst, true);
         const notPresent = !!composed && isNotPresent(inst);
         labels.push(label);
         // An instance marked not present (Is there a garage? No), or a fixed
         // slot the inspector never touched, contributes nothing -- no
         // sentence, no floor banner, no summary row.
         if (composed && wording.absentSlotSections.includes(composed) && notPresent && isAnswered(inst.present)) {
-          const absent = composeSection(wording, composed, inst, field.itemFields ?? [], label);
+          const absent = composeSection(wording, composed, inst, itemFields, label);
           if (absent) absentLines.push({ at: textParts.length, text: absent });
         }
         if (composed && (notPresent || !Object.entries(inst).some(([k, v]) => k !== INSTANCE_KEY && isAnswered(v)))) continue;
         if (composed) {
           // A report type whose items carry several graded categories (Public Assets) writes its own summary rows.
-          const ownRows = wording.summaryRows?.(composed, inst, field.itemFields ?? [], label);
+          const ownRows = wording.summaryRows?.(composed, inst, itemFields, label);
           if (ownRows) conditionSummaryRows.push(...ownRows);
           else {
             const row = conditionSummaryRow(
-              field.itemFields ?? [],
+              itemFields,
               inst,
-              instances.length > 1 ? niceInstanceLabel(field.itemFields ?? [], inst, wording.instanceLabel?.(composed, label) ?? label) : undefined,
+              instances.length > 1 ? niceInstanceLabel(itemFields, inst, wording.instanceLabel?.(composed, label) ?? label) : undefined,
             );
             if (row) conditionSummaryRows.push(row);
           }
         }
-        const composedSentence = composed ? composeSection(wording, composed, liveScope(inst, field.itemFields ?? []), field.itemFields ?? [], label) : undefined;
+        const composedSentence = composed ? composeSection(wording, composed, liveScope(inst, itemFields), itemFields, label) : undefined;
         // `undefined` means "no composer registered for this section" (fall
         // back to the generic label/value text); an empty string means "a
         // composer ran and deliberately has nothing to say" (e.g. the
@@ -774,13 +820,13 @@ function walk(
             }
             // Defect paragraphs are tagged with their position in this instance's list; make that the section-wide position.
             // A report type that prints each item's photos under the item marks them here, before the defects are renumbered section-wide.
-            const placed = wording.itemPhotos ? withItemPhotoMarks(composedSentence, field.itemFields ?? [], inst) : composedSentence;
+            const placed = wording.itemPhotos ? withItemPhotoMarks(composedSentence, itemFields, inst) : composedSentence;
             textParts.push(placed.replace(/DEFECT::(\d+)::/g, (_m, n) => `DEFECT::${damageBase + Number(n)}::`));
             composedCount += 1;
           }
         } else if (sub.reportText) {
           const line = `${label}: ${sub.reportText}`.trim();
-          textParts.push(wording.itemPhotos ? withItemPhotoMarks(line, field.itemFields ?? [], inst) : line);
+          textParts.push(wording.itemPhotos ? withItemPhotoMarks(line, itemFields, inst) : line);
         }
       }
       // Nothing to say for a composed section that can legitimately not exist
@@ -835,6 +881,14 @@ function walk(
       if (own !== undefined) return own;
       return field.options?.find((o) => o.value === raw)?.label ?? raw;
     };
+    // "Any damage / defects?" never prints as its own line. A section with no wording of its own says the No here; the Notes say nothing,
+    // because the defects of the rest of the report are not the Notes' to deny.
+    if (field.type === "yesno" && hasDefectQuestion([field])) {
+      fields[field.key] = toLabel(String(value));
+      const list = templateFields.find((f) => f.type === "damage-list" && f.gate?.fieldKey === field.key);
+      if (list && !isFlatComposedSection && !sectionKey?.startsWith("notes") && saidNoDefects(templateFields, scope, list.key)) textParts.push(NO_DEFECTS_SENTENCE);
+      continue;
+    }
     const strValue = Array.isArray(value)
       ? value.filter((v) => typeof v === "string").map(toLabel).filter(Boolean).join(", ")
       : toLabel(String(value));

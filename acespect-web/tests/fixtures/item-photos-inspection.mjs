@@ -7,7 +7,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const PRE_DEC2026_2 = JSON.parse(readFileSync(resolve(here, "templates-pre-dec2026-2.json"), "utf8")).sections;
+const preForms = (file) => JSON.parse(readFileSync(resolve(here, file), "utf8")).sections;
+const PRE_DEC2026_2 = { ...preForms("dilap-forms-pre-defect-question.json"), ...preForms("templates-pre-dec2026-2.json"), ...preForms("description-pre-construction-stage.json") };
 export const SNAPSHOT = JSON.parse(readFileSync(resolve(here, "../../../acespect-backend/prisma/templates-snapshot.json"), "utf8"));
 
 export const PROFILES = [
@@ -80,7 +81,8 @@ export function answersFor(fields, next, depth = 0) {
 export function inspectionFor(profile) {
   let n = 0;
   const next = () => `/api/v1/media/${profile.inspectionType}-${profile.propertyType}-${++n}`;
-  // Answers are made from the form as it was before align-dilap-form-dec2026-2.ts (fixtures/templates-pre-dec2026-2.json): what old
+  // Answers are made from the form as it was before align-dilap-form-dec2026-2.ts (fixtures/templates-pre-dec2026-2.json) and before
+  // align-dilap-construction-stage-dec2026.ts (fixtures/description-pre-construction-stage.json): what old
   // inspections hold. The section is composed with the current form.
   return sectionsOf(profile).map((t) => ({
     key: t.sectionKey,

@@ -1,7 +1,7 @@
 import type { TemplateField } from '../services/templateApi';
 import type { DraftDamage } from '../context/InspectionDraftContext';
 import type { AnswerTree, AnswerValue } from '../components/inspection/fieldRenderers/types';
-import { isGateSatisfied } from '../components/inspection/fieldRenderers/types';
+import { isGateSatisfied, withoutHiddenAnswers } from '../components/inspection/fieldRenderers/types';
 import { CATEGORY_OPTIONS, SEVERITY_OPTIONS, defectScope, isDefectOpen } from '../components/inspection/fieldRenderers/defectDetail';
 import { missingAnswers } from './missingAnswers';
 
@@ -75,6 +75,8 @@ function walk(templateFields: TemplateField[], scope: AnswerTree, ancestorLabels
     const value = scope[field.key];
 
     if (field.type === 'damage-list') {
+      // "Is there a driveway? No" hides "Any damage / defects?", whose earlier Yes must not bring the list's defects along.
+      if (field.repeat?.requiredInEach && !isGateSatisfied(field, withoutHiddenAnswers(templateFields, scope))) continue;
       // `damageType` and, where the entry has one, its gated sub-type field
       // (e.g. "Cracking" -> sub_cracking = "Fine (<=1.0mm ...)") both carry
       // proper display labels on the template itself -- resolved generically

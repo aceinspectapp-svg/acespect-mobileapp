@@ -17,6 +17,8 @@ import {
   listMissingItems,
   meetsAllRequiredFields,
 } from "../../templateFields";
+import { startedOnOlderForm, withConstructionAge } from "../../constructionAge";
+import { markOlderForm, withAutoAnswers } from "../../defectQuestion";
 import type { FormSection } from "../../mockData";
 import { inspectionIdFromTitle, propertyIdFromTitle } from "../../constants/inspectionData";
 import { reportProfileOf } from "../../wording/profile";
@@ -93,6 +95,12 @@ export function InspectorFormEditor() {
     setPhotoEdits({});
   }, [id]);
 
+  // The form with the rules it had when this inspection was filled in (constructionAge.ts).
+  const formOf = (section: FormSection, template: ActiveTemplate, answers: AnswerTree) => {
+    const older = startedOnOlderForm(section, inspection!, template);
+    return withConstructionAge(older ? markOlderForm(template.fields) : template.fields, answers, older);
+  };
+
   // Same required-field + mandatory-defect rules mobile's DynamicSectionScreen
   // enforces before letting the inspector leave a section, applied here to
   // every template-backed section before Submit is allowed to go through. A
@@ -102,7 +110,8 @@ export function InspectorFormEditor() {
     const template = templates[sectionKeyOf(section)];
     if (!template) return true;
     const answers = answerEdits[sectionKeyOf(section)] ?? (section.answers as AnswerTree | null | undefined) ?? {};
-    return meetsAllRequireWhen(template.fields, answers) && meetsAllRequiredFields(template.fields, answers);
+    const fields = formOf(section, template, answers);
+    return meetsAllRequireWhen(fields, answers) && meetsAllRequiredFields(fields, answers);
   }
 
   // Whether the section reads "Pending" (still being drafted, not marked
@@ -124,7 +133,7 @@ export function InspectorFormEditor() {
     const template = templates[sectionKeyOf(section)];
     if (!template || !isSectionPending(section)) return [];
     const answers = answerEdits[sectionKeyOf(section)] ?? (section.answers as AnswerTree | null | undefined) ?? {};
-    return listMissingItems(template.fields, answers);
+    return listMissingItems(formOf(section, template, answers), answers);
   }
 
   // Load each distinct section's active template once the inspection is
@@ -187,8 +196,11 @@ export function InspectorFormEditor() {
 
   function setAnswer(sectionKey: string, key: string, value: AnswerValue) {
     setAnswerEdits(prev => {
-      const base = prev[sectionKey] ?? ((inspection!.sections.find(s => sectionKeyOf(s) === sectionKey)?.answers as AnswerTree | undefined) ?? {});
-      return { ...prev, [sectionKey]: { ...base, [key]: value } };
+      const section = inspection!.sections.find(s => sectionKeyOf(s) === sectionKey);
+      const next = { ...(prev[sectionKey] ?? ((section?.answers as AnswerTree | undefined) ?? {})), [key]: value };
+      const template = templates[sectionKey];
+      // "Any damage / defects?" follows the condition (defectQuestion.ts).
+      return { ...prev, [sectionKey]: section && template ? withAutoAnswers(formOf(section, template, next), next) : next };
     });
   }
 
@@ -559,7 +571,7 @@ export function InspectorFormEditor() {
                           })()}
                           <PhotoUploadContext.Provider value={{ inspectionId: inspection.id, sectionKey: selectedKey }}>
                             <SectionFieldEditor
-                              fields={template.fields}
+                              fields={formOf(selectedSection, template, answerEdits[selectedKey] ?? (selectedSection.answers as AnswerTree | null | undefined) ?? {})}
                               scope={answerEdits[selectedKey] ?? (selectedSection.answers as AnswerTree | null | undefined) ?? {}}
                               onChange={(key, value) => setAnswer(selectedKey, key, value)}
                               readOnly={!isDraft}
