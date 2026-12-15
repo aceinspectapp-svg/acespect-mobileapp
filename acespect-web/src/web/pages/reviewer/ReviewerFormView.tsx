@@ -138,6 +138,11 @@ function SectionListItem({
           {rc.label}
         </span>
         {mark && <ChangedBadge mark={mark} round={round} />}
+        {!!section.pendingPhotos && (
+          <p data-photos-to-come="" style={{ fontSize: "10px", color: "#b45309", margin: "3px 0 0", lineHeight: 1.35 }} title="The phone sent this section's text first; these photos have not reached the server yet.">
+            {section.pendingPhotos} photo{section.pendingPhotos === 1 ? "" : "s"} still to come from the phone
+          </p>
+        )}
         {pendingItems.length > 0 && (
           <p style={{ fontSize: "10px", color: "#dc2626", margin: "3px 0 0", lineHeight: 1.35, whiteSpace: "normal" }} title={pendingItems.join("\n")}>
             Pending: {pendingItems.slice(0, 2).join(", ")}

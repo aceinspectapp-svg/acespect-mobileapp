@@ -1,7 +1,11 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { mediaUri } from '../config/api';
 import type { DraftSnapshot } from './offlineStorage';
-import { getReturnedForEdit } from './inspectionApi';
+import { getForContinue, getReturnedForEdit, type ReturnedInspectionFull } from './inspectionApi';
+import { allHeld, keepOlderCopy, setKnownSaveNumber } from './serverCopy';
+import { loadDraft, listDrafts, saveDraft } from './drafts';
+import { forgetDraft, unsentPartOf } from './liveSync';
+import { loadOriginal, prefetchOriginalPhotos } from './postDilap';
 import { photosOf, snapshotFromReturned, withLocalPhotos } from '../utils/returnedDraft';
 import { rememberUploadedPhotos } from './syncManager';
 import { recordEvent } from './auditEvents';
@@ -33,7 +37,38 @@ export class PhotoDownloadFailed extends Error {
  * submit). Photos already on the phone from an earlier attempt are not downloaded again.
  */
 export async function openReturnedInspection(id: string, onProgress?: (done: number, total: number) => void): Promise<DraftSnapshot> {
-  const inspection = await getReturnedForEdit(id);
+  return openServerCopy(await getReturnedForEdit(id), onProgress);
+}
+
+/**
+ * Continue on this phone with an unfinished inspection from the server (started or carried on on another phone, or on the web): the latest
+ * copy is downloaded, photos included, exactly as a returned one is. A copy of it already on this phone that the server has moved past is
+ * kept beside it, read-only (services/serverCopy.ts) -- never overwritten. Switching between phones any number of times works the same
+ * way each time: the phone continues from whatever the server holds now.
+ */
+export async function continueInspection(id: string, onProgress?: (done: number, total: number) => void): Promise<DraftSnapshot> {
+  const inspection = await getForContinue(id);
+  await keepLocalCopiesOf(id);
+  const snapshot = await openServerCopy(inspection, onProgress);
+  // A job from an original report: the original (and its photos) is fetched now, while there is signal.
+  if (inspection.baselineReportId) void loadOriginal(id).then(({ original }) => prefetchOriginalPhotos(original)).catch(() => undefined);
+  return snapshot;
+}
+
+/** Copies of this server inspection already on the phone (same id, or picked up as this assigned job) are moved aside, kept read-only. */
+export async function keepLocalCopiesOf(id: string): Promise<void> {
+  const held = await allHeld();
+  for (const d of await listDrafts().catch(() => [])) {
+    if (d.draftId !== id && d.assignmentId !== id) continue;
+    if (held[d.draftId]?.keptAside) continue; // already set aside
+    const snap = await loadDraft(d.draftId).catch(() => null);
+    await keepOlderCopy(d.draftId, held[d.draftId]?.unsent ?? (await unsentPartOf(d.draftId, snap)));
+    forgetDraft(d.draftId); // what it had waiting is listed on the kept copy; nothing of it is sent
+  }
+}
+
+async function openServerCopy(inspection: ReturnedInspectionFull, onProgress?: (done: number, total: number) => void): Promise<DraftSnapshot> {
+  const id = inspection.id;
   const photos = photosOf(inspection);
   const dir = new Directory(Paths.document, PHOTO_DIR);
   if (!dir.exists) dir.create({ intermediates: true });
@@ -68,6 +103,28 @@ export async function openReturnedInspection(id: string, onProgress?: (done: num
     throw new PhotoDownloadFailed(failed, photos.size);
   }
   rememberUploadedPhotos(entries);
+  // This phone's saves are now based on this copy.
+  await setKnownSaveNumber(id, inspection.saveNumber);
+  if (!inspection.returnedAt) {
+    recordEvent('inspection.continued', { inspectionId: id, jobNo: inspection.jobNo ?? undefined, message: 'Unfinished inspection continued on this phone from the server copy', metadata: { photos: photos.size, sections: inspection.sections.length, saveNumber: inspection.saveNumber } });
+    return snapshotFromReturned(withLocalPhotos(inspection, localById));
+  }
   recordEvent('returned.opened', { inspectionId: id, jobNo: inspection.jobNo ?? undefined, message: 'Returned inspection opened on the phone for changes', metadata: { photos: photos.size, sections: inspection.sections.length } });
   return snapshotFromReturned(withLocalPhotos(inspection, localById));
+}
+
+/**
+ * Continue: closes the copy of this inspection open on the phone (if any; it is kept), downloads the server's, and saves it on the phone,
+ * ready to open. Throws PhotoDownloadFailed when a photo could not be downloaded, or the server's error (409: no longer unfinished).
+ */
+export async function continueOnThisPhone(
+  draft: { getTop: () => { draftId: string; assignmentId?: string }; closeCurrent: () => Promise<void> },
+  id: string,
+  onProgress?: (done: number, total: number) => void,
+): Promise<DraftSnapshot> {
+  const top = draft.getTop();
+  if (top.draftId === id || top.assignmentId === id) await draft.closeCurrent();
+  const snapshot = await continueInspection(id, onProgress);
+  await saveDraft(snapshot);
+  return snapshot;
 }

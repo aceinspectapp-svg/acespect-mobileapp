@@ -51,7 +51,7 @@ async function requireCanEdit(inspectionId: string, actor: Actor) {
   if (isWithInspector(row)) throw new ApiError(409, 'This inspection has been returned to the inspector. It can be changed again once they send it back for review.', 'WITH_INSPECTOR');
 }
 
-const SECTION_SUMMARY_SELECT = { id: true, key: true, name: true, icon: true, status: true, reviewStatus: true, reviewComment: true, updatedAt: true, order: true, changedInRound: true } as const;
+const SECTION_SUMMARY_SELECT = { id: true, key: true, name: true, icon: true, status: true, reviewStatus: true, reviewComment: true, updatedAt: true, order: true, changedInRound: true, pendingPhotos: true } as const;
 
 interface ListOptions {
   /** 'summary': the light list (no answers, photos or damage records), paged. Anything else: the full list in one go (older web builds). */

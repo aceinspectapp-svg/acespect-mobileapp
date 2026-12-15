@@ -2,6 +2,7 @@ import { prisma } from '../../lib/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { audit } from '../../lib/auditTrail';
 import { referencedPhotoIds } from './inspections.service';
+import { isStaleCopy, staleCopyError, type SaveStamp } from './saveNumber';
 
 /**
  * An inspector discarded an unfinished inspection on the phone. The phone's background backup may already have created a DRAFT for it on
@@ -63,11 +64,11 @@ export function discardRefusal(f: DiscardFacts): DiscardRefusal | null {
   return null;
 }
 
-export async function discardDraft(inspectorId: string, id: string): Promise<{ discarded: boolean; inspectionId: string; keptPhotoIds: string[] }> {
+export async function discardDraft(inspectorId: string, id: string, stamp: SaveStamp = {}): Promise<{ discarded: boolean; inspectionId: string; keptPhotoIds: string[] }> {
   const insp = await prisma.inspection.findUnique({
     where: { id },
     select: {
-      id: true, inspectorId: true, status: true, jobNo: true, baselineInspectionId: true, returnedAt: true, returnCount: true, reviewerId: true, submittedAt: true,
+      id: true, inspectorId: true, status: true, jobNo: true, saveNumber: true, lastSavedDevice: true, lastSavedAt: true, baselineInspectionId: true, returnedAt: true, returnCount: true, reviewerId: true, submittedAt: true,
       _count: { select: { finalVersions: true, reviewJobs: true, transferRequests: true, postDilapidationJobs: true } },
       reviewSummary: { select: { id: true } },
       sections: { select: { key: true, answers: true, photos: true, reviewStatus: true, reviewComment: true, textEdits: true, damages: { select: { photos: true } } } },
@@ -103,10 +104,13 @@ export async function discardDraft(inspectorId: string, id: string): Promise<{ d
     qcProject: qcProjects > 0,
   });
   if (refusal) throw new ApiError(409, `${MESSAGES[refusal]}: only the copy on the phone was removed`, refusal);
+  // Carried on on another device since this phone's copy: the newer work stays; only the copy on this phone was removed.
+  if (isStaleCopy(insp, stamp)) throw staleCopyError(insp);
 
   const keptPhotoIds = referencedPhotoIds(insp.sections.map((s) => ({ answers: s.answers, photos: s.photos, damages: s.damages })));
   // deleteMany, not delete: two discards racing each other both end cleanly.
-  const { count } = await prisma.inspection.deleteMany({ where: { id, inspectorId, status: 'DRAFT' } });
+  // Not if it was saved again in the meantime (a save racing this discard).
+  const { count } = await prisma.inspection.deleteMany({ where: { id, inspectorId, status: 'DRAFT', saveNumber: insp.saveNumber } });
   if (count === 0) return { discarded: false, inspectionId: id, keptPhotoIds: [] };
   await audit({
     category: 'mobile',

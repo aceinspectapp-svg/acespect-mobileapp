@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths } from 'expo-file-system';
 import { api } from './apiClient';
 import { recordEvent } from './auditEvents';
+import { getCurrentUserId, isMine } from './owner';
+import { deviceId } from './deviceId';
 import type { DraftSnapshot, QueuedSubmission } from './offlineStorage';
 
 /**
@@ -44,6 +46,8 @@ export interface DraftSummary {
   returned?: boolean;
   /** Picked up from the assigned list: the server row is the office's, never deleted from the phone. */
   assignmentId?: string;
+  /** The inspector it belongs to (services/owner.ts): only they see it, open it or send it. */
+  ownerId?: string;
 }
 
 interface PendingDiscard {
@@ -51,6 +55,10 @@ interface PendingDiscard {
   queuedAt: string;
   attempts: number;
   lastError?: string;
+  /** The inspector who discarded it: only sent while they are signed in. */
+  ownerId?: string;
+  /** Which copy was discarded (services/serverCopy.ts): the server keeps a newer one saved on another device. */
+  baseSaveNumber?: number;
 }
 
 async function readJson<T>(key: string): Promise<T | null> {
@@ -124,6 +132,7 @@ export function summaryOf(snapshot: DraftSnapshot, updatedAt = new Date().toISOS
     photoCount: localPhotoFiles(snapshot).size,
     ...(t.returned ? { returned: true } : {}),
     ...(t.assignmentId ? { assignmentId: t.assignmentId } : {}),
+    ...(t.ownerId ? { ownerId: t.ownerId } : {}),
   };
 }
 
@@ -171,10 +180,43 @@ async function migrateNow(): Promise<void> {
 
 // ───────────────────────── The list ─────────────────────────
 
+/** The signed-in inspector's unfinished inspections, newest first. Another inspector's drafts on this phone are never listed. */
 export async function listDrafts(): Promise<DraftSummary[]> {
+  return (await listAllDrafts()).filter((d) => isMine(d.ownerId));
+}
+
+/** Every draft on this phone, whoever it belongs to. */
+async function listAllDrafts(): Promise<DraftSummary[]> {
   await migrateDrafts();
   const index = (await readJson<DraftSummary[]>(INDEX_KEY)) ?? [];
   return [...index].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+/**
+ * Drafts and pending discards from before they were tagged with their inspector become the property of the first inspector signed in on
+ * this version (the one signed in when the app was updated). Run at every sign-in; once everything is tagged it changes nothing.
+ */
+export async function claimUntaggedDrafts(userId: string): Promise<number> {
+  await migrateDrafts();
+  return serial(async () => {
+    const index = (await readJson<DraftSummary[]>(INDEX_KEY)) ?? [];
+    let claimed = 0;
+    for (const e of index) {
+      if (e.ownerId) continue;
+      const snapshot = await readJson<DraftSnapshot>(draftKey(e.draftId));
+      if (snapshot?.top && !snapshot.top.ownerId) {
+        snapshot.top = { ...snapshot.top, ownerId: userId };
+        await writeJson(draftKey(e.draftId), snapshot);
+      }
+      e.ownerId = snapshot?.top?.ownerId ?? userId;
+      claimed += 1;
+    }
+    if (claimed) await writeJson(INDEX_KEY, index);
+    const discards = (await readJson<PendingDiscard[]>(DISCARDS_KEY)) ?? [];
+    if (discards.some((d) => !d.ownerId)) await writeJson(DISCARDS_KEY, discards.map((d) => (d.ownerId ? d : { ...d, ownerId: userId })));
+    if (claimed) recordEvent('draft.claimed', { message: `${claimed} unfinished inspection(s) on this phone tagged with the inspector signed in`, metadata: { count: claimed } });
+    return claimed;
+  });
 }
 
 export async function loadDraft(id: string): Promise<DraftSnapshot | null> {
@@ -186,6 +228,8 @@ export async function loadDraft(id: string): Promise<DraftSnapshot | null> {
 export async function saveDraft(snapshot: DraftSnapshot): Promise<void> {
   await migrateDrafts();
   if (!snapshot?.top?.draftId || !hasWork(snapshot)) return;
+  // A draft started before anyone was known to be signed in belongs to whoever is signed in when it is first saved.
+  if (!snapshot.top.ownerId && getCurrentUserId()) snapshot = { ...snapshot, top: { ...snapshot.top, ownerId: getCurrentUserId()! } };
   await serial(async () => {
     await writeJson(draftKey(snapshot.top.draftId), snapshot);
     const index = ((await readJson<DraftSummary[]>(INDEX_KEY)) ?? []).filter((e) => e.draftId !== snapshot.top.draftId);
@@ -288,15 +332,19 @@ export function formatBytes(bytes: number): string {
  * reviewer or assigned by the office. Made offline, the request waits here and is sent once the phone is back online. The server answers
  * 200 when the copy is gone (or was never there) and 409 when it keeps it on purpose; either way, and on 403 / 404, it is done.
  */
-export async function queueServerDiscard(id: string): Promise<void> {
+export async function queueServerDiscard(id: string, ownerId?: string, baseSaveNumber?: number): Promise<void> {
+  const owner = ownerId ?? getCurrentUserId() ?? undefined;
   await serial(async () => {
     const list = (await readJson<PendingDiscard[]>(DISCARDS_KEY)) ?? [];
-    if (!list.some((d) => d.id === id)) await writeJson(DISCARDS_KEY, [...list, { id, queuedAt: new Date().toISOString(), attempts: 0 }]);
+    if (!list.some((d) => d.id === id)) {
+      await writeJson(DISCARDS_KEY, [...list, { id, queuedAt: new Date().toISOString(), attempts: 0, ...(owner ? { ownerId: owner } : {}), ...(baseSaveNumber !== undefined ? { baseSaveNumber } : {}) }]);
+    }
   });
 }
 
+/** The signed-in inspector's discards still to tell the server about. */
 export async function pendingServerDiscards(): Promise<string[]> {
-  return ((await readJson<PendingDiscard[]>(DISCARDS_KEY)) ?? []).map((d) => d.id);
+  return ((await readJson<PendingDiscard[]>(DISCARDS_KEY)) ?? []).filter((d) => isMine(d.ownerId)).map((d) => d.id);
 }
 
 let sending = false;
@@ -308,8 +356,13 @@ export async function processServerDiscards(): Promise<void> {
     const done = new Set<string>();
     const failed = new Map<string, string>();
     for (const d of list) {
+      if (!isMine(d.ownerId)) continue; // another inspector's, or nobody signed in: waits for its inspector
       try {
-        const res = await api.post(`/inspections/${encodeURIComponent(d.id)}/discard`, {}, { timeout: 30000 });
+        const res = await api.post(
+          `/inspections/${encodeURIComponent(d.id)}/discard`,
+          { ownerId: d.ownerId, deviceId: await deviceId(), ...(d.baseSaveNumber !== undefined ? { baseSaveNumber: d.baseSaveNumber } : {}) },
+          { timeout: 30000 },
+        );
         const body = res.data as { discarded?: boolean } | undefined;
         recordEvent('draft.server_discarded', { inspectionId: d.id, message: body?.discarded ? 'Server copy of a discarded inspection removed' : 'Discarded inspection had no server copy' });
         done.add(d.id);
@@ -317,7 +370,8 @@ export async function processServerDiscards(): Promise<void> {
         const e = err as { response?: { status?: number; data?: { error?: { code?: string; message?: string } } }; message?: string };
         const status = e.response?.status;
         if (status === 409 || status === 403 || status === 404) {
-          // Kept on purpose (sent for review, returned, assigned, reviewed ...) or not this inspector's: only the phone copy was removed.
+          // Kept on purpose (sent for review, returned, assigned, reviewed, carried on on another device ...) or not this inspector's: only
+          // the phone copy was removed.
           recordEvent('draft.server_kept', { inspectionId: d.id, severity: 'notice', message: e.response?.data?.error?.message ?? `Server kept it (${status})`, metadata: { code: e.response?.data?.error?.code } });
           done.add(d.id);
         } else {

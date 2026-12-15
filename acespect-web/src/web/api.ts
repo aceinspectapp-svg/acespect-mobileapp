@@ -527,6 +527,9 @@ export const api = {
       client?: string;
       date?: string;
       notes?: string;
+      /** The copy this save is based on (the inspection's saveNumber when it was loaded). */
+      baseSaveNumber?: number;
+      deviceId?: string;
       sections?: Array<{
         key: string;
         name: string;
@@ -549,7 +552,7 @@ export const api = {
         }>;
       }>;
     },
-  ) => req<{ inspection: unknown }>(`/inspections/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  ) => req<{ inspection: unknown }>(`/inspections/${id}`, { method: "PATCH", body: JSON.stringify({ deviceId: "web", ...patch }) }),
 
   finalizeInspection: (id: string) => req<{ inspection: unknown }>(`/inspections/${id}/finalize`, { method: "POST" }),
 

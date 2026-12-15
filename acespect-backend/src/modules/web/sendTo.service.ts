@@ -1,3 +1,4 @@
+import { officeSave } from '../inspections/saveNumber';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { ApiError } from '../../utils/ApiError';
@@ -65,7 +66,7 @@ export async function sendTo(inspectionId: string, actor: Actor, targetId: strin
     // Conditional on what was read: if it was returned, sent or reassigned a moment ago by someone else, this one does nothing.
     const where = { id: inspectionId, status: insp.status, reviewerId: insp.reviewerId };
     const changed = toInspector
-      ? await tx.inspection.updateMany({ where, data: { status: 'DRAFT', returnedAt: now, returnedById: actor.id, returnReason: reason, returnRevisions: revisions, returnCount: { increment: 1 }, withInspectorId: target.id } })
+      ? await tx.inspection.updateMany({ where, data: { status: 'DRAFT', returnedAt: now, returnedById: actor.id, returnReason: reason, returnRevisions: revisions, returnCount: { increment: 1 }, withInspectorId: target.id, ...officeSave() } })
       : await tx.inspection.updateMany({ where, data: { reviewerId: target.id } });
     if (changed.count === 0) return false;
     await tx.inspectionTransferRequest.updateMany({ where: { inspectionId, status: 'PENDING' }, data: { status: 'CANCELLED', decidedAt: now, decidedById: actor.id } });
@@ -98,7 +99,7 @@ export async function handBackSentInspections(userId: string, actor: Actor, why:
   const held = await prisma.inspection.findMany({ where: { withInspectorId: userId, status: 'DRAFT' }, select: { id: true, jobNo: true, inspectorId: true, returnCount: true } });
   for (const i of held) {
     const moved = await prisma.$transaction(async (tx) => {
-      const r = await tx.inspection.updateMany({ where: { id: i.id, withInspectorId: userId, status: 'DRAFT' }, data: { withInspectorId: null } });
+      const r = await tx.inspection.updateMany({ where: { id: i.id, withInspectorId: userId, status: 'DRAFT' }, data: { withInspectorId: null, ...officeSave() } });
       if (r.count) await tx.inspectionHistory.create({ data: { inspectionId: i.id, round: i.returnCount, kind: 'HANDED_BACK', actorId: actor.id, toUserId: i.inspectorId, reason: why, changes: { fromInspectorId: userId } } });
       return r.count;
     });

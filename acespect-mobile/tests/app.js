@@ -12,3 +12,15 @@ export { missingAnswers, missingList, missingText } from '../src/utils/missingAn
 export { getPhotoNumber } from '../src/services/photoNumbers';
 export { listDrafts, loadDraft } from '../src/services/drafts';
 export { PostDilapSectionScreen } from '../src/screens/inspection/PostDilapSectionScreen';
+export { getCurrentUserId, setCurrentUserId } from '../src/services/owner';
+export { claimUntaggedDrafts, saveDraft, queueServerDiscard, pendingServerDiscards, processServerDiscards } from '../src/services/drafts';
+export { getLiveSyncStatus, sendNow, unsentSections } from '../src/services/liveSync';
+export { describeUnsent, sendEverything, unsentByDraft, unsentTotal } from '../src/services/unsent';
+export { claimQueueFor, enqueueSubmission, getQueueSnapshot, initSyncManager, processQueue } from '../src/services/syncManager';
+export { UnfinishedInspections } from '../src/components/inspection/UnfinishedInspections';
+export { compareWithServer, allHeld, heldCopy, knownSaveNumber, markHeld, resetServerCopy } from '../src/services/serverCopy';
+export { holdUnsentWork } from '../src/services/signedInElsewhere';
+export { continueOnThisPhone } from '../src/services/returnedInspection';
+export { unsentPartOf } from '../src/services/liveSync';
+export { submitInspection } from '../src/services/inspectionApi';
+export { AssignedJobsScreen } from '../src/screens/inspection/AssignedJobsScreen';

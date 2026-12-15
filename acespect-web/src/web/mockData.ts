@@ -75,6 +75,8 @@ export interface FormSection {
   changedInRound?: number | null;
   /** What the reviewer had on it before that change: shown next to the new text, never printed. */
   previousReview?: import("./reviewRound").PreviousReview | null;
+  /** Photos of this section the phone has not sent yet (its text came first); 0 or absent when the server has them all. */
+  pendingPhotos?: number;
 }
 
 export interface Inspection {
@@ -114,6 +116,11 @@ export interface Inspection {
   withInspectorId?: string | null;
   /** The first reviewer it was given to. */
   originalReviewerId?: string | null;
+  /** Which copy of the draft this is: a draft save is based on it, and refused (STALE_COPY) if the phone saved a newer copy since. */
+  saveNumber?: number;
+  lastSavedAt?: string | null;
+  /** When it was sent for review from the phone (null when sent from the web). */
+  submittedFromPhoneAt?: string | null;
   /** Post-dilapidation made from an original report (postdilap/): its sections are `pd_<original section id>`. */
   baselineReportId?: string | null;
 }

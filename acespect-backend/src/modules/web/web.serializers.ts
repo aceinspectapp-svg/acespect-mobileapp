@@ -212,6 +212,11 @@ export function serializeInspection(i: InspectionWithSections, withSections = tr
     // Passed to another inspector with "Send to…" (holds it while it is a draft); null = with the inspector who did it.
     withInspectorId: i.withInspectorId ?? null,
     originalReviewerId: i.originalReviewerId ?? null,
+    // Which copy of the draft this is (inspections/saveNumber.ts): the web editor saves on top of it, so it never overwrites newer work
+    // saved on the inspector's phone. When and where it was last saved; when it was sent for review from the phone.
+    saveNumber: i.saveNumber ?? 0,
+    lastSavedAt: i.lastSavedAt ? i.lastSavedAt.toISOString() : null,
+    submittedFromPhoneAt: i.submittedFromPhoneAt ? i.submittedFromPhoneAt.toISOString() : null,
     // Post-dilapidation made from an original report: the review page and the report fetch it from /web/inspections/:id/original-report.
     baselineReportId: i.baselineReportId ?? null,
     // True when the sections above are complete (see serializeInspectionSummary for the list form).

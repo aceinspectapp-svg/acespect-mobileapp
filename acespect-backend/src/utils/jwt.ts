@@ -7,6 +7,10 @@ export interface AccessTokenPayload {
   role: string;
   /** Token version: bumping the user's version revokes every token issued before it (REQ-AUT-005). */
   tv?: number;
+  /** The phone sign-in this token belongs to (users.mobileSessionId); only on an inspector's phone with SINGLE_MOBILE_SESSION=on. */
+  sid?: string;
+  /** Where it was issued: 'w' (web portal) or 'm' (a phone). */
+  cl?: 'w' | 'm';
 }
 
 /** Sign a short-lived stateless access token (JWT). `ttlMin` lets a client's idle timeout shorten it. */
@@ -24,7 +28,7 @@ export function verifyAccessToken(token: string): AccessTokenPayload {
       throw ApiError.unauthorized('Invalid token', 'INVALID_TOKEN');
     }
     const d = decoded as jwt.JwtPayload;
-    return { sub: String(d.sub), role: String(d.role), tv: typeof d.tv === 'number' ? d.tv : 0 };
+    return { sub: String(d.sub), role: String(d.role), tv: typeof d.tv === 'number' ? d.tv : 0, ...(typeof d.sid === 'string' ? { sid: d.sid } : {}), ...(d.cl === 'w' || d.cl === 'm' ? { cl: d.cl } : {}) };
   } catch (err) {
     if (err instanceof ApiError) throw err;
     if (err instanceof jwt.TokenExpiredError) {

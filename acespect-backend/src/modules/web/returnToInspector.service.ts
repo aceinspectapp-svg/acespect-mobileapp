@@ -1,3 +1,4 @@
+import { officeSave } from '../inspections/saveNumber';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { ApiError } from '../../utils/ApiError';
@@ -56,7 +57,7 @@ export async function returnToInspector(inspectionId: string, actor: Actor, rawR
     const done = await tx.inspection.updateMany({
       where: { id: inspectionId, status: insp.status, reviewerId: insp.reviewerId },
       // Always to the inspector who did it (withInspectorId cleared), never to someone it was passed to before.
-      data: { status: 'DRAFT', returnedAt: now, returnedById: actor.id, returnReason: reason, returnRevisions: revisions, returnCount: { increment: 1 }, withInspectorId: null },
+      data: { status: 'DRAFT', returnedAt: now, returnedById: actor.id, returnReason: reason, returnRevisions: revisions, returnCount: { increment: 1 }, withInspectorId: null, ...officeSave() },
     });
     if (done.count === 0) return null;
     // The round this return starts (returnCount after it), for the history panel and the "changed in round N" marks.

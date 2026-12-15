@@ -163,13 +163,11 @@ export function JobInformationScreen({
   const missing = template ? missingAnswers(template.fields, answers) : [];
   const canContinue = !!template && missing.length === 0;
 
-  const onNext = () => {
-    if (!template) return;
-
-    // Register this as a completed (or partial) section the same way every
-    // other section does, so the hub's progress ticks and count can actually
-    // see it -- previously Job Information only ever wrote into
-    // `draft.setTop()`, never a section entry, so it could never show as done.
+  // Register this as a completed (or partial) section the same way every
+  // other section does, so the hub's progress ticks and count can actually
+  // see it -- previously Job Information only ever wrote into
+  // `draft.setTop()`, never a section entry, so it could never show as done.
+  const saveSection = () =>
     draft.setSection({
       key: SECTION_KEY,
       name: 'Job Information',
@@ -177,6 +175,19 @@ export function JobInformationScreen({
       status: canContinue ? 'complete' : 'partial',
       fields: answers,
     });
+
+  // Saved as it is typed, not only on Next: the job number, address and client reach the server (services/liveSync.ts) even if the
+  // inspector never taps Next on this phone. Only once something of the job itself is entered (the date and inspector are filled in for
+  // them), so an inspection opened and left untouched is not kept.
+  const typedJob = ['jobNumber', 'inspectionAddress', 'clientName'].some((k) => asStr(answers[k]).trim() !== '');
+  useEffect(() => {
+    if (template && typedJob) saveSection();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [answers, template]);
+
+  const onNext = () => {
+    if (!template) return;
+    saveSection();
 
     const data: JobSetupData = {
       selection,

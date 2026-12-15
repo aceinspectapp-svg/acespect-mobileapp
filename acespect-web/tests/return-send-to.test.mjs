@@ -146,10 +146,13 @@ describe("both phone apps: passed to another inspector is final", () => {
 
   it("the background save stops for good and says so", () => {
     for (const s of both("services/liveSync.ts")) {
-      assert.match(s, /if \(isWithOtherInspector\(err\)\) \{[\s\S]*?dirty\.clear\(\);[\s\S]*?setStatus\(\{ state: 'stopped', lastError: WITH_OTHER_INSPECTOR_MESSAGE \}\);/);
-      // ...and is not rescheduled: the retry timer is only in the other branch.
-      const branch = s.slice(s.indexOf("if (isWithOtherInspector(err))"), s.indexOf("} else if (code === 'NOT_A_DRAFT'"));
-      assert.doesNotMatch(branch, /setTimeout/);
+      // The draft is marked stopped (that is what the sections screen shows) and the answer is final for it...
+      assert.match(s, /if \(isWithOtherInspector\(err\)\) \{ stopped\.set\(d, WITH_OTHER_INSPECTOR_MESSAGE\); return 'final'; \}/);
+      assert.match(s, /if \(open && stopped\.has\(open\)\) next = \{ state: 'stopped', savedSections, lastError: stopped\.get\(open\) \};/);
+      // ...so everything still waiting for that draft is dropped, never retried (the retry timer is only for a failure that is thrown).
+      assert.equal(s.match(/if \(r === 'final'\) \{ delete pending\[d\]; await persist\(\); (break|continue); \}/g)?.length, 2);
+      const put = s.slice(s.indexOf("async function put("), s.indexOf("async function run("));
+      assert.doesNotMatch(put, /setTimeout/);
     }
     for (const s of both("screens/inspection/InspectionSectionsScreen.tsx")) {
       assert.match(s, /backup\.state === 'stopped' && \([\s\S]*?\{backup\.lastError\}/);
@@ -160,7 +163,7 @@ describe("both phone apps: passed to another inspector is final", () => {
     for (const s of both("services/syncManager.ts")) {
       assert.match(s, /if \(entry\.final\) continue;/);
       assert.match(s, /if \(isWithOtherInspector\(err\)\) \{[\s\S]*?final: WITH_OTHER_INSPECTOR_MESSAGE[\s\S]*?continue;/);
-      assert.match(s, /queueCache\.filter\(\(e\) => !e\.final && e\.attempts > 0 && e\.attempts < 12\)/);
+      assert.match(s, /mine\(\)\.filter\(\(e\) => !e\.final && e\.attempts > 0 && e\.attempts < 12\)/);
     }
     for (const s of both("services/offlineStorage.ts")) assert.match(s, /final\?: string;/);
   });

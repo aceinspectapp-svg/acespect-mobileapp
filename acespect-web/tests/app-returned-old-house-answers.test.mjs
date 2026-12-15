@@ -72,7 +72,11 @@ for (const [a, { draft, types }] of Object.entries(APPS)) {
     });
 
     it("what is sent is the section's whole answer tree, unfiltered (background save and the final submit)", () => {
-      assert.match(src("context/InspectionDraftContext.tsx"), /answers: answersRef\.current\[s\.key\] as Record<string, unknown> \| undefined,/);
+      // The draft (open or not) is turned into what is sent in one place, with each section's answer tree as it is.
+      assert.match(src("context/InspectionDraftContext.tsx"), /buildPayloadFromSnapshot\(snapshotNow\(\), resolve\)/);
+      assert.match(src("services/draftPayload.ts"), /answers: snapshot\.answers\?\.\[s\.key\] as Record<string, unknown> \| undefined,/);
+      // The background save's text-first copy only swaps (or leaves out, until sent) photo files; every key is kept.
+      assert.match(src("services/liveSync.ts"), /Object\.fromEntries\(Object\.entries\(v as Record<string, unknown>\)\.map\(\(\[k, x\]\) => \[k, mapPhotos\(x, f\)\]\)\)/);
       // Photos are swapped for their server links in a deep copy; no key is removed.
       assert.match(src("services/syncManager.ts"), /const copy = JSON\.parse\(JSON\.stringify\(section\)\) as T;/);
     });

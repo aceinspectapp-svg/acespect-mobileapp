@@ -8,7 +8,8 @@ import { InspectionHeader } from '../../components/inspection/InspectionHeader';
 import { AppScreenProps } from '../../navigation/types';
 import { useInspectionDraft } from '../../context/InspectionDraftContext';
 import { getReturnedInspections, type ReturnedInspection } from '../../services/inspectionApi';
-import { openReturnedInspection, PhotoDownloadFailed } from '../../services/returnedInspection';
+import { keepLocalCopiesOf, openReturnedInspection, PhotoDownloadFailed } from '../../services/returnedInspection';
+import { heldCopy } from '../../services/serverCopy';
 import type { DraftSnapshot } from '../../services/offlineStorage';
 import { loadDraft, saveDraft } from '../../services/drafts';
 import { buildJobSetupDataFromDraft } from '../../utils/jobSetupFromDraft';
@@ -44,6 +45,12 @@ export function ReturnedInspectionsScreen({ navigation }: AppScreenProps<'Return
 
   async function open(item: ReturnedInspection) {
     if (opening) return;
+    // On this phone, but older than the server's (returned again since, or carried on on another device): that copy is kept aside,
+    // read-only, and the returned one is downloaded.
+    if (await heldCopy(item.id)) {
+      if (draft.getTop().draftId === item.id) await draft.closeCurrent();
+      await keepLocalCopiesOf(item.id);
+    }
     // Already on this phone (opened before, maybe with changes made since): carry on with that copy instead of downloading it again.
     const onPhone = draft.getTop().draftId === item.id ? null : await loadDraft(item.id).catch(() => null);
     if (draft.getTop().draftId === item.id) {

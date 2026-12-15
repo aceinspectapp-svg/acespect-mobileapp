@@ -1,5 +1,7 @@
 // Stand-ins for the native modules, so the real screens and services run in Node. One object per bundle load; tests drive it through `native`.
 const listeners = { app: new Set(), back: [] };
+// React Native's FormData takes { uri, name, type } for a file: kept as it was given, so a test can see which file was sent.
+globalThis.FormData = class FormData { constructor() { this.parts = []; } append(k, v) { this.parts.push([k, v]); } };
 const native = {
   os: 'android',
   alerts: [], // Alert.alert calls: { title, message, buttons }
@@ -9,7 +11,19 @@ const native = {
   pending: null, // what ImagePicker.getPendingResultAsync returns
   copyFails: false,
   puts: [],
+  posts: [], // { url, body }
+  uploads: [], // photo files sent
+  /** Set to make a save (PUT) fail: (url, body) => undefined (it goes through) or { status, code } (no status: no connection). */
+  putFails: null,
+  /** Photo files whose upload the server refuses. */
+  uploadFails: new Set(),
+  online: true,
+  netListeners: new Set(),
+  /** The phone's connection changes. */
+  network(online) { native.online = online; native.netListeners.forEach((l) => l({ isConnected: online, isInternetReachable: online, type: 'WIFI' })); },
   server: {}, // what a GET answers, by address
+  /** A test's own server, shared by two phones: (method, url, body) => its answer, undefined (not handled), or it throws (an error answer). */
+  handle: null,
   appState(state) { listeners.app.forEach((l) => l(state)); },
   /** Android's back button: the last listener added that returns true handles it. False: nobody did, the system would leave the screen. */
   hardwareBack() { return [...listeners.back].reverse().some((l) => l() === true); },
@@ -72,9 +86,19 @@ module.exports = {
   'expo-status-bar': open({}),
   'expo-linear-gradient': open({}),
   'expo-constants': { __esModule: true, default: { expoConfig: { extra: {} } }, ExecutionEnvironment: {} },
-  'expo-crypto': { __esModule: true, randomUUID: () => require('node:crypto').randomUUID() },
+  'expo-crypto': {
+    __esModule: true,
+    randomUUID: () => require('node:crypto').randomUUID(),
+    digestStringAsync: async (_a, text) => require('node:crypto').createHash('sha256').update(text).digest('hex'),
+    CryptoDigestAlgorithm: { SHA256: 'SHA256' },
+  },
   'expo-file-system': { __esModule: true, File, Directory, Paths: { document: { uri: 'file:///docs' }, availableDiskSpace: 1e12 } },
-  'expo-network': { __esModule: true, getNetworkStateAsync: async () => ({ isConnected: true, type: 'WIFI' }), addNetworkStateListener: () => ({ remove() {} }), NetworkStateType: { WIFI: 'WIFI' } },
+  'expo-network': {
+    __esModule: true,
+    getNetworkStateAsync: async () => ({ isConnected: native.online, isInternetReachable: native.online, type: 'WIFI' }),
+    addNetworkStateListener: (l) => { native.netListeners.add(l); return { remove: () => native.netListeners.delete(l) }; },
+    NetworkStateType: { WIFI: 'WIFI' },
+  },
   'expo-keep-awake': { __esModule: true, activateKeepAwakeAsync: async () => {}, deactivateKeepAwake: async () => {} },
   // The in-app camera: each press of its shutter is a pick (kind 'shot') the test gives a file to.
   'expo-camera': {
@@ -107,10 +131,34 @@ module.exports = {
   apiClient: {
     __esModule: true,
     api: {
-      get: async (url) => ({ data: native.server[url] ?? {} }),
-      post: async () => ({ data: {} }),
-      put: async (url, body) => { native.puts.push({ url, body }); return { data: {} }; },
+      get: async (url) => {
+        const r = native.handle ? await native.handle('get', url) : undefined;
+        return { data: r !== undefined ? r : native.server[url] ?? {} };
+      },
+      post: async (url, body) => {
+        if (url === '/inspections/photos') {
+          const file = body.parts?.find((p) => p[0] === 'photo')?.[1]?.uri;
+          if (!native.online) throw new Error('Network Error');
+          // A photo the server keeps refusing (answered at once: a dropped connection is retried for ~25 s inside uploadPhoto).
+          if (native.uploadFails.has(file)) throw Object.assign(new Error('Request failed with status code 400'), { response: { status: 400, data: { error: { message: 'refused' } } } });
+          native.uploads.push(file);
+          const id = body.parts.find((p) => p[0] === 'photoId')?.[1] ?? require('node:crypto').randomUUID();
+          return { data: { url: `/api/v1/media/${id}` } };
+        }
+        const r = native.handle ? await native.handle('post', url, body) : undefined;
+        native.posts.push({ url, body });
+        return { data: r ?? {} };
+      },
+      put: async (url, body) => {
+        const fail = !native.online ? {} : native.putFails?.(url, body);
+        if (fail) throw Object.assign(new Error(fail.status ? `Request failed with status code ${fail.status}` : 'Network Error'), fail.status ? { response: { status: fail.status, data: { error: { code: fail.code, message: fail.message } } } } : {});
+        const r = native.handle ? await native.handle('put', url, body) : undefined;
+        native.puts.push({ url, body });
+        return { data: r ?? {} };
+      },
     },
+    ensureFreshAccessToken: async () => {},
+    refreshAccessToken: async () => true,
   },
   db: { __esModule: true, database: null },
 };
