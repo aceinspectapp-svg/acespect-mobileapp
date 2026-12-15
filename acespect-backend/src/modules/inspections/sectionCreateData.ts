@@ -20,6 +20,7 @@ export function sectionCreateData(s: SubmitInspectionInput['sections'][number]) 
     // Raw answers are what makes the section editable again later.
     ...(s.answers ? { answers: s.answers as Prisma.InputJsonValue } : {}),
     photos: s.photos as unknown as Prisma.InputJsonValue,
+    pendingPhotos: s.pendingPhotos ?? 0,
     damages: {
       create: s.damages.map((d) => ({
         type: d.type,

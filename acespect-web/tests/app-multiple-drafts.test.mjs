@@ -267,12 +267,14 @@ for (const a of APPS) {
     it("switching drafts saves the open one first and carries nothing over (photo numbers, background saving, photo backup)", () => {
       const hyd = ctx.slice(ctx.indexOf("const hydrateFromSnapshot = useCallback"), ctx.indexOf("const getActiveTemplate"));
       assert.match(hyd, /if \(topRef\.current\.draftId === snapshot\.top\.draftId\) \{\n\s*void persistNow\(\);\n\s*return;/, "the open one keeps its newest copy in memory");
-      assert.match(hyd, /void persistNow\(\);\n\s*fresh\(\);\n\s*topRef\.current = snapshot\.top;/, "saved, then cleared, then the chosen one opened");
+      assert.match(hyd, /void persistNow\(\);\n\s*fresh\(\);\n(\s*\/\/.*\n)*\s*topRef\.current = snapshot\.top\.ownerId/, "saved, then cleared, then the chosen one opened");
       const freshBody = ctx.slice(ctx.indexOf("const fresh = useCallback"), ctx.indexOf("const startNew"));
       for (const call of ["resetPhotoNumbers()", "resetLiveSync()", "resetPhotoBackup()"]) assert.ok(freshBody.includes(call), call);
       const live = src(a, "services/liveSync.ts");
-      assert.match(live, /export function resetLiveSync\(\): void \{\n\s*generation \+= 1;/);
-      assert.match(live, /if \(gen !== generation\) return; \/\/ switched away or discarded/, "a save already on its way is never sent for the next draft");
+      // The background save keeps a list per draft and reads each draft's own copy, so switching drafts drops nothing and mixes nothing.
+      assert.match(live, /const pending: Record<string, string\[\]> = \{\};/);
+      assert.match(live, /api\.put\(`\/inspections\/\$\{rowOf\(snap\)\}\/sync`/, "each save goes to its own draft's row");
+      assert.match(live, /if \(!\(d in pending\)\) break; \/\/ discarded while it was on its way/, "nothing more is sent for a draft discarded meanwhile");
     });
 
     it("a discard waits for the background saving to stop before asking the server, and only for drafts started on the phone", () => {
@@ -298,7 +300,8 @@ for (const a of APPS) {
     it("the old draft is moved and offline discards are sent at app start and when the connection comes back", () => {
       const sync = src(a, "services/syncManager.ts");
       assert.match(sync, /await migrateDrafts\(\);\n\s*await loadPhotoCache\(\);/);
-      assert.equal(sync.match(/void processServerDiscards\(\);/g)?.length, 2);
+      assert.match(sync, /notify\(\);\n\s*void processQueue\(\);\n\s*void processServerDiscards\(\);/, "at app start");
+      assert.match(sync, /connectionBack = \(\) => \{ void processQueue\(\); void processServerDiscards\(\);/, "when the connection comes back");
     });
 
     it("an 'Obscured by' / observations list never blocks a section (Android now matches iOS)", () => {

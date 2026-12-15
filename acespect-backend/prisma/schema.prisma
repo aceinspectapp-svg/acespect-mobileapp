@@ -331,6 +331,9 @@ model Section {
   /// What the reviewer had on this section when the inspector changed it: { round, reviewStatus, reviewComment, reportText, textEdits, at }.
   /// Shown next to the new text on the review page, so the reviewer can start from either. Never printed.
   previousReview    Json?
+  /// Photos of this section the phone has not sent yet (0: the server has them all). The phone sends a section's text first, with the
+  /// photos already here, and says how many are still to come; then the photos, then the section again with this back at 0.
+  pendingPhotos     Int                 @default(0)
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
 

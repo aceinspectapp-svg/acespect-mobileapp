@@ -75,6 +75,8 @@ export interface FormSection {
   changedInRound?: number | null;
   /** What the reviewer had on it before that change: shown next to the new text, never printed. */
   previousReview?: import("./reviewRound").PreviousReview | null;
+  /** Photos of this section the phone has not sent yet (its text came first); 0 or absent when the server has them all. */
+  pendingPhotos?: number;
 }
 
 export interface Inspection {

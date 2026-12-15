@@ -223,7 +223,7 @@ export async function mergeSections(tx: Prisma.TransactionClient, inspectionId: 
       result.created.push({ key: step.incoming.key, name: step.incoming.name });
     } else if (step.kind === 'keep') {
       const inc = step.incoming;
-      const base = { name: inc.name, icon: inc.icon, order: inc.order, status: sectionCreateData(inc).status };
+      const base = { name: inc.name, icon: inc.icon, order: inc.order, status: sectionCreateData(inc).status, pendingPhotos: inc.pendingPhotos ?? 0 };
       if (step.refreshContent) {
         const { damages, key: _k, ...content } = sectionCreateData(inc);
         await tx.damage.deleteMany({ where: { sectionId: step.stored.id } });

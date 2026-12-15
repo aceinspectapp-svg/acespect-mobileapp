@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -6,6 +6,8 @@ import { colors, radius, spacing, typography } from '../../theme';
 import { useInspectionDraft } from '../../context/InspectionDraftContext';
 import type { DraftSnapshot } from '../../services/offlineStorage';
 import { draftSpace, formatBytes, listDrafts, loadDraft, startedOnPhone, type DraftSpace, type DraftSummary } from '../../services/drafts';
+import { subscribeCurrentUser } from '../../services/owner';
+import { unsentByDraft, type DraftUnsent } from '../../services/unsent';
 
 const edited = (iso: string) => {
   const d = new Date(iso);
@@ -21,15 +23,19 @@ export function UnfinishedInspections({ onResume }: { onResume: (snapshot: Draft
   const draft = useInspectionDraft();
   const [items, setItems] = useState<DraftSummary[]>([]);
   const [space, setSpace] = useState<DraftSpace | null>(null);
+  const [unsent, setUnsent] = useState<Record<string, DraftUnsent>>({});
 
   const load = useCallback(() => {
     // The open inspection's latest changes are saved first, so its line is up to date.
     void draft.flush().then(() => {
       listDrafts().then(setItems).catch(() => setItems([]));
       draftSpace().then(setSpace).catch(() => setSpace(null));
+      unsentByDraft().then(setUnsent).catch(() => setUnsent({}));
     });
   }, [draft]);
   useFocusEffect(load);
+  // Only the signed-in inspector's inspections are listed: look again when that changes.
+  useEffect(() => subscribeCurrentUser(() => load()), [load]);
 
   const resume = async (item: DraftSummary) => {
     const snapshot = await loadDraft(item.draftId).catch(() => null);
@@ -103,6 +109,11 @@ export function UnfinishedInspections({ onResume }: { onResume: (snapshot: Draft
             <Text style={styles.when}>
               Last edited {edited(item.updatedAt)} · {item.photoCount} photo{item.photoCount === 1 ? '' : 's'}
             </Text>
+            {notSent(unsent[item.draftId]) && (
+              <Text testID={`unsent-${item.draftId}`} style={styles.unsent}>
+                Not sent yet: {notSent(unsent[item.draftId])}
+              </Text>
+            )}
           </Pressable>
           <View style={styles.actions}>
             <Pressable testID={`resume-${item.draftId}`} style={styles.resume} onPress={() => void resume(item)} hitSlop={6}>
@@ -116,6 +127,13 @@ export function UnfinishedInspections({ onResume }: { onResume: (snapshot: Draft
       ))}
     </View>
   );
+}
+
+/** "2 sections, 5 photos", or nothing when the server has it all. */
+function notSent(u: DraftUnsent | undefined): string {
+  if (!u) return '';
+  const parts = [u.sections ? `${u.sections} section${u.sections === 1 ? '' : 's'}` : '', u.photos ? `${u.photos} photo${u.photos === 1 ? '' : 's'}` : ''];
+  return parts.filter(Boolean).join(', ');
 }
 
 const styles = StyleSheet.create({
@@ -148,6 +166,7 @@ const styles = StyleSheet.create({
   job: { ...typography.bodySm, fontWeight: '700', color: colors.textPrimary },
   meta: { ...typography.bodySm, color: colors.textSecondary },
   when: { ...typography.bodySm, color: colors.textMuted, marginTop: 2 },
+  unsent: { ...typography.bodySm, color: colors.warning, marginTop: 2 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   resume: { backgroundColor: colors.accentBlue, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   resumeText: { ...typography.bodySm, fontWeight: '700', color: colors.accentBlueFg },

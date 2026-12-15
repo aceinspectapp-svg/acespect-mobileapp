@@ -34,6 +34,8 @@ export interface QueuedSubmission {
   /** Photos the inspector chose to send this inspection without. */
   leaveOut?: string[];
   queuedAt: string;
+  /** The inspector it belongs to (services/owner.ts): only they see it or send it. */
+  ownerId?: string;
 }
 
 async function readJson<T>(key: string): Promise<T | null> {

@@ -41,7 +41,12 @@ export const sectionSchema = z.object({
   // One section can hold a great many photos (an inspection can have 500+): the old limit of 200 refused the whole section, for good.
   photos: z.array(photoUrlSchema).max(1500).default([]),
   damages: z.array(damageSchema).max(200).default([]),
+  /** Photos of this section the phone has not sent yet (the background save sends the text first). Absent: none. */
+  pendingPhotos: z.number().int().min(0).max(5000).optional(),
 });
+
+/** The inspector a phone's draft belongs to (the app tags each draft): a save carrying another inspector's id is refused. Optional. */
+const ownerIdSchema = z.string().trim().min(1).max(64).optional();
 
 /**
  * Structured inspection submission from the mobile app. Top-level job fields +
@@ -59,6 +64,7 @@ export const syncSectionSchema = z.object({
   suburb: z.string().max(200).optional(),
   client: z.string().max(300).optional(),
   date: z.string().max(40).optional(),
+  ownerId: ownerIdSchema,
   section: sectionSchema,
 });
 export type SyncSectionInput = z.infer<typeof syncSectionSchema>;
@@ -91,6 +97,7 @@ export const submitInspectionSchema = z.object({
   /** Set by app builds that can answer PHOTOS_MISSING: the server then refuses the submission, naming the photos it does not hold, instead of
    *  storing an inspection that points at photos which are not there. Optional so older app builds keep working. */
   verifyPhotos: z.boolean().optional(),
+  ownerId: ownerIdSchema,
 
   /** Set when submitting a Post-Dilapidation job the inspector picked up from
    *  their assigned list (GET /inspections/assigned) -- the id of the

@@ -16,6 +16,7 @@ import { reportFileNameFor, reportKind, reportKindTitle } from '../../lib/report
 import { signAccessToken, verifyAccessToken } from '../../utils/jwt';
 import { canViewDetail } from '../web/assignment.rules';
 import { discardDraft } from './discardDraft';
+import { assertOwnDraft } from './holder';
 
 /** A reviewer may open (and download the report of) an inspection that is theirs or unassigned, not one another reviewer holds. */
 function assertReviewerMayOpen(user: { id: string; role: string }, inspection: { reviewerId: string | null; status: string }) {
@@ -71,7 +72,8 @@ export const inspectionsController = {
   // Saves as a DRAFT the inspector still owns — review only starts at finalize.
   submit: asyncHandler(async (req: Request, res: Response) => {
     if (!req.user) throw ApiError.unauthorized();
-    const body = req.body as { jobNo?: string; id?: string; sections?: { key?: string; answers?: unknown; photos?: unknown; damages?: unknown }[]; verifyPhotos?: boolean };
+    const body = req.body as { jobNo?: string; id?: string; sections?: { key?: string; answers?: unknown; photos?: unknown; damages?: unknown }[]; verifyPhotos?: boolean; ownerId?: string };
+    assertOwnDraft(req.user.id, body.ownerId);
     // The completeness gate: an app build that asks for it is never given an inspection that points at photos the server does not hold. It is
     // told which ones, sends just those again, and submits again; nothing is stored in the meantime.
     if (body.verifyPhotos) {
@@ -165,6 +167,7 @@ export const inspectionsController = {
     if (!req.user) throw ApiError.unauthorized();
     const { id } = req.params;
     if (!id) throw ApiError.badRequest('Inspection id is required');
+    assertOwnDraft(req.user.id, (req.body as { ownerId?: unknown }).ownerId);
     const result = await inspectionsService.syncSection(req.user.id, id, req.body);
     res.status(200).json(result);
   }),
@@ -174,6 +177,7 @@ export const inspectionsController = {
     if (!req.user) throw ApiError.unauthorized();
     const { id } = req.params;
     if (!id) throw ApiError.badRequest('Inspection id is required');
+    assertOwnDraft(req.user.id, (req.body as { ownerId?: unknown } | undefined)?.ownerId);
     res.status(200).json(await discardDraft(req.user.id, id));
   }),
 

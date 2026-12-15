@@ -6,7 +6,12 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import { Alert } from 'react-native';
+import { ActivityIndicator, Alert, Modal, StyleSheet, Text, View } from 'react-native';
+import { claimUntaggedDrafts } from '../services/drafts';
+import { setCurrentUserId } from '../services/owner';
+import { claimQueueFor } from '../services/syncManager';
+import { describeUnsent, nothingUnsent, sendEverything, unsentTotal } from '../services/unsent';
+import { colors, radius, spacing, typography } from '../theme';
 import { authApi } from '../services/authApi';
 import { consumeSignOutReason, setOnUnauthorized } from '../services/apiClient';
 import { tokenStorage } from '../services/tokenStorage';
@@ -43,6 +48,11 @@ interface AuthState {
   register: (input: RegisterInput) => Promise<void>;
   /** Exchange a verified Google ID token for an app session. */
   loginWithGoogleIdToken: (idToken: string) => Promise<void>;
+  /**
+   * Signs out. Anything not yet on the server (sections, photos, finished inspections, discards) is sent first, with progress shown; if it
+   * cannot all be sent within about 30 seconds, or there is no connection, the inspector is told what is missing and chooses Cancel or
+   * "Log out anyway". Nothing is deleted: it stays on this phone under its inspector and is sent when they next sign in here.
+   */
   signOut: () => Promise<void>;
 }
 
@@ -60,6 +70,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isBootstrapping, setIsBootstrapping] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
+  /** Shown while sending before signing out: what is being sent. */
+  const [sending, setSending] = useState<string | null>(null);
+
+  // Whose drafts, queued inspections and discards this phone shows and sends (services/owner.ts). Work from before drafts were tagged is
+  // claimed by the first inspector signed in.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      if (user) {
+        await claimUntaggedDrafts(user.id).catch(() => 0);
+        await claimQueueFor(user.id).catch(() => undefined);
+      }
+      if (!cancelled) setCurrentUserId(user?.id ?? null);
+    })();
+    return () => { cancelled = true; };
+  }, [user]);
 
   // Restore session on launch + react to a hard auth failure from the client.
   useEffect(() => {
@@ -168,7 +194,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const signOut = useCallback(async () => {
+  const signOutNow = useCallback(async () => {
     const refresh = await tokenStorage.getRefreshToken();
     if (refresh) {
       try {
@@ -180,6 +206,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await tokenStorage.clear();
     setUser(null);
   }, []);
+
+  const signOut = useCallback(async () => {
+    const before = await unsentTotal().catch(() => null);
+    if (!before || nothingUnsent(before)) return signOutNow();
+    setSending(`Sending ${describeUnsent(before)}…`);
+    const left = await sendEverything(30_000).catch(() => before);
+    setSending(null);
+    if (nothingUnsent(left)) return signOutNow();
+    await new Promise<void>((done) => {
+      Alert.alert(
+        left.offline ? 'No connection' : 'Not everything is sent yet',
+        `${describeUnsent(left)} ${left.sections + left.photos + left.submissions + left.discards === 1 ? 'is' : 'are'} not on the server yet. They stay on this phone and are sent the next time you sign in here.`,
+        [
+          { text: 'Cancel', style: 'cancel', onPress: () => done() },
+          { text: 'Log out anyway', style: 'destructive', onPress: () => void signOutNow().finally(done) },
+        ],
+        { cancelable: true, onDismiss: () => done() },
+      );
+    });
+  }, [signOutNow]);
 
   const value = useMemo<AuthState>(
     () => ({
@@ -197,7 +243,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [user, isBootstrapping, isLoading, signIn, verifyMfa, acceptInvitation, register, loginWithGoogleIdToken, signOut],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      <Modal visible={sending !== null} transparent animationType="fade">
+        <View style={styles.backdrop}>
+          <View testID="signout-sending" style={styles.sheet}>
+            <ActivityIndicator color={colors.primary} />
+            <Text style={styles.sheetText}>{sending}</Text>
+            <Text style={styles.sheetNote}>Before signing out, so nothing is left only on this phone.</Text>
+          </View>
+        </View>
+      </Modal>
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth(): AuthState {
@@ -205,3 +264,10 @@ export function useAuth(): AuthState {
   if (!ctx) throw new Error('useAuth must be used within an AuthProvider');
   return ctx;
 }
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
+  sheet: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, alignItems: 'center', gap: spacing.sm, maxWidth: 360 },
+  sheetText: { ...typography.bodySm, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
+  sheetNote: { ...typography.bodySm, color: colors.textSecondary, textAlign: 'center' },
+});
