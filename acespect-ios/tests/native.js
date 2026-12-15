@@ -76,6 +76,15 @@ module.exports = {
   'expo-file-system': { __esModule: true, File, Directory, Paths: { document: { uri: 'file:///docs' }, availableDiskSpace: 1e12 } },
   'expo-network': { __esModule: true, getNetworkStateAsync: async () => ({ isConnected: true, type: 'WIFI' }), addNetworkStateListener: () => ({ remove() {} }), NetworkStateType: { WIFI: 'WIFI' } },
   'expo-keep-awake': { __esModule: true, activateKeepAwakeAsync: async () => {}, deactivateKeepAwake: async () => {} },
+  // The in-app camera: each press of its shutter is a pick (kind 'shot') the test gives a file to.
+  'expo-camera': {
+    __esModule: true,
+    CameraView: React.forwardRef(function CameraView({ onCameraReady }, ref) {
+      React.useImperativeHandle(ref, () => ({ takePictureAsync: () => launch('shot').then((r) => (r.canceled ? null : { uri: r.assets[0].uri })) }));
+      React.useEffect(() => { onCameraReady?.(); }, []);
+      return React.createElement('CameraView');
+    }),
+  },
   'expo-image-picker': {
     __esModule: true,
     requestCameraPermissionsAsync: async () => ({ granted: true }),

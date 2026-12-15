@@ -5,10 +5,10 @@ import { openElevations, startApp } from './load.mjs';
 test('the Android-only photo recovery does nothing here: no note is kept, and a start recovers nothing', async () => {
   const ui = await openElevations();
   await ui.type('side note', 'typed');
-  const photo = await ui.pick('Side photos', 'camera');
+  const photo = await ui.pick('Side photos', 'library');
   const { draftId } = ui.draft.getTop();
   assert.ok(![...ui.native.storage.keys()].some((k) => k.includes('photo-capture')));
-  // The inspection is saved before the camera opens, so nothing typed is lost if the app is closed meanwhile.
+  // The inspection is saved before the gallery opens, so nothing typed is lost if the app is closed meanwhile.
   assert.match(JSON.stringify(await ui.loadDraft(draftId)), /typed/);
   await photo.give('a');
   assert.equal(ui.answers().sides.front.photos.length, 1);

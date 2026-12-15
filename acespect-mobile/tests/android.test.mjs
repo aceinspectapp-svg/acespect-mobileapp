@@ -24,14 +24,14 @@ test('the back button makes the same check as Back', async () => {
   await ui.stop();
 });
 
-/** The app is closed with the camera open; returns what is left on the phone. */
-async function closedWithCameraOpen() {
+/** The app is closed with the gallery open (Android may close it then); returns what is left on the phone. */
+async function closedWithGalleryOpen() {
   const ui = await openElevations();
   ui.draft.setAnswers('job-info', { jobNumber: 'HV-1' });
   await ui.addPhoto('Section photos', 'one');
   await ui.tap('Add damage');
   await ui.type('damage note', 'crack');
-  await ui.pick('Damage photos', 'camera');
+  await ui.pick('Damage photos', 'library');
   const { draftId } = ui.draft.getTop();
   const left = { draftId, storage: new Map(ui.native.storage), files: new Map(ui.native.files) };
   await ui.stop();
@@ -44,7 +44,7 @@ const restart = (left, uris) => startApp((native) => {
 });
 
 test('a photo taken while Android had closed the app is put in the question it was for', async () => {
-  const left = await closedWithCameraOpen();
+  const left = await closedWithGalleryOpen();
   const ui = await restart(left, ['file:///cache/lost.jpg']);
   await ui.sleep(60);
   assert.equal(ui.native.lastAlert()?.title, 'Photo recovered');
@@ -62,7 +62,7 @@ test('a photo taken while Android had closed the app is put in the question it w
 });
 
 test('nothing is recovered after a normal start, or when no photo was taken', async () => {
-  const left = await closedWithCameraOpen();
+  const left = await closedWithGalleryOpen();
   const ui = await restart(left, []);
   await ui.sleep(1800);
   assert.equal(ui.native.alerts.length, 0);
