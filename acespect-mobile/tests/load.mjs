@@ -68,6 +68,8 @@ export async function startApp(before) {
   ui.buttons = (label, where) => host('Pressable', where).filter((n) => n.props.accessibilityLabel === label);
   ui.iconButton = (name) => host('Pressable').find((n) => n.findAll((x) => x.type === 'Ionicons' && x.props.name === name).length);
   ui.tap = (label, where) => ui.press(ui.button(label, where));
+  /** A tab (the first button with this text: an answer further down may have the same words). */
+  ui.tab = (label) => ui.press(host('Pressable').find((n) => textOf(n).trim() === label));
   ui.type = async (placeholder, value) => {
     const input = host('TextInput').find((n) => n.props.placeholder === placeholder);
     if (!input) throw new Error(`no box "${placeholder}"`);
@@ -80,12 +82,16 @@ export async function startApp(before) {
     if (!f) throw new Error(`no photos field "${label}"`);
     return f;
   };
-  /** Opens the camera (first) or the gallery (second) of a photos field (its label, or the field itself); the returned pick is given its photo later. */
+  /** Opens the gallery, or the camera and presses its shutter, of a photos field (its label, or the field itself); the returned pick is given its photo later. The camera stays open until `ui.tap('Done')`. */
   ui.pick = async (label, kind = 'library') => {
-    const add = host('Pressable', typeof label === 'string' ? ui.photos(label) : label).slice(-2);
+    const field = typeof label === 'string' ? ui.photos(label) : label;
+    const icon = kind === 'camera' ? 'camera' : 'images';
+    const add = host('Pressable', field).filter((n) => n.findAll((x) => x.type === 'Ionicons' && x.props.name === icon).length).pop();
+    if (!add) throw new Error(`no ${kind} button`);
     const before = native.picks.length;
-    act(() => { void add[kind === 'camera' ? 0 : 1].props.onPress(); });
+    act(() => { void add.props.onPress(); });
     await ui.sleep(10);
+    if (kind === 'camera') { act(() => { void ui.button('Take photo').props.onPress(); }); await ui.sleep(10); }
     if (native.picks.length === before) throw new Error('the picker did not open');
     const p = native.picks[native.picks.length - 1];
     return { give: async (...names) => { await act(async () => p.give(names.map((n) => `file:///cache/${n}.jpg`))); await ui.sleep(); }, cancel: async () => { await act(async () => p.cancel()); await ui.sleep(); } };

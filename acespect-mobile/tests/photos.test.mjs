@@ -74,6 +74,40 @@ test('photos one after the other, and several from the gallery, are all kept in 
   await ui.stop();
 });
 
+test('the camera stays open: every shot goes in at once, in order, and Done closes it', async () => {
+  const ui = await openElevations();
+  await ui.addPhoto('Section photos', 'a');
+  await (await ui.pick('Section photos', 'camera')).give('b');
+  assert.ok(ui.button('Take photo'), 'still open after a shot');
+  assert.equal(ui.answers().photos.length, 2, 'the shot is in the question before Done');
+  for (const name of ['c', 'd']) {
+    ui.act(() => { void ui.button('Take photo').props.onPress(); });
+    await ui.sleep(10);
+    await ui.act(async () => ui.native.picks.at(-1).give([`file:///cache/${name}.jpg`]));
+    await ui.sleep();
+  }
+  assert.deepEqual(ui.answers().photos.map(ui.getPhotoNumber), [1, 2, 3, 4]);
+  assert.ok(ui.answers().photos.every((u) => u.startsWith('file:///docs/')), 'saved with the inspection, not left in the cache');
+  assert.ok(ui.answers().photos.every((u) => ui.draft.collectPhotoUris().includes(u)), 'all in the list to upload');
+  await ui.tap('Done');
+  assert.throws(() => ui.button('Take photo'), 'closed');
+  await ui.stop();
+});
+
+test('a photo already in the inspection can be added to another question as its own copy', async () => {
+  const ui = await openElevations();
+  await ui.addPhoto('Section photos', 'a');
+  const [first] = ui.answers().photos;
+  await ui.tap('Photos from this inspection', ui.photos('Side photos'));
+  await ui.tap('Photo 1');
+  await ui.tap('Add 1 photo');
+  const [copy] = ui.answers().sides.front.photos;
+  assert.ok(copy && copy !== first, 'a new file');
+  assert.equal(ui.getPhotoNumber(copy), 2, 'with a number of its own');
+  assert.deepEqual(ui.answers().photos, [first], 'the first stays where it was');
+  await ui.stop();
+});
+
 // ───── Removing a photo ─────
 
 test('removing a photo asks first; Keep changes nothing', async () => {
