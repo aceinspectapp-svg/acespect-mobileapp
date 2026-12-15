@@ -475,11 +475,6 @@ function FixedListRenderer({ field, value, onChange, path, missing }: FieldRende
   const nounTitle = noun.charAt(0).toUpperCase() + noun.slice(1);
 
   /** The inspector's own name for an instance, when they've typed one. */
-  const customName = (key: string): string | undefined => {
-    const v = titleKey ? (record[key] ?? {})[titleKey] : undefined;
-    return typeof v === 'string' && v.trim() ? v.trim() : undefined;
-  };
-
   // Added instances are derived from the answer tree, not local state, so they
   // survive leaving and re-entering the section the same way their answers do.
   const allInstances = instancesOf(field, value);
@@ -495,6 +490,22 @@ function FixedListRenderer({ field, value, onChange, path, missing }: FieldRende
   const doneCount = allInstances.filter((i) => isRecorded(i.key)).length;
   const total = allInstances.length || 1;
   const pct = Math.round((doneCount / total) * 100);
+
+  // A name box the inspector cleared stays empty while they are in the room, so they can type a new name; the standard name goes
+  // back in only when they leave the room with the box still empty.
+  function closeOpen() {
+    const key = openKey;
+    setOpenKey(null);
+    if (!key || !titleKey) return;
+    const label = instancesOf(field, value).find((i) => i.key === key)?.label;
+    if (!label) return;
+    onChange((latest) => {
+      const inst = asAnswerTree(asAnswerTree(latest)[key]);
+      const title = inst[titleKey];
+      if (title === undefined || (typeof title === 'string' && title.trim())) return latest;
+      return withAnswer(asAnswerTree(latest), key, (cur) => withAnswer(asAnswerTree(cur), titleKey, label));
+    });
+  }
 
   function addInstance() {
     const key = `extra_${Date.now()}`;
@@ -561,10 +572,10 @@ function FixedListRenderer({ field, value, onChange, path, missing }: FieldRende
         </Pressable>
       )}
 
-      <Modal visible={!!open} animationType="slide" onRequestClose={() => setOpenKey(null)}>
+      <Modal visible={!!open} animationType="slide" onRequestClose={closeOpen}>
         <SafeAreaProvider><SafeAreaView style={styles.categoryModalRoot} edges={['top', 'bottom']}>
           <View style={styles.categoryModalHeader}>
-            <Pressable onPress={() => setOpenKey(null)} hitSlop={8} style={styles.categoryModalBack}>
+            <Pressable onPress={closeOpen} hitSlop={8} style={styles.categoryModalBack}>
               <Ionicons name="chevron-back" size={20} color={colors.textPrimary} />
               <Text style={styles.categoryModalBackText}>Back</Text>
             </Pressable>
@@ -581,7 +592,7 @@ function FixedListRenderer({ field, value, onChange, path, missing }: FieldRende
                 // nothing is written to the answer tree unless they actually
                 // edit it, so "blank = standard name" still holds if untouched.
                 scope={
-                  titleKey && !customName(open.key)
+                  titleKey && (record[open.key] ?? {})[titleKey] === undefined
                     ? { ...(record[open.key] ?? {}), [titleKey]: open.label }
                     : record[open.key] ?? {}
                 }
@@ -592,7 +603,8 @@ function FixedListRenderer({ field, value, onChange, path, missing }: FieldRende
                     withAnswer(asAnswerTree(latest), open.key, (cur) => {
                       const inst = withAnswer(asAnswerTree(cur), k, v);
                       const title = titleKey ? inst[titleKey] : undefined;
-                      if (titleKey && k !== titleKey && !(typeof title === 'string' && title.trim())) inst[titleKey] = open.label;
+                      // Only a name box never touched: one the inspector cleared stays empty until they leave the room (closeOpen).
+                      if (titleKey && k !== titleKey && title === undefined) inst[titleKey] = open.label;
                       return inst;
                     }),
                   )
@@ -602,13 +614,13 @@ function FixedListRenderer({ field, value, onChange, path, missing }: FieldRende
             )}
           </WindowScroll>
           <View style={styles.categoryModalFooter}>
-            <Button label="Back" variant="outline" leftIcon="chevron-back" fitContent onPress={() => setOpenKey(null)} />
+            <Button label="Back" variant="outline" leftIcon="chevron-back" fitContent onPress={closeOpen} />
             <Button
               label="Next"
               variant="primaryGradient"
               rightIcon="checkmark"
               style={styles.categoryModalFooterNext}
-              onPress={() => setOpenKey(null)}
+              onPress={closeOpen}
             />
           </View>
         </SafeAreaView></SafeAreaProvider>
@@ -649,8 +661,21 @@ function StripListRenderer({ field, value, onChange, path, scope, missing }: Fie
       // The default name shown in the title box ("Part A") is saved with the instance's first answer, as FixedListRenderer does.
       const titleKey = field.repeat?.titleFieldKey;
       // Only where that default is shown (the instance opens in its own window), so other lists keep their old blank-title behaviour.
-      if (openInModal && titleKey && k !== titleKey && field.type !== 'damage-list' && !(inst[titleKey] as string | undefined)?.trim()) inst[titleKey] = defaultInstanceLabel(field, idx);
+      // Only a name box never touched: one the inspector cleared stays empty until they close the window (restoreTitle).
+      if (openInModal && titleKey && k !== titleKey && field.type !== 'damage-list' && inst[titleKey] === undefined) inst[titleKey] = defaultInstanceLabel(field, idx);
       next[idx] = inst;
+      return next;
+    });
+  }
+  // As FixedListRenderer's closeOpen: a cleared name box gets the default name back when the window closes (closeOpenInstance), not while typing.
+  function restoreTitle(idx: number | null) {
+    const titleKey = field.repeat?.titleFieldKey;
+    if (idx === null || !titleKey || field.type === 'damage-list') return;
+    onChange((latest) => {
+      const next = [...asList(latest)];
+      const title = next[idx]?.[titleKey];
+      if (!next[idx] || title === undefined || (typeof title === 'string' && title.trim())) return latest;
+      next[idx] = withAnswer(next[idx] ?? {}, titleKey, defaultInstanceLabel(field, idx));
       return next;
     });
   }
@@ -685,12 +710,13 @@ function StripListRenderer({ field, value, onChange, path, scope, missing }: Fie
         [
           { text: 'Keep Editing', style: 'cancel' },
           { text: 'Discard', style: 'destructive', onPress: () => removeInstance(idx) },
-          { text: 'Keep as Draft', onPress: () => setOpenIdx(null) },
+          { text: 'Keep as Draft', onPress: () => { setOpenIdx(null); restoreTitle(idx); } },
         ],
       );
       return;
     }
     setOpenIdx(null);
+    restoreTitle(idx);
   }
 
   if (openInModal) {
@@ -749,7 +775,7 @@ function StripListRenderer({ field, value, onChange, path, scope, missing }: Fie
                 // standard name" still holds if untouched (same contract as
                 // FixedListRenderer's own version of this below).
                 const titleKey = field.repeat?.titleFieldKey;
-                const prefilledScope = titleKey && !(openInst[titleKey] as string | undefined)?.trim()
+                const prefilledScope = titleKey && openInst[titleKey] === undefined
                   ? { ...openInst, [titleKey]: defaultInstanceLabel(field, openIdx) }
                   : openInst;
                 return categoryNav ? (
