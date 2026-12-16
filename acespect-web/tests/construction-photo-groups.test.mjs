@@ -42,6 +42,14 @@ describe("Construction photos grouped where they print", () => {
     assert.deepEqual(groups.map((g) => [g.title, g.detail, g.path]), [["Defect 1", "Porch", ["defects", 0, "photos"]], ["Defect 2", undefined, ["defects", 1, "photos"]]]);
   });
 
+  it("Defects list photos follow \"Any defects identified at this stage?\": Yes shows them, No hides them, unanswered (older inspection) shows them", () => {
+    const defects = [{ location: "Porch", photos: ["1.jpg"] }];
+    const titles = (a) => constructionPhotoGroups(template("pp_defects"), a).map((g) => g.title);
+    assert.deepEqual(titles({ hasDefects: "yes", defects }), ["Defect 1"]);
+    assert.deepEqual(titles({ hasDefects: "no", defects }), []);
+    assert.deepEqual(titles({ defects }), ["Defect 1"]);
+  });
+
   it("shows the client issues photos only once the list is attached", () => {
     const fields = template("pp_client_issues");
     assert.equal(constructionPhotoGroups(fields, { clientListStatus: "n_a", clientListPhotos: ["x.jpg"] }).length, 0);

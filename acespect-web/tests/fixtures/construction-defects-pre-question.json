@@ -1,0 +1,693 @@
+{
+ "note": "The Defects forms of the 8 Construction Stage stages, House and Apartment, as they were on main becf456, before \"Any defects identified at this stage?\" (align-construction-defects-dec2026.ts). Old inspections hold answers made with these forms, which must still print exactly as before.",
+ "sections": {
+  "construction_stage|apartment|fr_defects": {
+   "version": 1,
+   "fields": [
+    {
+     "key": "defects",
+     "type": "repeating-group",
+     "label": "Defects \u2014 describe the location and the problem",
+     "order": 0,
+     "repeat": {
+      "addable": true,
+      "itemNoun": "defect",
+      "collapsible": true,
+      "presentation": "strip",
+      "titleFieldKey": "location",
+      "addButtonLabel": "Add a defect"
+     },
+     "itemFields": [
+      {
+       "key": "location",
+       "type": "text",
+       "label": "Location / Room",
+       "order": 0,
+       "required": true,
+       "placeholder": "e.g. Front left corner"
+      },
+      {
+       "key": "description",
+       "type": "textarea",
+       "label": "Defect description and measurements",
+       "order": 1,
+       "required": true
+      },
+      {
+       "key": "photos",
+       "type": "photos",
+       "label": "Photos",
+       "order": 2,
+       "required": true
+      }
+     ]
+    }
+   ]
+  },
+  "construction_stage|apartment|fx_defects": {
+   "version": 1,
+   "fields": [
+    {
+     "key": "defects",
+     "type": "repeating-group",
+     "label": "Defects \u2014 describe the location and the problem",
+     "order": 0,
+     "repeat": {
+      "addable": true,
+      "itemNoun": "defect",
+      "collapsible": true,
+      "presentation": "strip",
+      "titleFieldKey": "location",
+      "addButtonLabel": "Add a defect"
+     },
+     "itemFields": [
+      {
+       "key": "location",
+       "type": "text",
+       "label": "Location / Room",
+       "order": 0,
+       "required": true,
+       "placeholder": "e.g. Front left corner"
+      },
+      {
+       "key": "description",
+       "type": "textarea",
+       "label": "Defect description and measurements",
+       "order": 1,
+       "required": true
+      },
+      {
+       "key": "photos",
+       "type": "photos",
+       "label": "Photos",
+       "order": 2,
+       "required": true
+      }
+     ]
+    }
+   ]
+  },
+  "construction_stage|apartment|lf_defects": {
+   "version": 1,
+   "fields": [
+    {
+     "key": "defects",
+     "type": "repeating-group",
+     "label": "Defects \u2014 describe the location and the problem",
+     "order": 0,
+     "repeat": {
+      "addable": true,
+      "itemNoun": "defect",
+      "collapsible": true,
+      "presentation": "strip",
+      "titleFieldKey": "location",
+      "addButtonLabel": "Add a defect"
+     },
+     "itemFields": [
+      {
+       "key": "location",
+       "type": "text",
+       "label": "Location / Room",
+       "order": 0,
+       "required": true,
+       "placeholder": "e.g. Front left corner"
+      },
+      {
+       "key": "description",
+       "type": "textarea",
+       "label": "Defect description and measurements",
+       "order": 1,
+       "required": true
+      },
+      {
+       "key": "photos",
+       "type": "photos",
+       "label": "Photos",
+       "order": 2,
+       "required": true
+      }
+     ]
+    }
+   ]
+  },
+  "construction_stage|apartment|lu_defects": {
+   "version": 1,
+   "fields": [
+    {
+     "key": "defects",
+     "type": "repeating-group",
+     "label": "Defects \u2014 describe the location and the problem",
+     "order": 0,
+     "repeat": {
+      "addable": true,
+      "itemNoun": "defect",
+      "collapsible": true,
+      "presentation": "strip",
+      "titleFieldKey": "location",
+      "addButtonLabel": "Add a defect"
+     },
+     "itemFields": [
+      {
+       "key": "location",
+       "type": "text",
+       "label": "Location / Room",
+       "order": 0,
+       "required": true,
+       "placeholder": "e.g. Front left corner"
+      },
+      {
+       "key": "description",
+       "type": "textarea",
+       "label": "Defect description and measurements",
+       "order": 1,
+       "required": true
+      },
+      {
+       "key": "photos",
+       "type": "photos",
+       "label": "Photos",
+       "order": 2,
+       "required": true
+      }
+     ]
+    }
+   ]
+  },
+  "construction_stage|apartment|pci_defects": {
+   "version": 1,
+   "fields": [
+    {
+     "key": "defects",
+     "type": "repeating-group",
+     "label": "Defects \u2014 describe the location and the problem",
+     "order": 0,
+     "repeat": {
+      "addable": true,
+      "itemNoun": "defect",
+      "collapsible": true,
+      "presentation": "strip",
+      "titleFieldKey": "location",
+      "addButtonLabel": "Add a defect"
+     },
+     "itemFields": [
+      {
+       "key": "location",
+       "type": "text",
+       "label": "Location / Room",
+       "order": 0,
+       "required": true,
+       "placeholder": "e.g. Front left corner"
+      },
+      {
+       "key": "description",
+       "type": "textarea",
+       "label": "Defect description and measurements",
+       "order": 1,
+       "required": true
+      },
+      {
+       "key": "photos",
+       "type": "photos",
+       "label": "Photos",
+       "order": 2,
+       "required": true
+      }
+     ]
+    }
+   ]
+  },
+  "construction_stage|apartment|pp_defects": {
+   "version": 1,
+   "fields": [
+    {
+     "key": "defects",
+     "type": "repeating-group",
+     "label": "Defects \u2014 describe the location and the problem",
+     "order": 0,
+     "repeat": {
+      "addable": true,
+      "itemNoun": "defect",
+      "collapsible": true,
+      "presentation": "strip",
+      "titleFieldKey": "location",
+      "addButtonLabel": "Add a defect"
+     },
+     "itemFields": [
+      {
+       "key": "location",
+       "type": "text",
+       "label": "Location / Room",
+       "order": 0,
+       "required": true,
+       "placeholder": "e.g. Front left corner"
+      },
+      {
+       "key": "description",
+       "type": "textarea",
+       "label": "Defect description and measurements",
+       "order": 1,
+       "required": true
+      },
+      {
+       "key": "photos",
+       "type": "photos",
+       "label": "Photos",
+       "order": 2,
+       "required": true
+      }
+     ]
+    }
+   ]
+  },
+  "construction_stage|apartment|sd_defects": {
+   "version": 1,
+   "fields": [
+    {
+     "key": "defects",
+     "type": "repeating-group",
+     "label": "Defects \u2014 describe the location and the problem",
+     "order": 0,
+     "repeat": {
+      "addable": true,
+      "itemNoun": "defect",
+      "collapsible": true,
+      "presentation": "strip",
+      "titleFieldKey": "location",
+      "addButtonLabel": "Add a defect"
+     },
+     "itemFields": [
+      {
+       "key": "location",
+       "type": "text",
+       "label": "Location / Room",
+       "order": 0,
+       "required": true,
+       "placeholder": "e.g. Front left corner"
+      },
+      {
+       "key": "description",
+       "type": "textarea",
+       "label": "Defect description and measurements",
+       "order": 1,
+       "required": true
+      },
+      {
+       "key": "photos",
+       "type": "photos",
+       "label": "Photos",
+       "order": 2,
+       "required": true
+      }
+     ]
+    }
+   ]
+  },
+  "construction_stage|apartment|sf_defects": {
+   "version": 1,
+   "fields": [
+    {
+     "key": "defects",
+     "type": "repeating-group",
+     "label": "Defects \u2014 describe the location and the problem",
+     "order": 0,
+     "repeat": {
+      "addable": true,
+      "itemNoun": "defect",
+      "collapsible": true,
+      "presentation": "strip",
+      "titleFieldKey": "location",
+      "addButtonLabel": "Add a defect"
+     },
+     "itemFields": [
+      {
+       "key": "location",
+       "type": "text",
+       "label": "Location / Room",
+       "order": 0,
+       "required": true,
+       "placeholder": "e.g. Front left corner"
+      },
+      {
+       "key": "description",
+       "type": "textarea",
+       "label": "Defect description and measurements",
+       "order": 1,
+       "required": true
+      },
+      {
+       "key": "photos",
+       "type": "photos",
+       "label": "Photos",
+       "order": 2,
+       "required": true
+      }
+     ]
+    }
+   ]
+  },
+  "construction_stage|residential_house|fr_defects": {
+   "version": 1,
+   "fields": [
+    {
+     "key": "defects",
+     "type": "repeating-group",
+     "label": "Defects \u2014 describe the location and the problem",
+     "order": 0,
+     "repeat": {
+      "addable": true,
+      "itemNoun": "defect",
+      "collapsible": true,
+      "presentation": "strip",
+      "titleFieldKey": "location",
+      "addButtonLabel": "Add a defect"
+     },
+     "itemFields": [
+      {
+       "key": "location",
+       "type": "text",
+       "label": "Location / Room",
+       "order": 0,
+       "required": true,
+       "placeholder": "e.g. Front left corner"
+      },
+      {
+       "key": "description",
+       "type": "textarea",
+       "label": "Defect description and measurements",
+       "order": 1,
+       "required": true
+      },
+      {
+       "key": "photos",
+       "type": "photos",
+       "label": "Photos",
+       "order": 2,
+       "required": true
+      }
+     ]
+    }
+   ]
+  },
+  "construction_stage|residential_house|fx_defects": {
+   "version": 1,
+   "fields": [
+    {
+     "key": "defects",
+     "type": "repeating-group",
+     "label": "Defects \u2014 describe the location and the problem",
+     "order": 0,
+     "repeat": {
+      "addable": true,
+      "itemNoun": "defect",
+      "collapsible": true,
+      "presentation": "strip",
+      "titleFieldKey": "location",
+      "addButtonLabel": "Add a defect"
+     },
+     "itemFields": [
+      {
+       "key": "location",
+       "type": "text",
+       "label": "Location / Room",
+       "order": 0,
+       "required": true,
+       "placeholder": "e.g. Front left corner"
+      },
+      {
+       "key": "description",
+       "type": "textarea",
+       "label": "Defect description and measurements",
+       "order": 1,
+       "required": true
+      },
+      {
+       "key": "photos",
+       "type": "photos",
+       "label": "Photos",
+       "order": 2,
+       "required": true
+      }
+     ]
+    }
+   ]
+  },
+  "construction_stage|residential_house|lf_defects": {
+   "version": 1,
+   "fields": [
+    {
+     "key": "defects",
+     "type": "repeating-group",
+     "label": "Defects \u2014 describe the location and the problem",
+     "order": 0,
+     "repeat": {
+      "addable": true,
+      "itemNoun": "defect",
+      "collapsible": true,
+      "presentation": "strip",
+      "titleFieldKey": "location",
+      "addButtonLabel": "Add a defect"
+     },
+     "itemFields": [
+      {
+       "key": "location",
+       "type": "text",
+       "label": "Location / Room",
+       "order": 0,
+       "required": true,
+       "placeholder": "e.g. Front left corner"
+      },
+      {
+       "key": "description",
+       "type": "textarea",
+       "label": "Defect description and measurements",
+       "order": 1,
+       "required": true
+      },
+      {
+       "key": "photos",
+       "type": "photos",
+       "label": "Photos",
+       "order": 2,
+       "required": true
+      }
+     ]
+    }
+   ]
+  },
+  "construction_stage|residential_house|lu_defects": {
+   "version": 1,
+   "fields": [
+    {
+     "key": "defects",
+     "type": "repeating-group",
+     "label": "Defects \u2014 describe the location and the problem",
+     "order": 0,
+     "repeat": {
+      "addable": true,
+      "itemNoun": "defect",
+      "collapsible": true,
+      "presentation": "strip",
+      "titleFieldKey": "location",
+      "addButtonLabel": "Add a defect"
+     },
+     "itemFields": [
+      {
+       "key": "location",
+       "type": "text",
+       "label": "Location / Room",
+       "order": 0,
+       "required": true,
+       "placeholder": "e.g. Front left corner"
+      },
+      {
+       "key": "description",
+       "type": "textarea",
+       "label": "Defect description and measurements",
+       "order": 1,
+       "required": true
+      },
+      {
+       "key": "photos",
+       "type": "photos",
+       "label": "Photos",
+       "order": 2,
+       "required": true
+      }
+     ]
+    }
+   ]
+  },
+  "construction_stage|residential_house|pci_defects": {
+   "version": 1,
+   "fields": [
+    {
+     "key": "defects",
+     "type": "repeating-group",
+     "label": "Defects \u2014 describe the location and the problem",
+     "order": 0,
+     "repeat": {
+      "addable": true,
+      "itemNoun": "defect",
+      "collapsible": true,
+      "presentation": "strip",
+      "titleFieldKey": "location",
+      "addButtonLabel": "Add a defect"
+     },
+     "itemFields": [
+      {
+       "key": "location",
+       "type": "text",
+       "label": "Location / Room",
+       "order": 0,
+       "required": true,
+       "placeholder": "e.g. Front left corner"
+      },
+      {
+       "key": "description",
+       "type": "textarea",
+       "label": "Defect description and measurements",
+       "order": 1,
+       "required": true
+      },
+      {
+       "key": "photos",
+       "type": "photos",
+       "label": "Photos",
+       "order": 2,
+       "required": true
+      }
+     ]
+    }
+   ]
+  },
+  "construction_stage|residential_house|pp_defects": {
+   "version": 1,
+   "fields": [
+    {
+     "key": "defects",
+     "type": "repeating-group",
+     "label": "Defects \u2014 describe the location and the problem",
+     "order": 0,
+     "repeat": {
+      "addable": true,
+      "itemNoun": "defect",
+      "collapsible": true,
+      "presentation": "strip",
+      "titleFieldKey": "location",
+      "addButtonLabel": "Add a defect"
+     },
+     "itemFields": [
+      {
+       "key": "location",
+       "type": "text",
+       "label": "Location / Room",
+       "order": 0,
+       "required": true,
+       "placeholder": "e.g. Front left corner"
+      },
+      {
+       "key": "description",
+       "type": "textarea",
+       "label": "Defect description and measurements",
+       "order": 1,
+       "required": true
+      },
+      {
+       "key": "photos",
+       "type": "photos",
+       "label": "Photos",
+       "order": 2,
+       "required": true
+      }
+     ]
+    }
+   ]
+  },
+  "construction_stage|residential_house|sd_defects": {
+   "version": 1,
+   "fields": [
+    {
+     "key": "defects",
+     "type": "repeating-group",
+     "label": "Defects \u2014 describe the location and the problem",
+     "order": 0,
+     "repeat": {
+      "addable": true,
+      "itemNoun": "defect",
+      "collapsible": true,
+      "presentation": "strip",
+      "titleFieldKey": "location",
+      "addButtonLabel": "Add a defect"
+     },
+     "itemFields": [
+      {
+       "key": "location",
+       "type": "text",
+       "label": "Location / Room",
+       "order": 0,
+       "required": true,
+       "placeholder": "e.g. Front left corner"
+      },
+      {
+       "key": "description",
+       "type": "textarea",
+       "label": "Defect description and measurements",
+       "order": 1,
+       "required": true
+      },
+      {
+       "key": "photos",
+       "type": "photos",
+       "label": "Photos",
+       "order": 2,
+       "required": true
+      }
+     ]
+    }
+   ]
+  },
+  "construction_stage|residential_house|sf_defects": {
+   "version": 1,
+   "fields": [
+    {
+     "key": "defects",
+     "type": "repeating-group",
+     "label": "Defects \u2014 describe the location and the problem",
+     "order": 0,
+     "repeat": {
+      "addable": true,
+      "itemNoun": "defect",
+      "collapsible": true,
+      "presentation": "strip",
+      "titleFieldKey": "location",
+      "addButtonLabel": "Add a defect"
+     },
+     "itemFields": [
+      {
+       "key": "location",
+       "type": "text",
+       "label": "Location / Room",
+       "order": 0,
+       "required": true,
+       "placeholder": "e.g. Front left corner"
+      },
+      {
+       "key": "description",
+       "type": "textarea",
+       "label": "Defect description and measurements",
+       "order": 1,
+       "required": true
+      },
+      {
+       "key": "photos",
+       "type": "photos",
+       "label": "Photos",
+       "order": 2,
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -50,20 +50,48 @@
     "propertyType": "apartment",
     "sectionKey": "fr_defects",
     "name": "Defects",
-    "version": 1,
+    "version": 2,
     "fields": [
+      {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any defects identified at this stage?",
+        "order": 0,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ]
+      },
       {
         "key": "defects",
         "type": "repeating-group",
         "label": "Defects — describe the location and the problem",
-        "order": 0,
+        "order": 1,
         "repeat": {
           "addable": true,
           "itemNoun": "defect",
           "collapsible": true,
           "presentation": "strip",
           "titleFieldKey": "location",
-          "addButtonLabel": "Add a defect"
+          "addButtonLabel": "Add a defect",
+          "requireWhen": {
+            "fieldKey": "hasDefects",
+            "equals": [
+              "yes"
+            ]
+          },
+          "requiredInEach": [
+            "location",
+            "description",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -88,7 +116,11 @@
             "order": 2,
             "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       }
     ]
   },
@@ -2736,20 +2768,48 @@
     "propertyType": "apartment",
     "sectionKey": "fx_defects",
     "name": "Defects",
-    "version": 1,
+    "version": 2,
     "fields": [
+      {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any defects identified at this stage?",
+        "order": 0,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ]
+      },
       {
         "key": "defects",
         "type": "repeating-group",
         "label": "Defects — describe the location and the problem",
-        "order": 0,
+        "order": 1,
         "repeat": {
           "addable": true,
           "itemNoun": "defect",
           "collapsible": true,
           "presentation": "strip",
           "titleFieldKey": "location",
-          "addButtonLabel": "Add a defect"
+          "addButtonLabel": "Add a defect",
+          "requireWhen": {
+            "fieldKey": "hasDefects",
+            "equals": [
+              "yes"
+            ]
+          },
+          "requiredInEach": [
+            "location",
+            "description",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -2774,7 +2834,11 @@
             "order": 2,
             "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       }
     ]
   },
@@ -6886,20 +6950,48 @@
     "propertyType": "apartment",
     "sectionKey": "lf_defects",
     "name": "Defects",
-    "version": 1,
+    "version": 2,
     "fields": [
+      {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any defects identified at this stage?",
+        "order": 0,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ]
+      },
       {
         "key": "defects",
         "type": "repeating-group",
         "label": "Defects — describe the location and the problem",
-        "order": 0,
+        "order": 1,
         "repeat": {
           "addable": true,
           "itemNoun": "defect",
           "collapsible": true,
           "presentation": "strip",
           "titleFieldKey": "location",
-          "addButtonLabel": "Add a defect"
+          "addButtonLabel": "Add a defect",
+          "requireWhen": {
+            "fieldKey": "hasDefects",
+            "equals": [
+              "yes"
+            ]
+          },
+          "requiredInEach": [
+            "location",
+            "description",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -6924,7 +7016,11 @@
             "order": 2,
             "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       }
     ]
   },
@@ -13403,20 +13499,48 @@
     "propertyType": "apartment",
     "sectionKey": "lu_defects",
     "name": "Defects",
-    "version": 1,
+    "version": 2,
     "fields": [
+      {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any defects identified at this stage?",
+        "order": 0,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ]
+      },
       {
         "key": "defects",
         "type": "repeating-group",
         "label": "Defects — describe the location and the problem",
-        "order": 0,
+        "order": 1,
         "repeat": {
           "addable": true,
           "itemNoun": "defect",
           "collapsible": true,
           "presentation": "strip",
           "titleFieldKey": "location",
-          "addButtonLabel": "Add a defect"
+          "addButtonLabel": "Add a defect",
+          "requireWhen": {
+            "fieldKey": "hasDefects",
+            "equals": [
+              "yes"
+            ]
+          },
+          "requiredInEach": [
+            "location",
+            "description",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -13441,7 +13565,11 @@
             "order": 2,
             "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       }
     ]
   },
@@ -17655,20 +17783,48 @@
     "propertyType": "apartment",
     "sectionKey": "pci_defects",
     "name": "Defects",
-    "version": 1,
+    "version": 2,
     "fields": [
+      {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any defects identified at this stage?",
+        "order": 0,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ]
+      },
       {
         "key": "defects",
         "type": "repeating-group",
         "label": "Defects — describe the location and the problem",
-        "order": 0,
+        "order": 1,
         "repeat": {
           "addable": true,
           "itemNoun": "defect",
           "collapsible": true,
           "presentation": "strip",
           "titleFieldKey": "location",
-          "addButtonLabel": "Add a defect"
+          "addButtonLabel": "Add a defect",
+          "requireWhen": {
+            "fieldKey": "hasDefects",
+            "equals": [
+              "yes"
+            ]
+          },
+          "requiredInEach": [
+            "location",
+            "description",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -17693,7 +17849,11 @@
             "order": 2,
             "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       }
     ]
   },
@@ -20988,20 +21148,48 @@
     "propertyType": "apartment",
     "sectionKey": "pp_defects",
     "name": "Defects",
-    "version": 1,
+    "version": 2,
     "fields": [
+      {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any defects identified at this stage?",
+        "order": 0,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ]
+      },
       {
         "key": "defects",
         "type": "repeating-group",
         "label": "Defects — describe the location and the problem",
-        "order": 0,
+        "order": 1,
         "repeat": {
           "addable": true,
           "itemNoun": "defect",
           "collapsible": true,
           "presentation": "strip",
           "titleFieldKey": "location",
-          "addButtonLabel": "Add a defect"
+          "addButtonLabel": "Add a defect",
+          "requireWhen": {
+            "fieldKey": "hasDefects",
+            "equals": [
+              "yes"
+            ]
+          },
+          "requiredInEach": [
+            "location",
+            "description",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -21026,7 +21214,11 @@
             "order": 2,
             "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       }
     ]
   },
@@ -22716,20 +22908,48 @@
     "propertyType": "apartment",
     "sectionKey": "sd_defects",
     "name": "Defects",
-    "version": 1,
+    "version": 2,
     "fields": [
+      {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any defects identified at this stage?",
+        "order": 0,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ]
+      },
       {
         "key": "defects",
         "type": "repeating-group",
         "label": "Defects — describe the location and the problem",
-        "order": 0,
+        "order": 1,
         "repeat": {
           "addable": true,
           "itemNoun": "defect",
           "collapsible": true,
           "presentation": "strip",
           "titleFieldKey": "location",
-          "addButtonLabel": "Add a defect"
+          "addButtonLabel": "Add a defect",
+          "requireWhen": {
+            "fieldKey": "hasDefects",
+            "equals": [
+              "yes"
+            ]
+          },
+          "requiredInEach": [
+            "location",
+            "description",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -22754,7 +22974,11 @@
             "order": 2,
             "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       }
     ]
   },
@@ -24568,20 +24792,48 @@
     "propertyType": "apartment",
     "sectionKey": "sf_defects",
     "name": "Defects",
-    "version": 1,
+    "version": 2,
     "fields": [
+      {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any defects identified at this stage?",
+        "order": 0,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ]
+      },
       {
         "key": "defects",
         "type": "repeating-group",
         "label": "Defects — describe the location and the problem",
-        "order": 0,
+        "order": 1,
         "repeat": {
           "addable": true,
           "itemNoun": "defect",
           "collapsible": true,
           "presentation": "strip",
           "titleFieldKey": "location",
-          "addButtonLabel": "Add a defect"
+          "addButtonLabel": "Add a defect",
+          "requireWhen": {
+            "fieldKey": "hasDefects",
+            "equals": [
+              "yes"
+            ]
+          },
+          "requiredInEach": [
+            "location",
+            "description",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -24606,7 +24858,11 @@
             "order": 2,
             "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       }
     ]
   },
@@ -28407,20 +28663,48 @@
     "propertyType": "residential_house",
     "sectionKey": "fr_defects",
     "name": "Defects",
-    "version": 1,
+    "version": 2,
     "fields": [
+      {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any defects identified at this stage?",
+        "order": 0,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ]
+      },
       {
         "key": "defects",
         "type": "repeating-group",
         "label": "Defects — describe the location and the problem",
-        "order": 0,
+        "order": 1,
         "repeat": {
           "addable": true,
           "itemNoun": "defect",
           "collapsible": true,
           "presentation": "strip",
           "titleFieldKey": "location",
-          "addButtonLabel": "Add a defect"
+          "addButtonLabel": "Add a defect",
+          "requireWhen": {
+            "fieldKey": "hasDefects",
+            "equals": [
+              "yes"
+            ]
+          },
+          "requiredInEach": [
+            "location",
+            "description",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -28445,7 +28729,11 @@
             "order": 2,
             "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       }
     ]
   },
@@ -31085,20 +31373,48 @@
     "propertyType": "residential_house",
     "sectionKey": "fx_defects",
     "name": "Defects",
-    "version": 1,
+    "version": 2,
     "fields": [
+      {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any defects identified at this stage?",
+        "order": 0,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ]
+      },
       {
         "key": "defects",
         "type": "repeating-group",
         "label": "Defects — describe the location and the problem",
-        "order": 0,
+        "order": 1,
         "repeat": {
           "addable": true,
           "itemNoun": "defect",
           "collapsible": true,
           "presentation": "strip",
           "titleFieldKey": "location",
-          "addButtonLabel": "Add a defect"
+          "addButtonLabel": "Add a defect",
+          "requireWhen": {
+            "fieldKey": "hasDefects",
+            "equals": [
+              "yes"
+            ]
+          },
+          "requiredInEach": [
+            "location",
+            "description",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -31123,7 +31439,11 @@
             "order": 2,
             "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       }
     ]
   },
@@ -35223,20 +35543,48 @@
     "propertyType": "residential_house",
     "sectionKey": "lf_defects",
     "name": "Defects",
-    "version": 1,
+    "version": 2,
     "fields": [
+      {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any defects identified at this stage?",
+        "order": 0,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ]
+      },
       {
         "key": "defects",
         "type": "repeating-group",
         "label": "Defects — describe the location and the problem",
-        "order": 0,
+        "order": 1,
         "repeat": {
           "addable": true,
           "itemNoun": "defect",
           "collapsible": true,
           "presentation": "strip",
           "titleFieldKey": "location",
-          "addButtonLabel": "Add a defect"
+          "addButtonLabel": "Add a defect",
+          "requireWhen": {
+            "fieldKey": "hasDefects",
+            "equals": [
+              "yes"
+            ]
+          },
+          "requiredInEach": [
+            "location",
+            "description",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -35261,7 +35609,11 @@
             "order": 2,
             "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       }
     ]
   },
@@ -41728,20 +42080,48 @@
     "propertyType": "residential_house",
     "sectionKey": "lu_defects",
     "name": "Defects",
-    "version": 1,
+    "version": 2,
     "fields": [
+      {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any defects identified at this stage?",
+        "order": 0,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ]
+      },
       {
         "key": "defects",
         "type": "repeating-group",
         "label": "Defects — describe the location and the problem",
-        "order": 0,
+        "order": 1,
         "repeat": {
           "addable": true,
           "itemNoun": "defect",
           "collapsible": true,
           "presentation": "strip",
           "titleFieldKey": "location",
-          "addButtonLabel": "Add a defect"
+          "addButtonLabel": "Add a defect",
+          "requireWhen": {
+            "fieldKey": "hasDefects",
+            "equals": [
+              "yes"
+            ]
+          },
+          "requiredInEach": [
+            "location",
+            "description",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -41766,7 +42146,11 @@
             "order": 2,
             "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       }
     ]
   },
@@ -45976,20 +46360,48 @@
     "propertyType": "residential_house",
     "sectionKey": "pci_defects",
     "name": "Defects",
-    "version": 1,
+    "version": 2,
     "fields": [
+      {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any defects identified at this stage?",
+        "order": 0,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ]
+      },
       {
         "key": "defects",
         "type": "repeating-group",
         "label": "Defects — describe the location and the problem",
-        "order": 0,
+        "order": 1,
         "repeat": {
           "addable": true,
           "itemNoun": "defect",
           "collapsible": true,
           "presentation": "strip",
           "titleFieldKey": "location",
-          "addButtonLabel": "Add a defect"
+          "addButtonLabel": "Add a defect",
+          "requireWhen": {
+            "fieldKey": "hasDefects",
+            "equals": [
+              "yes"
+            ]
+          },
+          "requiredInEach": [
+            "location",
+            "description",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -46014,7 +46426,11 @@
             "order": 2,
             "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       }
     ]
   },
@@ -51187,20 +51603,48 @@
     "propertyType": "residential_house",
     "sectionKey": "pp_defects",
     "name": "Defects",
-    "version": 1,
+    "version": 2,
     "fields": [
+      {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any defects identified at this stage?",
+        "order": 0,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ]
+      },
       {
         "key": "defects",
         "type": "repeating-group",
         "label": "Defects — describe the location and the problem",
-        "order": 0,
+        "order": 1,
         "repeat": {
           "addable": true,
           "itemNoun": "defect",
           "collapsible": true,
           "presentation": "strip",
           "titleFieldKey": "location",
-          "addButtonLabel": "Add a defect"
+          "addButtonLabel": "Add a defect",
+          "requireWhen": {
+            "fieldKey": "hasDefects",
+            "equals": [
+              "yes"
+            ]
+          },
+          "requiredInEach": [
+            "location",
+            "description",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -51225,7 +51669,11 @@
             "order": 2,
             "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       }
     ]
   },
@@ -52911,20 +53359,48 @@
     "propertyType": "residential_house",
     "sectionKey": "sd_defects",
     "name": "Defects",
-    "version": 1,
+    "version": 2,
     "fields": [
+      {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any defects identified at this stage?",
+        "order": 0,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ]
+      },
       {
         "key": "defects",
         "type": "repeating-group",
         "label": "Defects — describe the location and the problem",
-        "order": 0,
+        "order": 1,
         "repeat": {
           "addable": true,
           "itemNoun": "defect",
           "collapsible": true,
           "presentation": "strip",
           "titleFieldKey": "location",
-          "addButtonLabel": "Add a defect"
+          "addButtonLabel": "Add a defect",
+          "requireWhen": {
+            "fieldKey": "hasDefects",
+            "equals": [
+              "yes"
+            ]
+          },
+          "requiredInEach": [
+            "location",
+            "description",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -52949,7 +53425,11 @@
             "order": 2,
             "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       }
     ]
   },
@@ -54763,20 +55243,48 @@
     "propertyType": "residential_house",
     "sectionKey": "sf_defects",
     "name": "Defects",
-    "version": 1,
+    "version": 2,
     "fields": [
+      {
+        "key": "hasDefects",
+        "type": "yesno",
+        "label": "Any defects identified at this stage?",
+        "order": 0,
+        "required": true,
+        "options": [
+          {
+            "label": "Yes",
+            "value": "yes"
+          },
+          {
+            "label": "No",
+            "value": "no"
+          }
+        ]
+      },
       {
         "key": "defects",
         "type": "repeating-group",
         "label": "Defects — describe the location and the problem",
-        "order": 0,
+        "order": 1,
         "repeat": {
           "addable": true,
           "itemNoun": "defect",
           "collapsible": true,
           "presentation": "strip",
           "titleFieldKey": "location",
-          "addButtonLabel": "Add a defect"
+          "addButtonLabel": "Add a defect",
+          "requireWhen": {
+            "fieldKey": "hasDefects",
+            "equals": [
+              "yes"
+            ]
+          },
+          "requiredInEach": [
+            "location",
+            "description",
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -54801,7 +55309,11 @@
             "order": 2,
             "required": true
           }
-        ]
+        ],
+        "gate": {
+          "fieldKey": "hasDefects",
+          "equals": "yes"
+        }
       }
     ]
   },

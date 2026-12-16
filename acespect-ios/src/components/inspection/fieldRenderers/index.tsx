@@ -371,7 +371,8 @@ function humanizeList(values: string[]): string {
 /** Why a defect list still needs a defect. */
 function requirementText(field: TemplateField): string {
   const when = field.repeat?.requireWhen;
-  if (field.repeat?.requiredInEach) return 'Add at least one defect, with a description and a photo.';
+  // Construction Stage also asks where each defect is.
+  if (field.repeat?.requiredInEach) return field.repeat.requiredInEach.includes('location') ? 'Add at least one defect, with its location, a description and a photo.' : 'Add at least one defect, with a description and a photo.';
   return when ? `Add at least one defect — required because ${when.fieldKey} is ${humanizeList(when.equals)}.` : '';
 }
 

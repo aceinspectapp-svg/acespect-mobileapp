@@ -10,6 +10,7 @@
 import type { AnswerTree, AnswerValue, TemplateField } from "../templateFields";
 import { asAnswerTree, asString, asStringArray, isGateSatisfied } from "../templateFields";
 import { defectKey, defectScope, isDefectAnswer } from "./defectDetail";
+import { asLevel } from "../defectQuestion";
 import { headingMap, headingOf } from "./words";
 
 export type AnswerPath = (string | number)[];
@@ -34,7 +35,9 @@ export function constructionPhotoGroups(fields: TemplateField[], answers: Answer
   const a = answers ?? {};
   const groups: PhotoGroup[] = [];
   const headings = headingMap(fields);
-  const visible = [...fields].filter((f) => isGateSatisfied(f, a)).sort((x, y) => x.order - y.order);
+  // An inspection from before "Any defects identified at this stage?" keeps its Defects list's photos (defectQuestion.ts).
+  const level = asLevel(fields, a, true);
+  const visible = [...level].filter((f) => isGateSatisfied(f, a)).sort((x, y) => x.order - y.order);
   const push = (g: Omit<PhotoGroup, "id">) => groups.push({ ...g, id: g.path.join(".") });
 
   for (const f of visible) {
