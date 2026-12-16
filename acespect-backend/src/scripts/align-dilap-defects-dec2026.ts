@@ -1,7 +1,8 @@
 // "Any damage / defects?" in every defect list of Dilapidation / Residential House, Commercial, Apartment and Public Assets (client
 // requests 10 and 11, December 2026). For each list, with the questions around it:
 //   1. Order: general photos, then condition, then a required "Any damage / defects?" Yes / No, then the list.
-//   2. The list shows on Yes, needs at least one defect, and every defect needs a description and a photo. No: nothing more is asked.
+//   2. The list shows on Yes, needs at least one defect, and every defect needs a description; its photos are optional (Dec 16 2026:
+//      a photo is never compulsory, align-dilap-photos-optional-dec2026.ts). No: nothing more is asked.
 //   3. Condition Average or Poor sets the answer to Yes and locks it (`autoYesWhen`, read by the updated apps and website).
 //   4. "No defects observed?", "Damage Present?", "Notable Damage?" and "Notable Cracking?" come off the form.
 //   5. The damage / cracking overview shows on Yes only.
@@ -129,9 +130,8 @@ function alignList(fields: Field[], list: Field, where: string, out: SectionResu
     set(notes, 'required', true, out, `~ ${where}${list.key}.notes: required`);
   }
   const defectPhotos = inner.find((f) => f.key === 'photos' && f.type === 'photos');
-  if (defectPhotos) set(defectPhotos, 'required', true, out, `~ ${where}${list.key}.photos: required`);
-  else out.skipped.push(`${where}${list.key}: its defects have no photos question`);
-  set(repeat, 'requiredInEach', defectPhotos ? ['notes', 'photos'] : ['notes'], out, `~ ${where}${list.key}: every defect needs its description and a photo`);
+  if (defectPhotos?.required) set(defectPhotos, 'required', false, out, `~ ${where}${list.key}.photos: optional`);
+  set(repeat, 'requiredInEach', ['notes'], out, `~ ${where}${list.key}: every defect needs its description`);
 
   // 5. The overview only on Yes.
   for (const suffix of OVERVIEWS) {

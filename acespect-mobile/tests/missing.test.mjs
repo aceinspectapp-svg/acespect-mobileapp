@@ -135,7 +135,7 @@ test('a draft on the earlier form keeps its rules: an Average / Poor side with n
   await ui.stop();
 });
 
-test('"Any damage / defects?": Poor sets it to Yes and locks it, the defect needs a description and a photo, and nothing recorded is lost', async () => {
+test('"Any damage / defects?": Poor sets it to Yes and locks it, the defect needs a description (a photo is optional), and nothing recorded is lost', async () => {
   const form = template('residential_house', 'driveway');
   const start = finish(form.fields, { present: 'yes', condition: 'fair' });
   assert.equal(start.hasDefects, 'no');
@@ -158,7 +158,8 @@ test('"Any damage / defects?": Poor sets it to Yes and locks it, the defect need
   await ui.tap(add);
   await ui.tap('Complete Section');
   assert.equal(ui.native.lastAlert().title, 'Section incomplete');
-  assert.deepEqual(lines(ui).slice(0, 2), ['• Defect 1: Description', '• Defect 1: Photographs']);
+  assert.equal(lines(ui)[0], '• Defect 1: Description');
+  assert.ok(!lines(ui).some((l) => l.includes('Photographs')), 'no photo needed');
   await ui.answer('Keep Editing');
   await settle(ui);
 
@@ -170,7 +171,7 @@ test('"Any damage / defects?": Poor sets it to Yes and locks it, the defect need
   assert.deepEqual(missingAnswers(form.fields, { ...saved(), hasDefects: 'no' }), []);
   // Poor again brings it back.
   const again = missingAnswers(form.fields, { ...saved(), hasDefects: 'no', condition: 'poor' }).map((m) => m.label);
-  assert.ok(again.includes('Description') && again.includes('Photographs'));
+  assert.ok(again.includes('Description') && !again.includes('Photographs'));
   await ui.stop();
 });
 
@@ -190,7 +191,7 @@ test('"Any damage / defects?" in all four Dilapidation forms: what it asks for, 
           assert.deepEqual(ask({ [q.key]: 'no' }), [], name);
           assert.deepEqual(ask({ [q.key]: 'yes' }), ['a defect'], name);
           const defects = (...d) => ({ [q.key]: 'yes', [list.key]: d });
-          assert.deepEqual(ask(defects({ notes: 'x', photos: ['p'] }, { notes: 'y' })), [list.itemFields.find((f) => f.key === 'photos').label], name);
+          assert.deepEqual(ask(defects({ notes: 'x', photos: ['p'] }, { notes: 'y' })), [], name); // a defect without a photo is complete
           assert.deepEqual(ask(defects({ photos: ['p'] })), ['Description'], name);
           assert.deepEqual(ask(defects({ notes: 'x', photos: ['p'] })), [], name);
           // Defects from before the question: it counts as Yes.

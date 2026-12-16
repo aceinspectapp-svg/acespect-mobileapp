@@ -886,11 +886,13 @@ function walk(
     // in field with no sentence composer printed the raw snake_case key
     // straight into the report text instead of its label.
     // An inline "Other" prints what was typed; a bare "Other" with nothing typed says nothing (the word "other" alone is not an answer).
+    // So does one whose question has its own "If Other" box (Dec 16 2026: that box replaced the built-in one), which says it instead.
     const hasOtherOption = field.options?.some((o) => o.value === "other") ?? false;
+    const ownOtherBox = templateFields.some((g) => g.gate?.fieldKey === field.key && g.key === `${field.key}Other`);
     const toLabel = (raw: string) => {
       const typed = otherAnswerText(raw);
       if (typed !== undefined) return typed;
-      if (raw === "other" && !hasOtherOption) return "";
+      if (raw === "other" && (!hasOtherOption || ownOtherBox)) return "";
       const own = wording.answerLabel?.(sectionKey ?? "", field.key, raw);
       if (own !== undefined) return own;
       return field.options?.find((o) => o.value === raw)?.label ?? raw;

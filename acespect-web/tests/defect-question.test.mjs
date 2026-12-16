@@ -94,7 +94,7 @@ describe("the forms", () => {
         assert.ok(photos >= 0 && photos < at - 1 + 1 && photos === at - 2, `${name(x)}: photos, condition, question`);
       }
       const inside = Object.fromEntries(x.list.itemFields.map((f) => [f.key, f]));
-      assert.deepEqual([inside.notes.label, inside.notes.required, inside.photos.required], ["Description", true, true], name(x));
+      assert.deepEqual([inside.notes.label, inside.notes.required, !!inside.photos.required], ["Description", true, false], name(x)); // a photo is optional (Dec 16 2026)
     }
   });
   it("Public Assets' guard rails, retaining walls and bridges details are as they were; no other report type has the question", () => {
@@ -332,14 +332,14 @@ describe("the website editor", () => {
   // A level with several lists (a warehouse's) has a question for each: the others are answered No.
   const others = (x) => Object.fromEntries(x.level.filter((f) => f.label === ASK && f.key !== x.q.key).map((f) => [f.key, "no"]));
   const missing = (x, answers) => web.listMissingItems(x.level, answers).filter((m) => m === ASK || (/defect/i.test(m) && m !== "Defects")); // "Defects": a question of its own on Public Assets paths
-  it("shows the list on Yes only, locks the answer on Average / Poor, and asks every defect for a description and a photo", () => {
+  it("shows the list on Yes only, locks the answer on Average / Poor, and asks every defect for a description (its photo is optional)", () => {
     for (const x of LEVELS) {
       const a = (condition, extra) => item(x, condition, { ...others(x), [x.list.key]: [], ...extra });
       const add = `+ ${x.list.repeat.addButtonLabel}`;
       assert.deepEqual(missing(x, a("fair", {})), [ASK], name(x));
       assert.deepEqual(missing(x, a("fair", { [x.q.key]: "no" })), [], name(x));
       assert.deepEqual(missing(x, a("fair", { [x.q.key]: "yes" })), ["record at least one defect"], name(x));
-      assert.deepEqual(missing(x, { ...a("fair", { [x.q.key]: "yes" }), [x.list.key]: [{ notes: "x", photos: ["p"] }, {}] }).length, 2, name(x));
+      assert.deepEqual(missing(x, { ...a("fair", { [x.q.key]: "yes" }), [x.list.key]: [{ notes: "x" }, {}] }).length, 1, name(x)); // the blank one's description; no photo needed
       assert.ok(!html(x, a("fair", { [x.q.key]: "no" })).includes(add), name(x));
       assert.ok(html(x, a("fair", { [x.q.key]: "yes" })).includes(add), name(x));
       if (!x.q.autoYesWhen) continue;

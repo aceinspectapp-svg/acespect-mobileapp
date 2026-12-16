@@ -365,10 +365,14 @@ function humanizeList(values: string[]): string {
   return `${titled.slice(0, -1).join(', ')} or ${titled[titled.length - 1]}`;
 }
 
+/** What every recorded defect must have, in words ("a description and a photo"). */
+const needsInEach = (each: string[]): string => [each.includes('notes') && 'a description', each.includes('photos') && 'a photo'].filter(Boolean).join(' and ');
+
 /** Why a defect list still needs a defect. */
 function requirementText(field: TemplateField): string {
   const when = field.repeat?.requireWhen;
-  if (field.repeat?.requiredInEach) return 'Add at least one defect, with a description and a photo.';
+  const each = field.repeat?.requiredInEach;
+  if (each) return needsInEach(each) ? `Add at least one defect, with ${needsInEach(each)}.` : 'Add at least one defect.';
   return when ? `Add at least one defect — required because ${when.fieldKey} is ${humanizeList(when.equals)}.` : '';
 }
 
