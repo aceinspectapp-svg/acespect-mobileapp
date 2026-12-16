@@ -75,7 +75,8 @@ for (const pt of ["residential_house", "commercial_properties"]) {
         assert.equal(types.isGateSatisfied(stage, { underConstruction: "no" }), false);
         assert.equal(types.isGateSatisfied(stage, {}), false);
       }
-      const scope = (fields) => fields.filter((f) => /^scope/.test(f.key)).map(({ order, ...f }) => f);
+      // (Dec 16 2026: "specify where" became a multi-line box, for Write with AI; nothing else about it changed.)
+      const scope = (fields) => fields.filter((f) => /^scope/.test(f.key)).map(({ order, ...f }) => (f.key === "scopeDetail" ? { ...f, type: "textarea" } : f));
       assert.ok(scope(now).length >= 5);
       assert.deepEqual(scope(now), scope(old));
     });

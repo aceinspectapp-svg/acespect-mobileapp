@@ -58556,7 +58556,7 @@
     "propertyType": "apartment",
     "sectionKey": "custom_structure",
     "name": "Additional Structure / Room",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "description",
@@ -58619,10 +58619,13 @@
           {
             "label": "Fibre cement",
             "value": "fibre_cement"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
-        "required": true,
-        "allowOther": true
+        "required": true
       },
       {
         "key": "materialOther",
@@ -58713,8 +58716,7 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes",
-            "photos"
+            "notes"
           ]
         },
         "itemFields": [
@@ -59118,7 +59120,7 @@
             "type": "photos",
             "label": "Photographs",
             "order": 17,
-            "required": true
+            "required": false
           }
         ],
         "gate": {
@@ -59140,7 +59142,7 @@
     "propertyType": "apartment",
     "sectionKey": "description",
     "name": "Description & Overview",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "buildingType",
@@ -59171,11 +59173,14 @@
           {
             "label": "Serviced Apartments",
             "value": "serviced_apartments"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": true,
-        "sectionLetter": "Building Description",
-        "allowOther": true
+        "sectionLetter": "Building Description"
       },
       {
         "key": "buildingTypeOther",
@@ -59343,11 +59348,14 @@
           {
             "label": "Glass curtain wall",
             "value": "glass_curtain_wall"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": true,
-        "sectionLetter": "Building Description",
-        "allowOther": true
+        "sectionLetter": "Building Description"
       },
       {
         "key": "claddingOther",
@@ -59380,11 +59388,14 @@
           {
             "label": "Raft slab",
             "value": "raft_slab"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": true,
-        "sectionLetter": "Building Description",
-        "allowOther": true
+        "sectionLetter": "Building Description"
       },
       {
         "key": "foundationsOther",
@@ -59421,11 +59432,14 @@
           {
             "label": "Hip",
             "value": "hip"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": true,
-        "sectionLetter": "Building Description",
-        "allowOther": true
+        "sectionLetter": "Building Description"
       },
       {
         "key": "roofDesignOther",
@@ -59458,11 +59472,14 @@
           {
             "label": "Membrane",
             "value": "membrane"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": true,
-        "sectionLetter": "Building Description",
-        "allowOther": true
+        "sectionLetter": "Building Description"
       },
       {
         "key": "roofCoveringOther",
@@ -59499,11 +59516,14 @@
           {
             "label": "Louvre",
             "value": "louvre"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": true,
-        "sectionLetter": "Building Description",
-        "allowOther": true
+        "sectionLetter": "Building Description"
       },
       {
         "key": "windowsOther",
@@ -59695,7 +59715,7 @@
         "type": "photos",
         "label": "Building & street overview pics",
         "order": 25,
-        "required": true,
+        "required": false,
         "sectionLetter": "Building Description"
       },
       {
@@ -59825,7 +59845,7 @@
     "propertyType": "apartment",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 14,
+    "version": 15,
     "fields": [
       {
         "key": "present",
@@ -59919,7 +59939,7 @@
         "key": "photos",
         "type": "photos",
         "label": "Driveway photos",
-        "required": true,
+        "required": false,
         "gate": {
           "fieldKey": "present",
           "equals": "yes"
@@ -60006,8 +60026,7 @@
             ]
           },
           "requiredInEach": [
-            "notes",
-            "photos"
+            "notes"
           ]
         },
         "itemFields": [
@@ -60312,7 +60331,7 @@
             "key": "photos",
             "type": "photos",
             "label": "Photographs",
-            "required": true,
+            "required": false,
             "order": 14
           }
         ],
@@ -60356,7 +60375,7 @@
     "propertyType": "apartment",
     "sectionKey": "elevations",
     "name": "Main structure (Elevations)",
-    "version": 15,
+    "version": 16,
     "fields": [
       {
         "key": "sides",
@@ -60496,7 +60515,7 @@
             "key": "photos",
             "type": "photos",
             "label": "Elevation photos",
-            "required": true,
+            "required": false,
             "gate": {
               "fieldKey": "present",
               "equals": "yes"
@@ -60583,8 +60602,7 @@
                 ]
               },
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -60889,7 +60907,7 @@
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
-                "required": true,
+                "required": false,
                 "order": 14
               }
             ],
@@ -60934,7 +60952,7 @@
     "propertyType": "apartment",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 14,
+    "version": 15,
     "fields": [
       {
         "key": "items",
@@ -61038,7 +61056,7 @@
             "key": "photos",
             "type": "photos",
             "label": "Fence photos",
-            "required": true,
+            "required": false,
             "gate": {
               "fieldKey": "present",
               "equals": "yes"
@@ -61125,8 +61143,7 @@
                 ]
               },
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -61431,7 +61448,7 @@
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
-                "required": true,
+                "required": false,
                 "order": 14
               }
             ],
@@ -61474,7 +61491,7 @@
     "propertyType": "apartment",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Loading Bay / Shed",
-    "version": 13,
+    "version": 14,
     "fields": [
       {
         "key": "structures",
@@ -61637,7 +61654,7 @@
             "key": "photos",
             "type": "photos",
             "label": "Photos",
-            "required": true,
+            "required": false,
             "gate": {
               "fieldKey": "present",
               "equals": "yes"
@@ -61724,8 +61741,7 @@
                 ]
               },
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -62030,7 +62046,7 @@
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
-                "required": true,
+                "required": false,
                 "order": 14
               }
             ],
@@ -62094,7 +62110,7 @@
     "propertyType": "apartment",
     "sectionKey": "internal_areas",
     "name": "Internal",
-    "version": 14,
+    "version": 15,
     "fields": [
       {
         "key": "rooms",
@@ -62230,7 +62246,7 @@
             "key": "photos",
             "type": "photos",
             "label": "Room photos",
-            "required": true,
+            "required": false,
             "gate": {
               "fieldKey": "present",
               "equals": "yes"
@@ -62317,8 +62333,7 @@
                 ]
               },
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -62623,7 +62638,7 @@
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
-                "required": true,
+                "required": false,
                 "order": 14
               }
             ],
@@ -62883,7 +62898,7 @@
     "propertyType": "apartment",
     "sectionKey": "paving_paths",
     "name": "Paving / Parking areas / Basement car parks",
-    "version": 14,
+    "version": 15,
     "fields": [
       {
         "key": "areas",
@@ -62975,7 +62990,7 @@
             "key": "photos",
             "type": "photos",
             "label": "Paving photos",
-            "required": true,
+            "required": false,
             "gate": {
               "fieldKey": "present",
               "equals": "yes"
@@ -63062,8 +63077,7 @@
                 ]
               },
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -63368,7 +63382,7 @@
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
-                "required": true,
+                "required": false,
                 "order": 14
               }
             ],
@@ -63415,7 +63429,7 @@
     "propertyType": "apartment",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 11,
+    "version": 12,
     "fields": [
       {
         "key": "items",
@@ -63526,6 +63540,10 @@
               {
                 "label": "Metal",
                 "value": "metal"
+              },
+              {
+                "value": "colorbond",
+                "label": "Colorbond"
               },
               {
                 "label": "Timber",
@@ -63655,8 +63673,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -64060,7 +64077,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": true
+                "required": false
               }
             ],
             "gate": {
@@ -64111,7 +64128,7 @@
     "propertyType": "apartment",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 12,
+    "version": 13,
     "fields": [
       {
         "key": "present",
@@ -64289,7 +64306,7 @@
             "key": "photos",
             "type": "photos",
             "label": "Retaining wall photos",
-            "required": true,
+            "required": false,
             "order": 5
           },
           {
@@ -64360,8 +64377,7 @@
                 ]
               },
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -64666,7 +64682,7 @@
                 "key": "photos",
                 "type": "photos",
                 "label": "Photographs",
-                "required": true,
+                "required": false,
                 "order": 14
               }
             ],
@@ -64707,7 +64723,7 @@
     "propertyType": "apartment",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering and Chimney",
-    "version": 13,
+    "version": 14,
     "fields": [
       {
         "key": "status",
@@ -64780,7 +64796,7 @@
         "key": "photos",
         "type": "photos",
         "label": "Roof photos",
-        "required": true,
+        "required": false,
         "order": 2
       },
       {
@@ -64867,8 +64883,7 @@
             ]
           },
           "requiredInEach": [
-            "notes",
-            "photos"
+            "notes"
           ]
         },
         "itemFields": [
@@ -65173,7 +65188,7 @@
             "key": "photos",
             "type": "photos",
             "label": "Photographs",
-            "required": true,
+            "required": false,
             "order": 14
           }
         ],
@@ -65373,7 +65388,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "custom_structure",
     "name": "Additional Structure / Room",
-    "version": 4,
+    "version": 5,
     "fields": [
       {
         "key": "description",
@@ -65407,10 +65422,13 @@
           {
             "label": "Fibre cement",
             "value": "fibre_cement"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
-        "required": true,
-        "allowOther": true
+        "required": true
       },
       {
         "key": "materialOther",
@@ -65501,8 +65519,7 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes",
-            "photos"
+            "notes"
           ]
         },
         "itemFields": [
@@ -65895,7 +65912,7 @@
             "type": "photos",
             "label": "Photographs",
             "order": 16,
-            "required": true
+            "required": false
           }
         ],
         "gate": {
@@ -65917,14 +65934,14 @@
     "propertyType": "commercial_properties",
     "sectionKey": "description",
     "name": "Description & Overview",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "businessSignagePhotos",
         "type": "photos",
         "label": "Business name & signage pics",
         "order": 0,
-        "required": true,
+        "required": false,
         "sectionLetter": "Property & Project Site Overview"
       },
       {
@@ -65932,7 +65949,7 @@
         "type": "photos",
         "label": "Street views (4–6 pics) — front of property, street number, project site, neighbours",
         "order": 1,
-        "required": true,
+        "required": false,
         "sectionLetter": "Property & Project Site Overview"
       },
       {
@@ -65968,11 +65985,14 @@
           {
             "label": "Hospital",
             "value": "hospital"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": true,
-        "sectionLetter": "Property Description",
-        "allowOther": true
+        "sectionLetter": "Property Description"
       },
       {
         "key": "constructionIsOther",
@@ -66179,11 +66199,14 @@
           {
             "label": "Concrete slab",
             "value": "concrete_slab"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": true,
-        "sectionLetter": "Property Description",
-        "allowOther": true
+        "sectionLetter": "Property Description"
       },
       {
         "key": "foundationsOther",
@@ -66216,11 +66239,14 @@
           {
             "label": "Combo of pitched and flat",
             "value": "combo_of_pitched_and_flat"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": true,
-        "sectionLetter": "Property Description",
-        "allowOther": true
+        "sectionLetter": "Property Description"
       },
       {
         "key": "roofDesignOther",
@@ -66288,11 +66314,14 @@
           {
             "label": "Steel",
             "value": "steel"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": true,
-        "sectionLetter": "Property Description",
-        "allowOther": true
+        "sectionLetter": "Property Description"
       },
       {
         "key": "windowsOther",
@@ -66503,11 +66532,14 @@
           {
             "label": "New housing estate",
             "value": "new_housing_estate"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": true,
-        "sectionLetter": "Scope, Safety and Limitations",
-        "allowOther": true
+        "sectionLetter": "Scope, Safety and Limitations"
       },
       {
         "key": "proposedWorksTypeOther",
@@ -66628,7 +66660,7 @@
       },
       {
         "key": "scopeDetail",
-        "type": "text",
+        "type": "textarea",
         "label": "If part / internal only / external only — specify where",
         "order": 32,
         "required": true,
@@ -66689,7 +66721,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 11,
+    "version": 12,
     "fields": [
       {
         "key": "present",
@@ -66770,10 +66802,13 @@
           {
             "label": "Gravel",
             "value": "gravel"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
-        "required": true,
-        "allowOther": true
+        "required": true
       },
       {
         "key": "materialOther",
@@ -66880,8 +66915,7 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes",
-            "photos"
+            "notes"
           ]
         },
         "itemFields": [
@@ -67247,7 +67281,7 @@
             "type": "photos",
             "label": "Photographs",
             "order": 16,
-            "required": true
+            "required": false
           }
         ]
       },
@@ -67314,10 +67348,13 @@
           {
             "label": "Stored goods",
             "value": "stored_goods"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
-        "required": false,
-        "allowOther": true
+        "required": false
       },
       {
         "key": "obscuredByOther",
@@ -67350,7 +67387,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 17,
+    "version": 18,
     "fields": [
       {
         "key": "sides",
@@ -67432,10 +67469,13 @@
               {
                 "label": "West",
                 "value": "west"
+              },
+              {
+                "value": "other",
+                "label": "Other"
               }
             ],
             "required": true,
-            "allowOther": true,
             "gate": {
               "fieldKey": "inScope",
               "equals": "yes"
@@ -67535,10 +67575,13 @@
               {
                 "label": "To parapet above the roof line",
                 "value": "to_parapet_above_the_roof_line"
+              },
+              {
+                "value": "other",
+                "label": "Other"
               }
             ],
             "required": false,
-            "allowOther": true,
             "gate": {
               "fieldKey": "inScope",
               "equals": "yes"
@@ -67645,8 +67688,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -68012,7 +68054,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": true
+                "required": false
               }
             ],
             "gate": {
@@ -68079,10 +68121,13 @@
               {
                 "label": "Stored goods",
                 "value": "stored_goods"
+              },
+              {
+                "value": "other",
+                "label": "Other"
               }
             ],
             "required": false,
-            "allowOther": true,
             "gate": {
               "fieldKey": "inScope",
               "equals": "yes"
@@ -68298,7 +68343,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 15,
+    "version": 16,
     "fields": [
       {
         "key": "items",
@@ -68388,10 +68433,17 @@
               {
                 "label": "Metal sheets",
                 "value": "metal_sheets"
+              },
+              {
+                "value": "colorbond",
+                "label": "Colorbond"
+              },
+              {
+                "value": "other",
+                "label": "Other"
               }
             ],
-            "required": true,
-            "allowOther": true
+            "required": true
           },
           {
             "key": "materialOther",
@@ -68498,8 +68550,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -68911,7 +68962,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": true
+                "required": false
               }
             ]
           },
@@ -68967,10 +69018,13 @@
               {
                 "label": "Stored goods",
                 "value": "stored_goods"
+              },
+              {
+                "value": "other",
+                "label": "Other"
               }
             ],
-            "required": false,
-            "allowOther": true
+            "required": false
           },
           {
             "key": "obscuredByOther",
@@ -69005,7 +69059,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage & Other Structures",
-    "version": 15,
+    "version": 16,
     "fields": [
       {
         "key": "structures",
@@ -69300,8 +69354,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -69705,7 +69758,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": true
+                "required": false
               }
             ]
           },
@@ -69739,10 +69792,13 @@
               {
                 "label": "Parked vehicles",
                 "value": "parked_vehicles"
+              },
+              {
+                "value": "other",
+                "label": "Other"
               }
             ],
-            "required": false,
-            "allowOther": true
+            "required": false
           },
           {
             "key": "obscuredByOther",
@@ -69954,7 +70010,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "internal_areas",
     "name": "Warehouse & Production",
-    "version": 13,
+    "version": 14,
     "fields": [
       {
         "key": "gen_renovationsInProgress",
@@ -69985,7 +70041,7 @@
         "type": "photos",
         "label": "Renovation pics",
         "order": 2,
-        "required": true,
+        "required": false,
         "sectionLetter": "General"
       },
       {
@@ -70013,11 +70069,14 @@
           {
             "label": "Leaking gas odour",
             "value": "leaking_gas_odour"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": true,
-        "sectionLetter": "General",
-        "allowOther": true
+        "sectionLetter": "General"
       },
       {
         "key": "gen_safetyAdvisoryTypesOther",
@@ -70233,7 +70292,7 @@
         "type": "photos",
         "label": "Pic seq",
         "order": 16,
-        "required": true,
+        "required": false,
         "sectionLetter": "Warehouse Area"
       },
       {
@@ -70307,8 +70366,7 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes",
-            "photos"
+            "notes"
           ]
         },
         "itemFields": [
@@ -70712,7 +70770,7 @@
             "type": "photos",
             "label": "Photographs",
             "order": 17,
-            "required": true
+            "required": false
           }
         ],
         "sectionLetter": "Warehouse Area",
@@ -70777,11 +70835,14 @@
           {
             "label": "Stored goods",
             "value": "stored_goods"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": false,
-        "sectionLetter": "Warehouse Area",
-        "allowOther": true
+        "sectionLetter": "Warehouse Area"
       },
       {
         "key": "wh_obscuredByOther",
@@ -70837,7 +70898,7 @@
         "type": "photos",
         "label": "Pic seq",
         "order": 25,
-        "required": true,
+        "required": false,
         "sectionLetter": "Production Area"
       },
       {
@@ -70911,8 +70972,7 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes",
-            "photos"
+            "notes"
           ]
         },
         "itemFields": [
@@ -71316,7 +71376,7 @@
             "type": "photos",
             "label": "Photographs",
             "order": 17,
-            "required": true
+            "required": false
           }
         ],
         "sectionLetter": "Production Area",
@@ -71381,11 +71441,14 @@
           {
             "label": "Stored goods",
             "value": "stored_goods"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": false,
-        "sectionLetter": "Production Area",
-        "allowOther": true
+        "sectionLetter": "Production Area"
       },
       {
         "key": "prod_obscuredByOther",
@@ -71441,7 +71504,7 @@
         "type": "photos",
         "label": "Pic seq",
         "order": 34,
-        "required": true,
+        "required": false,
         "sectionLetter": "Warehouse Floors"
       },
       {
@@ -71515,8 +71578,7 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes",
-            "photos"
+            "notes"
           ]
         },
         "itemFields": [
@@ -71920,7 +71982,7 @@
             "type": "photos",
             "label": "Photographs",
             "order": 17,
-            "required": true
+            "required": false
           }
         ],
         "sectionLetter": "Warehouse Floors",
@@ -71985,11 +72047,14 @@
           {
             "label": "Stored goods",
             "value": "stored_goods"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": false,
-        "sectionLetter": "Warehouse Floors",
-        "allowOther": true
+        "sectionLetter": "Warehouse Floors"
       },
       {
         "key": "hard_obscuredByOther",
@@ -72069,7 +72134,7 @@
         "type": "photos",
         "label": "Pic seq",
         "order": 45,
-        "required": true,
+        "required": false,
         "sectionLetter": "Production Area Floors"
       },
       {
@@ -72143,8 +72208,7 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes",
-            "photos"
+            "notes"
           ]
         },
         "itemFields": [
@@ -72548,7 +72612,7 @@
             "type": "photos",
             "label": "Photographs",
             "order": 17,
-            "required": true
+            "required": false
           }
         ],
         "sectionLetter": "Production Area Floors",
@@ -72613,11 +72677,14 @@
           {
             "label": "Stored goods",
             "value": "stored_goods"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": false,
-        "sectionLetter": "Production Area Floors",
-        "allowOther": true
+        "sectionLetter": "Production Area Floors"
       },
       {
         "key": "pfl_obscuredByOther",
@@ -72678,11 +72745,18 @@
           {
             "label": "Corrugated metal",
             "value": "corrugated_metal"
+          },
+          {
+            "value": "colorbond",
+            "label": "Colorbond"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": true,
-        "sectionLetter": "Roof Underside & Frame",
-        "allowOther": true
+        "sectionLetter": "Roof Underside & Frame"
       },
       {
         "key": "roofin_coveringOfOther",
@@ -72730,7 +72804,7 @@
         "type": "photos",
         "label": "Pic seq",
         "order": 59,
-        "required": true,
+        "required": false,
         "sectionLetter": "Roof Underside & Frame"
       },
       {
@@ -72804,8 +72878,7 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes",
-            "photos"
+            "notes"
           ]
         },
         "itemFields": [
@@ -73209,7 +73282,7 @@
             "type": "photos",
             "label": "Photographs",
             "order": 17,
-            "required": true
+            "required": false
           }
         ],
         "sectionLetter": "Roof Underside & Frame",
@@ -73374,7 +73447,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "notes",
     "name": "Notes / Post Project / Defects",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "postProject",
@@ -73497,8 +73570,7 @@
             ]
           },
           "requiredInEach": [
-            "notes",
-            "photos"
+            "notes"
           ]
         },
         "itemFields": [
@@ -73902,7 +73974,7 @@
             "type": "photos",
             "label": "Photographs",
             "order": 17,
-            "required": true
+            "required": false
           }
         ],
         "gate": {
@@ -73924,7 +73996,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "paving_paths",
     "name": "Paving / Car Park",
-    "version": 14,
+    "version": 15,
     "fields": [
       {
         "key": "areas",
@@ -74107,8 +74179,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -74474,7 +74545,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": true
+                "required": false
               }
             ]
           },
@@ -74500,10 +74571,13 @@
               {
                 "label": "Stored goods",
                 "value": "stored_goods"
+              },
+              {
+                "value": "other",
+                "label": "Other"
               }
             ],
-            "required": false,
-            "allowOther": true
+            "required": false
           },
           {
             "key": "obscuredByOther",
@@ -74538,7 +74612,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "pool_spa",
     "name": "Offices & Staff Facilities",
-    "version": 13,
+    "version": 14,
     "fields": [
       {
         "key": "areas",
@@ -74747,8 +74821,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -75152,7 +75225,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": true
+                "required": false
               }
             ]
           },
@@ -75201,7 +75274,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 15,
+    "version": 16,
     "fields": [
       {
         "key": "present",
@@ -75292,10 +75365,13 @@
               {
                 "label": "Timber sleepers",
                 "value": "timber_sleepers"
+              },
+              {
+                "value": "other",
+                "label": "Other"
               }
             ],
-            "required": true,
-            "allowOther": true
+            "required": true
           },
           {
             "key": "materialsOther",
@@ -75386,8 +75462,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -75753,7 +75828,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": true
+                "required": false
               }
             ],
             "gate": {
@@ -75801,10 +75876,13 @@
               {
                 "label": "Stored goods",
                 "value": "stored_goods"
+              },
+              {
+                "value": "other",
+                "label": "Other"
               }
             ],
-            "required": false,
-            "allowOther": true
+            "required": false
           },
           {
             "key": "obscuredByOther",
@@ -75835,7 +75913,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "roof_chimneys",
     "name": "Roof & Chimneys",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "inspectionStatus",
@@ -75973,8 +76051,7 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes",
-            "photos"
+            "notes"
           ]
         },
         "itemFields": [
@@ -76340,7 +76417,7 @@
             "type": "photos",
             "label": "Photographs",
             "order": 16,
-            "required": true
+            "required": false
           }
         ],
         "gate": {
@@ -76392,7 +76469,7 @@
     "propertyType": "public_assets",
     "sectionKey": "custom_structure",
     "name": "Additional Structure / Room",
-    "version": 4,
+    "version": 5,
     "fields": [
       {
         "key": "description",
@@ -76426,10 +76503,13 @@
           {
             "label": "Fibre cement",
             "value": "fibre_cement"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
-        "required": true,
-        "allowOther": true
+        "required": true
       },
       {
         "key": "materialOther",
@@ -76520,8 +76600,7 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes",
-            "photos"
+            "notes"
           ]
         },
         "itemFields": [
@@ -76914,7 +76993,7 @@
             "type": "photos",
             "label": "Photographs",
             "order": 16,
-            "required": true
+            "required": false
           }
         ],
         "gate": {
@@ -76936,14 +77015,14 @@
     "propertyType": "public_assets",
     "sectionKey": "description",
     "name": "Description & Overview",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "siteAssetsOverview",
         "type": "photos",
         "label": "Site & Assets Overview — photo sequence (6–10 pics)",
         "order": 0,
-        "required": true
+        "required": false
       },
       {
         "key": "proposedWorksType",
@@ -76985,7 +77064,7 @@
           "equals": "item6",
           "fieldKey": "proposedWorksType"
         },
-        "type": "text",
+        "type": "textarea",
         "label": "If Other, please define",
         "order": 2,
         "required": true
@@ -77032,7 +77111,7 @@
           "equals": "item4",
           "fieldKey": "siteSide"
         },
-        "type": "text",
+        "type": "textarea",
         "label": "If Other, please define",
         "order": 5,
         "required": true
@@ -77088,7 +77167,7 @@
           "equals": "item8",
           "fieldKey": "siteDirection"
         },
-        "type": "text",
+        "type": "textarea",
         "label": "If Other, please define",
         "order": 7,
         "required": true
@@ -77162,7 +77241,11 @@
         "label": "If so, please describe",
         "order": 10,
         "required": true,
-        "maxLength": 500
+        "maxLength": 500,
+        "gate": {
+          "fieldKey": "safetyAssessed",
+          "equals": "yes"
+        }
       },
       {
         "key": "scopeLimitations",
@@ -77187,14 +77270,18 @@
         "label": "If so, where and why",
         "order": 12,
         "required": true,
-        "maxLength": 500
+        "maxLength": 500,
+        "gate": {
+          "fieldKey": "scopeLimitations",
+          "equals": "yes"
+        }
       },
       {
         "key": "siteSketch",
         "type": "photos",
         "label": "Site sketch / map (survey start point, direction, end point — north to top)",
         "order": 13,
-        "required": true
+        "required": false
       }
     ]
   },
@@ -77203,7 +77290,7 @@
     "propertyType": "public_assets",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "items",
@@ -77348,8 +77435,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -77742,7 +77828,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": true
+                "required": false
               }
             ],
             "gate": {
@@ -77806,7 +77892,7 @@
     "propertyType": "public_assets",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 17,
+    "version": 18,
     "fields": [
       {
         "key": "parts",
@@ -77844,7 +77930,7 @@
             "type": "photos",
             "label": "Wide view photos and street signs (start, min 4)",
             "order": 2,
-            "required": true
+            "required": false
           },
           {
             "key": "runsDirection",
@@ -77961,7 +78047,7 @@
             "type": "photos",
             "label": "Wide view photos looking back (end, min 4)",
             "order": 9,
-            "required": true
+            "required": false
           },
           {
             "key": "otherDescription",
@@ -78057,7 +78143,7 @@
             "type": "photos",
             "label": "Wide photos at start (min 4)",
             "order": 13,
-            "required": true,
+            "required": false,
             "sectionLetter": "Footpaths & Crossovers"
           },
           {
@@ -78143,8 +78229,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -78548,7 +78633,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": true
+                "required": false
               }
             ],
             "sectionLetter": "Footpaths & Crossovers"
@@ -78605,7 +78690,7 @@
               "fieldKey": "footpaths_summary",
               "equals": "other"
             },
-            "type": "text",
+            "type": "textarea",
             "label": "Other (define)",
             "order": 18,
             "required": true,
@@ -78921,7 +79006,7 @@
             "type": "photos",
             "label": "Wide photos at start (min 4)",
             "order": 22,
-            "required": true,
+            "required": false,
             "sectionLetter": "Nature Strip, Light Posts, Signage, Trees"
           },
           {
@@ -79007,8 +79092,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -79412,7 +79496,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": true
+                "required": false
               }
             ],
             "sectionLetter": "Nature Strip, Light Posts, Signage, Trees"
@@ -79461,7 +79545,7 @@
               "fieldKey": "naturestrip_summary",
               "equals": "other"
             },
-            "type": "text",
+            "type": "textarea",
             "label": "Other (define)",
             "order": 27,
             "required": true,
@@ -79773,7 +79857,7 @@
             "type": "photos",
             "label": "Wide photos at start (min 4)",
             "order": 31,
-            "required": true,
+            "required": false,
             "sectionLetter": "Kerbs & Channel"
           },
           {
@@ -79859,8 +79943,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -80264,7 +80347,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": true
+                "required": false
               }
             ],
             "sectionLetter": "Kerbs & Channel"
@@ -80321,7 +80404,7 @@
               "fieldKey": "kerbs_summary",
               "equals": "other"
             },
-            "type": "text",
+            "type": "textarea",
             "label": "Other (define)",
             "order": 36,
             "required": true,
@@ -80633,7 +80716,7 @@
             "type": "photos",
             "label": "Wide photos at start (min 4)",
             "order": 40,
-            "required": true,
+            "required": false,
             "sectionLetter": "Road Surface & Parking Bays"
           },
           {
@@ -80719,8 +80802,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -81124,7 +81206,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": true
+                "required": false
               }
             ],
             "sectionLetter": "Road Surface & Parking Bays"
@@ -81181,7 +81263,7 @@
               "fieldKey": "roadsurface_summary",
               "equals": "other"
             },
-            "type": "text",
+            "type": "textarea",
             "label": "Other (define)",
             "order": 45,
             "required": true,
@@ -81886,7 +81968,7 @@
             "type": "photos",
             "label": "Guard Rails — wide photos",
             "order": 50,
-            "required": true,
+            "required": false,
             "sectionLetter": "Road Surface & Parking Bays"
           },
           {
@@ -82340,7 +82422,7 @@
             "type": "photos",
             "label": "Retaining Walls — wide photos",
             "order": 53,
-            "required": true,
+            "required": false,
             "sectionLetter": "Road Surface & Parking Bays"
           },
           {
@@ -82794,7 +82876,7 @@
             "type": "photos",
             "label": "Bridges — wide photos",
             "order": 56,
-            "required": true,
+            "required": false,
             "sectionLetter": "Road Surface & Parking Bays"
           },
           {
@@ -82865,6 +82947,10 @@
                 "value": "item1"
               },
               {
+                "value": "colorbond",
+                "label": "Colorbond"
+              },
+              {
                 "label": "Brick walls",
                 "value": "item2"
               },
@@ -82890,7 +82976,7 @@
             "type": "photos",
             "label": "Wide photos at start (min 4)",
             "order": 60,
-            "required": true,
+            "required": false,
             "sectionLetter": "Left Side Fences & Walls of Laneway"
           },
           {
@@ -82976,8 +83062,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -83389,7 +83474,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": true
+                "required": false
               }
             ],
             "sectionLetter": "Left Side Fences & Walls of Laneway"
@@ -83442,7 +83527,7 @@
               "fieldKey": "fenceleft_summary",
               "equals": "other"
             },
-            "type": "text",
+            "type": "textarea",
             "label": "Other (define)",
             "order": 65,
             "required": true,
@@ -83725,6 +83810,10 @@
                 "value": "item1"
               },
               {
+                "value": "colorbond",
+                "label": "Colorbond"
+              },
+              {
                 "label": "Brick walls",
                 "value": "item2"
               },
@@ -83750,7 +83839,7 @@
             "type": "photos",
             "label": "Wide photos at start (min 4)",
             "order": 69,
-            "required": true,
+            "required": false,
             "sectionLetter": "Right Side Fences & Walls of Laneway"
           },
           {
@@ -83836,8 +83925,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -84249,7 +84337,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": true
+                "required": false
               }
             ],
             "sectionLetter": "Right Side Fences & Walls of Laneway"
@@ -84302,7 +84390,7 @@
               "fieldKey": "fenceright_summary",
               "equals": "other"
             },
-            "type": "text",
+            "type": "textarea",
             "label": "Other (define)",
             "order": 74,
             "required": true,
@@ -84614,7 +84702,7 @@
             "type": "photos",
             "label": "Wide photos at start (min 4)",
             "order": 78,
-            "required": true,
+            "required": false,
             "sectionLetter": "Laneway Surface"
           },
           {
@@ -84700,8 +84788,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -85105,7 +85192,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 17,
-                "required": true
+                "required": false
               }
             ],
             "sectionLetter": "Laneway Surface"
@@ -85162,7 +85249,7 @@
               "fieldKey": "lanesurface_summary",
               "equals": "other"
             },
-            "type": "text",
+            "type": "textarea",
             "label": "Other (define)",
             "order": 83,
             "required": true,
@@ -85465,7 +85552,7 @@
     "propertyType": "public_assets",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "items",
@@ -85551,6 +85638,10 @@
               {
                 "label": "Metal",
                 "value": "metal"
+              },
+              {
+                "value": "colorbond",
+                "label": "Colorbond"
               }
             ],
             "required": true,
@@ -85632,8 +85723,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -86026,7 +86116,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": true
+                "required": false
               }
             ],
             "gate": {
@@ -86069,7 +86159,7 @@
     "propertyType": "public_assets",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "structures",
@@ -86207,6 +86297,10 @@
                 "value": "metal"
               },
               {
+                "value": "colorbond",
+                "label": "Colorbond"
+              },
+              {
                 "label": "Tile",
                 "value": "tile"
               }
@@ -86333,8 +86427,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -86727,7 +86820,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": true
+                "required": false
               }
             ],
             "sectionLetter": "E",
@@ -86789,7 +86882,7 @@
     "propertyType": "public_assets",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 11,
+    "version": 12,
     "fields": [
       {
         "key": "rooms",
@@ -86976,8 +87069,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -87370,7 +87462,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": true
+                "required": false
               }
             ],
             "gate": {
@@ -87443,7 +87535,7 @@
     "propertyType": "public_assets",
     "sectionKey": "job-info",
     "name": "Job Information",
-    "version": 14,
+    "version": 15,
     "fields": [
       {
         "key": "jobNumber",
@@ -87546,7 +87638,7 @@
         "type": "photos",
         "label": "Business signage (name/signage on site — take photos)",
         "order": 8,
-        "required": true
+        "required": false
       }
     ]
   },
@@ -87572,7 +87664,7 @@
     "propertyType": "public_assets",
     "sectionKey": "paving_paths",
     "name": "Paving & Paths",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "areas",
@@ -87695,8 +87787,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -88089,7 +88180,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": true
+                "required": false
               }
             ],
             "gate": {
@@ -88168,7 +88259,7 @@
     "propertyType": "public_assets",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "items",
@@ -88279,6 +88370,10 @@
               {
                 "label": "Metal",
                 "value": "metal"
+              },
+              {
+                "value": "colorbond",
+                "label": "Colorbond"
               },
               {
                 "label": "Timber",
@@ -88408,8 +88503,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -88802,7 +88896,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": true
+                "required": false
               }
             ],
             "gate": {
@@ -88853,7 +88947,7 @@
     "propertyType": "public_assets",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "items",
@@ -89020,8 +89114,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -89414,7 +89507,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": true
+                "required": false
               }
             ],
             "gate": {
@@ -89457,7 +89550,7 @@
     "propertyType": "public_assets",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering & Chimneys",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "sections",
@@ -89540,6 +89633,10 @@
               {
                 "label": "Metal",
                 "value": "metal"
+              },
+              {
+                "value": "colorbond",
+                "label": "Colorbond"
               },
               {
                 "label": "Slate",
@@ -89640,7 +89737,7 @@
     "propertyType": "residential_house",
     "sectionKey": "custom_structure",
     "name": "Additional Structure / Room",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "description",
@@ -89674,10 +89771,13 @@
           {
             "label": "Fibre cement",
             "value": "fibre_cement"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
-        "required": true,
-        "allowOther": true
+        "required": true
       },
       {
         "key": "materialOther",
@@ -89768,8 +89868,7 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes",
-            "photos"
+            "notes"
           ]
         },
         "itemFields": [
@@ -90162,7 +90261,7 @@
             "type": "photos",
             "label": "Photographs",
             "order": 16,
-            "required": true
+            "required": false
           }
         ],
         "gate": {
@@ -90184,14 +90283,14 @@
     "propertyType": "residential_house",
     "sectionKey": "description",
     "name": "Description & Overview",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "front_elevation",
         "type": "photos",
         "label": "Front of property",
         "order": 0,
-        "required": true,
+        "required": false,
         "sectionLetter": "Property & Project Site Overview"
       },
       {
@@ -90199,7 +90298,7 @@
         "type": "photos",
         "label": "Street views (4–6 pics)",
         "order": 1,
-        "required": true,
+        "required": false,
         "sectionLetter": "Property & Project Site Overview"
       },
       {
@@ -90378,11 +90477,14 @@
           {
             "label": "Combo of",
             "value": "combo_of"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": true,
-        "sectionLetter": "Property Description",
-        "allowOther": true
+        "sectionLetter": "Property Description"
       },
       {
         "key": "wallCladdingGroundOther",
@@ -90437,11 +90539,14 @@
           {
             "label": "Combo of",
             "value": "combo_of"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": true,
-        "sectionLetter": "Property Description",
-        "allowOther": true
+        "sectionLetter": "Property Description"
       },
       {
         "key": "wallCladdingFirstOther",
@@ -90472,11 +90577,14 @@
           {
             "label": "Brick piers",
             "value": "brick_piers"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": true,
-        "sectionLetter": "Property Description",
-        "allowOther": true
+        "sectionLetter": "Property Description"
       },
       {
         "key": "foundationsOther",
@@ -90507,11 +90615,14 @@
           {
             "label": "Combo of pitched and flat",
             "value": "combo_of_pitched_and_flat"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": true,
-        "sectionLetter": "Property Description",
-        "allowOther": true
+        "sectionLetter": "Property Description"
       },
       {
         "key": "roofDesignOther",
@@ -90550,11 +90661,14 @@
           {
             "label": "Mix of",
             "value": "mix_of"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": true,
-        "sectionLetter": "Property Description",
-        "allowOther": true
+        "sectionLetter": "Property Description"
       },
       {
         "key": "roofCoveringOther",
@@ -90589,11 +90703,14 @@
           {
             "label": "Steel",
             "value": "steel"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": true,
-        "sectionLetter": "Property Description",
-        "allowOther": true
+        "sectionLetter": "Property Description"
       },
       {
         "key": "windowsOther",
@@ -90640,11 +90757,14 @@
           {
             "label": "New housing estate",
             "value": "new_housing_estate"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": true,
-        "sectionLetter": "Scope, Safety and Limitations",
-        "allowOther": true
+        "sectionLetter": "Scope, Safety and Limitations"
       },
       {
         "key": "proposedWorksTypeOther",
@@ -90783,7 +90903,7 @@
             "external_only_to"
           ]
         },
-        "type": "text",
+        "type": "textarea",
         "label": "If internal only or external only — specify where",
         "order": 27,
         "required": true,
@@ -90844,7 +90964,7 @@
     "propertyType": "residential_house",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 11,
+    "version": 12,
     "fields": [
       {
         "key": "present",
@@ -90925,10 +91045,13 @@
           {
             "label": "Gravel",
             "value": "gravel"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
-        "required": true,
-        "allowOther": true
+        "required": true
       },
       {
         "key": "materialOther",
@@ -91035,8 +91158,7 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes",
-            "photos"
+            "notes"
           ]
         },
         "itemFields": [
@@ -91391,7 +91513,7 @@
             "type": "photos",
             "label": "Photographs",
             "order": 15,
-            "required": true
+            "required": false
           }
         ]
       },
@@ -91454,10 +91576,13 @@
           {
             "label": "Stored goods",
             "value": "stored_goods"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
-        "required": false,
-        "allowOther": true
+        "required": false
       },
       {
         "key": "obscuredByOther",
@@ -91490,7 +91615,7 @@
     "propertyType": "residential_house",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 16,
+    "version": 17,
     "fields": [
       {
         "key": "sides",
@@ -91562,10 +91687,13 @@
               {
                 "label": "West",
                 "value": "west"
+              },
+              {
+                "value": "other",
+                "label": "Other"
               }
             ],
             "required": true,
-            "allowOther": true,
             "gate": {
               "fieldKey": "inScope",
               "equals": "yes"
@@ -91634,10 +91762,13 @@
               {
                 "label": "To parapet above the roof line",
                 "value": "to_parapet_above_the_roof_line"
+              },
+              {
+                "value": "other",
+                "label": "Other"
               }
             ],
             "required": false,
-            "allowOther": true,
             "gate": {
               "fieldKey": "inScope",
               "equals": "yes"
@@ -91744,8 +91875,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -92100,7 +92230,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 15,
-                "required": true
+                "required": false
               }
             ],
             "gate": {
@@ -92167,10 +92297,13 @@
               {
                 "label": "Stored goods",
                 "value": "stored_goods"
+              },
+              {
+                "value": "other",
+                "label": "Other"
               }
             ],
             "required": false,
-            "allowOther": true,
             "gate": {
               "fieldKey": "inScope",
               "equals": "yes"
@@ -92445,7 +92578,7 @@
     "propertyType": "residential_house",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 15,
+    "version": 16,
     "fields": [
       {
         "key": "items",
@@ -92529,10 +92662,13 @@
               {
                 "label": "Colorbond",
                 "value": "colorbond"
+              },
+              {
+                "value": "other",
+                "label": "Other"
               }
             ],
-            "required": true,
-            "allowOther": true
+            "required": true
           },
           {
             "key": "materialOther",
@@ -92639,8 +92775,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -93033,7 +93168,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": true
+                "required": false
               }
             ]
           },
@@ -93089,10 +93224,13 @@
               {
                 "label": "Stored goods",
                 "value": "stored_goods"
+              },
+              {
+                "value": "other",
+                "label": "Other"
               }
             ],
-            "required": false,
-            "allowOther": true
+            "required": false
           },
           {
             "key": "obscuredByOther",
@@ -93127,7 +93265,7 @@
     "propertyType": "residential_house",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 16,
+    "version": 17,
     "fields": [
       {
         "key": "structures",
@@ -93443,8 +93581,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -93837,7 +93974,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": true
+                "required": false
               }
             ]
           },
@@ -93867,10 +94004,13 @@
               {
                 "label": "Parked car/s",
                 "value": "parked_car_s"
+              },
+              {
+                "value": "other",
+                "label": "Other"
               }
             ],
-            "required": false,
-            "allowOther": true
+            "required": false
           },
           {
             "key": "obscuredByOther",
@@ -94145,7 +94285,7 @@
     "propertyType": "residential_house",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 19,
+    "version": 20,
     "fields": [
       {
         "key": "rooms",
@@ -94384,8 +94524,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -94778,7 +94917,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 16,
-                "required": true
+                "required": false
               }
             ]
           },
@@ -94829,10 +94968,13 @@
               {
                 "label": "Stored goods",
                 "value": "stored_goods"
+              },
+              {
+                "value": "other",
+                "label": "Other"
               }
             ],
-            "required": false,
-            "allowOther": true
+            "required": false
           },
           {
             "key": "obscuredByOther",
@@ -94890,7 +95032,7 @@
         "type": "photos",
         "label": "Renovation pics",
         "order": 3,
-        "required": true,
+        "required": false,
         "sectionLetter": "General"
       },
       {
@@ -94918,11 +95060,14 @@
           {
             "label": "Leaking gas odour",
             "value": "leaking_gas_odour"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
         "required": true,
-        "sectionLetter": "General",
-        "allowOther": true
+        "sectionLetter": "General"
       },
       {
         "key": "safetyAdvisoryTypesOther",
@@ -95299,7 +95444,7 @@
     "propertyType": "residential_house",
     "sectionKey": "notes",
     "name": "Notes / Post Project / Defects",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "movement",
@@ -95419,8 +95564,7 @@
             ]
           },
           "requiredInEach": [
-            "notes",
-            "photos"
+            "notes"
           ]
         },
         "itemFields": [
@@ -95813,7 +95957,7 @@
             "type": "photos",
             "label": "Photographs",
             "order": 16,
-            "required": true
+            "required": false
           }
         ],
         "gate": {
@@ -95835,7 +95979,7 @@
     "propertyType": "residential_house",
     "sectionKey": "paving_paths",
     "name": "Paving & Paths",
-    "version": 14,
+    "version": 15,
     "fields": [
       {
         "key": "areas",
@@ -95911,10 +96055,13 @@
               {
                 "label": "Grass only",
                 "value": "grass_only"
+              },
+              {
+                "value": "other",
+                "label": "Other"
               }
             ],
-            "required": true,
-            "allowOther": true
+            "required": true
           },
           {
             "key": "materialOther",
@@ -96021,8 +96168,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -96377,7 +96523,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 15,
-                "required": true
+                "required": false
               }
             ]
           },
@@ -96403,10 +96549,13 @@
               {
                 "label": "Stored goods",
                 "value": "stored_goods"
+              },
+              {
+                "value": "other",
+                "label": "Other"
               }
             ],
-            "required": false,
-            "allowOther": true
+            "required": false
           },
           {
             "key": "obscuredByOther",
@@ -96441,7 +96590,7 @@
     "propertyType": "residential_house",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 13,
+    "version": 14,
     "fields": [
       {
         "key": "present",
@@ -96535,10 +96684,13 @@
           {
             "label": "Concrete and tile",
             "value": "concrete_and_tile"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
-        "required": true,
-        "allowOther": true
+        "required": true
       },
       {
         "key": "constructedOther",
@@ -96641,8 +96793,7 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes",
-            "photos"
+            "notes"
           ]
         },
         "itemFields": [
@@ -97035,7 +97186,7 @@
             "type": "photos",
             "label": "Photographs",
             "order": 16,
-            "required": true
+            "required": false
           }
         ],
         "gate": {
@@ -97065,10 +97216,13 @@
           {
             "label": "Stored goods",
             "value": "stored_goods"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
-        "required": false,
-        "allowOther": true
+        "required": false
       },
       {
         "key": "obscuredByOther",
@@ -97104,10 +97258,13 @@
           {
             "label": "Terracotta",
             "value": "terracotta"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
-        "required": true,
-        "allowOther": true
+        "required": true
       },
       {
         "key": "pavingOther",
@@ -97170,16 +97327,23 @@
             "value": "metal"
           },
           {
+            "value": "colorbond",
+            "label": "Colorbond"
+          },
+          {
             "label": "Glass panels",
             "value": "glass_panels"
           },
           {
             "label": "Timber",
             "value": "timber"
+          },
+          {
+            "value": "other",
+            "label": "Other"
           }
         ],
-        "required": true,
-        "allowOther": true
+        "required": true
       },
       {
         "key": "poolFenceOther",
@@ -97266,7 +97430,7 @@
     "propertyType": "residential_house",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 13,
+    "version": 14,
     "fields": [
       {
         "key": "present",
@@ -97349,10 +97513,13 @@
               {
                 "label": "Timber sleepers",
                 "value": "timber_sleepers"
+              },
+              {
+                "value": "other",
+                "label": "Other"
               }
             ],
-            "required": true,
-            "allowOther": true
+            "required": true
           },
           {
             "key": "materialsOther",
@@ -97453,8 +97620,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -97809,7 +97975,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 15,
-                "required": true
+                "required": false
               }
             ]
           },
@@ -97857,10 +98023,13 @@
               {
                 "label": "Stored goods",
                 "value": "stored_goods"
+              },
+              {
+                "value": "other",
+                "label": "Other"
               }
             ],
-            "required": false,
-            "allowOther": true
+            "required": false
           },
           {
             "key": "obscuredByOther",
@@ -97889,7 +98058,7 @@
     "propertyType": "residential_house",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering & Chimneys",
-    "version": 14,
+    "version": 15,
     "fields": [
       {
         "key": "sections",
@@ -98100,8 +98269,7 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes",
-                "photos"
+                "notes"
               ]
             },
             "itemFields": [
@@ -98456,7 +98624,7 @@
                 "type": "photos",
                 "label": "Photographs",
                 "order": 15,
-                "required": true
+                "required": false
               }
             ],
             "gate": {

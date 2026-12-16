@@ -632,7 +632,7 @@ function RepeatingField({ field, value, onChange, scope, readOnly, showMissing, 
             fontWeight: 600,
           }}
         >
-          {field.repeat?.requiredInEach ? "Add at least one defect, with a description and a photo." : `Add at least one defect — required because ${requireWhen.fieldKey} is ${humanizeList(requireWhen.equals)}.`}
+          {field.repeat?.requiredInEach ? `Add at least one defect, with ${[field.repeat.requiredInEach.includes("notes") && "a description", field.repeat.requiredInEach.includes("photos") && "a photo"].filter(Boolean).join(" and ") || "its details"}.` : `Add at least one defect — required because ${requireWhen.fieldKey} is ${humanizeList(requireWhen.equals)}.`}
         </div>
       )}
       {instances.length === 0 && <p style={{ fontSize: "12px", color: "#c1c9d4", margin: 0 }}>None recorded</p>}
