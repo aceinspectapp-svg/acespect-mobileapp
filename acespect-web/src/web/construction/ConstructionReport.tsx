@@ -347,6 +347,57 @@ function Defects({ model, archiveUrl, lead }: { model: ConstructionReportModel; 
 
 // ───────────────────────── Previous defects / client concerns ─────────────────────────
 
+/** A heading bar, as the office reports print "Items identified at previous inspection". */
+const Bar = ({ children }: { children: ReactNode }) => (
+  <div style={{ background: C.band, color: C.navy, fontWeight: 700, fontSize: "13px", padding: "5px 10px", margin: "14px 0 6px", breakAfter: "avoid" }}>{children}</div>
+);
+
+/**
+ * Each item word for word, then the inspector's update in bold in the same paragraph (previousStage/logic.ts). One paragraph per item,
+ * the number in it with a hanging indent, so the Word export keeps it one paragraph too (and the next stage reads it back as one item).
+ */
+function UpdatedList({ items, numbered }: { items: { text: string; update: string }[]; numbered: boolean }) {
+  return (
+    <div>
+      {items.map((it, i) => (
+        <p key={i} style={{ margin: "0 0 8px", paddingLeft: "26px", textIndent: "-26px", breakInside: "avoid" }}>
+          {numbered ? `${i + 1}.` : "•"}{"\u00a0\u00a0\u00a0"}{it.text}{it.update && <> <strong>{it.update}</strong></>}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function PreviousStageItems({ p, lead }: { p: NonNullable<ConstructionReportModel["previousItems"]>; lead?: ReactNode }) {
+  const [plain, bold] = [p.source.replace(/ Updates in bold\.$/, ""), "Updates in bold."];
+  const sourceLine = <p style={{ margin: "0 0 8px" }}>{plain} <strong>{bold}</strong></p>;
+  return (
+    <div>
+      {p.defects.length > 0 && (
+        <>
+          <KeepTogether>{lead}<Bar>Items identified at previous inspection</Bar>{sourceLine}</KeepTogether>
+          <UpdatedList items={p.defects} numbered />
+        </>
+      )}
+      {p.notes.length > 0 && (
+        <>
+          <KeepTogether>{p.defects.length ? null : lead}<Bar>Notes from previous inspection</Bar>{sourceLine}</KeepTogether>
+          <UpdatedList items={p.notes} numbered={false} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function ClientQueries({ items, lead }: { items: { text: string; update: string }[]; lead?: ReactNode }) {
+  return (
+    <div>
+      <KeepTogether>{lead}<p style={{ margin: "0 0 8px" }}>Queries raised by the client, each with the inspector’s finding <strong>in bold</strong>.</p></KeepTogether>
+      <UpdatedList items={items} numbered />
+    </div>
+  );
+}
+
 function ListTable({ heads, intro, na, list, row, lead, compact }: { heads: string[]; intro: string; na: string; list: AttachedList; row: (list: AttachedList) => ReactNode[]; lead?: ReactNode; compact?: boolean }) {
   const numbering = usePhotoNumbering(list.photos, "list:" + heads.join("|"));
   const cols = "74px 108px 1fr 112px 150px";
@@ -506,7 +557,12 @@ export function ConstructionReportBody({ inspection, model, header }: { inspecti
         )}
 
         {/* Only where a previous report with defects exists -- never in Pre-pour, the first stage. */}
-        {model.stage !== "pre_pour" && model.previous.attached && (
+        {model.previousItems && (
+          <div style={{ marginTop: "26px" }}>
+            <PreviousStageItems p={model.previousItems} lead={<Heading>Previous Defects</Heading>} />
+          </div>
+        )}
+        {!model.previousItems && model.stage !== "pre_pour" && model.previous.attached && (
           <div style={{ marginTop: "26px" }}>
             <ListTable
               lead={<Heading>Previous Defects</Heading>}
@@ -519,6 +575,11 @@ export function ConstructionReportBody({ inspection, model, header }: { inspecti
           </div>
         )}
 
+        {model.clientItems ? (
+          <div style={{ marginTop: "26px" }}>
+            <ClientQueries items={model.clientItems} lead={<Heading>Client Queries</Heading>} />
+          </div>
+        ) : (
         <div style={{ marginTop: "26px" }}>
           <ListTable
             lead={<Heading>Client Concerns</Heading>}
@@ -529,6 +590,7 @@ export function ConstructionReportBody({ inspection, model, header }: { inspecti
             row={(l) => ["1", "—", "Concerns as listed by the client (attached)", "Answered", l.text || "See the attached list."]}
           />
         </div>
+        )}
 
         {/* Every stage, House and Apartment: after the last section, on a new page, immediately before the Conditions. */}
         <StandardsPage />
@@ -587,7 +649,9 @@ export function ConstructionSectionPreview({ model, sectionKey }: { model: Const
           <Bullets items={notes} />
         </>
       )}
-      {showPrevious && (
+      {showPrevious && model.previousItems && <PreviousStageItems p={model.previousItems} />}
+      {showClient && model.clientItems && <ClientQueries items={model.clientItems} />}
+      {showPrevious && !model.previousItems && (
         <ListTable
           heads={["Defect No", "Report Reference", "Defect Description", "Current Status", "Remarks / Photos"]}
           intro="Where a previous report exists, each defect from that report is updated below with its current status."
@@ -597,7 +661,7 @@ export function ConstructionSectionPreview({ model, sectionKey }: { model: Const
           compact
         />
       )}
-      {showClient && (
+      {showClient && !model.clientItems && (
         <ListTable
           heads={["Concern No", "Date Raised", "Client Concern", "Current Status", "Remarks / Photos"]}
           intro="Concerns listed by the client are answered below with the inspector’s findings."

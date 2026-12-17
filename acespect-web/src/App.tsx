@@ -38,6 +38,8 @@ const AdminSubmissionLogs = lazyPage(() => import("./web/pages/admin/AdminSubmis
 const AdminAuditLog = lazyPage(() => import("./web/pages/admin/AdminAuditLog"), "AdminAuditLog");
 const PostDilapOriginals = lazyPage(() => import("./web/pages/postdilap/PostDilapPages"), "PostDilapOriginals");
 const PostDilapOriginal = lazyPage(() => import("./web/pages/postdilap/PostDilapPages"), "PostDilapOriginal");
+const PreviousStageReports = lazyPage(() => import("./web/pages/previousstage/PreviousStagePages"), "PreviousStageReports");
+const PreviousStageReport = lazyPage(() => import("./web/pages/previousstage/PreviousStagePages"), "PreviousStageReport");
 const ReportView = lazyPage(() => import("./web/pages/ReportView"), "ReportView");
 const AcceptInvitation = lazyPage(() => import("./web/pages/AuthPages"), "AcceptInvitation");
 const ForgotPassword = lazyPage(() => import("./web/pages/AuthPages"), "ForgotPassword");
@@ -188,6 +190,8 @@ export default function App() {
             <Route path="/admin/inspections/:id" element={<ReviewerFormView />} />
             <Route path="/admin/post-dilapidation" element={<PostDilapOriginals />} />
             <Route path="/admin/post-dilapidation/:id" element={<PostDilapOriginal />} />
+            <Route path="/admin/previous-stage" element={<PreviousStageReports />} />
+            <Route path="/admin/previous-stage/:id" element={<PreviousStageReport />} />
             <Route path="/admin/users" element={<AdminUsers />} />
             <Route path="/admin/create-user" element={<AdminCreateUser />} />
             <Route path="/admin/templates" element={<AdminTemplateProfiles />} />

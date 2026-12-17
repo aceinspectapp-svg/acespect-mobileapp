@@ -1576,3 +1576,50 @@ model BaselineReport {
   @@index([createdAt])
   @@map("baseline_reports")
 }
+
+/// Previous stage details (Construction Stage, modules/previousStage): the final report of the previous stage, uploaded by the office for
+/// the NEXT stage's inspection (`target`, e.g. "lock_up" for a Frame report), what was read from it, and the client's issues. Once
+/// checked, the first inspection of that stage whose inspector confirms the address is linked to it (`linkedInspectionId`, the phone's
+/// draft id -- the inspection may not be on the server yet, so it is not a foreign key).
+model PreviousStageReport {
+  id                 String    @id @default(uuid())
+  /// The stage it is for: pre_pour | slab | framework | slab_frame | lock_up | fixing | lock_fix | pci.
+  target             String
+  /// processing (being read) | failed | draft (read; the office is checking it) | checked (ready for the inspector).
+  status             String    @default("processing")
+  /// Why reading failed ("Can't read this file: it looks like a scan …"), or what the office should know.
+  message            String?
+  /// The uploaded report itself (a /api/v1/media/:id link); null when only client issues were entered.
+  fileUrl            String?
+  fileName           String?
+  /// docx | pdf
+  fileType           String?
+  /// PrevSource: the report's reference, stage, date, address and client as read (office-editable).
+  source             Json      @default("{}")
+  /// PrevItem[]: the report's defects, then the still-open items it carried.
+  defects            Json      @default("[]")
+  /// PrevItem[]: the report's site-specific notes, then the still-open notes it carried.
+  notes              Json      @default("[]")
+  /// What the office pasted (the client's email / text) and the points split from it (ClientIssue[]).
+  clientText         String    @default("")
+  clientIssues       Json      @default("[]")
+  /// What reading left out (closed carried items, standard notes), for the office.
+  readInfo           Json      @default("{}")
+  photoCount         Int       @default(0)
+  /// Goes up by one at every save by the office (the phone shows "Updated by the office" when it has an older copy).
+  version            Int       @default(1)
+  linkedInspectionId String?   @unique
+  linkedInspectorId  String?
+  linkedAt           DateTime?
+  /// Inspection ids whose inspector answered "No, not my job": never offered to them again.
+  declinedBy         Json      @default("[]")
+  createdById        String?
+  checkedById        String?
+  checkedAt          DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([target, status])
+  @@index([createdAt])
+  @@map("previous_stage_reports")
+}

@@ -35,6 +35,8 @@ import { Cover as ConstructionCover, ConstructionSectionPreview, useConstruction
 import { constructionPhotoGroups, withPhotoAdded, type PhotoGroup } from "../../construction/photoGroups";
 import { ConstructionPhotoPicker } from "../../components/ConstructionPhotoPicker";
 import { ReviewerPhotoPanel } from "../../components/ReviewerPhotoPanel";
+import { PreviousStageSection } from "../../components/PreviousStageSection";
+import { unanswered, withoutOwnRequirements } from "../../previousStage/logic";
 import { ActiveTemplate, AnswerTree, AnswerValue, TemplateFieldOption, flattenSectionToDraft, fetchActiveTemplate, listMissingItems } from "../../templateFields";
 import { startedOnOlderForm, withConstructionAge } from "../../constructionAge";
 import { markOlderForm, withAutoAnswers } from "../../defectQuestion";
@@ -1132,7 +1134,7 @@ export function ReviewerFormView() {
   // The form with the rules it had when this inspection was filled in (constructionAge.ts).
   const formOf = (section: FormSection, template: ActiveTemplate, answers: AnswerTree) => {
     const older = startedOnOlderForm(section, inspection!, template);
-    return withConstructionAge(older ? markOlderForm(template.fields) : template.fields, answers, older);
+    return withoutOwnRequirements(section.key ?? section.id, withConstructionAge(older ? markOlderForm(template.fields) : template.fields, answers, older), answers);
   };
 
   // What the inspector still has to complete in a section that isn't marked
@@ -1145,7 +1147,7 @@ export function ReviewerFormView() {
     const template = templates[key];
     if (!template || key.startsWith("job-info") || section.status === "complete") return [];
     const answers = answerEdits[section.id] ?? ((section.answers as AnswerTree | null | undefined) ?? {});
-    return listMissingItems(formOf(section, template, answers), answers);
+    return [...listMissingItems(formOf(section, template, answers), answers), ...unanswered(key, answers)];
   }
 
   /**
@@ -1817,12 +1819,22 @@ export function ReviewerFormView() {
                               below. See saveSectionAnswers for how this is kept
                               from conflicting with that separate mechanism. */}
                           <PhotoUploadContext.Provider value={{ inspectionId: inspection!.id, sectionKey: selectedSection.key ?? selectedSection.id }}>
-                            <SectionFieldEditor
-                              fields={formOf(selectedSection, template, currentAnswers)}
-                              scope={currentAnswers}
+                            <PreviousStageSection
+                              inspectionId={inspection!.id}
+                              sectionKey={selectedSection.key ?? selectedSection.id}
+                              answers={currentAnswers}
                               onChange={(key, value) => setSectionAnswer(selectedSection, key, value)}
                               readOnly={false}
                               showMissing={pendingItemsFor(selectedSection).length > 0}
+                              fallback={
+                              <SectionFieldEditor
+                                fields={formOf(selectedSection, template, currentAnswers)}
+                                scope={currentAnswers}
+                                onChange={(key, value) => setSectionAnswer(selectedSection, key, value)}
+                                readOnly={false}
+                                showMissing={pendingItemsFor(selectedSection).length > 0}
+                              />
+                              }
                             />
                           </PhotoUploadContext.Provider>
                         </div>

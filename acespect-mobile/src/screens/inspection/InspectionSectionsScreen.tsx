@@ -19,6 +19,7 @@ import { getLiveSyncStatus, subscribeLiveSync, type LiveSyncStatus } from '../..
 import { JobSetupData } from '../../types/jobSetup';
 import { nextUnfinished } from '../../utils/nextSection';
 import { PhotoBackupBar } from '../../components/inspection/PhotoBackupBar';
+import { preloadPreviousStage } from '../../services/previousStage';
 
 /**
  * Inspection Sections hub — the landing screen after Setup Step 2.
@@ -43,6 +44,12 @@ export function InspectionSectionsScreen({
   const [backup, setBackup] = useState<LiveSyncStatus>(getLiveSyncStatus());
   useEffect(() => subscribeLiveSync(setBackup), []);
   const { propertyTypeId, inspectionTypeId, stageId, returned, baselineReportId, assignmentId } = draft.getTop();
+  // Construction Stage: a previous stage report linked to this inspection is fetched now, with its photos, while there is signal.
+  useEffect(() => {
+    const top = draft.getTop();
+    if (inspectionTypeId === 'construction_stage' && stageId) void preloadPreviousStage(top.assignmentId ?? top.draftId, stageId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inspectionTypeId, stageId]);
   // A post-dilapidation job made from an original report lists the original's own sections (services/postDilap.ts).
   const postDilap = useOriginal(baselineReportId ? assignmentId : undefined);
 

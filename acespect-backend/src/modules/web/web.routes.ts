@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { previousStageController } from '../previousStage/previousStage.controller';
 import { webController } from './web.controller';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
@@ -31,6 +32,7 @@ router.delete('/transfer-requests/:id', requireAuth, reviewers, webController.ca
 router.get('/inspections', requireAuth, webController.listInspections);
 router.get('/inspections/:id', requireAuth, webController.getInspection);
 router.get('/inspections/:id/original-report', requireAuth, webController.originalReport);
+router.get('/inspections/:id/previous-stage', requireAuth, previousStageController.forViewer);
 router.patch(
   '/inspections/:id',
   requireAuth,

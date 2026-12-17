@@ -7,6 +7,8 @@ import { AuditHistoryButton } from "../../components/AuditHistoryButton";
 import { resolveMediaUrl } from "../../api";
 import { StatusBadge } from "../../components/WebLayout";
 import { SectionFieldEditor, PhotoUploadContext } from "../../components/SectionFieldEditor";
+import { PreviousStageSection } from "../../components/PreviousStageSection";
+import { unanswered, withoutOwnRequirements } from "../../previousStage/logic";
 import {
   ActiveTemplate,
   AnswerTree,
@@ -98,7 +100,7 @@ export function InspectorFormEditor() {
   // The form with the rules it had when this inspection was filled in (constructionAge.ts).
   const formOf = (section: FormSection, template: ActiveTemplate, answers: AnswerTree) => {
     const older = startedOnOlderForm(section, inspection!, template);
-    return withConstructionAge(older ? markOlderForm(template.fields) : template.fields, answers, older);
+    return withoutOwnRequirements(sectionKeyOf(section), withConstructionAge(older ? markOlderForm(template.fields) : template.fields, answers, older), answers);
   };
 
   // Same required-field + mandatory-defect rules mobile's DynamicSectionScreen
@@ -111,7 +113,7 @@ export function InspectorFormEditor() {
     if (!template) return true;
     const answers = answerEdits[sectionKeyOf(section)] ?? (section.answers as AnswerTree | null | undefined) ?? {};
     const fields = formOf(section, template, answers);
-    return meetsAllRequireWhen(fields, answers) && meetsAllRequiredFields(fields, answers);
+    return meetsAllRequireWhen(fields, answers) && meetsAllRequiredFields(fields, answers) && unanswered(sectionKeyOf(section), answers).length === 0;
   }
 
   // Whether the section reads "Pending" (still being drafted, not marked
@@ -133,7 +135,7 @@ export function InspectorFormEditor() {
     const template = templates[sectionKeyOf(section)];
     if (!template || !isSectionPending(section)) return [];
     const answers = answerEdits[sectionKeyOf(section)] ?? (section.answers as AnswerTree | null | undefined) ?? {};
-    return listMissingItems(formOf(section, template, answers), answers);
+    return [...listMissingItems(formOf(section, template, answers), answers), ...unanswered(sectionKeyOf(section), answers)];
   }
 
   // Load each distinct section's active template once the inspection is
@@ -573,12 +575,23 @@ export function InspectorFormEditor() {
                             );
                           })()}
                           <PhotoUploadContext.Provider value={{ inspectionId: inspection.id, sectionKey: selectedKey }}>
-                            <SectionFieldEditor
-                              fields={formOf(selectedSection, template, answerEdits[selectedKey] ?? (selectedSection.answers as AnswerTree | null | undefined) ?? {})}
-                              scope={answerEdits[selectedKey] ?? (selectedSection.answers as AnswerTree | null | undefined) ?? {}}
+                            <PreviousStageSection
+                              followOffice
+                              inspectionId={inspection.id}
+                              sectionKey={selectedKey}
+                              answers={answerEdits[selectedKey] ?? (selectedSection.answers as AnswerTree | null | undefined) ?? {}}
                               onChange={(key, value) => setAnswer(selectedKey, key, value)}
                               readOnly={!isDraft}
                               showMissing={isDraft && (showMissing || isSectionPending(selectedSection))}
+                              fallback={
+                              <SectionFieldEditor
+                                fields={formOf(selectedSection, template, answerEdits[selectedKey] ?? (selectedSection.answers as AnswerTree | null | undefined) ?? {})}
+                                scope={answerEdits[selectedKey] ?? (selectedSection.answers as AnswerTree | null | undefined) ?? {}}
+                                onChange={(key, value) => setAnswer(selectedKey, key, value)}
+                                readOnly={!isDraft}
+                                showMissing={isDraft && (showMissing || isSectionPending(selectedSection))}
+                              />
+                              }
                             />
                           </PhotoUploadContext.Provider>
                         </div>

@@ -12,6 +12,8 @@ name: Report checks
 #   pdf      - builds a full inspection against a throwaway Postgres, generates the real
 #              PDF through the same Puppeteer path the app uses, and checks what a reader
 #              would see (headings, the typed answers, photographs, no leaked markers).
+#              Then the web tests that need the backend's packages too (tests/with-backend:
+#              Previous stage details read back from our own Word export and PDF, 3 stages).
 #
 # To make these block merges, mark "wording" and "pdf" as required status checks in the
 # repository's branch protection rules (Settings -> Branches).
@@ -70,6 +72,10 @@ jobs:
         working-directory: acespect-web
       - name: Generate a report PDF and check it
         run: scripts/ci/report-e2e.sh
+      # Needs both apps' packages and the browser, so it runs here and not in "wording" (which installs only acespect-web).
+      - name: "Previous stage details: 3 stages through our own Word export and PDF"
+        run: npm run test:with-backend
+        working-directory: acespect-web
       - name: Keep the PDF when the check fails
         if: failure()
         run: |
