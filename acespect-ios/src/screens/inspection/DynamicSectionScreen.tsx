@@ -72,8 +72,18 @@ export interface DynamicSectionScreenProps {
   selection?: InspectionDraftSelection;
 }
 
-/** The form asks "Any damage / defects?" before its defects, at any depth. */
-const asksDefects = (fields: TemplateField[]): boolean => fields.some((f) => !!f.repeat?.requiredInEach || asksDefects(f.itemFields ?? []));
+/**
+ * The question a defect list depends on ("Any damage / defects?", "Any defects identified at this stage?"), at any depth: its label, or ''
+ * for a list that asks for a defect without one. Undefined when the form has no such list.
+ */
+function defectQuestion(fields: TemplateField[]): string | undefined {
+  for (const f of fields) {
+    if (f.repeat?.requiredInEach) return fields.find((q) => q.key === f.gate?.fieldKey)?.label.replace(/\s*\*$/, '') ?? 'Any damage / defects?';
+    const inside = defectQuestion(f.itemFields ?? []);
+    if (inside !== undefined) return inside;
+  }
+  return undefined;
+}
 
 /**
  * Generic section screen driven entirely by an admin-published template.
@@ -307,7 +317,7 @@ export function DynamicSectionScreen({
       Alert.alert(
         'Defect details required',
         // A form with "Any damage / defects?" asks for a defect on Yes, whatever the condition.
-        `${asksDefects(template.fields) ? '"Any damage / defects?" is Yes' : 'The condition here is Average or Poor'}, so at least one defect must be recorded before you can leave this section.\n\n${missingList(defects)}`,
+        `${defectQuestion(template.fields) !== undefined ? `"${defectQuestion(template.fields)}" is Yes` : 'The condition here is Average or Poor'}, so at least one defect must be recorded before you can leave this section.\n\n${missingList(defects)}`,
         [{ text: 'OK', onPress: () => marks.jumpTo(defects[0]) }],
       );
       return;

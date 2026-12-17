@@ -294,3 +294,50 @@ test('the "Compared to the previous inspection" questions are listed, outlined a
   assert.ok(ui.scrolls > 0);
   await ui.stop();
 });
+
+// ───── Construction Stage: "Any defects identified at this stage?" (align-construction-defects-dec2026.ts) ─────
+
+const construction = (property, key) => ({ version: 1, ...TEMPLATES.find((t) => t.inspectionType === 'construction_stage' && t.propertyType === property && t.sectionKey === key) });
+const ASK_STAGE = 'Any defects identified at this stage?';
+
+test('Construction Stage defects: required; Yes needs a defect with its location, description and photos; No hides the list and needs nothing', async () => {
+  const form = construction('residential_house', 'fr_defects');
+  const ui = await openSection(form, { key: 'fr_defects', inspection: 'construction_stage', answers: {} });
+  const saved = () => ui.draft.getAnswers('fr_defects') ?? {};
+  const add = form.fields.find((f) => f.key === 'defects').repeat.addButtonLabel;
+  const shows = (label) => ui.text().includes(label);
+  assert.ok(shows(ASK_STAGE) && !shows(add), 'unanswered: the list is hidden');
+  assert.deepEqual(missingAnswers(form.fields, {}).map((m) => m.label), [ASK_STAGE]);
+
+  await ui.tap('Yes');
+  assert.equal(saved().hasDefects, 'yes');
+  assert.ok(shows(add) && shows('Add at least one defect, with its location, a description and a photo.'));
+  await ui.tap('Complete Section');
+  assert.equal(ui.native.lastAlert().title, 'Defect details required');
+  assert.match(ui.native.lastAlert().message, /^"Any defects identified at this stage\?" is Yes, so at least one defect must be recorded/);
+  await ui.answer('OK');
+
+  const oneDefect = { ...saved(), defects: [{ location: 'Kitchen' }] };
+  assert.deepEqual(missingAnswers(form.fields, oneDefect).map((m) => m.label).sort(), ['Defect description and measurements', 'Photos']);
+  assert.deepEqual(missingAnswers(form.fields, { hasDefects: 'yes', defects: [{ location: 'Kitchen', description: 'crack', photos: ['file:///docs/p.jpg'] }] }), []);
+
+  // No: hidden and not required; a defect recorded before stays saved.
+  assert.deepEqual(missingAnswers(form.fields, { ...oneDefect, hasDefects: 'no' }), []);
+  await ui.tap('No');
+  assert.equal(saved().hasDefects, 'no');
+  assert.ok(!shows(add));
+  await ui.stop();
+});
+
+test('Construction Stage defects: all 16 forms; a draft from before the question keeps its defects and reads as Yes', () => {
+  for (const property of ['residential_house', 'apartment']) for (const stage of ['pp', 'sd', 'fr', 'lu', 'fx', 'pci', 'sf', 'lf']) {
+    const form = construction(property, `${stage}_defects`);
+    const name = `${property} ${stage}`;
+    assert.deepEqual(missingAnswers(form.fields, {}).map((m) => m.label), [ASK_STAGE], name);
+    assert.deepEqual(missingAnswers(form.fields, { hasDefects: 'no' }), [], name);
+    assert.equal(missingAnswers(form.fields, { hasDefects: 'yes' })[0]?.kind, 'defect', name);
+    const old = { defects: [{ location: 'Kitchen', description: 'crack', photos: ['file:///docs/p.jpg'] }] };
+    assert.deepEqual(missingAnswers(form.fields, old), [], `${name}: an older draft with a full defect is complete`);
+    assert.deepEqual(missingAnswers(form.fields, { defects: [{ location: 'Kitchen' }] }).map((m) => m.label).sort(), ['Defect description and measurements', 'Photos'], name);
+  }
+});

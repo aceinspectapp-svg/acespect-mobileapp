@@ -14,7 +14,7 @@ import type { AnswerTree, TemplateField } from "../templateFields";
 import { asString } from "../templateFields";
 import { defectItemName, headingMap, headingOf, photosIn } from "./words";
 import { GENERAL, PURPOSE, SECTION_ORDER, STAGES, coverTitleOf, kindOfKey, stageOfSectionKeys, type StageId } from "./stages";
-import { ITEM_STATUSES, TAGS, type ItemStatus } from "./compose";
+import { ITEM_STATUSES, SECTION_PHOTOS, TAGS, type ItemStatus } from "./compose";
 import library from "./codeLibrary.json";
 
 export { stageOfSectionKeys, stageMeta } from "./stages";
@@ -59,6 +59,8 @@ export interface ChecklistTable {
   footnote?: string;
   /** The template's own sentences printed after the table's rows, as plain text (PCI Apartment: the Owners Corporation roof note). */
   closing?: string[];
+  /** What the inspector typed in the section's own "Notes" box, printed under the table's title bar. */
+  sectionNotes?: string;
 }
 
 /** Lock-up and PCI templates, under the SERVICES rows. */
@@ -189,6 +191,7 @@ type Line =
   | { kind: "after"; text: string }
   | { kind: "note"; text: string }
   | { kind: "defect"; index: number; text: string }
+  | { kind: "sectionNotes"; text: string }
   | { kind: "para"; text: string };
 
 const ITEM = /^ITEM::(.+?)::(?:(ok|progress|defect|note|notcomplete|na)::)?([\s\S]*)$/;
@@ -200,6 +203,7 @@ export function parseLines(reportText: string): Line[] {
     if (item) return { kind: "item", heading: item[1]!, status: (item[2] as ItemStatus | undefined) ?? "ok", text: item[3]!.trim() };
     if (l.startsWith(TAGS.note)) return { kind: "note", text: l.slice(TAGS.note.length) };
     if (l.startsWith(TAGS.after)) return { kind: "after", text: l.slice(TAGS.after.length).trim() };
+    if (l.startsWith(TAGS.sectionNotes)) return { kind: "sectionNotes", text: l.slice(TAGS.sectionNotes.length).trim() };
     const d = /^DEFECT::(\d+)::([\s\S]*)$/.exec(l);
     if (d) return { kind: "defect", index: Number(d[1]), text: d[2]!.trim() };
     return { kind: "para", text: l };
@@ -388,6 +392,7 @@ export function buildConstructionReport(sections: SectionInput[], jobInfo: Answe
       const sectionRaised = raised.length - firstRaised;
       // Defect rows still to come, so a row never takes a defect that belongs to a row after it.
       let defectRowsLeft = 0;
+      const sectionNotes = lines.filter((l) => l.kind === "sectionNotes").map((l) => l.text).join(" ");
       { let inD = false; for (const l of lines) { if (l.kind === "room") inD = l.text === "Defects"; else if (!inD && l.kind === "item" && l.status === "defect") defectRowsLeft++; } }
       for (const l of lines) {
         if (l.kind === "room") {
@@ -428,14 +433,16 @@ export function buildConstructionReport(sections: SectionInput[], jobInfo: Answe
           if (f.type !== "photos") continue;
           const got = photosIn(a[f.key], excluded);
           if (!got.length) continue;
+          // The section's own Photos: first, under the section's name.
+          if (f.key === SECTION_PHOTOS) { photos.unshift({ heading: title, photos: got }); continue; }
           const rowHeading = headings.get(f.key.replace(/Photos$/, ""));
           photos.push({ heading: rowHeading ?? f.label.replace(/^Photos? (of|showing) /i, ""), photos: got });
         }
       }
-      if (kept.length || photos.length) {
+      if (kept.length || photos.length || sectionNotes) {
         const counts = emptyCounts();
         for (const g of kept) for (const it of g.items) counts[it.status] += 1;
-        const table: ChecklistTable = { sectionKey: s.key, title, groups: kept, counts, photos };
+        const table: ChecklistTable = { sectionKey: s.key, title, groups: kept, counts, photos, ...(sectionNotes ? { sectionNotes } : {}) };
         if (stage === "pre_pour" && kind === "stage") {
           // The template's PRE POUR heading opens with this sentence: printed above the first of the Pre-pour checks.
           if (!tables.some((t) => t.intro === PRE_POUR_INTRO)) table.intro = PRE_POUR_INTRO;

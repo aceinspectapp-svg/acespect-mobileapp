@@ -27,6 +27,9 @@ const NONE = "No defects were observed.";
 const ASK = "Any damage / defects?";
 const REPLACED = ["noDefects", "hasDamage", "notableDamage", "notableCracking"];
 const clone = (x) => JSON.parse(JSON.stringify(x));
+/** The Construction Stage Defects forms ask "Any defects identified at this stage?" too (construction-defects-question.test.mjs). */
+const CONSTRUCTION = new Set(Object.keys(read("tests/fixtures/construction-defects-pre-question.json").sections));
+const isConstructionDefects = (t) => CONSTRUCTION.has(`${t.inspectionType}|${t.propertyType}|${t.sectionKey}`);
 
 const FORMS = Object.entries(PRE).map(([id, { fields: old }]) => {
   const [inspectionType, propertyType, key] = id.split("|");
@@ -104,7 +107,7 @@ describe("the forms", () => {
       const strip = ({ order, ...f }) => f;
       assert.deepEqual(strip(part(pa.now).find((f) => f.key === key)), strip(part(pa.old).find((f) => f.key === key)));
     }
-    for (const t of snap.filter((t) => !FORMS.some((f) => f.id === `${t.inspectionType}|${t.propertyType}|${t.sectionKey}`))) {
+    for (const t of snap.filter((t) => !isConstructionDefects(t) && !FORMS.some((f) => f.id === `${t.inspectionType}|${t.propertyType}|${t.sectionKey}`))) {
       assert.ok(!/hasDefects|autoYesWhen|requiredInEach/.test(JSON.stringify(t.fields)), `${t.inspectionType} ${t.propertyType} ${t.sectionKey}`);
     }
   });
@@ -365,7 +368,7 @@ describe("the website editor", () => {
     }
   });
   it("leaves every other form alone", () => {
-    for (const t of snap.filter((t) => !(t.inspectionType === "dilapidation"))) {
+    for (const t of snap.filter((t) => !(t.inspectionType === "dilapidation") && !isConstructionDefects(t))) {
       assert.equal(asLevel(t.fields, {}, true), t.fields);
       assert.equal(markOlderForm(t.fields), t.fields);
       const a = { condition: "poor", hasDamage: "no", damages: [{}], sides: { front: { condition: "poor", damages: [{}] } }, items: [{ condition: "poor", damages: [{}] }] };
