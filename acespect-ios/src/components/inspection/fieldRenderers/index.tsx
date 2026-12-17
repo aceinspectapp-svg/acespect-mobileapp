@@ -368,11 +368,18 @@ function humanizeList(values: string[]): string {
   return `${titled.slice(0, -1).join(', ')} or ${titled[titled.length - 1]}`;
 }
 
+/** What every recorded defect must have, in words ("a description and a photo"). */
+const needsInEach = (each: string[]): string => {
+  // Construction Stage also asks where each defect is: "its location, a description and a photo".
+  const parts = [each.includes('location') && 'its location', each.includes('notes') && 'a description', each.includes('photos') && 'a photo'].filter(Boolean) as string[];
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? '');
+};
+
 /** Why a defect list still needs a defect. */
 function requirementText(field: TemplateField): string {
   const when = field.repeat?.requireWhen;
-  // Construction Stage also asks where each defect is.
-  if (field.repeat?.requiredInEach) return field.repeat.requiredInEach.includes('location') ? 'Add at least one defect, with its location, a description and a photo.' : 'Add at least one defect, with a description and a photo.';
+  const each = field.repeat?.requiredInEach;
+  if (each) return needsInEach(each) ? `Add at least one defect, with ${needsInEach(each)}.` : 'Add at least one defect.';
   return when ? `Add at least one defect — required because ${when.fieldKey} is ${humanizeList(when.equals)}.` : '';
 }
 

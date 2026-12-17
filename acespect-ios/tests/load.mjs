@@ -70,6 +70,8 @@ export async function startApp(before) {
   ui.tap = (label, where) => ui.press(ui.button(label, where));
   /** A tab (the first button with this text: an answer further down may have the same words). */
   ui.tab = (label) => ui.press(host('Pressable').find((n) => textOf(n).trim() === label));
+  /** The text boxes showing this placeholder ("Please specify"). */
+  ui.inputs = (placeholder) => host('TextInput').filter((n) => n.props.placeholder === placeholder);
   ui.type = async (placeholder, value) => {
     const input = host('TextInput').find((n) => n.props.placeholder === placeholder);
     if (!input) throw new Error(`no box "${placeholder}"`);

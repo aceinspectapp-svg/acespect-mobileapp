@@ -6,6 +6,7 @@ import { alignDefects, assertProfile, LEFT_ALONE, PROPERTY_TYPES, REPLACED } fro
 import { updateTemplateSchema } from '../modules/templates/templates.schemas';
 import type { Field } from './lib/align-helpers';
 import { alignSection as alignElevationItems } from './align-dilap-elevation-items-dec2026';
+import { alignSection as alignDec16 } from './align-dilap-requests-dec16-2026';
 
 type Row = { inspectionType: string; propertyType: string; sectionKey: string; version: number; fields: Field[] };
 const root = join(__dirname, '..', '..', '..');
@@ -15,10 +16,12 @@ const snapshot: Row[] = read('acespect-backend/prisma/templates-snapshot.json');
 const before: [string, { version: number; fields: Field[] }][] = Object.entries(read('acespect-web/tests/fixtures/dilap-forms-pre-defect-question.json').sections);
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const now = (id: string): Row => snapshot.find((r) => `${r.inspectionType}|${r.propertyType}|${r.sectionKey}` === id)!;
-/** The later Dec 15 2026 step on the snapshot (items on "Any damage? Yes" only): true when it changed the section. */
+/** The later steps on the snapshot: Dec 15 2026 (items on "Any damage? Yes" only), Dec 16 2026 (inspector requests). True when they changed the section. */
 const later = (id: string, fields: Field[]): boolean => {
-  const [, pt, section] = id.split('|') as [string, string, string];
-  return ['residential_house', 'commercial_properties'].includes(pt) && alignElevationItems(section, fields);
+  const [it, pt, section] = id.split('|') as [string, string, string];
+  const items = ['residential_house', 'commercial_properties'].includes(pt) && alignElevationItems(section, fields);
+  const photos = it === 'dilapidation' && alignDec16(pt, section, fields);
+  return items || photos;
 };
 
 test('each section: the old form becomes the snapshot\'s, twice is the same as once, and the template editor keeps the new settings', () => {
@@ -28,7 +31,8 @@ test('each section: the old form becomes the snapshot\'s, twice is the same as o
     assert.ok(alignDefects(fields).changes.length, id);
     const steps = later(id, fields) ? 2 : 1;
     assert.deepEqual(fields, now(id).fields, id);
-    assert.equal(now(id).version, old.version + steps, id);
+    // At least one version per step; later steps (Dec 16: no photo required) may have published one more.
+    assert.ok(now(id).version >= old.version + steps && now(id).version <= old.version + steps + 1, `${id}: v${now(id).version}`);
     assert.deepEqual(alignDefects(fields).changes, [], id);
     assert.deepEqual(fields, now(id).fields, id);
     const settings = (list: unknown) => JSON.stringify(list).match(/"(autoYesWhen|requiredInEach)":[[{][^\]}]*/g);
@@ -72,7 +76,7 @@ test('fields are found by key: an edited form keeps its own labels and extra que
   assert.deepEqual(question!.gate, { fieldKey: 'present', equals: 'yes' });
   assert.deepEqual(question!.autoYesWhen, { fieldKey: 'condition', equals: ['poor'] });
   assert.equal(list!.label, 'Defects (edited)');
-  assert.deepEqual(list!.itemFields!.map((f) => [f.key, f.label, f.required]), [['notes', 'Description', true], ['photos', 'Pics', true]]);
+  assert.deepEqual(list!.itemFields!.map((f) => [f.key, f.label, f.required]), [['notes', 'Description', true], ['photos', 'Pics', undefined]]);
 });
 
 test("a form read back from the database (a JSON object's keys in another order) counts as aligned", () => {
