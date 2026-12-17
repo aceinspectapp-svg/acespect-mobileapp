@@ -12,6 +12,7 @@ import { asAnswerTree, asString, asStringArray, isGateSatisfied } from "../templ
 import { defectKey, defectScope, isDefectAnswer } from "./defectDetail";
 import { asLevel } from "../defectQuestion";
 import { headingMap, headingOf } from "./words";
+import { SECTION_PHOTOS } from "./compose";
 
 export type AnswerPath = (string | number)[];
 
@@ -45,6 +46,11 @@ export function constructionPhotoGroups(fields: TemplateField[], answers: Answer
     if (isDefectAnswer(f, a[f.key])) {
       const d = defectScope(f, a);
       push({ title: `Defect — ${heading}`, detail: asString(d.location).trim() || undefined, defect: true, photos: asStringArray(d.photos), path: [defectKey(f.key), "photos"] });
+      continue;
+    }
+    if (f.type === "photos" && f.key === SECTION_PHOTOS) {
+      // The section's own Photos (December 2026): printed with the section, under its name.
+      push({ title: "Section photos", defect: false, photos: asStringArray(a[f.key]), path: [f.key] });
       continue;
     }
     if (f.type === "photos") {

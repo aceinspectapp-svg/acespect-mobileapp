@@ -20,8 +20,10 @@ describe("Construction photos grouped where they print", () => {
   it("gives a row answered Defect its own group, at the row's __defect photos", () => {
     const fields = template("pp_general");
     const answers = { siteDrainage: "yes_defect", siteDrainage__defect: { location: "Rear left", photos: ["a.jpg", "b.jpg"] }, retainingWalls: "yes_ok" };
-    const groups = constructionPhotoGroups(fields, answers);
-    assert.equal(groups.length, 1);
+    const all = constructionPhotoGroups(fields, answers);
+    // The section's own Photos come first (empty until a photo is taken or added), then the defect's.
+    assert.deepEqual(all.map((g) => g.title), ["Section photos", "Defect — Any concerns re site drainage / ground falls"]);
+    const groups = all.filter((g) => g.defect);
     assert.equal(groups[0].title, "Defect — Any concerns re site drainage / ground falls");
     assert.equal(groups[0].detail, "Rear left");
     assert.deepEqual(groups[0].photos, ["a.jpg", "b.jpg"]);

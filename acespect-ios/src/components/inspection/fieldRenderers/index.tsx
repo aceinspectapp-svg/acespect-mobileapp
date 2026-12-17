@@ -370,8 +370,8 @@ function humanizeList(values: string[]): string {
 
 /** What every recorded defect must have, in words ("a description and a photo"). */
 const needsInEach = (each: string[]): string => {
-  // Construction Stage also asks where each defect is: "its location, a description and a photo".
-  const parts = [each.includes('location') && 'its location', each.includes('notes') && 'a description', each.includes('photos') && 'a photo'].filter(Boolean) as string[];
+  // Construction Stage also asks where each defect is, and keeps its description in "description": "its location, a description and a photo".
+  const parts = [each.includes('location') && 'its location', (each.includes('notes') || each.includes('description')) && 'a description', each.includes('photos') && 'a photo'].filter(Boolean) as string[];
   return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? '');
 };
 

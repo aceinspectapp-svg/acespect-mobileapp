@@ -144,7 +144,7 @@ describe("2. 'Is the site well managed?' REFER NOTES", () => {
   for (const prop of PROPS) for (const key of SECTION_ORDER.filter((k) => latest.has(`${prop}|${k}`) && fieldsOf(prop, k).some((f) => f.key === "siteManaged"))) {
     const improved = fieldsOf(prop, key).find((f) => f.key === "siteManaged").options.find((o) => /can be improved/i.test(o.label));
     if (!improved) continue;
-    const typedField = fieldsOf(prop, key).find((f) => f.type === "textarea" || f.type === "text");
+    const typedField = fieldsOf(prop, key).find((f) => (f.type === "textarea" || f.type === "text") && f.key !== "sectionNotes");
     if (/^lf_/.test(key)) {
       // Lock-up & Fixing: one sentence for the answer (report-lf-template-wording.test.mjs has the rest).
       it(`${key} (${prop}): "Can be improved …" -> only the clean-up note; "Yes" -> "${WELL_MANAGED}"`, () => {
@@ -177,7 +177,7 @@ describe("3. one water-supply sentence", () => {
   const TYPED = "No water supply on site (the tap at the meter is disconnected). Security fencing is down along the south boundary for about 6 m.";
   for (const prop of PROPS) for (const key of SECTION_ORDER.filter((k) => latest.has(`${prop}|${k}`) && fieldsOf(prop, k).some((f) => f.key === "waterSupply"))) {
     const no = fieldsOf(prop, key).find((f) => f.key === "waterSupply").options.find((o) => /^no\b/i.test(o.label));
-    const typedField = fieldsOf(prop, key).find((f) => f.type === "textarea");
+    const typedField = fieldsOf(prop, key).find((f) => f.type === "textarea" && f.key !== "sectionNotes");
     if (!no) continue;
     it(`${key} (${prop}): no typed note -> "There is no water supply to the site."`, () => {
       assert.ok(notesOf(prop, key, { waterSupply: no.value }).includes("There is no water supply to the site."));

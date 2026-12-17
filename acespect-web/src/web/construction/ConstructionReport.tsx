@@ -225,11 +225,14 @@ function Table({ t, compact }: { t: ChecklistTable; compact?: boolean }) {
       <span style={{ fontSize: "10.5px", fontWeight: 700, opacity: 0.95 }}>{countsLine(t)}</span>
     </div>
   );
+  // The inspector's own Notes for the section, under its heading (before its rows).
+  const sectionNotes = t.sectionNotes ? <p data-section-notes="" style={{ margin: "6px 0 8px", fontSize: compact ? "11.5px" : "13px", lineHeight: 1.45 }}><strong>Notes:</strong> {t.sectionNotes}</p> : null;
   return (
     <div style={{ margin: "0 0 20px" }}>
       {t.intro && !t.introUnderTitle && !t.groups.length && <p style={{ margin: "0 0 8px" }}>{t.intro}</p>}
       {!t.groups.length && titleBar}
       {t.intro && t.introUnderTitle && !t.groups.length && <p style={{ margin: "6px 0 8px" }}>{t.intro}</p>}
+      {!t.groups.length && sectionNotes}
       {t.groups.map((g, gi) => (
         <Fragment key={gi}>
           {g.items.map((it, ii) => {
@@ -257,6 +260,7 @@ function Table({ t, compact }: { t: ChecklistTable; compact?: boolean }) {
                 {gi === 0 && t.intro && !t.introUnderTitle && <p style={{ margin: "0 0 8px" }}>{t.intro}</p>}
                 {gi === 0 && titleBar}
                 {gi === 0 && t.intro && t.introUnderTitle && <p style={{ margin: "6px 0 8px" }}>{t.intro}</p>}
+                {gi === 0 && sectionNotes}
                 {g.heading && (
                   <div style={{ background: C.band, color: C.navy, fontSize: "10px", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", padding: "4px 10px" }}>{g.heading}</div>
                 )}

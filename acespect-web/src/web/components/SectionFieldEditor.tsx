@@ -632,7 +632,7 @@ function RepeatingField({ field, value, onChange, scope, readOnly, showMissing, 
             fontWeight: 600,
           }}
         >
-          {field.repeat?.requiredInEach ? `Add at least one defect, with ${((parts) => (parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0]))([field.repeat.requiredInEach.includes("location") && "its location", field.repeat.requiredInEach.includes("notes") && "a description", field.repeat.requiredInEach.includes("photos") && "a photo"].filter(Boolean) as string[]) || "its details"}.` : `Add at least one defect — required because ${requireWhen.fieldKey} is ${humanizeList(requireWhen.equals)}.`}
+          {field.repeat?.requiredInEach ? `Add at least one defect, with ${((parts) => (parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0]))([field.repeat.requiredInEach.includes("location") && "its location", (field.repeat.requiredInEach.includes("notes") || field.repeat.requiredInEach.includes("description")) && "a description", field.repeat.requiredInEach.includes("photos") && "a photo"].filter(Boolean) as string[]) || "its details"}.` : `Add at least one defect — required because ${requireWhen.fieldKey} is ${humanizeList(requireWhen.equals)}.`}
         </div>
       )}
       {instances.length === 0 && <p style={{ fontSize: "12px", color: "#c1c9d4", margin: 0 }}>None recorded</p>}

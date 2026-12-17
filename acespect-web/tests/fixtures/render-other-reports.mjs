@@ -89,6 +89,9 @@ async function printAll(webRoot, server) {
   // Construction Stage: every stage's whole report, house and apartment.
   const HEADER = { reportDate: "1 Nov 2026", clientName: "C", yourReference: "", ourReference: "R", property: "P", inspectionDate: "1 Nov 2026", weather: "Fine", inspector: "I", inspectorRegistration: "", purpose: "" };
   const INSP = { id: "i", jobNo: "R", address: "", suburb: "", client: "C", inspectorId: "u", reviewerId: null, date: "", submittedAt: null, type: "Construction Stage", propertyType: "x", status: "submitted", overallProgress: 0, sections: [], notes: "", photoArchiveUrl: null };
+  // Construction Stage sections changed by align-construction-form-dec17-2026.ts (Photos and Notes added, the roof's Other, Description's
+  // removed questions): answers made from the form as it was -- what old inspections hold -- print exactly as before with the current templates.
+  const PRE_DEC17 = preForms("construction-pre-dec17.json");
   for (const prop of ["residential_house", "apartment"]) {
     const keys = [...latest.keys()].filter((k) => k.startsWith(`construction_stage|${prop}|`)).map((k) => k.split("|")[2]);
     const stages = [...new Set(keys.filter((k) => k !== "job-info").map((k) => k.split("_")[0]))];
@@ -96,7 +99,7 @@ async function printAll(webRoot, server) {
       const sections = keys.filter((k) => k.startsWith(st + "_")).map((key) => {
         const t = latest.get(`construction_stage|${prop}|${key}`);
         // The construction answers as the earlier version of this test made them (no photos, defect lists or groups).
-        const answers = answersFor(t.fields, v, 3);
+        const answers = answersFor(PRE_DEC17[`construction_stage|${prop}|${key}`]?.fields ?? t.fields, v, 3);
         const d = flattenSectionToDraft(t.fields, answers, key, { inspectionType: "construction_stage", propertyType: prop });
         return { key, name: t.name, fields: t.fields, answers, approved: true, reportText: d.reportText, damages: d.damages };
       });

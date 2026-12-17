@@ -1,5 +1,6 @@
 import type { AnswerTree, AnswerValue, TemplateField } from "./templateFields";
 import { toSlug, type ReportProfile } from "./wording/profile";
+import { CONSTRUCTION_RETIRED } from "./retiredFields.construction.data";
 
 /**
  * Questions removed from a form that inspections already answered still need: the website reads every inspection with the
@@ -19,6 +20,9 @@ import { toSlug, type ReportProfile } from "./wording/profile";
  * Dilapidation, December 2026: "Any damage / defects?" replaced "No defects observed?" (House), "Damage Present?", "Notable Damage?" and
  * "Notable Cracking?" (Apartment, Public Assets) -- align-dilap-defects-dec2026.ts. Once an item answers the new question, its answer to
  * the old one is no longer read (defectQuestion.ts).
+ *
+ * Construction Stage, December 2026: Description no longer asks "Plans & specifications", "Client list of issues" or for the
+ * neighbouring-properties photos (retiredFields.construction.data.ts).
  */
 const inScope = { fieldKey: "inScope", equals: "yes" };
 /** The old combined movement question, as it was (`prefix` "" for House, "gen_" for Commercial). */
@@ -125,6 +129,7 @@ const RETIRED: Record<string, { group: string | null; before: string; fields: Te
       ],
     },
   ],
+  ...CONSTRUCTION_RETIRED,
 };
 
 /** Marks a re-added question: never required, shown on the website only where the inspection answered it. */

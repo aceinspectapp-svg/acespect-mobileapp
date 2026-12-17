@@ -229,7 +229,9 @@ describe("each field prints the right sentence for each answer, and none for the
     }
   });
   it("prints what the inspector typed in an 'Other' box after the row it belongs to, in their words exactly", () => {
-    const typed = ALL.filter((r) => TYPED_AS_IS.test(r.field.key) && r.option.label === "(typed)" && !/^(groundFallsDetail|otherConcerns)$/.test(r.field.key));
+    // The roofs' "Describe" box (December 2026) shows only on a defect: what is typed there names the defect, it is never a note
+    // (report-construction-form-dec17.test.mjs).
+    const typed = ALL.filter((r) => TYPED_AS_IS.test(r.field.key) && r.option.label === "(typed)" && !/^(groundFallsDetail|otherConcerns)$/.test(r.field.key) && r.field.key !== "roof_other_note");
     assert.ok(typed.length > 10);
     for (const r of typed) {
       // Lock-up & Fixing: only the row's own name in front ("Hebel — other" -> "Hebel"), none for a plain "Other" box (the fit-out's
