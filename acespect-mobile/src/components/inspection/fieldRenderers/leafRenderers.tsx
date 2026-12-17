@@ -111,7 +111,7 @@ export function PillSelectFieldRenderer({ field, value, onChange, missing }: Fie
   return (
     <View style={blockStyle(missing)}>
       <FieldLabel required={field.required}>{field.label}</FieldLabel>
-      <PillSelect options={field.options ?? []} value={asString(value)} onChange={onChange} allowOther={field.allowOther} />
+      <PillSelect options={field.options ?? []} value={asString(value)} onChange={onChange} allowOther={field.allowOther} ai={otherAi(field)} />
     </View>
   );
 }
@@ -148,6 +148,9 @@ export function ColorSelectFieldRenderer({ field, value, onChange, missing }: Fi
  * carries the gated "Other, specify" companion field's value alongside the
  * plain `other` selection itself.
  */
+/** What "Write with AI" under a question's own "Other — please specify" box is writing about. */
+const otherAi = (field: FieldRendererProps['field']) => ({ fieldKey: field.key, fieldLabel: `${field.label} — Other, please specify` });
+
 function useMultiSelectToggle(field: FieldRendererProps['field'], value: AnswerValue, onChange: (v: AnswerValue) => void) {
   const selected = asStringArray(value);
   const otherKey = '__other__';
@@ -196,6 +199,7 @@ export function ChipMultiSelectFieldRenderer({ field, value, onChange, missing }
         allowOther={field.allowOther}
         otherValue={otherValue}
         onOtherChange={setOther}
+        ai={otherAi(field)}
       />
     </View>
   );
@@ -222,6 +226,7 @@ export function TileMultiSelectFieldRenderer({ field, value, onChange, missing }
           style={{ marginTop: spacing.sm }}
         />
       )}
+      {field.allowOther && baseSelected.includes('other') && <WriteWithAiButton value={otherValue} onAccept={setOther} fieldKey={field.key} fieldLabel={otherAi(field).fieldLabel} />}
     </View>
   );
 }

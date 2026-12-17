@@ -5,6 +5,10 @@ import { ScrollIntoViewContext } from '../ui/KeyboardScroll';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, typography } from '../../theme';
 import { appendDictated, DictationMicButton } from './DictationMic';
+import { WriteWithAiButton } from './aiComment/WriteWithAiButton';
+
+/** The question an "Other — please specify" box belongs to, so "Write with AI" under it knows what it is writing about. */
+export type OtherAi = { fieldKey: string; fieldLabel: string };
 
 /**
  * Shared, theme-driven versions of the pill/chip/condition-list UI patterns
@@ -25,11 +29,13 @@ export function PillSelect({
   value,
   onChange,
   allowOther,
+  ai,
 }: {
   options: { value: string; label: string; color?: string }[];
   value: string | undefined;
   onChange: (v: string) => void;
   allowOther?: boolean;
+  ai?: OtherAi;
 }) {
   const otherPrefix = '__other__:';
   const otherActive = value === 'other' || value?.startsWith(otherPrefix);
@@ -70,6 +76,9 @@ export function PillSelect({
           style={{ marginTop: spacing.sm }}
         />
       )}
+      {allowOther && otherActive && ai && (
+        <WriteWithAiButton value={otherValue} onAccept={(text) => onChange(text ? `${otherPrefix}${text}` : 'other')} fieldKey={ai.fieldKey} fieldLabel={ai.fieldLabel} />
+      )}
     </View>
   );
 }
@@ -82,6 +91,7 @@ export function ChipMultiSelect({
   allowOther,
   otherValue,
   onOtherChange,
+  ai,
 }: {
   options: { value: string; label: string; icon?: keyof typeof Ionicons.glyphMap }[];
   selected: string[];
@@ -89,6 +99,7 @@ export function ChipMultiSelect({
   allowOther?: boolean;
   otherValue?: string;
   onOtherChange?: (v: string) => void;
+  ai?: OtherAi;
 }) {
   const otherActive = selected.includes('other');
   return (
@@ -129,6 +140,9 @@ export function ChipMultiSelect({
           onChangeText={onOtherChange ?? (() => {})}
           style={{ marginTop: spacing.sm }}
         />
+      )}
+      {allowOther && otherActive && ai && onOtherChange && (
+        <WriteWithAiButton value={otherValue ?? ''} onAccept={onOtherChange} fieldKey={ai.fieldKey} fieldLabel={ai.fieldLabel} />
       )}
     </View>
   );
