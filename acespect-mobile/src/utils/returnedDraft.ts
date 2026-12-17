@@ -62,8 +62,9 @@ export function snapshotFromReturned(inspection: ReturnedInspectionFull): DraftS
   return {
     top: {
       draftId: inspection.id,
-      // A Post-Dilapidation job reads its baseline through its own (assigned) id.
+      // A Post-Dilapidation job reads its baseline (or its original report) through its own (assigned) id.
       ...(inspection.baselineInspectionId ? { assignmentId: inspection.id, baselineInspectionId: inspection.baselineInspectionId } : {}),
+      ...(inspection.baselineReportId ? { assignmentId: inspection.id, baselineReportId: inspection.baselineReportId } : {}),
       inspectionType: inspection.inspectionType,
       propertyType: inspection.propertyType,
       inspectionTypeId,
@@ -76,7 +77,7 @@ export function snapshotFromReturned(inspection: ReturnedInspectionFull): DraftS
       date: inspection.date,
       notes: inspection.notes,
       overallProgress: inspection.overallProgress,
-      returned: { reason: inspection.reason, returnedAt: inspection.returnedAt, returnedBy: inspection.returnedBy, revisions: inspection.revisions },
+      ...(inspection.returnedAt ? { returned: { reason: inspection.reason, returnedAt: inspection.returnedAt, returnedBy: inspection.returnedBy, revisions: inspection.revisions } } : {}),
     },
     sections,
     photos: {},

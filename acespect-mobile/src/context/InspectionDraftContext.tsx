@@ -1,13 +1,18 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import { Alert, AppState } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import type { ActiveTemplate } from '../services/templateApi';
 import type { AnswerTree } from '../components/inspection/fieldRenderers/types';
 import type { DraftSnapshot } from '../services/offlineStorage';
 import { processServerDiscards, queueServerDiscard, loadDraft, removeDraft, saveDraft, setActiveDraftId, startedOnPhone } from '../services/drafts';
-import { attachDraft, liveSyncIdle, resetLiveSync, scheduleSectionSync } from '../services/liveSync';
-import { noteSectionAnswers, resetPhotoBackup } from '../services/syncManager';
+import { attachDraft, forgetDraft, initLiveSync, liveSyncIdle, resetLiveSync, scheduleSectionSync, sendNow } from '../services/liveSync';
+import { buildPayloadFromSnapshot } from '../services/draftPayload';
+import { getCurrentUserId, subscribeCurrentUser } from '../services/owner';
+import { forgetRemovedPhoto, noteSectionAnswers, resetPhotoBackup } from '../services/syncManager';
 import { recordEvent } from '../services/auditEvents';
-import { resetPhotoNumbers, restorePhotoNumbers, snapshotPhotoNumbers } from '../services/photoNumbers';
+import { heldCopy, knownSaveNumber, releaseHeld } from '../services/serverCopy';
+import { recoverInterruptedCapture } from '../services/recoverCapture';
+import { forgetPhotoNumber, resetPhotoNumbers, restorePhotoNumbers, snapshotPhotoNumbers, transferPhotoNumber } from '../services/photoNumbers';
 
 /**
  * In-memory draft of the inspection being filled. Each section screen writes its
@@ -82,6 +87,8 @@ export interface DraftTop {
    * the reviewer marked for revision. Shown on the sections screen. The server ignores it in the submit payload.
    */
   returned?: { reason: string; returnedAt: string; returnedBy: string | null; revisions: { key: string; name: string; comment: string }[] };
+  /** The inspector this draft belongs to (services/owner.ts): only they see it, open it or send it. The server refuses a save from anyone else. */
+  ownerId?: string;
 }
 
 export interface SubmitPayload extends DraftTop {
@@ -110,12 +117,22 @@ interface DraftValue {
   /** Register a captured photo under its sectionKey (e.g. "driveway:1", "overview"). */
   addPhoto: (sectionKey: string, uri: string) => void;
   /**
+   * Photos the inspector removed (alone, or with the defect / room they were in): taken off the draft's photo list and its saved sections,
+   * so they are not uploaded, and their files deleted from the phone. The caller has already taken them out of the answers. Their numbers
+   * are not used again.
+   */
+  removePhotos: (uris: string[]) => void;
+  /** A photo's file was replaced (marked up): the new file takes the old one's place and number everywhere, and the old file is deleted. */
+  replacePhoto: (oldUri: string, newUri: string) => void;
+  /**
    * Start a new inspection. The one open now is kept, as it is, in the list of unfinished inspections (services/drafts.ts) -- never
    * thrown away -- and can be resumed later.
    */
   startNew: () => void;
   /** The open inspection was submitted (sent, or saved to upload later): take it off the unfinished list and start afresh. */
   finishCurrent: () => void;
+  /** Saves the open inspection as it is and closes it (it stays on the list): before a newer copy of it is downloaded (Continue). */
+  closeCurrent: () => Promise<void>;
   /**
    * Throw away one unfinished inspection (the open one or any other on the list): its answers, and the photo files no other inspection
    * uses. One started on this phone also has its server copy removed (once the background backup has stopped; later if offline).
@@ -174,6 +191,12 @@ export interface BaselineSectionRef {
 
 const Ctx = createContext<DraftValue | null>(null);
 
+/** An empty draft, belonging to whoever is signed in. */
+function newTop(): DraftTop {
+  const ownerId = getCurrentUserId();
+  return { inspectionType: 'Dilapidation', propertyType: 'Residential House', draftId: Crypto.randomUUID(), ...(ownerId ? { ownerId } : {}) };
+}
+
 export function useInspectionDraft(): DraftValue {
   const ctx = useContext(Ctx);
   if (!ctx) throw new Error('useInspectionDraft must be used within InspectionDraftProvider');
@@ -181,11 +204,7 @@ export function useInspectionDraft(): DraftValue {
 }
 
 export function InspectionDraftProvider({ children }: { children: React.ReactNode }) {
-  const topRef = useRef<DraftTop>({
-    inspectionType: 'Dilapidation',
-    propertyType: 'Residential House',
-    draftId: Crypto.randomUUID(),
-  });
+  const topRef = useRef<DraftTop>(newTop());
   const sectionsRef = useRef<Record<string, DraftSection>>({});
   const photosRef = useRef<Record<string, string[]>>({});
   const templatesRef = useRef<Record<string, ActiveTemplate>>({});
@@ -217,6 +236,17 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
   const schedulePersist = useCallback(() => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => void persistNow(), 800);
+  }, [persistNow]);
+
+  // Timers stop while the app is in the background, and the system may close it there: save what is still waiting before that happens.
+  // The sections still waiting for the server are sent at once too (services/liveSync.ts): text first, so it is quick.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'background') return;
+      if (saveTimer.current) void persistNow();
+      sendNow();
+    });
+    return () => sub.remove();
   }, [persistNow]);
 
   // Photos start going to the server as soon as they are in the form (services/syncManager.ts, "Photo backup"): shortly after the answers stop
@@ -252,17 +282,41 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
     schedulePersist();
   }, [schedulePersist]);
 
+  // Swaps photo files for another (or for nothing) in the photo list and the saved sections, then drops the old files -- once the draft
+  // without them is saved, so a draft on the phone never points at a file that is gone.
+  const swapPhotos = useCallback((swaps: Map<string, string | null>) => {
+    const swap = (uris: string[]) => uris.flatMap((u) => (swaps.has(u) ? swaps.get(u) ?? [] : u));
+    photosRef.current = Object.fromEntries(Object.entries(photosRef.current).map(([k, uris]) => [k, swap(uris)]));
+    sectionsRef.current = Object.fromEntries(
+      Object.entries(sectionsRef.current).map(([k, s]) => [
+        k,
+        { ...s, ...(s.photos ? { photos: swap(s.photos) } : {}), ...(s.damages ? { damages: s.damages.map((d) => (d.photos ? { ...d, photos: swap(d.photos) } : d)) } : {}) },
+      ]),
+    );
+    for (const uri of swaps.keys()) forgetPhotoNumber(uri);
+    void persistNow().then(() => {
+      for (const uri of swaps.keys()) void forgetRemovedPhoto(uri);
+    });
+  }, [persistNow]);
+
+  const removePhotos = useCallback((uris: string[]) => {
+    if (uris.length === 0) return;
+    swapPhotos(new Map(uris.map((u) => [u, null])));
+    recordEvent('photo.removed', { inspectionId: topRef.current.assignmentId ?? topRef.current.draftId, message: `${uris.length} photo(s) removed from the inspection`, metadata: { count: uris.length } });
+  }, [swapPhotos]);
+
+  const replacePhoto = useCallback((oldUri: string, newUri: string) => {
+    transferPhotoNumber(oldUri, newUri);
+    swapPhotos(new Map([[oldUri, newUri]]));
+  }, [swapPhotos]);
+
   // An empty draft in memory, and nothing of the last one left in the per-inspection state (photo numbers, background backup, photo backup).
   const fresh = useCallback(() => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = null;
     if (backupTimer.current) clearTimeout(backupTimer.current);
     backupKeys.current.clear();
-    topRef.current = {
-      inspectionType: 'Dilapidation',
-      propertyType: 'Residential House',
-      draftId: Crypto.randomUUID(),
-    };
+    topRef.current = newTop();
     sectionsRef.current = {};
     photosRef.current = {};
     templatesRef.current = {};
@@ -279,9 +333,16 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
     void setActiveDraftId(null);
   }, [persistNow, fresh]);
 
+  const closeCurrent = useCallback(async () => {
+    await persistNow();
+    fresh();
+    await setActiveDraftId(null);
+  }, [persistNow, fresh]);
+
   const finishCurrent = useCallback(() => {
     const id = topRef.current.draftId;
     fresh();
+    forgetDraft(id); // the submission sends the whole inspection: its sections need not be sent one by one any more
     // Its photo files stay: the submission (or its place in the upload queue) still needs them, and removes them once they are sent.
     void removeDraft(id, { deletePhotos: false }).catch(() => undefined);
   }, [fresh]);
@@ -292,11 +353,16 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
     if (open) fresh();
     const snapshot = (await loadDraft(draftId)) ?? inMemory;
     // Nothing more may reach the server for it before the server is asked to remove it.
-    if (open) await liveSyncIdle();
+    forgetDraft(draftId);
+    await liveSyncIdle();
     await removeDraft(draftId, { deletePhotos: true });
     recordEvent('draft.discarded', { inspectionId: draftId, message: 'Unfinished inspection discarded on the phone' });
-    if (startedOnPhone(snapshot)) {
-      await queueServerDiscard(draftId);
+    // An older copy than the server's (carried on on another device) is removed from this phone only: the newer work stays on the server.
+    const held = await heldCopy(draftId);
+    await releaseHeld(draftId);
+    if (startedOnPhone(snapshot) && !held) {
+      // Says which copy is discarded: the server keeps a newer one saved on another device since.
+      await queueServerDiscard(draftId, snapshot?.top.ownerId, await knownSaveNumber(draftId));
       void processServerDiscards();
     }
   }, [snapshotNow, fresh]);
@@ -310,7 +376,8 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
     // The draft open now is saved as it is first (it stays on the list), and nothing of it carries over to the one being opened.
     void persistNow();
     fresh();
-    topRef.current = snapshot.top;
+    // One downloaded onto the phone (returned to the inspector, an assigned job) is not tagged yet: it is the signed-in inspector's.
+    topRef.current = snapshot.top.ownerId || !getCurrentUserId() ? snapshot.top : { ...snapshot.top, ownerId: getCurrentUserId()! };
     sectionsRef.current = snapshot.sections;
     photosRef.current = snapshot.photos;
     answersRef.current = snapshot.answers;
@@ -320,6 +387,22 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
     setTimeout(() => scanForBackup(), 0); // a resumed draft carries on sending the photos that were still waiting
     recordEvent('draft.resumed', { inspectionId: snapshot.top.draftId, message: 'Unfinished inspection reopened on the phone' });
   }, [scanForBackup, persistNow, fresh]);
+
+  // A photo taken while Android had closed the app (services/pendingCapture.ts): once, at the start, put it in the question it was for.
+  useEffect(() => {
+    void recoverInterruptedCapture({
+      openDraft: (id) => (topRef.current.draftId === id ? snapshotNow() : null),
+      putBack: (snapshot) => {
+        photosRef.current = snapshot.photos;
+        answersRef.current = snapshot.answers;
+        restorePhotoNumbers(snapshot.photoNumbers, snapshot.photoSeq);
+        return persistNow();
+      },
+    }).then((found) => {
+      if (found) Alert.alert('Photo recovered', found);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const getActiveTemplate = useCallback(
     (sectionKey: string) => templatesRef.current[sectionKey],
@@ -354,13 +437,6 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
     }, 1200);
   }, [schedulePersist, scanForBackup]);
 
-  // Photos registered under a section key or any "key:n" sub-key.
-  const photosForSection = useCallback((key: string): string[] => {
-    return Object.entries(photosRef.current)
-      .filter(([k]) => k === key || k.startsWith(`${key}:`))
-      .flatMap(([, uris]) => uris);
-  }, []);
-
   const collectPhotoUris = useCallback((): string[] => {
     const uris = new Set<string>();
     Object.values(photosRef.current).forEach((arr) => arr.forEach((u) => uris.add(u)));
@@ -393,24 +469,8 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
   const getFolderId = useCallback((): string => topRef.current.assignmentId ?? topRef.current.draftId, []);
 
   const buildPayload = useCallback(
-    (resolve: (uri: string) => string): SubmitPayload => ({
-      ...topRef.current,
-      photoNumbers: snapshotPhotoNumbers().photoNumbers,
-      sections: Object.values(sectionsRef.current)
-        .sort((a, b) => a.order - b.order)
-        .map((s) => {
-          const photos = [...new Set([...(s.photos ?? []), ...photosForSection(s.key)])].map(resolve);
-          return {
-            ...s,
-            photos,
-            // Ship the raw answer tree alongside the flattened `fields`, so the
-            // dashboard can reopen this section as an editable form later.
-            answers: answersRef.current[s.key] as Record<string, unknown> | undefined,
-            damages: (s.damages ?? []).map((d) => ({ ...d, photos: (d.photos ?? []).map(resolve) })),
-          };
-        }),
-    }),
-    [photosForSection],
+    (resolve: (uri: string) => string): SubmitPayload => buildPayloadFromSnapshot(snapshotNow(), resolve),
+    [snapshotNow],
   );
 
   // Force re-render is unnecessary — writers use refs, the reader (submit) pulls
@@ -423,8 +483,11 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
       getSection,
       getAllSections,
       addPhoto,
+      removePhotos,
+      replacePhoto,
       startNew,
       finishCurrent,
+      closeCurrent,
       discard,
       flush: persistNow,
       collectPhotoUris,
@@ -446,8 +509,11 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
       getSection,
       getAllSections,
       addPhoto,
+      removePhotos,
+      replacePhoto,
       startNew,
       finishCurrent,
+      closeCurrent,
       discard,
       persistNow,
       collectPhotoUris,
@@ -466,9 +532,23 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
 
   // The background saver (services/liveSync.ts) reads the draft through these.
   useEffect(() => {
-    attachDraft({ buildPayload, getFolderId, getTop, getAnswers });
+    attachDraft({ snapshot: snapshotNow });
+    initLiveSync();
     return () => attachDraft(null);
-  }, [buildPayload, getFolderId, getTop, getAnswers]);
+  }, [snapshotNow]);
+
+  // Another inspector signs in (or the one signed in signs out): the open inspection is saved as it is, stays on the phone under its own
+  // inspector, and the form starts empty. A draft not yet tagged belongs to the inspector who was signed in while it was filled.
+  const userRef = useRef<string | null>(getCurrentUserId());
+  useEffect(() => subscribeCurrentUser((next) => {
+    const prev = userRef.current;
+    userRef.current = next;
+    if (!topRef.current.ownerId && (prev ?? next)) topRef.current = { ...topRef.current, ownerId: (prev ?? next)! };
+    if (topRef.current.ownerId === next) return;
+    void persistNow();
+    fresh();
+    void setActiveDraftId(null);
+  }), [persistNow, fresh]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -24,7 +24,7 @@ export function PickerSheet({ visible, title, onClose, children }: PickerSheetPr
               <Ionicons name="close" size={22} color={colors.textMuted} />
             </Pressable>
           </View>
-          <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.body} showsVerticalScrollIndicator={false}>
             {children}
           </ScrollView>
         </SafeAreaView>

@@ -11,6 +11,7 @@ import {
 } from "../templateFields";
 import { resolveMediaUrl } from "../api";
 import { showRetired } from "../retiredFields";
+import { asLevel } from "../defectQuestion";
 
 /**
  * Read-only, template-driven view of a section's captured answers — the
@@ -19,8 +20,9 @@ import { showRetired } from "../retiredFields";
  * showed top-level scalar fields, so anything inside a repeating-group or
  * damage-list was invisible here even though it was captured on mobile).
  */
-export function SectionFieldView({ fields, scope }: { fields: TemplateField[]; scope: AnswerTree }) {
+export function SectionFieldView({ fields: formFields, scope }: { fields: TemplateField[]; scope: AnswerTree }) {
   // A question removed from the form (retiredFields.ts) shows only where this inspection answered it.
+  const fields = asLevel(formFields, scope, true);
   const visible = [...fields].filter((f) => isGateSatisfied(f, withoutHiddenAnswers(fields, scope)) && showRetired(f, scope)).sort((a, b) => a.order - b.order);
   if (visible.length === 0) {
     return <p style={{ padding: "16px", fontSize: "13px", color: "#94a3b8", textAlign: "center" }}>No data recorded</p>;

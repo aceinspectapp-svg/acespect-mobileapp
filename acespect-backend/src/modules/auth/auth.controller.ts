@@ -7,12 +7,12 @@ import { prisma } from '../../lib/prisma';
 import { capabilityList } from '../qc/qc.permissions';
 import { loadMemberships } from '../qc/qc.context';
 
-const infoOf = (req: Request): RequestInfo => ({ ip: req.ip ?? null, appClient: String(req.headers['x-app-client'] ?? '') || null });
+const infoOf = (req: Request): RequestInfo => ({ ip: req.ip ?? null, appClient: String(req.headers['x-app-client'] ?? '') || null, device: String(req.headers['x-app-device'] ?? '').slice(0, 120) || null });
 
 /** Thin HTTP layer — translates requests to service calls and shapes responses. */
 export const authController = {
   register: asyncHandler(async (req: Request, res: Response) => {
-    const result = await authService.register(req.body);
+    const result = await authService.register(req.body, infoOf(req));
     res.status(201).json(result);
   }),
 
@@ -70,7 +70,7 @@ export const authController = {
   }),
 
   google: asyncHandler(async (req: Request, res: Response) => {
-    const result = await authService.loginWithGoogle(req.body.idToken);
+    const result = await authService.loginWithGoogle(req.body.idToken, infoOf(req));
     res.status(200).json(result);
   }),
   ssoGoogle: asyncHandler(async (req: Request, res: Response) => {

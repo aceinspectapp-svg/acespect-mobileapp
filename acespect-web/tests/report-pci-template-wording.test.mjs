@@ -32,7 +32,8 @@ function okAnswers(fields) {
   const a = {};
   for (const f of fields) {
     if (f.type === "pill-select") a[f.key] = (f.options.find((o) => o.color === "#1FA463") ?? f.options[0]).value;
-    if (f.type === "yesno") a[f.key] = "no";
+    // "Any defects identified at this stage?" stays unanswered, as on an inspection from before it, so a test's Defects list prints.
+    if (f.type === "yesno" && f.key !== "hasDefects") a[f.key] = "no";
   }
   return a;
 }

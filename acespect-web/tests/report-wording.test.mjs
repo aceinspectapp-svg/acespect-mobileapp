@@ -250,6 +250,23 @@ describe("published templates: Elevations, Roof, Internal Areas, Notes", () => {
     assert.ok(!out.includes("Bedroom"));
   });
 
+  it("prints a floor typed under Other as its own banner, after the listed floors, its rooms together", () => {
+    const out = reportText("internal_areas", {
+      rooms: {
+        living_room: { present: "yes", floorLevel: "__other__:Basement", generalCondition: "fair" },
+        kitchen: { present: "yes", floorLevel: "ground_floor", generalCondition: "poor" },
+        dining: { present: "yes", floorLevel: "__other__:Split level", generalCondition: "fair" },
+        laundry: { present: "yes", floorLevel: "__other__:basement ", generalCondition: "fair" },
+      },
+    });
+    assert.ok(!out.includes("__OTHER__") && !out.includes("__other__"), out);
+    const ground = out.indexOf("GROUND FLOOR");
+    const basement = out.indexOf("BASEMENT");
+    assert.ok(ground > -1 && basement > ground, "listed floors first");
+    assert.equal(out.split("BASEMENT").length - 1, 1, "one Basement banner for both basement rooms");
+    assert.ok(out.indexOf("SPLIT LEVEL") > basement, out);
+  });
+
   it("gives an unnamed extra room a sensible heading", () => {
     const out = reportText("internal_areas", { rooms: { added_1: { present: "yes", generalCondition: "fair" } } });
     assert.ok(out.includes("ROOMHEAD::Other room"));

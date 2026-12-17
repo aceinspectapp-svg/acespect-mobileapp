@@ -1,6 +1,6 @@
 import { loadOriginal, prefetchOriginalPhotos } from '../../services/postDilap';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,6 +12,9 @@ import { AssignedJob, getAssignedJobs } from '../../services/inspectionApi';
 import { INSPECTION_TYPES, PROPERTY_TYPES } from '../../constants/inspectionData';
 import { listDrafts, loadDraft } from '../../services/drafts';
 import { buildJobSetupDataFromDraft } from '../../utils/jobSetupFromDraft';
+import { allHeld } from '../../services/serverCopy';
+import { continueOnThisPhone, PhotoDownloadFailed } from '../../services/returnedInspection';
+import { pinAllSectionTemplates } from '../../utils/pinAllSectionTemplates';
 
 /**
  * Post-Dilapidation jobs admin has pushed to the signed-in inspector
@@ -24,6 +27,7 @@ export function AssignedJobsScreen({ navigation }: AppScreenProps<'AssignedJobs'
   const draft = useInspectionDraft();
   const [jobs, setJobs] = useState<AssignedJob[] | null>(null);
   const [error, setError] = useState(false);
+  const [opening, setOpening] = useState<{ id: string; done: number; total: number } | null>(null);
 
   useEffect(() => {
     getAssignedJobs()
@@ -32,16 +36,36 @@ export function AssignedJobsScreen({ navigation }: AppScreenProps<'AssignedJobs'
   }, []);
 
   async function openJob(job: AssignedJob) {
+    if (opening) return;
+    // A copy on this phone the server has moved past (carried on on another device) is read-only: it does not count.
+    const held = await allHeld().catch(() => ({} as Record<string, unknown>));
     // Started on this phone already: carry on with it (it is on the list of unfinished inspections) rather than a second copy.
-    if (draft.getTop().assignmentId === job.id) {
+    if (draft.getTop().assignmentId === job.id && !held[draft.getTop().draftId]) {
       navigation.navigate('InspectionSections', { data: buildJobSetupDataFromDraft(draft.getTop(), draft.getAnswers('job-info')) });
       return;
     }
-    const started = (await listDrafts().catch(() => [])).find((d) => d.assignmentId === job.id);
+    const started = (await listDrafts().catch(() => [])).find((d) => d.assignmentId === job.id && !held[d.draftId]);
     const saved = started ? await loadDraft(started.draftId).catch(() => null) : null;
     if (saved) {
       draft.hydrateFromSnapshot(saved);
       navigation.navigate('InspectionSections', { data: buildJobSetupDataFromDraft(saved.top, saved.answers['job-info']) });
+      return;
+    }
+    // Already started on another phone or on the web: carry on from the server's copy (downloaded with its photos), never a second start.
+    if (job.started) {
+      setOpening({ id: job.id, done: 0, total: 0 });
+      try {
+        const snapshot = await continueOnThisPhone(draft, job.id, (done, total) => setOpening({ id: job.id, done, total }));
+        draft.hydrateFromSnapshot(snapshot);
+        const { inspectionTypeId, propertyTypeId, stageId } = snapshot.top;
+        if (inspectionTypeId && propertyTypeId) pinAllSectionTemplates(draft, inspectionTypeId, propertyTypeId, stageId);
+        navigation.navigate('InspectionSections', { data: buildJobSetupDataFromDraft(snapshot.top, snapshot.answers['job-info']) });
+      } catch (e) {
+        const status = (e as { response?: { status?: number } }).response?.status;
+        Alert.alert('Could not open it', e instanceof PhotoDownloadFailed ? e.message : status === 409 ? 'This job is no longer unfinished.' : 'Check the connection and try again.');
+      } finally {
+        setOpening(null);
+      }
       return;
     }
     const inspectionTypeId = INSPECTION_TYPES.find((t) => t.title === job.inspectionType)?.id ?? 'dilapidation';
@@ -77,7 +101,7 @@ export function AssignedJobsScreen({ navigation }: AppScreenProps<'AssignedJobs'
     <View style={styles.root}>
       <StatusBar style="light" />
       <InspectionHeader title="Assigned Jobs" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <Text style={styles.helper}>
           Post-Dilapidation jobs pushed to you for comparison against a previous report.
         </Text>
@@ -91,6 +115,11 @@ export function AssignedJobsScreen({ navigation }: AppScreenProps<'AssignedJobs'
               <Text style={styles.jobMeta}>
                 {job.propertyType} · {job.client || 'No client set'}
               </Text>
+              {job.started && (
+                <Text testID={`started-${job.id}`} style={styles.jobMeta}>
+                  {opening?.id === job.id ? (opening.total > 0 ? `Downloading photos ${opening.done} of ${opening.total}…` : 'Opening…') : 'Started · continues from the last saved copy'}
+                </Text>
+              )}
               <Text style={styles.jobMetaMuted}>
                 {job.baselineReport
                   ? `Original report: ${job.baselineReport.originalJobNo ?? '—'}${job.baselineReport.originalDateText ? ` (${job.baselineReport.originalDateText})` : ''}`

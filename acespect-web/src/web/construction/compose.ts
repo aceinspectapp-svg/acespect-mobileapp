@@ -8,6 +8,7 @@
  *   AFTER::<text>              the template's sentence printed under the checklist row just above it (the roof OH&S sentences)
  *   NOTE::<text>               a sentence that belongs under the report's Notes (printed there, and shown in the section for the reviewer)
  *   DEFECT::<n>::<text>        defect n of this section (its photos are the section's n-th damage record)
+ *   SECTIONNOTES::<text>       what the inspector typed in the section's own "Notes" box (printed under the section's heading)
  * and plain paragraphs for everything else.
  */
 import type { AnswerTree, TemplateField } from "../templateFields";
@@ -34,7 +35,10 @@ export interface ComposedDamage {
 }
 export interface Composed { text: string; damages: ComposedDamage[] }
 
-export const TAGS = { room: "ROOMHEAD::", item: "ITEM::", after: "AFTER::", note: "NOTE::", defect: "DEFECT::" };
+export const TAGS = { room: "ROOMHEAD::", item: "ITEM::", after: "AFTER::", note: "NOTE::", defect: "DEFECT::", sectionNotes: "SECTIONNOTES::" };
+/** A checklist section's own "Notes" box and "Photos" (December 2026): printed under the section's heading and with its photographs, never as a row. */
+export const SECTION_NOTES = "sectionNotes";
+export const SECTION_PHOTOS = "sectionPhotos";
 
 /**
  * The Lock-up template's OH&S sentences for a roof the inspector could not get onto (viewed from the ground). Under "Roof Covering" and
@@ -505,6 +509,7 @@ const observed = (c: Chosen): string => {
     const heading = headings.get(f.key) ?? headingOf(f.label);
 
     if (/_other_note$/.test(f.key)) continue; // printed with its "Other" row below
+    if (f.key === SECTION_NOTES) continue; // printed under the section's heading (SECTIONNOTES::)
     if (f.type === "photos" || f.type === "repeating-group" || f.type === "damage-list") continue;
     if (v === undefined || v === "" || (Array.isArray(v) && v.length === 0)) continue;
 
@@ -620,7 +625,7 @@ function siteNotes(stage: StageId, fields: TemplateField[], a: AnswerTree): stri
   const finalClean = pick("finalSiteClean");
   // "Is the site well managed?" answered "Can be improved …" (REFER NOTES): the Lock-up template's "Site appears to be well managed."
   // before the clean-up note -- unless the inspector typed a note of their own about it in this section, which is printed instead.
-  const typedHere = fields.filter((x) => x.type === "text" || x.type === "textarea").map((x) => asString(a[x.key]).trim()).filter(Boolean);
+  const typedHere = fields.filter((x) => (x.type === "text" || x.type === "textarea") && x.key !== SECTION_NOTES).map((x) => asString(a[x.key]).trim()).filter(Boolean);
   if (stage === "lock_fix") {
     // The Lock-up & Fixing template: one sentence for the answer. "Yes" -> "Site appears to be well managed." (unless the inspector wrote
     // their own note about it); "Can be improved by cleaning up rubbish …" -> only the clean-up sentence, once.
@@ -827,6 +832,9 @@ function composeSection(key: string, stage: StageId, fields: TemplateField[], a:
   else if (kind === "typical") defects.push(...typicalDefects(fields, a));
   else {
     const { rows, defects: raised, notes: own } = checklistRows(key, fields, a, kind === "site" ? "site" : "stage", apartment);
+    // The section's own Notes box, as typed (one line: the report prints it as one paragraph under the section's heading).
+    const typed = fields.some((f) => f.key === SECTION_NOTES) ? asString(a[SECTION_NOTES]).trim().replace(/\s*\n+\s*/g, " ") : "";
+    if (typed) lines.push(`${TAGS.sectionNotes}${sentence(cap(typed))}`);
     let group: string | undefined;
     for (const r of rows) {
       if (r.group !== group) {

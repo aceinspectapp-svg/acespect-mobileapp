@@ -45,6 +45,7 @@ export function QcProjectsScreen({ navigation }: AppScreenProps<'QcProjects'>) {
         </View>
       )}
       <FlatList
+        keyboardShouldPersistTaps="handled"
         data={projects ?? []}
         keyExtractor={(p) => p.id}
         contentContainerStyle={styles.list}
@@ -98,6 +99,7 @@ export function QcProjectDocsScreen({ navigation, route }: AppScreenProps<'QcPro
       {loading && !docs && <ActivityIndicator style={{ marginTop: spacing.xxxl }} color={colors.accentBlueFg} />}
       {!!error && !docs && <Text style={[styles.error, { textAlign: 'center', margin: spacing.xl }]}>{error}</Text>}
       <FlatList
+        keyboardShouldPersistTaps="handled"
         data={docs ?? []}
         keyExtractor={(d) => d.id}
         contentContainerStyle={styles.list}

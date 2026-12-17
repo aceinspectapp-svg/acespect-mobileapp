@@ -55,7 +55,7 @@ export function TemplateUpdatesScreen({ navigation }: AppScreenProps<'TemplateUp
       <StatusBar style="light" />
       <InspectionHeader title="Template Updates" onBack={() => navigation.goBack()} />
 
-      <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={styles.body} contentContainerStyle={styles.bodyContent} showsVerticalScrollIndicator={false}>
         {updates === null && !error && (
           <View style={styles.centerState}>
             <ActivityIndicator color={colors.primary} />

@@ -5,6 +5,10 @@ import { join } from 'path';
 import { alignSection, assertLocalDatabase, assertProfile, DATA, PROFILES, putInOrder, sectionsOf } from './align-dilap-form-dec2026-2';
 import type { Field } from './lib/align-helpers';
 import { alignSection as alignInspectorRequests } from './align-dilap-inspector-requests-dec2026';
+import { alignSection as alignFloorOther, PROFILES as FLOOR_PROFILES, SECTIONS as FLOOR_SECTIONS } from './align-dilap-floor-other-dec2026';
+import { alignDefects, PROPERTY_TYPES as DEFECT_TYPES } from './align-dilap-defects-dec2026';
+import { alignSection as alignElevationItems } from './align-dilap-elevation-items-dec2026';
+import { alignSection as alignDec16 } from './align-dilap-requests-dec16-2026';
 
 type Row = { inspectionType: string; propertyType: string; sectionKey: string; fields: Field[] };
 const snapshot: Row[] = JSON.parse(readFileSync(join(__dirname, '..', '..', 'prisma', 'templates-snapshot.json'), 'utf-8'));
@@ -18,6 +22,7 @@ const ordered = (fields: Field[]): string[] => [...fields].sort((a, b) => a.orde
 const group = (fields: Field[], key: string): Field[] => fields.find((f) => f.key === key)!.itemFields!;
 
 test('run on the forms as they were, it makes exactly the snapshot', () => {
+  const floorChanged: string[] = [];
   for (const [k, { fields }] of Object.entries(pre)) {
     const [it, pt, section] = k.split('|') as [string, string, string];
     const f = copy(fields);
@@ -26,8 +31,18 @@ test('run on the forms as they were, it makes exactly the snapshot', () => {
     assert.deepEqual(r.skipped, [], k);
     // The snapshot also has the later Dec 2026 inspector requests (Not obscured, Not applicable, House elevations put back).
     if (it === 'dilapidation') alignInspectorRequests(section, f, pt);
+    // ... and then the "Other" button on the floor level questions, on the sections that script is run for.
+    const floorRun = FLOOR_PROFILES.some((p) => p.inspectionType === it && p.propertyType === pt) && (FLOOR_SECTIONS as readonly string[]).includes(section);
+    if (floorRun && alignFloorOther(section, f)) floorChanged.push(`${pt} ${section}`);
+    // ... then "Any damage / defects?" above every defect list.
+    if (it === 'dilapidation' && (DEFECT_TYPES as readonly string[]).includes(pt)) alignDefects(f);
+    // ... then, on House and Commercial, their elevation / garage items asked on "Any damage / defects? Yes" only (Dec 15).
+    if (it === 'dilapidation' && ['residential_house', 'commercial_properties'].includes(pt)) alignElevationItems(section, f);
+    // ... and, on every Dilapidation form, the Dec 16 inspector requests.
+    if (it === 'dilapidation') alignDec16(pt, section, f);
     assert.equal(JSON.stringify(f), JSON.stringify(row(`${it}/${pt}`, section).fields), k);
   }
+  assert.deepEqual(floorChanged.sort(), ['commercial_properties internal_areas', 'commercial_properties pool_spa', 'public_assets internal_areas', 'residential_house internal_areas']);
 });
 
 test('the snapshot is already aligned: a second run changes nothing (idempotent)', () => {
@@ -54,6 +69,8 @@ test('--apply writes to a localhost database only', () => {
   assert.doesNotThrow(() => assertLocalDatabase('postgresql://me@127.0.0.1:5432/x'));
   assert.throws(() => assertLocalDatabase('postgresql://u:p@acespect.postgres.database.azure.com:5432/prod'), /localhost only/);
   assert.throws(() => assertLocalDatabase(undefined), /localhost only/);
+  // --production: the deliberate run on the live server.
+  assert.doesNotThrow(() => assertLocalDatabase('postgresql://u:p@acespect.postgres.database.azure.com:5432/prod', true));
 });
 
 test('the movement question is four questions, each Yes / No / No access / Not in scope / Other, with "Where?" on Yes', () => {

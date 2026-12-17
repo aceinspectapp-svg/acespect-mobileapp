@@ -1,8 +1,11 @@
 import type { TemplateField } from '../services/templateApi';
 import type { DraftDamage } from '../context/InspectionDraftContext';
 import type { AnswerTree, AnswerValue } from '../components/inspection/fieldRenderers/types';
-import { isGateSatisfied, isNothingValid, isRepeatRequirementMet, withoutHiddenAnswers } from '../components/inspection/fieldRenderers/types';
-import { CATEGORY_OPTIONS, DEFECT_DETAIL_FIELDS, SEVERITY_OPTIONS, defectScope, isDefectOpen } from '../components/inspection/fieldRenderers/defectDetail';
+import { isGateSatisfied, withoutHiddenAnswers } from '../components/inspection/fieldRenderers/types';
+import { CATEGORY_OPTIONS, SEVERITY_OPTIONS, defectScope, isDefectOpen } from '../components/inspection/fieldRenderers/defectDetail';
+import { missingAnswers } from './missingAnswers';
+
+export { hasStandardName, instanceItemFields } from './missingAnswers';
 
 interface FlattenResult {
   fields: Record<string, unknown>;
@@ -72,6 +75,8 @@ function walk(templateFields: TemplateField[], scope: AnswerTree, ancestorLabels
     const value = scope[field.key];
 
     if (field.type === 'damage-list') {
+      // "Is there a driveway? No" hides "Any damage / defects?", whose earlier Yes must not bring the list's defects along.
+      if (field.repeat?.requiredInEach && !isGateSatisfied(field, withoutHiddenAnswers(templateFields, scope))) continue;
       // `damageType` and, where the entry has one, its gated sub-type field
       // (e.g. "Cracking" -> sub_cracking = "Fine (<=1.0mm ...)") both carry
       // proper display labels on the template itself -- resolved generically
@@ -152,111 +157,12 @@ function walk(templateFields: TemplateField[], scope: AnswerTree, ancestorLabels
   return { fields, damages, reportText: textParts.join(' ') };
 }
 
-/**
- * True when every `repeat.requireWhen` constraint in this template is
- * satisfied, at every nesting depth (a Part's own damage-list, a room inside
- * a repeating group, etc.) -- the section-level equivalent of a flat
- * `required` field check, reusing the exact same instance-walking as
- * flattening so nested scopes line up identically.
- */
+/** True when every Average / Poor condition has its defect recorded (`repeat.requireWhen`), at every depth. See missingAnswers. */
 export function meetsAllRequireWhen(templateFields: TemplateField[], answers: AnswerTree): boolean {
-  const scope = withoutHiddenAnswers(templateFields, answers);
-  for (const field of templateFields) {
-    if (!isGateSatisfied(field, scope)) continue;
-    const value = scope[field.key];
-
-    if (field.repeat?.requireWhen && !isRepeatRequirementMet(field, value, scope)) return false;
-
-    if (field.type === 'repeating-group') {
-      for (const { scope: inst } of resolveInstances(field, value)) {
-        if (!meetsAllRequireWhen(field.itemFields ?? [], inst)) return false;
-      }
-    }
-  }
-  return true;
+  return !missingAnswers(templateFields, answers).some((m) => m.kind === 'defect');
 }
 
-function isFilled(v: AnswerValue): boolean {
-  return Array.isArray(v) ? v.length > 0 : !!v;
-}
-
-/**
- * True when every `required` field is satisfied, at this level AND inside
- * every instance of every repeating-group (fixed-tabs, strip, nested --
- * `resolveInstances` handles all three the same way `meetsAllRequireWhen`
- * and the flattener already do). Two things a flat `.every(f =>
- * !!answers[f.key])` gets wrong, both needed once a section has conditional
- * fields: a required field that's currently hidden by its own `gate` (e.g.
- * "specify the material" only shown once "Other" is picked) must NOT block
- * completion while it's invisible; and fields sharing a `requiredGroup` are
- * "either/or" -- satisfied once ANY one of them has an answer (e.g.
- * "Constructed year" OR "Under construction at stage").
- *
- * A fixed-tabs instance the inspector never opened still gets an (empty)
- * scope from `resolveInstances`, so a required field inside it correctly
- * fails this check -- e.g. marking a per-side "condition" required is
- * exactly what makes "Paving" only complete once all four sides have been
- * visited, not just one.
- */
-/**
- * True when an instance's name box (`repeat.titleFieldKey`) has a standard name to fall back on: a room / side / area of a fixed list
- * ("Front Elevation", "Kitchen"), or an item of a list that opens in its own window, which is named "Part A", "Wall B" ... Blank then
- * means "keep the standard name". "No Access Areas -> Area" and the house retaining walls' "Location" have no standard name: they are
- * what the inspector writes, so they stay required.
- */
-export function hasStandardName(field: TemplateField): boolean {
-  return (field.repeat?.fixedInstances?.length ?? 0) > 0 || !!field.repeat?.collapsible;
-}
-
-/**
- * A repeating group's item fields for the completeness check. The instance's name box (`repeat.titleFieldKey`, e.g. "Room name (leave
- * blank to keep the standard name)") is never required where it has a standard name (hasStandardName): blank means the standard name,
- * so a template that marks it required must not hold the section open over it.
- */
-export function instanceItemFields(field: TemplateField): TemplateField[] {
-  const titleKey = hasStandardName(field) ? field.repeat?.titleFieldKey : undefined;
-  return (field.itemFields ?? []).map((f) => (titleKey && f.key === titleKey && f.required ? { ...f, required: false } : f));
-}
-
+/** True when every required answer is given, at this level and inside every tab, room and list item. See missingAnswers. */
 export function meetsAllRequiredFields(templateFields: TemplateField[], answers: AnswerTree): boolean {
-  const scope = withoutHiddenAnswers(templateFields, answers);
-  const required = templateFields.filter((f) => f.required && !isNothingValid(f) && isGateSatisfied(f, scope));
-  const grouped = new Map<string, TemplateField[]>();
-  const ungrouped: TemplateField[] = [];
-  for (const f of required) {
-    if (f.requiredGroup) {
-      const arr = grouped.get(f.requiredGroup) ?? [];
-      arr.push(f);
-      grouped.set(f.requiredGroup, arr);
-    } else {
-      ungrouped.push(f);
-    }
-  }
-  if (!ungrouped.every((f) => isFilled(scope[f.key]))) return false;
-  // A row answered "Defect" also needs its defect details (every field but the construction code).
-  for (const f of templateFields) {
-    if (!isGateSatisfied(f, scope) || !isDefectOpen(f, scope)) continue;
-    const d = defectScope(f, scope);
-    if (!DEFECT_DETAIL_FIELDS.every((df) => !df.required || isFilled(d[df.key]))) return false;
-  }
-  for (const fields of grouped.values()) {
-    if (!fields.some((f) => isFilled(scope[f.key]))) return false;
-  }
-
-  for (const field of templateFields) {
-    if (field.type !== 'repeating-group') continue;
-    if (!isGateSatisfied(field, scope)) continue;
-    const fixedTabs = field.repeat?.presentation === 'fixed-tabs';
-    let opened = 0;
-    for (const { scope: inst } of resolveInstances(field, scope[field.key])) {
-      // A fixed side (Front / Left / Rear / Right) the inspector never opened is simply not inspected -- it must not block the section.
-      // A side they did start still has to be finished.
-      if (fixedTabs && Object.keys(inst).every((k) => k === field.repeat?.titleFieldKey)) continue; // naming a room is not inspecting it
-      opened += 1;
-      if (!meetsAllRequiredFields(instanceItemFields(field), inst)) return false;
-    }
-    // ...but at least one side has to be recorded, or the section is empty.
-    if (fixedTabs && field.required && opened === 0) return false;
-  }
-  return true;
+  return !missingAnswers(templateFields, answers).some((m) => m.kind === 'answer');
 }

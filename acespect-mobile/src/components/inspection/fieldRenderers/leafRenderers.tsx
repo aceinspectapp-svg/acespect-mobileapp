@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppTextInput, DateField, SegmentedToggle } from '../../ui';
 import { ChoiceTileGrid, ChoiceTileMultiGrid, TileOption } from '../ChoiceTile';
@@ -7,7 +7,11 @@ import { ChipMultiSelect, ColorSelect, FieldLabel, PillSelect, PlainTextInput } 
 import { colors, radius, spacing } from '../../../theme';
 import { usePhotoCapture } from '../../../hooks/usePhotoCapture';
 import { PhotoAnnotator } from '../PhotoAnnotator';
-import { getPhotoNumber, transferPhotoNumber } from '../../../services/photoNumbers';
+import { ContinuousCamera } from '../ContinuousCamera';
+import { InspectionPhotoPicker } from '../InspectionPhotoPicker';
+import { useInspectionDraft } from '../../../context/InspectionDraftContext';
+import { getPhotoNumber } from '../../../services/photoNumbers';
+import { answerStepsOf } from '../../../utils/answerPath';
 import type { AnswerValue, FieldRendererProps } from './types';
 import { WriteWithAiButton } from '../aiComment/WriteWithAiButton';
 
@@ -90,14 +94,15 @@ export function TextareaFieldRenderer({ field, value, onChange, missing }: Field
   );
 }
 
-export function YesNoFieldRenderer({ field, value, onChange, missing }: FieldRendererProps) {
+export function YesNoFieldRenderer({ field, value, onChange, missing, locked }: FieldRendererProps) {
   const options = (field.options?.length ? field.options : [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]).map(
     (o) => ({ value: o.value, label: o.label }),
   );
   return (
     <View style={blockStyle(missing)}>
       <FieldLabel required={field.required}>{field.label}</FieldLabel>
-      <SegmentedToggle options={options} value={(value as string) ?? null} onChange={onChange} />
+      <SegmentedToggle options={options} value={(value as string) ?? null} onChange={onChange} disabled={locked} />
+      {locked && <Text style={styles.lockedNote}>Set to Yes because the condition is Average or Poor.</Text>}
     </View>
   );
 }
@@ -229,23 +234,54 @@ export function TileMultiSelectFieldRenderer({ field, value, onChange, missing }
  */
 export function PhotosFieldRenderer({ field, value, onChange, path, missing }: FieldRendererProps) {
   const [busy, setBusy] = useState(false);
-  const { takePhoto, pickFromLibrary } = usePhotoCapture();
+  const { pickFromLibrary, addFiles, askCamera } = usePhotoCapture();
+  const { removePhotos, replacePhoto } = useInspectionDraft();
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [reuseOpen, setReuseOpen] = useState(false);
   const uris = asStringArray(value);
-  const sectionKey = path.join(':');
+  const steps = answerStepsOf(path);
+  const sectionKey = steps.join(':');
   // The photo currently open in the annotator, if any -- null closes it.
   const [annotating, setAnnotating] = useState<string | null>(null);
 
-  // Dec 2026: an accepted camera photo goes straight into the form. The editor no longer opens by itself every time; the inspector taps
-  // "Edit" on the photo when it needs marking up.
-  async function onTakePhoto() {
-    if (busy) return;
+  // Photos are added to the answers as they are when the photo arrives, not as they were when the camera was opened: `uris` is that old
+  // copy, and writing it back undid whatever had been filled in (or photographed) in the meantime.
+  async function add(get: typeof pickFromLibrary): Promise<string[]> {
+    if (busy) return [];
     setBusy(true);
     try {
-      const shots = await takePhoto({ sectionKey, sortOrder: uris.length, caption: field.label });
-      if (shots?.length) {
-        const newUri = shots[0]!.uri;
-        onChange([...uris, newUri]);
-      }
+      const shots = await get({ sectionKey, steps, sortOrder: uris.length, caption: field.label });
+      const added = (shots ?? []).map((s) => s.uri);
+      if (added.length) onChange((latest) => [...asStringArray(latest), ...added]);
+      return added;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Dec 2026: the in-app camera stays open (no OK / Cancel after each shot): each photo goes straight into the form as it is taken, so the
+  // photo backup starts sending it. The editor never opens by itself; the inspector taps "Edit" on the photo when it needs marking up.
+  async function onTakePhoto() {
+    if (busy || !(await askCamera())) return;
+    setCameraOpen(true);
+  }
+
+  // Shots arrive one at a time, in order: each is numbered after the photos already in the question.
+  async function onShot(tempUri: string): Promise<string | null> {
+    const [photo] = await addFiles([tempUri], 'camera', { sectionKey, steps, sortOrder: asStringArray(value).length, caption: field.label });
+    if (!photo) return null;
+    onChange((latest) => [...asStringArray(latest), photo.uri]);
+    return photo.uri;
+  }
+
+  // Photos already taken elsewhere in this inspection, filed here as copies of their own (own number; removing one leaves the other).
+  async function onReuse(picked: string[]) {
+    setReuseOpen(false);
+    if (!picked.length) return;
+    setBusy(true);
+    try {
+      const photos = await addFiles(picked, 'inspection', { sectionKey, steps, sortOrder: uris.length, caption: field.label });
+      if (photos.length) onChange((latest) => [...asStringArray(latest), ...photos.map((p) => p.uri)]);
     } finally {
       setBusy(false);
     }
@@ -255,23 +291,33 @@ export function PhotosFieldRenderer({ field, value, onChange, path, missing }: F
   // annotator for every one of them would be more annoying than helpful, so
   // this path stays tap-to-annotate from the grid, same as any other photo.
   async function onPickFromLibrary() {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const shots = await pickFromLibrary({ sectionKey, sortOrder: uris.length, caption: field.label });
-      if (shots?.length) onChange([...uris, ...shots.map((s) => s.uri)]);
-    } finally {
-      setBusy(false);
-    }
+    await add(pickFromLibrary);
   }
 
   // Saving replaces the tapped photo in place with the flattened, marked-up
   // version -- same position in the array, so it stays wherever it already
-  // was relative to the others.
+  // was relative to the others. It keeps the photo's number.
   function onAnnotated(newUri: string) {
-    if (annotating) transferPhotoNumber(annotating, newUri); // the marked-up copy keeps the photo's number
-    onChange(uris.map((u) => (u === annotating ? newUri : u)));
+    const oldUri = annotating;
     setAnnotating(null);
+    if (!oldUri) return;
+    onChange((latest) => asStringArray(latest).map((u) => (u === oldUri ? newUri : u)));
+    replacePhoto(oldUri, newUri);
+  }
+
+  function onRemove(uri: string) {
+    const n = getPhotoNumber(uri);
+    Alert.alert(n === undefined ? 'Remove this photo?' : `Remove photo ${n}?`, 'It will be taken out of this inspection and deleted from the app. This cannot be undone.', [
+      { text: 'Keep', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () => {
+          onChange((latest) => asStringArray(latest).filter((u) => u !== uri));
+          removePhotos([uri]);
+        },
+      },
+    ]);
   }
 
   return (
@@ -279,18 +325,23 @@ export function PhotosFieldRenderer({ field, value, onChange, path, missing }: F
       <FieldLabel required={field.required}>{field.label}</FieldLabel>
       <View style={styles.photoGrid}>
         {uris.map((uri) => (
-          <Pressable key={uri} onPress={() => setAnnotating(uri)} accessibilityLabel="Edit photo">
-            <Image source={{ uri }} style={styles.photoThumb} />
-            <View style={styles.photoThumbBadge}>
-              <Ionicons name="create-outline" size={11} color={colors.white} />
-              <Text style={styles.photoThumbBadgeText}>Edit</Text>
-            </View>
-            {getPhotoNumber(uri) !== undefined && (
-              <View style={{ position: 'absolute', left: 4, bottom: 4, backgroundColor: 'rgba(0,0,0,0.65)', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 }}>
-                <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{getPhotoNumber(uri)}</Text>
+          <View key={uri}>
+            <Pressable onPress={() => setAnnotating(uri)} accessibilityLabel="Edit photo">
+              <Image source={{ uri }} style={styles.photoThumb} />
+              <View style={styles.photoThumbBadge}>
+                <Ionicons name="create-outline" size={11} color={colors.white} />
+                <Text style={styles.photoThumbBadgeText}>Edit</Text>
               </View>
-            )}
-          </Pressable>
+              {getPhotoNumber(uri) !== undefined && (
+                <View style={{ position: 'absolute', left: 4, bottom: 4, backgroundColor: 'rgba(0,0,0,0.65)', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 }}>
+                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{getPhotoNumber(uri)}</Text>
+                </View>
+              )}
+            </Pressable>
+            <Pressable style={styles.photoRemove} onPress={() => onRemove(uri)} hitSlop={6} accessibilityRole="button" accessibilityLabel="Remove photo">
+              <Ionicons name="close" size={14} color={colors.white} />
+            </Pressable>
+          </View>
         ))}
         <Pressable style={styles.photoAddBtn} onPress={onTakePhoto} disabled={busy}>
           <Ionicons name="camera" size={18} color={colors.barBlue} />
@@ -298,7 +349,12 @@ export function PhotosFieldRenderer({ field, value, onChange, path, missing }: F
         <Pressable style={styles.photoAddBtn} onPress={onPickFromLibrary} disabled={busy}>
           <Ionicons name="images" size={18} color={colors.barBlue} />
         </Pressable>
+        <Pressable style={styles.photoAddBtn} onPress={() => setReuseOpen(true)} disabled={busy} accessibilityRole="button" accessibilityLabel="Photos from this inspection">
+          <Ionicons name="albums-outline" size={18} color={colors.barBlue} />
+        </Pressable>
       </View>
+      <ContinuousCamera visible={cameraOpen} title={field.label} onShot={onShot} onClose={() => setCameraOpen(false)} />
+      <InspectionPhotoPicker visible={reuseOpen} exclude={uris} onPick={onReuse} onClose={() => setReuseOpen(false)} />
       <PhotoAnnotator
         visible={annotating !== null}
         uri={annotating}
@@ -310,6 +366,7 @@ export function PhotosFieldRenderer({ field, value, onChange, path, missing }: F
 }
 
 const styles = StyleSheet.create({
+  lockedNote: { marginTop: spacing.xs, fontSize: 12, color: colors.textSecondary },
   block: { marginBottom: spacing.lg },
   // See `blockStyle()` above.
   missingBlock: {
@@ -334,6 +391,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   photoThumbBadgeText: { color: colors.white, fontSize: 10, fontWeight: '700' },
+  photoRemove: {
+    position: 'absolute',
+    bottom: 2,
+    right: 2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: colors.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   photoAddBtn: {
     width: 64,
     height: 64,

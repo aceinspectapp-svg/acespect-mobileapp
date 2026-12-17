@@ -11,6 +11,8 @@ interface SegmentedToggleProps<T extends string> {
   options: SegmentOption<T>[];
   value: T | null;
   onChange: (value: T) => void;
+  /** Shows the answer without letting it be changed. */
+  disabled?: boolean;
 }
 
 /** Two-or-more option segmented control (e.g. Yes / No). */
@@ -18,6 +20,7 @@ export function SegmentedToggle<T extends string>({
   options,
   value,
   onChange,
+  disabled,
 }: SegmentedToggleProps<T>) {
   return (
     <View style={styles.row}>
@@ -27,11 +30,13 @@ export function SegmentedToggle<T extends string>({
           <Pressable
             key={opt.value}
             onPress={() => onChange(opt.value)}
+            disabled={disabled}
             accessibilityRole="radio"
-            accessibilityState={{ selected }}
+            accessibilityState={{ selected, disabled: !!disabled }}
             style={({ pressed }) => [
               styles.segment,
               selected && styles.segmentSelected,
+              disabled && !selected && styles.segmentDisabled,
               pressed && styles.pressed,
             ]}
           >
@@ -60,6 +65,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     backgroundColor: colors.primaryTint,
   },
+  segmentDisabled: { opacity: 0.45 },
   pressed: { opacity: 0.9 },
   label: { ...typography.body, fontWeight: '600', color: colors.textSecondary },
   labelSelected: { color: colors.primary },

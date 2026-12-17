@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { postDilapGroups, useOriginal } from '../../services/postDilap';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -16,6 +17,7 @@ import { AppScreenProps } from '../../navigation/types';
 import { useInspectionDraft } from '../../context/InspectionDraftContext';
 import { getLiveSyncStatus, subscribeLiveSync, type LiveSyncStatus } from '../../services/liveSync';
 import { JobSetupData } from '../../types/jobSetup';
+import { nextUnfinished } from '../../utils/nextSection';
 import { PhotoBackupBar } from '../../components/inspection/PhotoBackupBar';
 
 /**
@@ -40,7 +42,9 @@ export function InspectionSectionsScreen({
   const draft = useInspectionDraft();
   const [backup, setBackup] = useState<LiveSyncStatus>(getLiveSyncStatus());
   useEffect(() => subscribeLiveSync(setBackup), []);
-  const { propertyTypeId, inspectionTypeId, stageId, returned } = draft.getTop();
+  const { propertyTypeId, inspectionTypeId, stageId, returned, baselineReportId, assignmentId } = draft.getTop();
+  // A post-dilapidation job made from an original report lists the original's own sections (services/postDilap.ts).
+  const postDilap = useOriginal(baselineReportId ? assignmentId : undefined);
 
   // `route.params.data` has arrived here undefined in practice -- some path
   // reaches this hub without ever merging it in (`navigate({..., merge:
@@ -75,7 +79,11 @@ export function InspectionSectionsScreen({
     }, []),
   );
 
-  const sectionGroups = getSectionGroupsForProperty(propertyTypeId, inspectionTypeId, stageId);
+  const sectionGroups = baselineReportId
+    ? postDilap.original
+      ? postDilapGroups(postDilap.original)
+      : getSectionGroupsForProperty(propertyTypeId, inspectionTypeId, stageId).slice(0, 1)
+    : getSectionGroupsForProperty(propertyTypeId, inspectionTypeId, stageId);
   const sections = sectionGroups.flatMap((g) => g.sections);
   const totalSections = sections.length;
 
@@ -95,7 +103,10 @@ export function InspectionSectionsScreen({
   const progress = totalSections ? completedCount / totalSections : 0;
   const pct = Math.round(progress * 100);
 
+  // The section the inspector was last in: Next carries on from there.
+  const lastOpened = useRef(route.params.completedId);
   const openSection = (section: InspectionSectionItem) => {
+    lastOpened.current = section.id;
     if (section.route === 'ReportSummary') {
       // The summary needs its own copy of the completion map + job setup to
       // render its overview -- built fresh from the draft, same as this
@@ -123,6 +134,10 @@ export function InspectionSectionsScreen({
       navigation.push('InspectionSetupStep2', { data });
       return;
     }
+    if (section.route === 'PostDilapSection' && section.routeParams) {
+      navigation.navigate('PostDilapSection', section.routeParams as never);
+      return;
+    }
     if (section.route === 'StageSection' && section.routeParams) {
       navigation.navigate('StageSection', section.routeParams as never);
       return;
@@ -135,7 +150,7 @@ export function InspectionSectionsScreen({
   };
 
   const onNext = () => {
-    const next = sections.find((s) => s.route && !isSectionDone(s));
+    const next = nextUnfinished(sections, (s) => s.id === lastOpened.current, (s) => !!s.route && !isSectionDone(s));
     if (next) {
       openSection(next);
     } else {
@@ -195,10 +210,21 @@ export function InspectionSectionsScreen({
       </View>
 
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         style={styles.body}
         contentContainerStyle={styles.bodyContent}
         showsVerticalScrollIndicator={false}
       >
+        {baselineReportId && (
+          <View style={styles.returnedBox}>
+            <Text style={styles.returnedTitle}>
+              {postDilap.original
+                ? `Post-dilapidation: compare with ${postDilap.original.originalJobNo ?? 'the original report'}${postDilap.original.originalDateText ? ` (${postDilap.original.originalDateText})` : ''}`
+                : postDilap.error ?? 'Loading the original report…'}
+            </Text>
+            {postDilap.stale && <Text style={styles.returnedText}>No signal: showing the copy saved on this phone.</Text>}
+          </View>
+        )}
         {/* Sent back by the reviewer: what to fix. Submitting sends it back to the same reviewer. */}
         {returned && (
           <View testID="returned-reason" style={styles.returnedBox}>

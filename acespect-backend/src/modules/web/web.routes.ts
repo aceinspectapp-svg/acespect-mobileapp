@@ -11,7 +11,9 @@ router.use(stripSignedMediaLinks);
 const reviewers = requireRole('REVIEWER', 'ADMIN');
 const admins = requireRole('ADMIN');
 
-router.get('/users', requireAuth, reviewers, webController.listUsers);
+// Every Houspect account may list its colleagues (the website asks on every page load); inspectors get names and roles only -- see
+// usersService.listUsers. QC client people (CLIENT / FIELD_USER) are still refused.
+router.get('/users', requireAuth, requireRole('INSPECTOR', 'REVIEWER', 'ADMIN'), webController.listUsers);
 router.post('/users', requireAuth, admins, validate(createUserSchema), webController.createUser);
 router.patch('/users/:id', requireAuth, admins, validate(userUpdateSchema), webController.updateUser);
 router.post('/users/:id/role', requireAuth, admins, validate(changeRoleSchema), webController.changeUserRole);

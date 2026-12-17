@@ -2,6 +2,7 @@ import * as Crypto from 'expo-crypto';
 import type { AxiosRequestConfig } from 'axios';
 import { api, ensureFreshAccessToken, refreshAccessToken } from './apiClient';
 import type { SubmitPayload } from '../context/InspectionDraftContext';
+import { heldCopy, heldText, stampFor } from './serverCopy';
 
 /**
  * Upload one local photo (file:// URI) to the backend → returns its public
@@ -80,10 +81,23 @@ export interface SubmitResult {
 }
 
 /** Submit the structured inspection. Returns the created inspection id and the server's receipt for it. */
+/** A copy this phone may not send (services/serverCopy.ts): refused here, before anything reaches the server. */
+export class OlderCopyError extends Error {
+  readonly code = 'STALE_COPY';
+  constructor(message: string) {
+    super(message);
+    this.name = 'OlderCopyError';
+  }
+}
+
 export async function submitInspection(
   payload: SubmitPayload,
 ): Promise<SubmitResult> {
-  const { data } = await api.post('/inspections/submit', payload, {
+  const row = payload.assignmentId ?? payload.id ?? payload.draftId;
+  const held = (await heldCopy(payload.draftId)) ?? (row !== payload.draftId ? await heldCopy(row) : undefined);
+  if (held) throw new OlderCopyError(heldText(held));
+  // Which copy this is: refused by the server (409 STALE_COPY) if it holds a newer one saved on another device.
+  const { data } = await api.post('/inspections/submit', { ...payload, ...(await stampFor(row)) }, {
     // Same reasoning as uploadPhoto's override above: the payload itself is
     // small (photos are already-uploaded URLs by this point), but creating
     // the inspection + every section + damage row + the review job is real
@@ -104,7 +118,11 @@ export interface AssignedJob {
   address: string | null;
   suburb: string | null;
   client: string | null;
+  /** Already started (on this or another phone, or on the web): opening it carries on from the server's copy. */
+  started?: boolean;
   baseline: { id: string; jobNo: string | null; address: string | null; client: string | null; propertyType: string } | null;
+  /** A post-dilapidation job made from an original REPORT (a PDF the office split, or an app inspection): the phone walks its paragraphs. */
+  baselineReport?: { id: string; originalJobNo: string | null; originalDateText: string | null; descriptionOverview: string | null } | null;
 }
 
 export async function getAssignedJobs(): Promise<AssignedJob[]> {
@@ -167,14 +185,58 @@ export interface ReturnedSection {
   damages: { type: string; location: string; direction: string; widthMm: number; lengthMm: number; notes: string; photos: string[] }[];
 }
 
-export interface ReturnedInspectionFull extends Omit<ReturnedInspection, 'returnCount' | 'updatedAt'> {
+export interface ReturnedInspectionFull extends Omit<ReturnedInspection, 'returnCount' | 'updatedAt' | 'returnedAt'> {
+  /** Null for one opened with Continue that was never returned. */
+  returnedAt: string | null;
   date: string;
   notes: string;
   overallProgress: number;
   baselineInspectionId: string | null;
+  /** A Post-Dilapidation job made from an original report. */
+  baselineReportId?: string | null;
   nextPhotoNumber: number;
   photoCount: number;
+  /** Which copy this is (services/serverCopy.ts): this phone's saves are based on it. */
+  saveNumber?: number;
+  lastSavedAt?: string | null;
+  lastSavedFrom?: 'phone' | 'web' | 'office';
+  /** Photos the server was told about but has not received yet (still on the phone they were taken on). */
+  pendingPhotos?: number;
   sections: ReturnedSection[];
+}
+
+/** One of the inspector's unfinished inspections on the server ("On another device"). */
+export interface InProgressInspection {
+  id: string;
+  inspectionType: string;
+  propertyType: string;
+  jobNo: string | null;
+  address: string | null;
+  suburb: string | null;
+  client: string | null;
+  date: string;
+  sections: number;
+  completeSections: number;
+  photos: number;
+  /** Photos that have not reached the server yet (still on the phone they were taken on). */
+  pendingPhotos: number;
+  saveNumber: number;
+  lastSavedAt: string;
+  lastSavedFrom: 'phone' | 'web' | 'office';
+  assignmentId: string | null;
+  baselineInspectionId: string | null;
+  baselineReportId: string | null;
+}
+
+export async function getInProgressInspections(): Promise<InProgressInspection[]> {
+  const { data } = await api.get<{ inspections: InProgressInspection[] }>('/inspections/in-progress', { timeout: 20000 });
+  return data.inspections ?? [];
+}
+
+/** Everything needed to carry on with one of the inspector's unfinished inspections on this phone (Continue). */
+export async function getForContinue(id: string): Promise<ReturnedInspectionFull> {
+  const { data } = await api.get<{ inspection: ReturnedInspectionFull }>(`/inspections/${id}/continue`, { timeout: 60000 });
+  return data.inspection;
 }
 
 /** Everything needed to carry on editing a returned inspection on this phone. */

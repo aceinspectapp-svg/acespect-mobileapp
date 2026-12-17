@@ -6,11 +6,13 @@ import type { SubmitPayload } from '../context/InspectionDraftContext';
 import type { AnswerTree } from '../components/inspection/fieldRenderers/types';
 import { getSyncQueue, setSyncQueue, getWifiOnlySync, QueuedSubmission } from './offlineStorage';
 import { submitInspection, uploadPhoto, type SubmitResult } from './inspectionApi';
+import { heldCopy, heldText, isStaleCopy, markHeld, staleDetails } from './serverCopy';
 import { getPhotoNumber, mergePhotoNumbers } from './photoNumbers';
 import { reportProblem } from './problemReport';
 import { migrateDrafts, processServerDiscards } from './drafts';
 import { initAuditEvents, recordEvent } from './auditEvents';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getCurrentUserId, isMine, subscribeCurrentUser } from './owner';
 
 /**
  * Foreground-only sync: an inspection finished offline is queued here and
@@ -35,8 +37,11 @@ let queueCache: QueuedSubmission[] = [];
 let processing = false;
 let initialized = false;
 
+// Each inspector sees and sends only their own queued inspections (services/owner.ts).
+const mine = (): QueuedSubmission[] => queueCache.filter((e) => isMine(e.ownerId));
 function notify() {
-  listeners.forEach((l) => l(queueCache));
+  const own = mine();
+  listeners.forEach((l) => l(own));
 }
 
 function setProcessing(next: boolean) {
@@ -143,12 +148,24 @@ async function persist() {
 /** Subscribe to queue changes; fires immediately with the current snapshot. Returns an unsubscribe fn. */
 export function subscribe(cb: Listener): () => void {
   listeners.add(cb);
-  cb(queueCache);
+  cb(mine());
   return () => listeners.delete(cb);
 }
 
 export function getQueueSnapshot(): QueuedSubmission[] {
-  return queueCache;
+  return mine();
+}
+
+/**
+ * Queued inspections from before they were tagged with their inspector belong to the first one signed in (services/drafts.ts claims the
+ * drafts the same way).
+ */
+export async function claimQueueFor(userId: string): Promise<void> {
+  if (queueCache.some((e) => !e.ownerId)) {
+    queueCache = queueCache.map((e) => (e.ownerId ? e : { ...e, ownerId: userId }));
+    await persist();
+  }
+  notify();
 }
 
 function isLocalUri(u: string): boolean {
@@ -225,6 +242,19 @@ export function rememberUploadedPhotos(entries: { uri: string; url: string; sect
 /** Photos being sent right now: the background saver and the final submit can reach the same photo together, and it must only be sent once. */
 const photoInFlight = new Map<string, Promise<string>>();
 
+/** A photo was removed from the inspection: once any upload of it has ended, its file on this phone goes too. Nothing points at it any more. */
+export async function forgetRemovedPhoto(uri: string): Promise<void> {
+  for (const photos of bySection.values()) photos.delete(uri); // not one to send any more
+  emitBackup();
+  await photoInFlight.get(uri)?.catch(() => undefined);
+  photoCache.delete(uri);
+  photoMeta.delete(uri);
+  lostInBackup.delete(uri);
+  saveCacheSoon();
+  if (isLocalUri(uri)) await deleteLocalFile(uri);
+  emitBackup();
+}
+
 /** The photo's file is no longer on this phone (cleared storage, deleted from the gallery): it can never be sent. */
 export class PhotoFileMissing extends Error {
   constructor(public readonly uri: string, reason = 'The photo file is no longer on this phone') {
@@ -247,6 +277,14 @@ function currentPath(uri: string): string {
   } catch {
     return uri;
   }
+}
+/** The server address of a photo this phone has already sent, if it has. */
+export function uploadedUrl(uri: string): string | undefined {
+  return photoCache.get(uri);
+}
+/** True when a local photo's file is gone from this phone (it can never be sent). */
+export function photoFileGone(uri: string): boolean {
+  return isLocalUri(uri) && localFileMissing(uri);
 }
 function localFileMissing(uri: string): boolean {
   try {
@@ -448,7 +486,18 @@ export function resetPhotoBackup(): void {
 const setAside = new Set<string>();
 const failures = new Map<string, number>();
 
+/** True while the open inspection is an older copy than the server's (services/serverCopy.ts): its photos are not sent either. Set by liveSync. */
+let openCopyHeld: () => boolean = () => false;
+export function setPhotoBackupHeldCheck(f: () => boolean): void {
+  openCopyHeld = f;
+}
+/** The open inspection is no longer held: its photos may go. */
+export function resumePhotoBackup(): void {
+  startBackup();
+}
+
 function nextToSend(): [string, PhotoMeta] | undefined {
+  if (openCopyHeld()) return undefined;
   for (const m of bySection.values()) {
     for (const [uri, meta] of m) if (!photoCache.has(uri) && !photoInFlight.has(uri) && !lostInBackup.has(uri) && !setAside.has(uri)) return [uri, meta];
   }
@@ -790,6 +839,7 @@ export async function enqueueSubmission(payload: SubmitPayload): Promise<void> {
   const entry: QueuedSubmission = {
     id: payload.id ?? payload.draftId,
     payload,
+    ...((payload.ownerId ?? getCurrentUserId()) ? { ownerId: payload.ownerId ?? getCurrentUserId()! } : {}),
     attempts: 0,
     queuedAt: new Date().toISOString(),
   };
@@ -828,6 +878,7 @@ export async function processQueue(opts?: { force?: boolean }): Promise<void> {
       const entry = queueCache.find((e) => e.id === id);
       if (!entry) continue; // already synced and removed earlier in this same pass
       if (entry.final) continue; // refused for good (passed to another inspector): never sent again
+      if (!isMine(entry.ownerId)) continue; // another inspector's, or nobody is signed in: never sent under someone else's name
       setProgress({ label: entry.payload.jobNo || entry.payload.address || 'inspection', step: 'Preparing', done: 0, total: countLocalPhotos(entry.payload) });
       const watch = stallWatch();
       try {
@@ -842,6 +893,16 @@ export async function processQueue(opts?: { force?: boolean }): Promise<void> {
         if ((err as { response?: { data?: { error?: { code?: string } } } })?.response?.data?.error?.code === 'BLANK_DUPLICATE') {
           recordEvent('queue.dropped', { inspectionId: entry.payload.id, jobNo: entry.payload.jobNo, severity: 'notice', message: 'A blank leftover was not sent: the real inspection is already on the server' });
           queueCache = queueCache.filter((e) => e.id !== id);
+          await persist();
+          continue;
+        }
+        // An older copy than the server's (carried on on another device): never sent. Kept on the phone, marked, and not retried.
+        if (isStaleCopy(err)) {
+          const draftId = entry.payload.draftId ?? entry.id;
+          if (!(await heldCopy(draftId))) await markHeld(draftId, { reason: 'newer-elsewhere', ...staleDetails(err), rowId: entry.payload.assignmentId ?? entry.payload.id ?? draftId, unsent: { sections: entry.payload.sections.map((s) => ({ key: s.key, name: s.name })), photos: 0 } });
+          const why = heldText((await heldCopy(draftId))!);
+          recordEvent('queue.final', { inspectionId: entry.payload.id, jobNo: entry.payload.jobNo, severity: 'notice', message: why });
+          queueCache = queueCache.map((e) => (e.id === id ? { ...e, attempts: e.attempts + 1, lastError: why, final: why } : e));
           await persist();
           continue;
         }
@@ -875,7 +936,7 @@ export async function processQueue(opts?: { force?: boolean }): Promise<void> {
 let queueRetryTimer: ReturnType<typeof setTimeout> | null = null;
 function scheduleQueueRetry(): void {
   if (queueRetryTimer) return;
-  const stuck = queueCache.filter((e) => !e.final && e.attempts > 0 && e.attempts < 12);
+  const stuck = mine().filter((e) => !e.final && e.attempts > 0 && e.attempts < 12);
   if (stuck.length === 0) return;
   const attempts = Math.max(...stuck.map((e) => e.attempts));
   const wait = [30_000, 60_000, 120_000][attempts - 1] ?? 300_000;
@@ -937,6 +998,14 @@ export async function retryNowAndReport(): Promise<RetryReport> {
   };
 }
 
+/** The connection came back: the queue, pending discards and the background saver (services/liveSync.ts) all try again at once. */
+let connectionBack: (() => void) | null = null;
+const reconnectListeners = new Set<() => void>();
+export function onConnectionBack(l: () => void): () => void {
+  reconnectListeners.add(l);
+  return () => { reconnectListeners.delete(l); };
+}
+
 /** Call once, near app startup. Hydrates the queue from disk, tries a flush, and starts watching for connectivity regained. */
 export async function initSyncManager(): Promise<void> {
   if (initialized) return;
@@ -951,14 +1020,20 @@ export async function initSyncManager(): Promise<void> {
   void processQueue();
   void processServerDiscards();
 
+  // Someone signed in: their own queued inspections and discards are sent (and the list shown is theirs).
+  subscribeCurrentUser((who) => {
+    notify();
+    if (who) { void processQueue(); void processServerDiscards(); }
+  });
+
   let wasOffline = false;
+  connectionBack = () => { void processQueue(); void processServerDiscards(); for (const l of reconnectListeners) l(); };
   let offlineSince = 0;
   Network.addNetworkStateListener((event) => {
     const online = event.isInternetReachable ?? event.isConnected ?? false;
     if (online && wasOffline) {
       recordEvent('network.online', { message: 'Connection back', metadata: { offlineSeconds: Math.round((Date.now() - offlineSince) / 1000), type: String(event.type) } });
-      void processQueue();
-      void processServerDiscards();
+      connectionBack?.();
     }
     if (!online && !wasOffline) {
       offlineSince = Date.now();

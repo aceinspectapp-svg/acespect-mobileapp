@@ -293,6 +293,7 @@ export function SelectInspectionTypeScreen({
       </LinearGradient>
 
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         ref={scrollRef}
         style={styles.body}
         contentContainerStyle={styles.bodyContent}

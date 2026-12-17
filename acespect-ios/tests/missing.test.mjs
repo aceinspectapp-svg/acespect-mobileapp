@@ -1,0 +1,343 @@
+// A section that cannot be completed shows where: red marks on every tab / room / item down to the missing answer, the alert names it, and
+// "Keep Editing" goes there. Run on the real report templates. Same file in both apps.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { openSection, startApp } from './load.mjs';
+
+const TEMPLATES = JSON.parse(readFileSync(new URL('../../acespect-backend/prisma/templates-snapshot.json', import.meta.url)));
+const template = (property, key) => ({ version: 1, ...TEMPLATES.find((t) => t.inspectionType === 'dilapidation' && t.propertyType === property && t.sectionKey === key) });
+/** The Dilapidation forms from before "Any damage / defects?" (align-dilap-defects-dec2026.ts): what a draft started on them still holds. */
+const EARLIER = JSON.parse(readFileSync(new URL('../../acespect-web/tests/fixtures/dilap-forms-pre-defect-question.json', import.meta.url))).sections;
+const { missingAnswers, stop } = await startApp();
+await stop();
+
+/** The question at `steps`. Defect details (`x__defect`) have their own form, kept in the app. */
+function fieldAt(fields, steps) {
+  const [key, instance, ...rest] = steps;
+  if (key.endsWith('__defect')) return { type: instance === 'photos' ? 'photos' : instance === 'location' ? 'text' : 'chip-multiselect', options: instance === 'location' || instance === 'photos' ? undefined : [{ value: 'major' }] };
+  const f = fields.find((x) => x.key === key);
+  return rest.length ? fieldAt(f.itemFields, rest) : f;
+}
+function put(tree, [step, ...rest], value) {
+  const next = Array.isArray(tree) ? [...tree] : { ...tree };
+  next[step] = rest.length ? put(next[step] ?? {}, rest, value) : value;
+  return next;
+}
+/** `answers` with everything still missing filled in, except the questions with these keys. */
+function finish(fields, answers, ...except) {
+  for (let i = 0; i < 400; i++) {
+    const m = missingAnswers(fields, answers).find((x) => !except.includes(x.steps.at(-1)));
+    if (!m) return answers;
+    assert.equal(m.kind, 'answer', m.label);
+    const f = fieldAt(fields, m.steps);
+    const option = f.options?.find((o) => !['average', 'poor', 'other', 'yes'].includes(o.value))?.value;
+    const value = f.type === 'photos' ? ['file:///docs/p.jpg'] : /multi/.test(f.type) ? [option] : f.type === 'yesno' ? 'no' : option ?? '5';
+    answers = put(answers, m.steps, value);
+  }
+  throw new Error(`never complete: ${JSON.stringify(missingAnswers(fields, answers).slice(0, 2))}`);
+}
+/** Lets the jump finish, in steps: what one timer changes is only drawn when a step ends. */
+const settle = async (ui) => { for (let i = 0; i < 8; i++) await ui.sleep(90); };
+const lines = (ui) => ui.native.lastAlert().message.split('\n').filter((l) => l.startsWith('•') || l.startsWith('and '));
+
+test('House Elevations, one side incomplete: its tab is marked, the alert names it, Keep Editing opens it', async () => {
+  const form = template('residential_house', 'elevations');
+  const front = finish(form.fields, { sides: { front: { inScope: 'yes' } } });
+  const answers = finish(form.fields, put(front, ['sides', 'left'], { inScope: 'yes' }), 'orientation');
+  const ui = await openSection(form, { answers });
+  const tabs = ['Front', 'Left', 'Rear', 'Right'];
+  assert.deepEqual(tabs.filter(ui.marked), [], 'nothing is marked before trying to leave');
+
+  await ui.tap('Complete Section');
+  assert.equal(ui.native.lastAlert().title, 'Section incomplete');
+  assert.deepEqual(lines(ui), ['• Left: Orientation']);
+  assert.deepEqual(tabs.filter(ui.marked), ['Left'], 'the sides never opened are not marked');
+  assert.ok(ui.titleMarked(form.fields[0].label), 'and the group itself is');
+  assert.deepEqual(ui.outlined(), [], 'Front is open and has nothing missing');
+
+  await ui.answer('Keep Editing');
+  await settle(ui);
+  assert.deepEqual(ui.outlined(), ['Orientation']);
+  assert.ok(ui.scrolls > 0);
+  assert.deepEqual(ui.went, []);
+
+  // Another tab can be opened freely afterwards, and filling the answer in clears every mark.
+  await ui.tab('Front');
+  await settle(ui);
+  assert.deepEqual(ui.outlined(), []);
+  await ui.tab('Left');
+  const { options } = fieldAt(form.fields, ['sides', 'left', 'orientation']);
+  await ui.tap(options.find((o) => !tabs.includes(o.label)).label);
+  assert.deepEqual(tabs.filter(ui.marked), []);
+  await ui.tap('Complete Section');
+  assert.deepEqual(ui.went, ['complete']);
+  await ui.stop();
+});
+
+test('House Internal Areas, one room incomplete: its row is marked and its window opens', async () => {
+  const form = template('residential_house', 'internal_areas');
+  const rooms = form.fields.find((f) => f.key === 'rooms');
+  const [first, second] = rooms.repeat.fixedInstances;
+  const begun = finish(form.fields, { rooms: { [first.key]: { present: 'yes' } } });
+  const start = put(begun, ['rooms', second.key], { present: 'yes' });
+  const gap = missingAnswers(form.fields, start)[0].steps.at(-1);
+  const answers = finish(form.fields, start, gap);
+  const ui = await openSection(form, { key: 'internal_areas', answers });
+  const row = (inst) => `${rooms.repeat.fixedInstances.indexOf(inst) + 1}. ${inst.label}`;
+  const marked = () => rooms.repeat.fixedInstances.filter((inst) => ui.text().includes(`${row(inst)}Incomplete`)).map((i) => i.key);
+  assert.deepEqual(marked(), []);
+
+  await ui.tap('Back');
+  const label = fieldAt(form.fields, ['rooms', second.key, gap]).label;
+  assert.equal(lines(ui).length, 1);
+  assert.ok(lines(ui)[0].startsWith(`• ${second.label}: ${label.slice(0, 10)}`), lines(ui)[0]);
+  assert.deepEqual(marked(), [second.key]);
+  assert.deepEqual(ui.outlined(), []);
+
+  await ui.answer('Keep Editing');
+  await settle(ui);
+  assert.deepEqual(ui.outlined(), [label], 'the room window is open at the question');
+  assert.ok(ui.scrolls > 0);
+  await ui.stop();
+});
+
+test('a draft on the earlier form keeps its rules: an Average / Poor side with no defect blocks leaving, and OK goes to it', async () => {
+  const form = { ...template('residential_house', 'elevations'), ...EARLIER['dilapidation|residential_house|elevations'] };
+  const damages = form.fields[0].itemFields.find((f) => f.type === 'damage-list');
+  const trigger = damages.repeat.requireWhen;
+  let answers = finish(form.fields, { sides: { front: { inScope: 'yes' } } });
+  answers = finish(form.fields, put(answers, ['sides', 'left'], { inScope: 'yes' }));
+  answers = put(answers, ['sides', 'left', trigger.fieldKey], 'poor');
+
+  // No defect at all: the blocking alert says on which side.
+  let ui = await openSection(form, { answers });
+  await ui.tap('Complete Section');
+  assert.equal(ui.native.lastAlert().title, 'Defect details required');
+  assert.deepEqual(lines(ui), [`• Left: ${damages.label} — record at least one defect`]);
+  assert.ok(ui.marked('Left') && !ui.marked('Front'));
+  await ui.answer('OK');
+  await settle(ui);
+  assert.ok(ui.text().includes('Add at least one defect'), 'Left is open');
+  assert.ok(ui.scrolls > 0);
+  await ui.stop();
+
+  // Once a defect is recorded the section is complete, even with the defect's own details left blank: nothing is marked or listed.
+  answers = put(answers, ['sides', 'left', damages.key], [{}]);
+  assert.deepEqual(missingAnswers(form.fields, answers), []);
+  ui = await openSection(form, { answers });
+  await ui.tap('Left');
+  await ui.tap('Complete Section');
+  assert.equal(ui.native.lastAlert(), undefined);
+  assert.deepEqual(ui.went, ['complete']);
+  assert.equal(ui.marks(), 0);
+  assert.deepEqual(ui.outlined(), []);
+  await ui.stop();
+});
+
+test('"Any damage / defects?": Poor sets it to Yes and locks it, the defect needs a description (a photo is optional), and nothing recorded is lost', async () => {
+  const form = template('residential_house', 'driveway');
+  const start = finish(form.fields, { present: 'yes', condition: 'fair' });
+  assert.equal(start.hasDefects, 'no');
+  const ui = await openSection(form, { key: 'driveway', answers: start });
+  const saved = () => ui.draft.getAnswers('driveway');
+  const condition = form.fields.find((f) => f.key === 'condition').options;
+  const choose = (value) => ui.tap(condition.find((o) => o.value === value).label);
+  const add = form.fields.find((f) => f.key === 'damages').repeat.addButtonLabel;
+  const shows = (label) => ui.text().includes(label);
+  assert.ok(shows('Any damage / defects?') && !shows(add) && !shows('Cracking overview'), 'No: no defects, no overview');
+
+  await choose('poor');
+  assert.equal(saved().hasDefects, 'yes');
+  assert.ok(shows(add) && shows('Cracking overview') && shows('Set to Yes because the condition is Average or Poor.'));
+  await ui.tap('Complete Section');
+  assert.equal(ui.native.lastAlert().title, 'Defect details required');
+  assert.match(ui.native.lastAlert().message, /"Any damage \/ defects\?" is Yes/);
+  await ui.answer('OK');
+
+  await ui.tap(add);
+  await ui.tap('Complete Section');
+  assert.equal(ui.native.lastAlert().title, 'Section incomplete');
+  assert.equal(lines(ui)[0], '• Defect 1: Description');
+  assert.ok(!lines(ui).some((l) => l.includes('Photographs')), 'no photo needed');
+  await ui.answer('Keep Editing');
+  await settle(ui);
+
+  // Back to Fair: unlocked, still Yes, the defect still there. No hides it without deleting it, and the section needs nothing more of it.
+  await choose('fair');
+  assert.ok(!shows('Set to Yes because'));
+  assert.equal(saved().hasDefects, 'yes');
+  assert.equal(saved().damages.length, 1);
+  assert.deepEqual(missingAnswers(form.fields, { ...saved(), hasDefects: 'no' }), []);
+  // Poor again brings it back.
+  const again = missingAnswers(form.fields, { ...saved(), hasDefects: 'no', condition: 'poor' }).map((m) => m.label);
+  assert.ok(again.includes('Description') && !again.includes('Photographs'));
+  await ui.stop();
+});
+
+test('"Any damage / defects?" in all four Dilapidation forms: what it asks for, at every list', () => {
+  let lists = 0;
+  for (const property of ['residential_house', 'commercial_properties', 'apartment', 'public_assets']) {
+    for (const t of TEMPLATES.filter((x) => x.inspectionType === 'dilapidation' && x.propertyType === property)) {
+      const levels = [t.fields, ...t.fields.filter((f) => f.type === 'repeating-group').map((f) => f.itemFields)];
+      for (const level of levels) {
+        for (const list of level.filter((f) => f.type === 'damage-list' && f.repeat.requiredInEach)) {
+          lists += 1;
+          const q = level.find((f) => f.key === list.gate.fieldKey);
+          const open = { ...q, gate: undefined };
+          const ask = (answers) => missingAnswers([open, list], { ...answers }).map((m) => (m.kind === 'defect' ? 'a defect' : m.label));
+          const name = `${property} ${t.sectionKey} ${list.key}`;
+          assert.deepEqual(ask({}), ['Any damage / defects?'], name);
+          assert.deepEqual(ask({ [q.key]: 'no' }), [], name);
+          assert.deepEqual(ask({ [q.key]: 'yes' }), ['a defect'], name);
+          const defects = (...d) => ({ [q.key]: 'yes', [list.key]: d });
+          assert.deepEqual(ask(defects({ notes: 'x', photos: ['p'] }, { notes: 'y' })), [], name); // a defect without a photo is complete
+          assert.deepEqual(ask(defects({ photos: ['p'] })), ['Description'], name);
+          assert.deepEqual(ask(defects({ notes: 'x', photos: ['p'] })), [], name);
+          // Defects from before the question: it counts as Yes.
+          assert.deepEqual(ask({ [list.key]: [{ notes: 'x', photos: ['p'] }] }), [], name);
+        }
+      }
+    }
+  }
+  assert.equal(lists, 51);
+});
+
+test('"Party wall abutting next property?" never holds a section open, so it is not marked or listed', async () => {
+  const form = template('residential_house', 'elevations');
+  const answers = finish(form.fields, { sides: { left: { inScope: 'yes' } } }, 'orientation');
+  const { label } = form.fields[0].itemFields.find((f) => f.key === 'partyWall');
+  const ui = await openSection(form, { answers });
+  await ui.tap('Left');
+  assert.ok(ui.text().includes(label), 'it is asked on this side');
+  assert.equal(ui.answers().sides.left.partyWall, undefined);
+  await ui.tap('Complete Section');
+  assert.deepEqual(lines(ui), ['• Left: Orientation']);
+  assert.deepEqual(ui.outlined(), ['Orientation']);
+  await ui.stop();
+});
+
+test('Public Assets: the Part, its category tab and the question', async () => {
+  const form = template('public_assets', 'elevations');
+  const parts = form.fields[0];
+  const selector = parts.itemFields.find((f) => f.key === parts.repeat.categoryNav.selectorFieldKey);
+  const [one, two] = selector.options;
+  const groupOf = (o) => parts.itemFields.filter((f) => f.gate?.equals === o.value);
+  const missingKey = groupOf(two).find((f) => f.required).key;
+  let answers = finish(form.fields, { parts: [{ [selector.key]: [one.value] }] });
+  answers = finish(form.fields, put(answers, ['parts', '1'], { partName: 'Smith Lane', [selector.key]: [one.value, two.value] }), missingKey);
+  const ui = await openSection(form, { property: 'public_assets', answers });
+  await ui.tap('Complete Section');
+  assert.equal(lines(ui).length, 1);
+  assert.ok(lines(ui)[0].startsWith(`• Smith Lane › ${two.label}: `), lines(ui)[0]);
+  assert.deepEqual(['Part A', 'Smith Lane'].filter(ui.marked), ['Smith Lane']);
+  assert.ok(ui.titleMarked(parts.label));
+  await ui.answer('Keep Editing');
+  await settle(ui);
+  assert.ok(ui.marked(two.label) && !ui.marked(one.label), 'the category tab is marked and open');
+  assert.deepEqual(ui.outlined(), [fieldAt(form.fields, ['parts', '1', missingKey]).label]);
+  assert.ok(ui.scrolls > 0);
+  await ui.stop();
+});
+
+test('a long list is cut short: six lines, then how many more', async () => {
+  const form = template('residential_house', 'elevations');
+  const answers = { sides: Object.fromEntries(['front', 'left', 'rear'].map((k) => [k, { inScope: 'yes' }])) };
+  const total = missingAnswers(form.fields, answers).length;
+  assert.ok(total > 7);
+  const ui = await openSection(form, { answers });
+  await ui.tap('Complete Section');
+  assert.equal(lines(ui).length, 7);
+  assert.equal(lines(ui)[6], `and ${total - 6} more`);
+  await ui.answer('Save as Draft');
+  assert.deepEqual(ui.went, ['complete']);
+  await ui.stop();
+});
+
+test('a checklist row answered "Defect" needs its defect details, in a group that opens', async () => {
+  const fields = [
+    { key: 'a', label: 'Roof tiles', type: 'pill-select', order: 0, sectionLetter: 'Roof', required: true, options: [{ value: 'ok', label: 'OK' }, { value: 'defect', label: 'Defect' }], defectOn: ['defect'] },
+    { key: 'b', label: 'Wall paint', type: 'text', order: 1, sectionLetter: 'Walls', required: true },
+    { key: 'obstructions', label: 'Obstructions', type: 'chip-multiselect', order: 2, sectionLetter: 'Walls', required: true, options: [] },
+  ];
+  const ui = await openSection({ version: 1, layout: { mode: 'section-nav' }, fields }, { answers: { a: 'defect', b: 'x', a__defect: { location: 'Ridge', category: ['x'], photos: ['file:///docs/p.jpg'] } } });
+  await ui.tap('Complete Section');
+  assert.deepEqual(lines(ui), ['• Roof › Roof tiles (defect details): Defect severity']);
+  assert.deepEqual(['Roof', 'Walls'].map((r) => ui.titleMarked(r) || ui.buttons(r).length > 0), [true, false]);
+  await ui.answer('Keep Editing');
+  await settle(ui);
+  assert.ok(ui.titleMarked('Defect details'));
+  assert.deepEqual(ui.outlined(), ['Defect severity (tick all that apply)']);
+  await ui.stop();
+});
+
+test('every template: complete exactly when nothing is listed, and every listed answer can be filled in', async () => {
+  const ui = await startApp();
+  for (const t of TEMPLATES) {
+    const start = Object.fromEntries(t.fields.filter((f) => f.type === 'repeating-group').map((f) => [f.key, f.repeat?.fixedInstances ? { [f.repeat.fixedInstances[0].key]: { begun: 'yes' } } : [{}]]));
+    const name = `${t.inspectionType} / ${t.propertyType} / ${t.sectionKey}`;
+    const done = finish(t.fields, start);
+    assert.ok(ui.meetsAllRequiredFields(t.fields, done) && ui.meetsAllRequireWhen(t.fields, done), name);
+    assert.equal(ui.meetsAllRequiredFields(t.fields, start), ui.missingAnswers(t.fields, start).length === 0, name);
+  }
+  await ui.stop();
+});
+
+test('the "Compared to the previous inspection" questions are listed, outlined and gone to as well', async () => {
+  const form = { version: 1, fields: [{ key: 'note', label: 'Note', type: 'text', order: 5, required: true }] };
+  const ui = await openSection(form, { answers: { note: 'x' }, top: { baselineInspectionId: 'old' } });
+  await ui.tap('Complete Section');
+  assert.deepEqual(lines(ui), ['• Compared to the previous inspection']);
+  await ui.answer('Keep Editing');
+  await settle(ui);
+  assert.deepEqual(ui.outlined(), ['Compared to the previous inspection']);
+  assert.ok(ui.scrolls > 0);
+  await ui.stop();
+});
+
+// ───── Construction Stage: "Any defects identified at this stage?" (align-construction-defects-dec2026.ts) ─────
+
+const construction = (property, key) => ({ version: 1, ...TEMPLATES.find((t) => t.inspectionType === 'construction_stage' && t.propertyType === property && t.sectionKey === key) });
+const ASK_STAGE = 'Any defects identified at this stage?';
+
+test('Construction Stage defects: required; Yes needs a defect with its location, description and photos; No hides the list and needs nothing', async () => {
+  const form = construction('residential_house', 'fr_defects');
+  const ui = await openSection(form, { key: 'fr_defects', inspection: 'construction_stage', answers: {} });
+  const saved = () => ui.draft.getAnswers('fr_defects') ?? {};
+  const add = form.fields.find((f) => f.key === 'defects').repeat.addButtonLabel;
+  const shows = (label) => ui.text().includes(label);
+  assert.ok(shows(ASK_STAGE) && !shows(add), 'unanswered: the list is hidden');
+  assert.deepEqual(missingAnswers(form.fields, {}).map((m) => m.label), [ASK_STAGE]);
+
+  await ui.tap('Yes');
+  assert.equal(saved().hasDefects, 'yes');
+  assert.ok(shows(add) && shows('Add at least one defect, with its location, a description and a photo.'));
+  await ui.tap('Complete Section');
+  assert.equal(ui.native.lastAlert().title, 'Defect details required');
+  assert.match(ui.native.lastAlert().message, /^"Any defects identified at this stage\?" is Yes, so at least one defect must be recorded/);
+  await ui.answer('OK');
+
+  const oneDefect = { ...saved(), defects: [{ location: 'Kitchen' }] };
+  assert.deepEqual(missingAnswers(form.fields, oneDefect).map((m) => m.label).sort(), ['Defect description and measurements', 'Photos']);
+  assert.deepEqual(missingAnswers(form.fields, { hasDefects: 'yes', defects: [{ location: 'Kitchen', description: 'crack', photos: ['file:///docs/p.jpg'] }] }), []);
+
+  // No: hidden and not required; a defect recorded before stays saved.
+  assert.deepEqual(missingAnswers(form.fields, { ...oneDefect, hasDefects: 'no' }), []);
+  await ui.tap('No');
+  assert.equal(saved().hasDefects, 'no');
+  assert.ok(!shows(add));
+  await ui.stop();
+});
+
+test('Construction Stage defects: all 16 forms; a draft from before the question keeps its defects and reads as Yes', () => {
+  for (const property of ['residential_house', 'apartment']) for (const stage of ['pp', 'sd', 'fr', 'lu', 'fx', 'pci', 'sf', 'lf']) {
+    const form = construction(property, `${stage}_defects`);
+    const name = `${property} ${stage}`;
+    assert.deepEqual(missingAnswers(form.fields, {}).map((m) => m.label), [ASK_STAGE], name);
+    assert.deepEqual(missingAnswers(form.fields, { hasDefects: 'no' }), [], name);
+    assert.equal(missingAnswers(form.fields, { hasDefects: 'yes' })[0]?.kind, 'defect', name);
+    const old = { defects: [{ location: 'Kitchen', description: 'crack', photos: ['file:///docs/p.jpg'] }] };
+    assert.deepEqual(missingAnswers(form.fields, old), [], `${name}: an older draft with a full defect is complete`);
+    assert.deepEqual(missingAnswers(form.fields, { defects: [{ location: 'Kitchen' }] }).map((m) => m.label).sort(), ['Defect description and measurements', 'Photos'], name);
+  }
+});

@@ -75,10 +75,11 @@ describe('"No defects observed?"', () => {
     });
   }
 
+  // The question became "Any damage / defects?" (align-dilap-defects-dec2026.ts): No is all a Satisfactory or New item needs.
   it("never makes a defect compulsory: Satisfactory / New with no defects is complete", () => {
     for (const [key, answers] of Object.entries(ITEMS)) {
       for (const condition of [SAT, "new"]) {
-        const a = answers({ noDefects: "yes", condition });
+        const a = answers({ hasDefects: "no", condition });
         assert.ok(meetsAllRequireWhen(fieldsOf(key), a), `${key} ${condition}`);
         assert.ok(!listMissingItems(fieldsOf(key), a).some((m) => /defect/i.test(m)), `${key} ${condition}`);
       }
@@ -122,8 +123,9 @@ describe("Elevations: cladding, windows & doors and eaves (removed by mistake, b
     }
     assert.equal(showRetired(back.find((x) => x.key === "cladding"), { cladding: ["timber_is_cracked"] }), true);
     assert.equal(showRetired(back.find((x) => x.key === "eavesPhotos"), { eavesPhotos: ["/api/v1/media/x"] }), true);
-    // every other template, and Garage's own cladding / windows / eaves, are left alone
-    assert.equal(withRetiredFields(HOUSE, "garage_carport_sheds", fieldsOf("garage_carport_sheds")), fieldsOf("garage_carport_sheds"));
+    // every other template, and Garage's own cladding / windows / eaves, are left alone (only its "No defects observed?" comes back)
+    const garage = withRetiredFields(HOUSE, "garage_carport_sheds", fieldsOf("garage_carport_sheds")).find((f) => f.key === "structures").itemFields;
+    assert.deepEqual(garage.filter(isRetiredField).map((f) => f.key), ["noDefects"]);
     const ppi = snapshot.find((t) => t.inspectionType === "pre_purchase" && t.propertyType === "residential_house" && t.sectionKey === "elevations")?.fields ?? [];
     assert.equal(withRetiredFields({ inspectionType: "pre_purchase", propertyType: "residential_house" }, "elevations", ppi), ppi);
   });

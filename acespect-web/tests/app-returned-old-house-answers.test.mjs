@@ -54,20 +54,29 @@ for (const [a, { draft, types }] of Object.entries(APPS)) {
     });
 
     it("hiding unanswered questions never drops an answer the form has no question for", () => {
-      const shown = types.withoutHiddenAnswers(sidesFields, OLD_FRONT);
+      // Cladding, Windows / Doors and Eaves are asked on "Any damage / defects? Yes" only (Dec 15 2026): the old answers wait behind that
+      // question, which the inspector must answer anyway, and show again on Yes. Nothing is removed from the saved answers meanwhile.
+      const before = JSON.stringify(OLD_FRONT);
+      const shown = types.withoutHiddenAnswers(sidesFields, { ...OLD_FRONT, hasDefects: "yes" });
       for (const k of OLD_KEYS) assert.deepEqual(shown[k], OLD_FRONT[k], k);
+      types.withoutHiddenAnswers(sidesFields, OLD_FRONT);
+      assert.equal(JSON.stringify(OLD_FRONT), before);
     });
 
     it("an edit changes only the answer edited: the screen and every container copy the rest of the answers", () => {
-      // DynamicSectionScreen: setAnswer -> { ...prev, [key]: value }; a fixed tab (Front/Left/...): { ...record, [tab]: { ...instScope, [k]: v } }.
-      assert.match(src("screens/inspection/DynamicSectionScreen.tsx"), /const next = \{ \.\.\.prev, \[key\]: value \};/);
-      assert.match(src("components/inspection/fieldRenderers/index.tsx"), /onChange\(\{ \.\.\.record, \[inst\.key\]: \{ \.\.\.instScope, \[k\]: v \} \}\)/);
+      // Each level copies the answers as they are at that moment and changes one key (withAnswer). Run for real in acespect-*/tests/sections.test.mjs.
+      assert.match(src("screens/inspection/DynamicSectionScreen.tsx"), /change\(\(prev\) => \{\s+const next = \{ \.\.\.prev, \[key\]: applyChange\(prev\[key\], value\) \};/);
+      assert.match(src("components/inspection/fieldRenderers/index.tsx"), /return \{ \.\.\.tree, \[key\]: applyChange\(tree\[key\], change\) \};/);
       // ... and the tab's scope is the stored instance itself, not a copy filtered by the form.
       assert.match(src("components/inspection/fieldRenderers/index.tsx"), /const instScope = record\[inst\.key\] \?\? \{\};/);
     });
 
     it("what is sent is the section's whole answer tree, unfiltered (background save and the final submit)", () => {
-      assert.match(src("context/InspectionDraftContext.tsx"), /answers: answersRef\.current\[s\.key\] as Record<string, unknown> \| undefined,/);
+      // The draft (open or not) is turned into what is sent in one place, with each section's answer tree as it is.
+      assert.match(src("context/InspectionDraftContext.tsx"), /buildPayloadFromSnapshot\(snapshotNow\(\), resolve\)/);
+      assert.match(src("services/draftPayload.ts"), /answers: snapshot\.answers\?\.\[s\.key\] as Record<string, unknown> \| undefined,/);
+      // The background save's text-first copy only swaps (or leaves out, until sent) photo files; every key is kept.
+      assert.match(src("services/liveSync.ts"), /Object\.fromEntries\(Object\.entries\(v as Record<string, unknown>\)\.map\(\(\[k, x\]\) => \[k, mapPhotos\(x, f\)\]\)\)/);
       // Photos are swapped for their server links in a deep copy; no key is removed.
       assert.match(src("services/syncManager.ts"), /const copy = JSON\.parse\(JSON\.stringify\(section\)\) as T;/);
     });

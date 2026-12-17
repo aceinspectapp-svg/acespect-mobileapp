@@ -9,6 +9,9 @@ type Row = { inspectionType: string; propertyType: string; sectionKey: string; f
 const snapshot: Row[] = JSON.parse(readFileSync(join(__dirname, '..', '..', 'prisma', 'templates-snapshot.json'), 'utf-8'));
 const house = (key: string): Field[] =>
   JSON.parse(JSON.stringify(snapshot.find((r) => r.inspectionType === 'dilapidation' && r.propertyType === 'residential_house' && r.sectionKey === key)!.fields));
+/** The form this script left, before "Any damage / defects?" replaced "No defects observed?" (align-dilap-defects-dec2026.ts). */
+const PRE_DEFECTS = JSON.parse(readFileSync(join(__dirname, '..', '..', '..', 'acespect-web', 'tests', 'fixtures', 'dilap-forms-pre-defect-question.json'), 'utf-8')).sections;
+const asLeft = (key: string): Field[] => JSON.parse(JSON.stringify(PRE_DEFECTS[`dilapidation|residential_house|${key}`].fields));
 const group = (fields: Field[], key: string): Field[] => fields.find((f) => f.key === key)!.itemFields!;
 const keys = (fields: Field[]): string[] => [...fields].sort((a, b) => a.order - b.order).map((f) => f.key);
 
@@ -24,7 +27,7 @@ test('the snapshot is already aligned: a second run changes nothing (idempotent)
 
 test('Elevations: cladding / windows & doors / eaves kept (removing them was a mistake, Dec 13 2026), photos straight above condition', () => {
   assert.equal(REMOVE_ELEVATION_ITEMS, false);
-  const sides = keys(group(house('elevations'), 'sides'));
+  const sides = keys(group(asLeft('elevations'), 'sides'));
   for (const k of ELEVATION_REMOVALS) assert.ok(sides.includes(k), k);
   assert.ok(sides.includes('downpipesGutters') && sides.includes('downpipesGuttersPhotos'));
   assert.equal(sides[sides.indexOf('condition') - 1], 'photos');
@@ -48,7 +51,7 @@ test('noDefects is optional and shows only for Satisfactory / New; damages stay 
     ['retaining_walls', 'items'], ['roof_chimneys', 'sections'], ['driveway', null], ['pool_spa', null], ['custom_structure', null],
   ];
   for (const [s, g] of scopes) {
-    const f = g ? group(house(s), g) : house(s);
+    const f = g ? group(asLeft(s), g) : asLeft(s);
     const nd = f.find((x) => x.key === 'noDefects')!;
     assert.ok(nd, s);
     assert.equal(nd.required, false, s);

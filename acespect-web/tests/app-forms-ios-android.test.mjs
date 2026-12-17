@@ -124,9 +124,14 @@ for (const a of APPS) {
     const renderers = src("components/inspection/fieldRenderers/index.tsx");
     it("Job Information: a yes/no question with no option list shows Yes / No ('Occupied?')", () =>
       assert.match(jobInfo, /field\.options\?\.length \? field\.options : \[\{ value: 'yes', label: 'Yes' \}, \{ value: 'no', label: 'No' \}\]/));
-    it("a room's standard name is saved with its first answer", () => assert.match(renderers, /if \(titleKey && k !== titleKey && !customName\(open\.key\)\) inst\[titleKey\] = open\.label;/));
-    it("a list that opens in a window saves its default name ('Part A') with the first answer -- not a damage list", () =>
-      assert.match(renderers, /if \(openInModal && titleKey && k !== titleKey && field\.type !== 'damage-list' && [^\n]*inst\[titleKey\] = defaultInstanceLabel\(idx\);/));
+    it("a room's standard name is saved with its first answer; a name the inspector cleared stays empty until they leave the room", () => {
+      assert.match(renderers, /if \(titleKey && k !== titleKey && title === undefined\) inst\[titleKey\] = open\.label;/);
+      assert.match(renderers, /function closeOpen\(\) \{[\s\S]*?if \(title === undefined \|\| \(typeof title === 'string' && title\.trim\(\)\)\) return latest;[\s\S]*?withAnswer\(asAnswerTree\(cur\), titleKey, label\)/);
+    });
+    it("a list that opens in a window saves its default name ('Part A') with the first answer -- not a damage list; a cleared one comes back on closing", () => {
+      assert.match(renderers, /if \(openInModal && titleKey && k !== titleKey && field\.type !== 'damage-list' && [^\n]*inst\[titleKey\] = defaultInstanceLabel\(field, idx\);/);
+      assert.match(renderers, /next\[idx\] = withAnswer\(next\[idx\] \?\? \{\}, titleKey, defaultInstanceLabel\(field, idx\)\);/);
+    });
     it("each tab gets its own inputs", () => assert.match(renderers, /<View key=\{active\.key\} style=\{styles\.instanceCard\}>/));
     it("the form hides answers behind a hidden question", () => assert.match(renderers, /const shown = withoutHiddenAnswers\(fields, scope\);/));
   });

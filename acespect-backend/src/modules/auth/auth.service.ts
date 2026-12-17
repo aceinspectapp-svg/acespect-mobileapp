@@ -14,6 +14,7 @@ import { recordAudit } from '../../lib/audit';
 import { sendMail } from '../../lib/mailer';
 import { clearAuthCache } from '../../middleware/auth';
 import { AppName, appsFor } from '../../lib/apps';
+import { isPhoneClient, mobileSessionApplies, newMobileSessionId, signedInElsewhere, singleMobileSessionOn, stillThisPhone } from '../../lib/mobileSession';
 import { LoginInput, RegisterInput } from './auth.schemas';
 
 const MAX_FAILED_LOGINS = 5;
@@ -52,6 +53,8 @@ export interface RequestInfo {
   ip?: string | null;
   /** 'web' sessions are subject to the client's idle timeout (REQ-AUT-005). */
   appClient?: string | null;
+  /** The phone, as it describes itself (X-App-Device), for "signed in on <device>". */
+  device?: string | null;
 }
 
 function toPublicUser(user: User): PublicUser {
@@ -74,13 +77,30 @@ async function idleMinutes(userId: string): Promise<number> {
   return vals.length ? Math.min(...vals) : 30;
 }
 
-/** Mint an access token + a persisted (hashed) refresh token for a user. */
-async function issueTokens(user: User): Promise<AuthResult> {
+/**
+ * Mint an access token + a persisted (hashed) refresh token for a user.
+ *
+ * A new sign-in on a phone (not a renewal: `renewing` carries the renewed token's phone sign-in) by an inspector, with SINGLE_MOBILE_SESSION
+ * on, becomes the inspector's one phone: a new sign-in id is stored on the user, and every earlier phone's tokens stop working
+ * (lib/mobileSession.ts). This runs only once the password and any second step have succeeded.
+ */
+async function issueTokens(user: User, info: RequestInfo = {}, renewing?: { clientType: string | null; sessionId: string | null }): Promise<AuthResult> {
   const idle = await idleMinutes(user.id);
-  const accessToken = signAccessToken({ sub: user.id, role: user.role, tv: user.tokenVersion }, idle);
+  const clientType = renewing?.clientType ?? (isPhoneClient(info.appClient) ? 'mobile' : 'web');
+  let sessionId = renewing ? renewing.sessionId : null;
+  const now = new Date();
+  if (!renewing && clientType === 'mobile' && singleMobileSessionOn() && mobileSessionApplies(user)) {
+    sessionId = newMobileSessionId();
+    await prisma.user.update({ where: { id: user.id }, data: { mobileSessionId: sessionId, mobileDevice: info.device?.slice(0, 120) ?? null, mobileSignedInAt: now } });
+    // The phone before can no longer renew its sign-in either.
+    await prisma.refreshToken.updateMany({ where: { userId: user.id, revokedAt: null, OR: [{ clientType: 'mobile' }, { clientType: null }], NOT: { sessionId } }, data: { revokedAt: now } });
+    clearAuthCache(user.id);
+    await logSecurityEvent({ type: 'MOBILE_SESSION_REPLACED', userId: user.id, ip: info.ip, detail: { device: info.device ?? null, previousDevice: user.mobileDevice ?? null } });
+  }
+  const accessToken = signAccessToken({ sub: user.id, role: user.role, tv: user.tokenVersion, cl: clientType === 'mobile' ? 'm' : 'w', ...(sessionId ? { sid: sessionId } : {}) }, idle);
   const refreshToken = generateRefreshToken();
-  await prisma.refreshToken.create({ data: { tokenHash: hashRefreshToken(refreshToken), userId: user.id, expiresAt: refreshTokenExpiry() } });
-  await prisma.user.update({ where: { id: user.id }, data: { lastSignInAt: new Date() } });
+  await prisma.refreshToken.create({ data: { tokenHash: hashRefreshToken(refreshToken), userId: user.id, expiresAt: refreshTokenExpiry(), clientType, sessionId } });
+  if (!renewing) await prisma.user.update({ where: { id: user.id }, data: { lastSignInAt: now } });
   return { user: toPublicUser(user), accessToken, refreshToken };
 }
 
@@ -118,7 +138,7 @@ async function afterPasswordOk(user: User, info: RequestInfo): Promise<LoginResu
   if (user.mfaEnabled && user.mfaSecret) return { mfaRequired: true, mfaToken: signMfaToken(user.id, 'verify') };
   if (await mfaRequired(user)) return { mfaEnrollRequired: true, mfaToken: signMfaToken(user.id, 'enroll') };
   await logSecurityEvent({ type: 'LOGIN_OK', userId: user.id, ip: info.ip });
-  return issueTokens(user);
+  return issueTokens(user, info);
 }
 
 async function registerFailure(user: User, info: RequestInfo, type: 'LOGIN_FAILED' | 'MFA_FAILED'): Promise<void> {
@@ -154,7 +174,7 @@ async function createGoogleUser(profile: { email: string; googleId: string; name
 }
 
 export const authService = {
-  async register(input: RegisterInput): Promise<AuthResult> {
+  async register(input: RegisterInput, info: RequestInfo = {}): Promise<AuthResult> {
     // Accounts come from an administrator's invitation (Admin -> Users). Nobody can make one from the phone unless SELF_SIGNUP=on.
     if (env.SELF_SIGNUP !== 'on') {
       throw new ApiError(403, 'Accounts are created by your administrator. Ask for an invitation, then choose "I have an invitation" on the sign-in screen.', 'SIGNUP_DISABLED');
@@ -178,7 +198,7 @@ export const authService = {
     const user = await prisma.user.create({
       data: { email: input.email, passwordHash: await hashPassword(input.password), name: input.name ?? null, phone: input.phone ?? null },
     });
-    return issueTokens(user);
+    return issueTokens(user, info);
   },
 
   async login(input: LoginInput, info: RequestInfo = {}): Promise<LoginResult> {
@@ -224,7 +244,7 @@ export const authService = {
     }
     await prisma.user.update({ where: { id: user.id }, data: { failedLoginCount: 0, lastFailedAt: null } });
     await logSecurityEvent({ type: 'LOGIN_OK', userId: user.id, detail: { mfa: true }, ip: info.ip });
-    return issueTokens(user);
+    return issueTokens(user, info);
   },
 
   /** Begin enrolment: returns the secret and the otpauth URI for a QR code. Not active until confirmed. */
@@ -253,7 +273,7 @@ export const authService = {
     const { backupCodes } = await this.confirmMfaEnrollment(userId, code);
     const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
     await logSecurityEvent({ type: 'LOGIN_OK', userId, detail: { mfaEnrolled: true }, ip: info.ip });
-    return { ...(await issueTokens(user)), backupCodes };
+    return { ...(await issueTokens(user, info)), backupCodes };
   },
 
   enrollUserFromToken(mfaToken: string): string {
@@ -400,14 +420,14 @@ export const authService = {
     if (!byId) await prisma.user.update({ where: { id: user.id }, data: { [field]: subject } });
     // The identity provider already did MFA/strong auth; the account keeps its own role.
     await logSecurityEvent({ type: 'LOGIN_OK', userId: user.id, detail: { sso: provider }, ip: info.ip });
-    return issueTokens(user);
+    return issueTokens(user, info);
   },
 
   /**
    * Sign in (or sign up) with a verified Google ID token — the mobile app's
    * existing flow. Find-or-link-or-create.
    */
-  async loginWithGoogle(idToken: string): Promise<AuthResult> {
+  async loginWithGoogle(idToken: string, info: RequestInfo = {}): Promise<AuthResult> {
     const profile = await verifyGoogleIdToken(idToken);
     let user = await prisma.user.findUnique({ where: { googleId: profile.googleId } });
     if (!user) {
@@ -417,7 +437,7 @@ export const authService = {
         : await createGoogleUser(profile);
     }
     if (!user.isActive) throw new ApiError(403, 'This account has been switched off. Contact your administrator.', 'ACCOUNT_INACTIVE');
-    return issueTokens(user);
+    return issueTokens(user, info);
   },
 
   /**
@@ -436,6 +456,12 @@ export const authService = {
     // Only the holder of a real token learns this, so it can say why: the phone then tells the person their account was switched off.
     if (!stored.user.isActive) throw new ApiError(401, 'This account has been switched off. Contact your administrator.', 'ACCOUNT_INACTIVE');
     const withinLeeway = (rotatedAt: Date | null): boolean => !!rotatedAt && env.REFRESH_REUSE_LEEWAY_SEC > 0 && Date.now() - rotatedAt.getTime() <= env.REFRESH_REUSE_LEEWAY_SEC * 1000;
+    // Another phone has signed in as this inspector since: this phone is told so (it then keeps its unsent work, read-only).
+    const phone = stored.clientType ? stored.clientType === 'mobile' : isPhoneClient(info.appClient);
+    if (!stillThisPhone({ tokenSid: stored.sessionId, phone, currentSid: stored.user.mobileSessionId, role: stored.user.role, houspectAccess: stored.user.houspectAccess })) {
+      await logSecurityEvent({ type: 'SIGNED_IN_ELSEWHERE', userId: stored.userId, ip: info.ip, detail: { device: stored.user.mobileDevice ?? null } });
+      throw signedInElsewhere();
+    }
     if (stored.revokedAt && !withinLeeway(stored.rotatedAt)) throw invalid();
     // Web sessions end after the client's idle timeout; the refresh token's age is time since last activity.
     if (info.appClient === 'web' && stored.user.role !== 'ADMIN') {
@@ -454,7 +480,7 @@ export const authService = {
         if (!withinLeeway(fresh?.rotatedAt ?? null)) throw invalid();
       }
     }
-    return issueTokens(stored.user);
+    return issueTokens(stored.user, info, { clientType: stored.clientType ?? (phone ? 'mobile' : 'web'), sessionId: stored.sessionId });
   },
 
   /** Idempotent logout — revoke the presented refresh token if it exists. */

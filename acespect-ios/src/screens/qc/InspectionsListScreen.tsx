@@ -56,6 +56,7 @@ export function QcInspectionsListScreen({ navigation }: AppScreenProps<'QcInspec
       {loading && !items && <ActivityIndicator style={{ marginTop: spacing.xxxl }} color={colors.accentBlueFg} />}
       {!!error && <Text style={styles.error}>{error}</Text>}
       <FlatList
+        keyboardShouldPersistTaps="handled"
         data={rows}
         keyExtractor={(i) => i.id}
         refreshing={loading}

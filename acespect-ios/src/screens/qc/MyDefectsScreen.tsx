@@ -128,14 +128,14 @@ export function QcMyDefectsScreen({ navigation, route }: AppScreenProps<'QcMyDef
         )}
       </View>
       <View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {statusChips.map((c) => (
             <Pressable key={c.key} onPress={() => setStatus(c.key)} style={[styles.chip, status === c.key && styles.chipOn]} accessibilityRole="button" accessibilityState={{ selected: status === c.key }}>
               <Text style={[styles.chipText, status === c.key && styles.chipTextOn]}>{c.label}</Text>
             </Pressable>
           ))}
         </ScrollView>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           <Pressable onPress={() => setSeverity(null)} style={[styles.chip, !severity && styles.chipOn]}>
             <Text style={[styles.chipText, !severity && styles.chipTextOn]}>Any severity</Text>
           </Pressable>
@@ -161,6 +161,7 @@ export function QcMyDefectsScreen({ navigation, route }: AppScreenProps<'QcMyDef
       )}
 
       <FlatList
+        keyboardShouldPersistTaps="handled"
         data={defects ?? []}
         keyExtractor={(d) => d.id}
         contentContainerStyle={styles.list}

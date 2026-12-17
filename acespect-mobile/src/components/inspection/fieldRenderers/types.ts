@@ -12,10 +12,19 @@ export interface AnswerTree {
   [fieldKey: string]: AnswerValue;
 }
 
+/**
+ * A new value, or what to make of the value as it is when the change is applied. Anything that waits (a photo being taken) must use the
+ * second form: other answers can change in the meantime, and a value worked out beforehand would undo them.
+ */
+export type AnswerChange = AnswerValue | ((latest: AnswerValue) => AnswerValue);
+export function applyChange(latest: AnswerValue, change: AnswerChange): AnswerValue {
+  return typeof change === 'function' ? change(latest) : change;
+}
+
 export interface FieldRendererProps {
   field: TemplateField;
   value: AnswerValue;
-  onChange: (value: AnswerValue) => void;
+  onChange: (value: AnswerChange) => void;
   /** Field path so far, including this field's own key -- used for React keys and photo sectionKeys. */
   path: string[];
   /**
@@ -28,22 +37,13 @@ export interface FieldRendererProps {
   scope?: AnswerTree;
   /**
    * True when THIS field is currently a required-but-unfilled gap -- set by
-   * `FieldListRenderer` (which has every sibling, needed to resolve
-   * either/or `requiredGroup`s) right before rendering each field. Leaf
-   * renderers use it to draw a red outline; only meaningful once
-   * `showMissing` (below) has turned highlighting on in the first place.
+   * `FieldListRenderer` from the section's one list of what is missing
+   * (utils/missingAnswers), once the inspector has tried to leave. Leaf
+   * renderers use it to draw a red outline.
    */
   missing?: boolean;
-  /**
-   * Turns the red-outline-on-incomplete-fields behavior on for this render
-   * pass -- off by default (a fresh section shouldn't look like it's
-   * already full of errors), turned on by `DynamicSectionScreen` once the
-   * inspector has actually tried to leave an incomplete section. Threaded
-   * through every container renderer (repeating-group, damage-list, the
-   * section-nav modal, ...) purely so their own nested `FieldListRenderer`
-   * calls can keep computing `missing` for fields at every depth.
-   */
-  showMissing?: boolean;
+  /** The answer is set by another question and cannot be changed here (isAutoYes). */
+  locked?: boolean;
 }
 
 /**
@@ -87,6 +87,59 @@ export function withoutHiddenAnswers(fields: TemplateField[], scope: AnswerTree)
         delete out[f.key];
         changed = true;
       }
+    }
+  }
+  return out;
+}
+
+/**
+ * `fields` with the either/or groups that have a decided question settled: while a question marked `requiredInGroup` shows, that question is
+ * required on its own and the others of its group are optional. Every other group stays either/or. The same array when nothing changes.
+ * `scope` is this level's answers, without those of hidden questions.
+ */
+export function withGroupLeads(fields: TemplateField[], scope: AnswerTree): TemplateField[] {
+  const leads = fields.filter((f) => f.requiredInGroup && f.required && f.requiredGroup && isGateSatisfied(f, scope));
+  if (!leads.length) return fields;
+  return fields.map((f) => {
+    if (leads.includes(f)) return { ...f, requiredGroup: undefined };
+    return f.requiredGroup && leads.some((l) => l.requiredGroup === f.requiredGroup) ? { ...f, required: false } : f;
+  });
+}
+
+/** True while `field` is set to Yes and locked by its sibling (`autoYesWhen`). `scope`: this level's answers, without those of hidden questions. */
+export function isAutoYes(field: TemplateField, scope: AnswerTree): boolean {
+  const auto = field.autoYesWhen;
+  return !!auto && isGateSatisfied(field, scope) && auto.equals.includes(scope[auto.fieldKey] as string);
+}
+
+/**
+ * `answers` with every "Any damage / defects?" set to Yes where the condition says so, or where defects are already recorded and the
+ * question was never answered (an inspection from before it). Nothing else changes: when the condition goes back, the answer stays and
+ * can be changed again, and no defect is ever removed. The same tree when there is nothing to set.
+ */
+export function withAutoAnswers(fields: TemplateField[], answers: AnswerTree): AnswerTree {
+  let out = answers;
+  const shown = withoutHiddenAnswers(fields, answers);
+  for (const f of fields) {
+    if (f.type === 'yesno' && out[f.key] !== 'yes' && isGateSatisfied(f, shown)) {
+      const recorded = !out[f.key] && fields.some((l) => {
+        const list = l.gate?.fieldKey === f.key && l.repeat?.requiredInEach ? out[l.key] : undefined;
+        return Array.isArray(list) && list.length > 0;
+      });
+      if (isAutoYes(f, shown) || recorded) out = { ...out, [f.key]: 'yes' };
+    }
+    const value = out[f.key];
+    const itemFields = f.itemFields;
+    if (f.type !== 'repeating-group' || !itemFields || !value || typeof value !== 'object') continue;
+    const each = (item: unknown) =>
+      item && typeof item === 'object' && !Array.isArray(item) ? withAutoAnswers(itemFields, item as AnswerTree) : item;
+    if (Array.isArray(value)) {
+      const list = value as unknown[];
+      const next = list.map(each);
+      if (next.some((x, i) => x !== list[i])) out = { ...out, [f.key]: next as AnswerTree[] };
+    } else {
+      const next = Object.entries(value).map(([k, v]) => [k, each(v)] as const);
+      if (next.some(([k, v]) => v !== (value as AnswerTree)[k])) out = { ...out, [f.key]: Object.fromEntries(next) as AnswerTree };
     }
   }
   return out;

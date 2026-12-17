@@ -20,8 +20,10 @@ describe("Construction photos grouped where they print", () => {
   it("gives a row answered Defect its own group, at the row's __defect photos", () => {
     const fields = template("pp_general");
     const answers = { siteDrainage: "yes_defect", siteDrainage__defect: { location: "Rear left", photos: ["a.jpg", "b.jpg"] }, retainingWalls: "yes_ok" };
-    const groups = constructionPhotoGroups(fields, answers);
-    assert.equal(groups.length, 1);
+    const all = constructionPhotoGroups(fields, answers);
+    // The section's own Photos come first (empty until a photo is taken or added), then the defect's.
+    assert.deepEqual(all.map((g) => g.title), ["Section photos", "Defect — Any concerns re site drainage / ground falls"]);
+    const groups = all.filter((g) => g.defect);
     assert.equal(groups[0].title, "Defect — Any concerns re site drainage / ground falls");
     assert.equal(groups[0].detail, "Rear left");
     assert.deepEqual(groups[0].photos, ["a.jpg", "b.jpg"]);
@@ -40,6 +42,14 @@ describe("Construction photos grouped where they print", () => {
   it("gives each entry of the Defects list its own group", () => {
     const groups = constructionPhotoGroups(template("pp_defects"), { defects: [{ location: "Porch", photos: ["1.jpg"] }, { location: "", photos: [] }] });
     assert.deepEqual(groups.map((g) => [g.title, g.detail, g.path]), [["Defect 1", "Porch", ["defects", 0, "photos"]], ["Defect 2", undefined, ["defects", 1, "photos"]]]);
+  });
+
+  it("Defects list photos follow \"Any defects identified at this stage?\": Yes shows them, No hides them, unanswered (older inspection) shows them", () => {
+    const defects = [{ location: "Porch", photos: ["1.jpg"] }];
+    const titles = (a) => constructionPhotoGroups(template("pp_defects"), a).map((g) => g.title);
+    assert.deepEqual(titles({ hasDefects: "yes", defects }), ["Defect 1"]);
+    assert.deepEqual(titles({ hasDefects: "no", defects }), []);
+    assert.deepEqual(titles({ defects }), ["Defect 1"]);
   });
 
   it("shows the client issues photos only once the list is attached", () => {

@@ -51,7 +51,7 @@ export function QcPropertyHomeScreen({ navigation, route }: AppScreenProps<'QcPr
         actions={[{ icon: 'swap-horizontal-outline', onPress: () => navigation.navigate('QcHome'), accessibilityLabel: 'Switch property' }]}
       />
 
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <Text style={styles.sectionTitle}>MODULES</Text>
         <View style={styles.grid}>
           <ModuleTile

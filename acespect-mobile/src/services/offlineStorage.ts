@@ -30,6 +30,8 @@ export interface QueuedSubmission {
   /** Refused for good by the server (passed to another inspector): never retried, kept on the phone until the inspector discards it. */
   final?: string;
   queuedAt: string;
+  /** The inspector it belongs to (services/owner.ts): only they see it or send it. */
+  ownerId?: string;
 }
 
 async function readJson<T>(key: string): Promise<T | null> {

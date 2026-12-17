@@ -36,6 +36,8 @@ import { constructionPhotoGroups, withPhotoAdded, type PhotoGroup } from "../../
 import { ConstructionPhotoPicker } from "../../components/ConstructionPhotoPicker";
 import { ReviewerPhotoPanel } from "../../components/ReviewerPhotoPanel";
 import { ActiveTemplate, AnswerTree, AnswerValue, TemplateFieldOption, flattenSectionToDraft, fetchActiveTemplate, listMissingItems } from "../../templateFields";
+import { startedOnOlderForm, withConstructionAge } from "../../constructionAge";
+import { markOlderForm, withAutoAnswers } from "../../defectQuestion";
 import { inspectionIdFromTitle, propertyIdFromTitle } from "../../constants/inspectionData";
 import { reportProfileOf } from "../../wording/profile";
 import { api, resolveMediaUrl } from "../../api";
@@ -136,6 +138,11 @@ function SectionListItem({
           {rc.label}
         </span>
         {mark && <ChangedBadge mark={mark} round={round} />}
+        {!!section.pendingPhotos && (
+          <p data-photos-to-come="" style={{ fontSize: "10px", color: "#b45309", margin: "3px 0 0", lineHeight: 1.35 }} title="The phone sent this section's text first; these photos have not reached the server yet.">
+            {section.pendingPhotos} photo{section.pendingPhotos === 1 ? "" : "s"} still to come from the phone
+          </p>
+        )}
         {pendingItems.length > 0 && (
           <p style={{ fontSize: "10px", color: "#dc2626", margin: "3px 0 0", lineHeight: 1.35, whiteSpace: "normal" }} title={pendingItems.join("\n")}>
             Pending: {pendingItems.slice(0, 2).join(", ")}
@@ -1100,8 +1107,10 @@ export function ReviewerFormView() {
   /** One field edit inside a section's Field Data card -- staged locally until Save Changes. */
   function setSectionAnswer(section: FormSection, key: string, value: AnswerValue) {
     setAnswerEdits((prev) => {
-      const base = prev[section.id] ?? ((section.answers as AnswerTree | null | undefined) ?? {});
-      return { ...prev, [section.id]: { ...base, [key]: value } };
+      const next = { ...(prev[section.id] ?? ((section.answers as AnswerTree | null | undefined) ?? {})), [key]: value };
+      const template = templates[section.key ?? section.id];
+      // "Any damage / defects?" follows the condition (defectQuestion.ts).
+      return { ...prev, [section.id]: template ? withAutoAnswers(formOf(section, template, next), next) : next };
     });
   }
 
@@ -1120,6 +1129,12 @@ export function ReviewerFormView() {
    * `excludedPhotoUrls` is untouched here -- exclusion stays exclusively
    * that separate mechanism's job.
    */
+  // The form with the rules it had when this inspection was filled in (constructionAge.ts).
+  const formOf = (section: FormSection, template: ActiveTemplate, answers: AnswerTree) => {
+    const older = startedOnOlderForm(section, inspection!, template);
+    return withConstructionAge(older ? markOlderForm(template.fields) : template.fields, answers, older);
+  };
+
   // What the inspector still has to complete in a section that isn't marked
   // complete -- shown on its list row and, outlined in red, in its Field
   // Data card, so a reviewer can say exactly what to finish instead of only
@@ -1130,7 +1145,7 @@ export function ReviewerFormView() {
     const template = templates[key];
     if (!template || key.startsWith("job-info") || section.status === "complete") return [];
     const answers = answerEdits[section.id] ?? ((section.answers as AnswerTree | null | undefined) ?? {});
-    return listMissingItems(template.fields, answers);
+    return listMissingItems(formOf(section, template, answers), answers);
   }
 
   /**
@@ -1803,7 +1818,7 @@ export function ReviewerFormView() {
                               from conflicting with that separate mechanism. */}
                           <PhotoUploadContext.Provider value={{ inspectionId: inspection!.id, sectionKey: selectedSection.key ?? selectedSection.id }}>
                             <SectionFieldEditor
-                              fields={template.fields}
+                              fields={formOf(selectedSection, template, currentAnswers)}
                               scope={currentAnswers}
                               onChange={(key, value) => setSectionAnswer(selectedSection, key, value)}
                               readOnly={false}

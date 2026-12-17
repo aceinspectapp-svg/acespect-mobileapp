@@ -9,6 +9,7 @@ import { DynamicSectionScreen } from '../screens/inspection/DynamicSectionScreen
 import { ReportSummaryScreen } from '../screens/inspection/ReportSummaryScreen';
 import { AddCustomSectionScreen } from '../screens/inspection/AddCustomSectionScreen';
 import { AssignedJobsScreen } from '../screens/inspection/AssignedJobsScreen';
+import { PostDilapSectionScreen } from '../screens/inspection/PostDilapSectionScreen';
 import { ReturnedInspectionsScreen } from '../screens/inspection/ReturnedInspectionsScreen';
 import { SettingsScreen } from '../screens/inspection/SettingsScreen';
 import { TemplateUpdatesScreen } from '../screens/inspection/TemplateUpdatesScreen';
@@ -145,6 +146,7 @@ export function AppNavigator() {
           />
         )}
       </Stack.Screen>
+      <Stack.Screen name="PostDilapSection" component={PostDilapSectionScreen} />
       <Stack.Screen name="StageSection">
         {({ navigation, route }) => (
           <DynamicSectionScreen

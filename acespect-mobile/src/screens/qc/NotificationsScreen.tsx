@@ -37,6 +37,7 @@ export function QcNotificationsScreen({ navigation }: AppScreenProps<'QcNotifica
       {loading && !items && <ActivityIndicator style={{ marginTop: spacing.xxxl }} color={colors.accentBlueFg} />}
       {!!error && <Text style={styles.error}>{error}</Text>}
       <FlatList
+        keyboardShouldPersistTaps="handled"
         data={items ?? []}
         keyExtractor={(n) => n.id}
         refreshing={loading}

@@ -1,0 +1,1383 @@
+{
+ "note": "The Description forms of Dilapidation House and Commercial as they were on main b49da36, before \"Is the property under construction?\" (align-dilap-construction-stage-dec2026.ts). The report tests make their answers from these forms: the answers old inspections hold, which must still print exactly as before.",
+ "sections": {
+  "dilapidation|commercial_properties|description": {
+   "version": 9,
+   "fields": [
+    {
+     "key": "businessSignagePhotos",
+     "type": "photos",
+     "label": "Business name & signage pics",
+     "order": 0,
+     "required": true,
+     "sectionLetter": "Property & Project Site Overview"
+    },
+    {
+     "key": "streetViews",
+     "type": "photos",
+     "label": "Street views (4–6 pics) — front of property, street number, project site, neighbours",
+     "order": 1,
+     "required": true,
+     "sectionLetter": "Property & Project Site Overview"
+    },
+    {
+     "key": "constructionIs",
+     "type": "chip-multiselect",
+     "label": "Construction is",
+     "order": 2,
+     "options": [
+      {
+       "label": "Retail shop",
+       "value": "retail_shop"
+      },
+      {
+       "label": "Warehouse",
+       "value": "warehouse"
+      },
+      {
+       "label": "Factory",
+       "value": "factory"
+      },
+      {
+       "label": "Office & distribution complex",
+       "value": "office_distribution_complex"
+      },
+      {
+       "label": "School",
+       "value": "school"
+      },
+      {
+       "label": "Church",
+       "value": "church"
+      },
+      {
+       "label": "Hospital",
+       "value": "hospital"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Property Description",
+     "allowOther": true
+    },
+    {
+     "key": "constructionIsOther",
+     "gate": {
+      "fieldKey": "constructionIs",
+      "equalsAny": [
+       "other"
+      ]
+     },
+     "type": "textarea",
+     "label": "If Other — please specify",
+     "order": 3,
+     "required": true,
+     "sectionLetter": "Property Description"
+    },
+    {
+     "key": "constructedYear",
+     "type": "text",
+     "label": "Constructed — year or decade",
+     "order": 4,
+     "required": true,
+     "sectionLetter": "Property Description",
+     "requiredGroup": "constructionAge"
+    },
+    {
+     "key": "underConstructionStage",
+     "type": "text",
+     "label": "Or under construction at stage",
+     "order": 5,
+     "required": true,
+     "sectionLetter": "Property Description",
+     "requiredGroup": "constructionAge"
+    },
+    {
+     "key": "buildingDesign",
+     "type": "pill-select",
+     "label": "Design",
+     "required": false,
+     "allowOther": true,
+     "options": [
+      {
+       "label": "Single storey",
+       "value": "single_storey"
+      },
+      {
+       "label": "Two storey",
+       "value": "two_storey"
+      },
+      {
+       "label": "Multi-level",
+       "value": "multi_level"
+      },
+      {
+       "label": "Split level",
+       "value": "split_level"
+      }
+     ],
+     "sectionLetter": "Property Description",
+     "order": 6
+    },
+    {
+     "key": "streetFrontage",
+     "type": "pill-select",
+     "label": "Street frontage",
+     "order": 7,
+     "options": [
+      {
+       "label": "North",
+       "value": "north"
+      },
+      {
+       "label": "South",
+       "value": "south"
+      },
+      {
+       "label": "East",
+       "value": "east"
+      },
+      {
+       "label": "West",
+       "value": "west"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Property Description"
+    },
+    {
+     "key": "blockSlope",
+     "type": "pill-select",
+     "label": "The block is",
+     "order": 8,
+     "options": [
+      {
+       "label": "Steep sloping",
+       "value": "steep_sloping"
+      },
+      {
+       "label": "Gently sloping",
+       "value": "gently_sloping"
+      },
+      {
+       "label": "Mostly flat",
+       "value": "mostly_flat"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Property Description"
+    },
+    {
+     "key": "wallCladdingGround",
+     "type": "chip-multiselect",
+     "label": "Wall cladding — Ground floor",
+     "order": 9,
+     "options": [
+      {
+       "label": "Concrete panels",
+       "value": "concrete_panels"
+      },
+      {
+       "label": "Hebel",
+       "value": "hebel"
+      },
+      {
+       "label": "Brick",
+       "value": "brick"
+      },
+      {
+       "label": "Metal",
+       "value": "metal"
+      },
+      {
+       "label": "Combo of",
+       "value": "combo_of"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Property Description",
+     "allowOther": true
+    },
+    {
+     "key": "wallCladdingFirst",
+     "type": "chip-multiselect",
+     "label": "Wall cladding — First floor",
+     "order": 10,
+     "options": [
+      {
+       "label": "Not applicable",
+       "value": "not_applicable"
+      },
+      {
+       "label": "Concrete panels",
+       "value": "concrete_panels"
+      },
+      {
+       "label": "Hebel",
+       "value": "hebel"
+      },
+      {
+       "label": "Brick",
+       "value": "brick"
+      },
+      {
+       "label": "Metal",
+       "value": "metal"
+      },
+      {
+       "label": "Combo of",
+       "value": "combo_of"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Property Description",
+     "allowOther": true
+    },
+    {
+     "key": "foundations",
+     "type": "pill-select",
+     "label": "Foundations",
+     "order": 11,
+     "options": [
+      {
+       "label": "Concrete slab",
+       "value": "concrete_slab"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Property Description",
+     "allowOther": true
+    },
+    {
+     "key": "foundationsOther",
+     "gate": {
+      "fieldKey": "foundations",
+      "equalsAny": [
+       "other"
+      ]
+     },
+     "type": "textarea",
+     "label": "If Other — please specify",
+     "order": 12,
+     "required": true,
+     "sectionLetter": "Property Description"
+    },
+    {
+     "key": "roofDesign",
+     "type": "pill-select",
+     "label": "Roof design",
+     "order": 13,
+     "options": [
+      {
+       "label": "Pitched",
+       "value": "pitched"
+      },
+      {
+       "label": "Flat",
+       "value": "flat"
+      },
+      {
+       "label": "Combo of pitched and flat",
+       "value": "combo_of_pitched_and_flat"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Property Description",
+     "allowOther": true
+    },
+    {
+     "key": "roofDesignOther",
+     "gate": {
+      "fieldKey": "roofDesign",
+      "equalsAny": [
+       "other"
+      ]
+     },
+     "type": "textarea",
+     "label": "If Other — please specify",
+     "order": 14,
+     "required": true,
+     "sectionLetter": "Property Description"
+    },
+    {
+     "key": "roofCovering",
+     "type": "chip-multiselect",
+     "label": "Roof covering",
+     "order": 15,
+     "options": [
+      {
+       "label": "Tile",
+       "value": "tile"
+      },
+      {
+       "label": "Colorbond",
+       "value": "colorbond"
+      },
+      {
+       "label": "Zincalume",
+       "value": "zincalume"
+      },
+      {
+       "label": "Kliplock decking",
+       "value": "kliplock_decking"
+      },
+      {
+       "label": "Mix of",
+       "value": "mix_of"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Property Description",
+     "allowOther": true
+    },
+    {
+     "key": "windows",
+     "type": "pill-select",
+     "label": "Windows are",
+     "order": 16,
+     "options": [
+      {
+       "label": "Aluminium",
+       "value": "aluminium"
+      },
+      {
+       "label": "Timber",
+       "value": "timber"
+      },
+      {
+       "label": "Mix of aluminium and timber",
+       "value": "mix_of_aluminium_and_timber"
+      },
+      {
+       "label": "Steel",
+       "value": "steel"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Property Description",
+     "allowOther": true
+    },
+    {
+     "key": "windowsOther",
+     "gate": {
+      "fieldKey": "windows",
+      "equalsAny": [
+       "other"
+      ]
+     },
+     "type": "textarea",
+     "label": "If Other — please specify",
+     "order": 17,
+     "required": true,
+     "sectionLetter": "Property Description"
+    },
+    {
+     "key": "extensionPresent",
+     "type": "yesno",
+     "label": "Is there an extension?",
+     "required": false,
+     "sectionLetter": "Property Description",
+     "order": 18
+    },
+    {
+     "key": "extensionLocation",
+     "type": "pill-select",
+     "label": "Extension is to the",
+     "required": false,
+     "gate": {
+      "fieldKey": "extensionPresent",
+      "equals": "yes"
+     },
+     "options": [
+      {
+       "label": "Front",
+       "value": "front"
+      },
+      {
+       "label": "Rear",
+       "value": "rear"
+      },
+      {
+       "label": "Left-hand side",
+       "value": "left_hand_side"
+      },
+      {
+       "label": "Right-hand side",
+       "value": "right_hand_side"
+      }
+     ],
+     "sectionLetter": "Property Description",
+     "order": 19
+    },
+    {
+     "key": "extensionYear",
+     "type": "text",
+     "label": "Extension built — year or decade",
+     "required": false,
+     "gate": {
+      "fieldKey": "extensionPresent",
+      "equals": "yes"
+     },
+     "sectionLetter": "Property Description",
+     "order": 20
+    },
+    {
+     "key": "extensionWalls",
+     "type": "chip-multiselect",
+     "label": "Extension walls",
+     "required": false,
+     "gate": {
+      "fieldKey": "extensionPresent",
+      "equals": "yes"
+     },
+     "options": [
+      {
+       "label": "Concrete panels",
+       "value": "concrete_panels"
+      },
+      {
+       "label": "Hebel",
+       "value": "hebel"
+      },
+      {
+       "label": "Brick",
+       "value": "brick"
+      },
+      {
+       "label": "Metal",
+       "value": "metal"
+      },
+      {
+       "label": "Combo of",
+       "value": "combo_of"
+      }
+     ],
+     "sectionLetter": "Property Description",
+     "order": 21
+    },
+    {
+     "key": "extensionFoundations",
+     "type": "pill-select",
+     "label": "Extension foundations",
+     "required": false,
+     "gate": {
+      "fieldKey": "extensionPresent",
+      "equals": "yes"
+     },
+     "options": [
+      {
+       "label": "Concrete slab",
+       "value": "concrete_slab"
+      }
+     ],
+     "sectionLetter": "Property Description",
+     "order": 22
+    },
+    {
+     "key": "extensionRoofDesign",
+     "type": "pill-select",
+     "label": "Extension roof design",
+     "required": false,
+     "gate": {
+      "fieldKey": "extensionPresent",
+      "equals": "yes"
+     },
+     "options": [
+      {
+       "label": "Pitched",
+       "value": "pitched"
+      },
+      {
+       "label": "Flat",
+       "value": "flat"
+      },
+      {
+       "label": "Combo of pitched and flat",
+       "value": "combo_of_pitched_and_flat"
+      }
+     ],
+     "sectionLetter": "Property Description",
+     "order": 23
+    },
+    {
+     "key": "extensionRoofCovering",
+     "type": "chip-multiselect",
+     "label": "Extension roof covering",
+     "required": false,
+     "gate": {
+      "fieldKey": "extensionPresent",
+      "equals": "yes"
+     },
+     "options": [
+      {
+       "label": "Tile",
+       "value": "tile"
+      },
+      {
+       "label": "Colorbond",
+       "value": "colorbond"
+      },
+      {
+       "label": "Zincalume",
+       "value": "zincalume"
+      },
+      {
+       "label": "Kliplock decking",
+       "value": "kliplock_decking"
+      },
+      {
+       "label": "Mix of",
+       "value": "mix_of"
+      }
+     ],
+     "sectionLetter": "Property Description",
+     "order": 24
+    },
+    {
+     "key": "proposedWorksType",
+     "type": "pill-select",
+     "label": "The proposed works are to",
+     "order": 25,
+     "options": [
+      {
+       "label": "Residential property",
+       "value": "residential_property"
+      },
+      {
+       "label": "Development site",
+       "value": "development_site"
+      },
+      {
+       "label": "Road",
+       "value": "road"
+      },
+      {
+       "label": "Pipeline",
+       "value": "pipeline"
+      },
+      {
+       "label": "Rail line",
+       "value": "rail_line"
+      },
+      {
+       "label": "Bridge",
+       "value": "bridge"
+      },
+      {
+       "label": "New housing estate",
+       "value": "new_housing_estate"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations",
+     "allowOther": true
+    },
+    {
+     "key": "proposedWorksTypeOther",
+     "gate": {
+      "fieldKey": "proposedWorksType",
+      "equalsAny": [
+       "other"
+      ]
+     },
+     "type": "textarea",
+     "label": "If Other — please specify",
+     "order": 26,
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    },
+    {
+     "key": "projectSiteAddress",
+     "type": "text",
+     "label": "Project site address",
+     "order": 27,
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    },
+    {
+     "key": "siteSide",
+     "type": "pill-select",
+     "label": "In relation to the property inspected is to the",
+     "order": 28,
+     "options": [
+      {
+       "label": "Left-hand side",
+       "value": "left_hand_side"
+      },
+      {
+       "label": "Right-hand side",
+       "value": "right_hand_side"
+      },
+      {
+       "label": "Rear",
+       "value": "rear"
+      },
+      {
+       "label": "Front",
+       "value": "front"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    },
+    {
+     "key": "siteDirection",
+     "type": "pill-select",
+     "label": "Which is approximately",
+     "order": 29,
+     "options": [
+      {
+       "label": "North",
+       "value": "north"
+      },
+      {
+       "label": "East",
+       "value": "east"
+      },
+      {
+       "label": "South",
+       "value": "south"
+      },
+      {
+       "label": "West",
+       "value": "west"
+      },
+      {
+       "label": "NE",
+       "value": "ne"
+      },
+      {
+       "label": "NW",
+       "value": "nw"
+      },
+      {
+       "label": "SE",
+       "value": "se"
+      },
+      {
+       "label": "SW",
+       "value": "sw"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    },
+    {
+     "key": "scopeForInspection",
+     "type": "chip-multiselect",
+     "label": "Scope for inspection — confirm on day of inspection",
+     "order": 30,
+     "options": [
+      {
+       "label": "External and internal to all structures",
+       "value": "external_and_internal_to_all_structures"
+      },
+      {
+       "label": "External & internal to part of property",
+       "value": "external_internal_to_part_of_property"
+      },
+      {
+       "label": "Internal only to",
+       "value": "internal_only_to"
+      },
+      {
+       "label": "External only to",
+       "value": "external_only_to"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations",
+     "allowOther": true
+    },
+    {
+     "key": "scopeDetail",
+     "type": "text",
+     "label": "If part / internal only / external only — specify where",
+     "order": 31,
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    },
+    {
+     "key": "scopeChanges",
+     "type": "textarea",
+     "label": "Changes to scope?",
+     "order": 32,
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    },
+    {
+     "key": "scopeLimitations",
+     "type": "yesno",
+     "label": "Any limitations to scope?",
+     "order": 33,
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    },
+    {
+     "key": "scopeLimitationsNotes",
+     "gate": {
+      "equals": "yes",
+      "fieldKey": "scopeLimitations"
+     },
+     "type": "textarea",
+     "label": "If yes, describe",
+     "order": 34,
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    },
+    {
+     "key": "safetyIssues",
+     "type": "yesno",
+     "label": "Any safety issues?",
+     "order": 35,
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    },
+    {
+     "key": "safetyIssuesNotes",
+     "gate": {
+      "equals": "yes",
+      "fieldKey": "safetyIssues"
+     },
+     "type": "textarea",
+     "label": "If yes, describe",
+     "order": 36,
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    }
+   ]
+  },
+  "dilapidation|residential_house|description": {
+   "version": 9,
+   "fields": [
+    {
+     "key": "front_elevation",
+     "type": "photos",
+     "label": "Front of property",
+     "order": 0,
+     "required": true,
+     "sectionLetter": "Property & Project Site Overview"
+    },
+    {
+     "key": "street_view_context",
+     "type": "photos",
+     "label": "Street views (4–6 pics)",
+     "order": 1,
+     "required": true,
+     "sectionLetter": "Property & Project Site Overview"
+    },
+    {
+     "key": "constructionIs",
+     "type": "pill-select",
+     "label": "Construction is",
+     "order": 2,
+     "options": [
+      {
+       "label": "Single storey house",
+       "value": "single_storey_house"
+      },
+      {
+       "label": "Double storey house",
+       "value": "double_storey_house"
+      },
+      {
+       "label": "Multi-storey house",
+       "value": "multi_storey_house"
+      },
+      {
+       "label": "Duplex",
+       "value": "duplex"
+      },
+      {
+       "label": "Townhouse",
+       "value": "townhouse"
+      },
+      {
+       "label": "Apartment in a multi-level apartment complex",
+       "value": "apartment_in_a_multi_level_apartment_complex"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Property Description"
+    },
+    {
+     "key": "constructedYear",
+     "type": "text",
+     "label": "Constructed — year or decade",
+     "order": 3,
+     "required": true,
+     "requiredGroup": "constructionAge",
+     "sectionLetter": "Property Description"
+    },
+    {
+     "key": "underConstructionStage",
+     "type": "text",
+     "label": "Or under construction at stage",
+     "order": 4,
+     "required": true,
+     "requiredGroup": "constructionAge",
+     "sectionLetter": "Property Description"
+    },
+    {
+     "key": "streetFrontage",
+     "type": "pill-select",
+     "label": "Street frontage",
+     "order": 5,
+     "options": [
+      {
+       "label": "North",
+       "value": "north"
+      },
+      {
+       "label": "South",
+       "value": "south"
+      },
+      {
+       "label": "East",
+       "value": "east"
+      },
+      {
+       "label": "West",
+       "value": "west"
+      },
+      {
+       "label": "NE",
+       "value": "ne"
+      },
+      {
+       "label": "NW",
+       "value": "nw"
+      },
+      {
+       "label": "SE",
+       "value": "se"
+      },
+      {
+       "label": "SW",
+       "value": "sw"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Property Description"
+    },
+    {
+     "key": "blockSlope",
+     "type": "pill-select",
+     "label": "The block is",
+     "order": 6,
+     "options": [
+      {
+       "label": "Steep sloping",
+       "value": "steep_sloping"
+      },
+      {
+       "label": "Gently sloping",
+       "value": "gently_sloping"
+      },
+      {
+       "label": "Mostly flat",
+       "value": "mostly_flat"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Property Description"
+    },
+    {
+     "key": "wallCladdingGround",
+     "type": "chip-multiselect",
+     "label": "Wall cladding — Ground floor",
+     "order": 7,
+     "options": [
+      {
+       "label": "Brick veneer",
+       "value": "brick_veneer"
+      },
+      {
+       "label": "Rendered brick",
+       "value": "rendered_brick"
+      },
+      {
+       "label": "Cement sheet",
+       "value": "cement_sheet"
+      },
+      {
+       "label": "Concrete panels",
+       "value": "concrete_panels"
+      },
+      {
+       "label": "Hebel",
+       "value": "hebel"
+      },
+      {
+       "label": "Weatherboards",
+       "value": "weatherboards"
+      },
+      {
+       "label": "Styrene foam",
+       "value": "styrene_foam"
+      },
+      {
+       "label": "Combo of",
+       "value": "combo_of"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Property Description",
+     "allowOther": true
+    },
+    {
+     "key": "wallCladdingGroundOther",
+     "gate": {
+      "equals": "other",
+      "fieldKey": "wallCladdingGround"
+     },
+     "type": "textarea",
+     "label": "If Other — specify material",
+     "order": 8,
+     "required": true,
+     "sectionLetter": "Property Description"
+    },
+    {
+     "key": "wallCladdingFirst",
+     "type": "chip-multiselect",
+     "label": "Wall cladding — First floor",
+     "order": 9,
+     "options": [
+      {
+       "label": "Not applicable",
+       "value": "not_applicable"
+      },
+      {
+       "label": "Brick veneer",
+       "value": "brick_veneer"
+      },
+      {
+       "label": "Rendered brick",
+       "value": "rendered_brick"
+      },
+      {
+       "label": "Cement sheet",
+       "value": "cement_sheet"
+      },
+      {
+       "label": "Hebel",
+       "value": "hebel"
+      },
+      {
+       "label": "Concrete panels",
+       "value": "concrete_panels"
+      },
+      {
+       "label": "Weatherboards",
+       "value": "weatherboards"
+      },
+      {
+       "label": "Styrene foam",
+       "value": "styrene_foam"
+      },
+      {
+       "label": "Combo of",
+       "value": "combo_of"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Property Description",
+     "allowOther": true
+    },
+    {
+     "key": "wallCladdingFirstOther",
+     "gate": {
+      "equals": "other",
+      "fieldKey": "wallCladdingFirst"
+     },
+     "type": "textarea",
+     "label": "If Other — specify material",
+     "order": 10,
+     "required": true,
+     "sectionLetter": "Property Description"
+    },
+    {
+     "key": "foundations",
+     "type": "pill-select",
+     "label": "Foundations",
+     "order": 11,
+     "options": [
+      {
+       "label": "Concrete slab",
+       "value": "concrete_slab"
+      },
+      {
+       "label": "Stumps",
+       "value": "stumps"
+      },
+      {
+       "label": "Brick piers",
+       "value": "brick_piers"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Property Description",
+     "allowOther": true
+    },
+    {
+     "key": "foundationsOther",
+     "gate": {
+      "equals": "other",
+      "fieldKey": "foundations"
+     },
+     "type": "textarea",
+     "label": "If Other — specify material",
+     "order": 12,
+     "required": true,
+     "sectionLetter": "Property Description"
+    },
+    {
+     "key": "roofDesign",
+     "type": "pill-select",
+     "label": "Roof design",
+     "order": 13,
+     "options": [
+      {
+       "label": "Pitched",
+       "value": "pitched"
+      },
+      {
+       "label": "Flat",
+       "value": "flat"
+      },
+      {
+       "label": "Combo of pitched and flat",
+       "value": "combo_of_pitched_and_flat"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Property Description",
+     "allowOther": true
+    },
+    {
+     "key": "roofDesignOther",
+     "gate": {
+      "equals": "other",
+      "fieldKey": "roofDesign"
+     },
+     "type": "textarea",
+     "label": "If Other — specify details",
+     "order": 14,
+     "required": true,
+     "sectionLetter": "Property Description"
+    },
+    {
+     "key": "roofCovering",
+     "type": "chip-multiselect",
+     "label": "Roof covering",
+     "order": 15,
+     "options": [
+      {
+       "label": "Tile",
+       "value": "tile"
+      },
+      {
+       "label": "Colorbond",
+       "value": "colorbond"
+      },
+      {
+       "label": "Zincalume",
+       "value": "zincalume"
+      },
+      {
+       "label": "Kliplock decking",
+       "value": "kliplock_decking"
+      },
+      {
+       "label": "Mix of",
+       "value": "mix_of"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Property Description",
+     "allowOther": true
+    },
+    {
+     "key": "roofCoveringOther",
+     "gate": {
+      "equals": "other",
+      "fieldKey": "roofCovering"
+     },
+     "type": "textarea",
+     "label": "If Other — specify material",
+     "order": 16,
+     "required": true,
+     "sectionLetter": "Property Description"
+    },
+    {
+     "key": "windows",
+     "type": "chip-multiselect",
+     "label": "Windows are",
+     "order": 17,
+     "options": [
+      {
+       "label": "Aluminium",
+       "value": "aluminium"
+      },
+      {
+       "label": "Timber",
+       "value": "timber"
+      },
+      {
+       "label": "Mix of aluminium and timber",
+       "value": "mix_of_aluminium_and_timber"
+      },
+      {
+       "label": "Steel",
+       "value": "steel"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Property Description",
+     "allowOther": true
+    },
+    {
+     "key": "windowsOther",
+     "gate": {
+      "equals": "other",
+      "fieldKey": "windows"
+     },
+     "type": "textarea",
+     "label": "If Other — specify material",
+     "order": 18,
+     "required": true,
+     "sectionLetter": "Property Description"
+    },
+    {
+     "key": "proposedWorksType",
+     "type": "pill-select",
+     "label": "The proposed works are to",
+     "order": 19,
+     "options": [
+      {
+       "label": "Residential property",
+       "value": "residential_property"
+      },
+      {
+       "label": "Development site",
+       "value": "development_site"
+      },
+      {
+       "label": "Road",
+       "value": "road"
+      },
+      {
+       "label": "Pipeline",
+       "value": "pipeline"
+      },
+      {
+       "label": "Rail line",
+       "value": "rail_line"
+      },
+      {
+       "label": "Bridge",
+       "value": "bridge"
+      },
+      {
+       "label": "New housing estate",
+       "value": "new_housing_estate"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations",
+     "allowOther": true
+    },
+    {
+     "key": "proposedWorksTypeOther",
+     "gate": {
+      "fieldKey": "proposedWorksType",
+      "equalsAny": [
+       "other"
+      ]
+     },
+     "type": "textarea",
+     "label": "If Other — please specify",
+     "order": 20,
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    },
+    {
+     "key": "projectSiteAddress",
+     "type": "text",
+     "label": "Project site address",
+     "order": 21,
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    },
+    {
+     "key": "siteSide",
+     "type": "pill-select",
+     "label": "In relation to the property inspected is to the",
+     "order": 22,
+     "options": [
+      {
+       "label": "Left-hand side",
+       "value": "left_hand_side"
+      },
+      {
+       "label": "Right-hand side",
+       "value": "right_hand_side"
+      },
+      {
+       "label": "Rear",
+       "value": "rear"
+      },
+      {
+       "label": "Front",
+       "value": "front"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    },
+    {
+     "key": "siteDirection",
+     "type": "pill-select",
+     "label": "Which is approximately",
+     "order": 23,
+     "options": [
+      {
+       "label": "North",
+       "value": "north"
+      },
+      {
+       "label": "East",
+       "value": "east"
+      },
+      {
+       "label": "South",
+       "value": "south"
+      },
+      {
+       "label": "West",
+       "value": "west"
+      },
+      {
+       "label": "NE",
+       "value": "ne"
+      },
+      {
+       "label": "NW",
+       "value": "nw"
+      },
+      {
+       "label": "SE",
+       "value": "se"
+      },
+      {
+       "label": "SW",
+       "value": "sw"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    },
+    {
+     "key": "scopeForInspection",
+     "type": "pill-select",
+     "label": "Scope for inspection — confirm on day of inspection",
+     "order": 24,
+     "options": [
+      {
+       "label": "External and internal to all structures",
+       "value": "external_and_internal_to_all_structures"
+      },
+      {
+       "label": "External & internal to part of property",
+       "value": "external_internal_to_part_of_property"
+      },
+      {
+       "label": "Internal only to",
+       "value": "internal_only_to"
+      },
+      {
+       "label": "External only to",
+       "value": "external_only_to"
+      }
+     ],
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    },
+    {
+     "key": "scopePartDetail",
+     "gate": {
+      "equals": "external_internal_to_part_of_property",
+      "fieldKey": "scopeForInspection"
+     },
+     "type": "text",
+     "label": "Which part of the property?",
+     "order": 25,
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    },
+    {
+     "key": "scopeDetail",
+     "gate": {
+      "fieldKey": "scopeForInspection",
+      "equalsAny": [
+       "internal_only_to",
+       "external_only_to"
+      ]
+     },
+     "type": "text",
+     "label": "If internal only or external only — specify where",
+     "order": 26,
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    },
+    {
+     "key": "scopeChanges",
+     "type": "textarea",
+     "label": "Changes to scope?",
+     "order": 27,
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    },
+    {
+     "key": "scopeLimitations",
+     "type": "yesno",
+     "label": "Any limitations to scope?",
+     "order": 28,
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    },
+    {
+     "key": "scopeLimitationsNotes",
+     "gate": {
+      "equals": "yes",
+      "fieldKey": "scopeLimitations"
+     },
+     "type": "textarea",
+     "label": "If yes, describe",
+     "order": 29,
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    },
+    {
+     "key": "safetyIssues",
+     "type": "yesno",
+     "label": "Any safety issues?",
+     "order": 30,
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    },
+    {
+     "key": "safetyIssuesNotes",
+     "gate": {
+      "equals": "yes",
+      "fieldKey": "safetyIssues"
+     },
+     "type": "textarea",
+     "label": "If yes, describe",
+     "order": 31,
+     "required": true,
+     "sectionLetter": "Scope, Safety and Limitations"
+    }
+   ]
+  }
+ }
+}

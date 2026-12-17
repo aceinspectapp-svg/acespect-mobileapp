@@ -97,6 +97,9 @@ const repeatConfigSchema = z.object({
   // hard-blocking -- an inspector on a site with no signal shouldn't be
   // locked out of moving on.
   requireWhen: z.object({ fieldKey: z.string().min(1).max(120), equals: z.array(z.string().max(200)).min(1) }).optional(),
+  // damage-list only: the itemFields every recorded defect must have answered before the section is complete (its description and a
+  // photo). Without it a defect's own blanks do not hold the section open. Apps that predate it ignore it.
+  requiredInEach: z.array(z.string().min(1).max(120)).min(1).max(10).optional(),
 });
 
 const baseFieldShape = {
@@ -110,6 +113,12 @@ const baseFieldShape = {
   // year" OR "Under construction at stage" -- exactly one usually applies).
   // Ignored unless `required` is also set on the field.
   requiredGroup: z.string().max(80).optional(),
+  // Either/or groups only: while this question shows, it alone must be answered and the rest of its group is optional ("Or under
+  // construction at stage" once the property is under construction). Apps that predate it keep the plain either/or rule.
+  requiredInGroup: z.boolean().optional(),
+  // yesno only: while the named sibling's answer is one of `equals`, this answer is set to Yes and locked ("Any damage / defects?" when
+  // the condition is Average or Poor). Apps that predate it ask the question as any other.
+  autoYesWhen: z.object({ fieldKey: z.string().min(1).max(120), equals: z.array(z.string().max(200)).min(1) }).optional(),
   readOnly: z.boolean().optional(),
   placeholder: z.string().max(200).optional(),
   maxLength: z.number().int().positive().optional(),
@@ -137,7 +146,8 @@ const baseFieldShape = {
 export const templateFieldSchema: z.ZodType<TemplateField> = z.lazy(() =>
   z.object({
     ...baseFieldShape,
-    itemFields: z.array(templateFieldSchema).max(80).optional(),
+    // Room above the largest form: Public Assets' elevations part has 87.
+    itemFields: z.array(templateFieldSchema).max(120).optional(),
   }),
 );
 
@@ -178,6 +188,7 @@ export interface RepeatConfig {
   categoryNav?: { selectorFieldKey: string };
   itemNoun?: string;
   requireWhen?: { fieldKey: string; equals: string[] };
+  requiredInEach?: string[];
 }
 export interface TemplateField {
   key: string;
@@ -186,6 +197,8 @@ export interface TemplateField {
   order: number;
   required?: boolean;
   requiredGroup?: string;
+  requiredInGroup?: boolean;
+  autoYesWhen?: { fieldKey: string; equals: string[] };
   readOnly?: boolean;
   placeholder?: string;
   maxLength?: number;

@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
+  Alert,
   Image,
   Modal,
   PanResponder,
@@ -11,12 +12,10 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path } from 'react-native-svg';
-import * as Crypto from 'expo-crypto';
-import { Directory, File, Paths } from 'expo-file-system';
 import { captureRef } from 'react-native-view-shot';
+import { savePhotoFile } from '../../services/photoFiles';
 import { colors, radius, spacing, typography } from '../../theme';
 
-const PHOTO_DIR = 'inspection-photos';
 const STROKE_WIDTH = 5;
 const MARK_COLORS = [
   { value: colors.danger, label: 'Red' },
@@ -27,23 +26,6 @@ const MARK_COLORS = [
 interface Stroke {
   color: string;
   d: string;
-}
-
-/** Move a view-shot temp capture into stable document storage, same convention as usePhotoCapture.ts. */
-function persistAnnotated(tempUri: string): string {
-  const dir = new Directory(Paths.document, PHOTO_DIR);
-  if (!dir.exists) dir.create({ intermediates: true });
-  const dest = new File(dir, `${Crypto.randomUUID()}.jpg`);
-  new File(tempUri).copy(dest);
-  return dest.uri;
-}
-
-function deleteLocalFile(uri: string) {
-  try {
-    new File(uri).delete();
-  } catch {
-    // Already gone, or not a local file (e.g. a remote URL on a re-annotated already-synced photo) -- fine either way.
-  }
 }
 
 /**
@@ -121,12 +103,13 @@ export function PhotoAnnotator({
     setSaving(true);
     try {
       const tempUri = await captureRef(captureViewRef, { format: 'jpg', quality: 0.9 });
-      const finalUri = persistAnnotated(tempUri);
-      deleteLocalFile(uri);
+      // Waited for: the photo in the form is only replaced once the marked-up one is really saved (the caller then drops the original).
+      const finalUri = await savePhotoFile(tempUri, undefined, 'jpg');
       reset();
       onSave(finalUri);
     } catch (err) {
       console.warn('[PhotoAnnotator] failed to save annotation', err);
+      Alert.alert('Markings not saved', 'The marked-up photo could not be saved on this phone. The original photo is unchanged. Check that the phone has free space, then try again.');
     } finally {
       setSaving(false);
     }

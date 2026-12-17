@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useParams, useNavigate } from "react-router";
+import { useParams, useNavigate, useSearchParams } from "react-router";
 import { ArrowLeft, Plus, Camera, Save, Send, CheckCircle, MessageSquare } from "lucide-react";
 import { STATUS_CONFIG, statusConfigOf } from "../../mockData";
 import { useAppData, useInspectionDetail } from "../../data";
@@ -17,6 +17,8 @@ import {
   listMissingItems,
   meetsAllRequiredFields,
 } from "../../templateFields";
+import { startedOnOlderForm, withConstructionAge } from "../../constructionAge";
+import { markOlderForm, withAutoAnswers } from "../../defectQuestion";
 import type { FormSection } from "../../mockData";
 import { inspectionIdFromTitle, propertyIdFromTitle } from "../../constants/inspectionData";
 import { reportProfileOf } from "../../wording/profile";
@@ -32,6 +34,16 @@ function sectionKeyOf(s: Pick<FormSection, "id" | "key">): string {
   return s.key ?? s.id;
 }
 
+/**
+ * The section open when an inspection is opened: its Job Information, so one click on the job shows the job's details. The dashboard's
+ * "Notes" button (?tab=notes) opens on the note box instead, and an inspection without Job Information opens with nothing selected.
+ */
+export function openingSectionKey(sections: Pick<FormSection, "id" | "key">[], tab: string | null): string | null {
+  if (tab === "notes") return null;
+  const jobInfo = sections.find((s) => sectionKeyOf(s).startsWith("job-info"));
+  return jobInfo ? sectionKeyOf(jobInfo) : null;
+}
+
 export function InspectorFormEditor() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -45,7 +57,10 @@ export function InspectorFormEditor() {
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [photoHover, setPhotoHover] = useState(false);
-  const [selectedSectionKey, setSelectedSectionKey] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  // undefined: nothing chosen yet (openingSectionKey decides); null: closed by the inspector.
+  const [chosenSectionKey, setSelectedSectionKey] = useState<string | null | undefined>(undefined);
+  const selectedSectionKey = chosenSectionKey === undefined ? openingSectionKey(inspection?.sections ?? [], searchParams.get("tab")) : chosenSectionKey;
   // sectionKey -> its current published template (or null once we know none
   // exists for that key, e.g. a legacy/custom section).
   const [templates, setTemplates] = useState<Record<string, ActiveTemplate | null>>({});
@@ -74,10 +89,17 @@ export function InspectorFormEditor() {
   // A different inspection loaded (or none) -- drop any unsaved edits so
   // they can't bleed from one job into another.
   useEffect(() => {
+    setSelectedSectionKey(undefined);
     setAnswerEdits({});
     setShowMissing(false);
     setPhotoEdits({});
   }, [id]);
+
+  // The form with the rules it had when this inspection was filled in (constructionAge.ts).
+  const formOf = (section: FormSection, template: ActiveTemplate, answers: AnswerTree) => {
+    const older = startedOnOlderForm(section, inspection!, template);
+    return withConstructionAge(older ? markOlderForm(template.fields) : template.fields, answers, older);
+  };
 
   // Same required-field + mandatory-defect rules mobile's DynamicSectionScreen
   // enforces before letting the inspector leave a section, applied here to
@@ -88,7 +110,8 @@ export function InspectorFormEditor() {
     const template = templates[sectionKeyOf(section)];
     if (!template) return true;
     const answers = answerEdits[sectionKeyOf(section)] ?? (section.answers as AnswerTree | null | undefined) ?? {};
-    return meetsAllRequireWhen(template.fields, answers) && meetsAllRequiredFields(template.fields, answers);
+    const fields = formOf(section, template, answers);
+    return meetsAllRequireWhen(fields, answers) && meetsAllRequiredFields(fields, answers);
   }
 
   // Whether the section reads "Pending" (still being drafted, not marked
@@ -110,7 +133,7 @@ export function InspectorFormEditor() {
     const template = templates[sectionKeyOf(section)];
     if (!template || !isSectionPending(section)) return [];
     const answers = answerEdits[sectionKeyOf(section)] ?? (section.answers as AnswerTree | null | undefined) ?? {};
-    return listMissingItems(template.fields, answers);
+    return listMissingItems(formOf(section, template, answers), answers);
   }
 
   // Load each distinct section's active template once the inspection is
@@ -173,8 +196,11 @@ export function InspectorFormEditor() {
 
   function setAnswer(sectionKey: string, key: string, value: AnswerValue) {
     setAnswerEdits(prev => {
-      const base = prev[sectionKey] ?? ((inspection!.sections.find(s => sectionKeyOf(s) === sectionKey)?.answers as AnswerTree | undefined) ?? {});
-      return { ...prev, [sectionKey]: { ...base, [key]: value } };
+      const section = inspection!.sections.find(s => sectionKeyOf(s) === sectionKey);
+      const next = { ...(prev[sectionKey] ?? ((section?.answers as AnswerTree | undefined) ?? {})), [key]: value };
+      const template = templates[sectionKey];
+      // "Any damage / defects?" follows the condition (defectQuestion.ts).
+      return { ...prev, [sectionKey]: section && template ? withAutoAnswers(formOf(section, template, next), next) : next };
     });
   }
 
@@ -227,7 +253,7 @@ export function InspectorFormEditor() {
     setBusy(true);
     setSaveError(null);
     try {
-      await saveInspectionDraft(inspection!.id, { sections: buildSectionsPayload() });
+      await saveInspectionDraft(inspection!.id, { sections: buildSectionsPayload(), baseSaveNumber: inspection!.saveNumber });
       setAnswerEdits(prev => {
         const next = { ...prev };
         for (const [k, v] of Object.entries(answerSnapshot)) if (next[k] === v) delete next[k];
@@ -240,7 +266,10 @@ export function InspectorFormEditor() {
       });
       return true;
     } catch (e) {
-      setSaveError(e instanceof Error ? e.message : "Failed to save");
+      // Saved on the inspector's phone since this page loaded it: nothing here overwrote it.
+      setSaveError((e as { code?: string }).code === "STALE_COPY"
+        ? "This inspection was saved on the phone since you opened it, so these changes were not saved. Reload the page to see the latest copy."
+        : e instanceof Error ? e.message : "Failed to save");
       return false;
     } finally {
       setBusy(false);
@@ -277,7 +306,7 @@ export function InspectorFormEditor() {
     setSaveError(null);
     try {
       const combined = inspection.notes ? `${inspection.notes}\n${note.trim()}` : note.trim();
-      await saveInspectionDraft(inspection.id, { notes: combined });
+      await saveInspectionDraft(inspection.id, { notes: combined, baseSaveNumber: inspection.saveNumber });
       setNote("");
       setNoteSaved(true);
       setTimeout(() => setNoteSaved(false), 2000);
@@ -318,6 +347,30 @@ export function InspectorFormEditor() {
       setBusy(false);
     }
   }
+
+  // Stays on the page with a section open (below it), so a note never needs the section closed first. Not for completed inspections.
+  const noteCard = !isCompleted && (
+    <div style={{ background: "white", borderRadius: "12px", border: "1px solid #e5e7eb", boxShadow: "0 1px 4px rgba(0,0,0,0.04)", padding: "20px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
+        <MessageSquare size={16} color="#2563eb" />
+        <h4 style={{ fontSize: "13px", fontWeight: 700, color: "#1a2a4a", margin: 0 }}>Add Inspector Note</h4>
+      </div>
+      <textarea
+        value={note}
+        onChange={e => setNote(e.target.value)}
+        placeholder="Add additional notes or observations..."
+        rows={4}
+        style={{ width: "100%", padding: "10px 12px", borderRadius: "8px", border: "1.5px solid #e5e7eb", fontSize: "13px", color: "#1a2a4a", resize: "vertical", outline: "none", fontFamily: "inherit", boxSizing: "border-box" }}
+      />
+      <button
+        onClick={handleSaveNote}
+        disabled={noteBusy || !note.trim() || !isDraft}
+        style={{ marginTop: "10px", width: "100%", padding: "9px", borderRadius: "8px", background: "#2563eb", color: "white", border: "none", fontSize: "13px", fontWeight: 600, cursor: noteBusy || !note.trim() || !isDraft ? "default" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", opacity: !note.trim() || !isDraft ? 0.6 : 1 }}
+      >
+        {noteSaved ? <><CheckCircle size={14} /> Saved!</> : <><Plus size={14} /> {noteBusy ? "Saving…" : "Save Note"}</>}
+      </button>
+    </div>
+  );
 
   return (
     <div style={{ fontFamily: "Inter, -apple-system, sans-serif", height: "calc(100vh - 56px)", display: "flex", flexDirection: "column", background: "#f5f6fa" }}>
@@ -428,7 +481,8 @@ export function InspectorFormEditor() {
                   return (
                     <button
                       key={sKey}
-                      onClick={() => setSelectedSectionKey(isActive ? null : sKey)}
+                      // Clicking the open section leaves it open ("Close" closes it), so a second or double click never hides what was just opened.
+                      onClick={() => setSelectedSectionKey(sKey)}
                       style={{
                         width: "100%", background: "white", borderRadius: "12px",
                         border: `1.5px solid ${flagged ? "#dc2626" : isActive ? "#2563eb" : "#e5e7eb"}`,
@@ -520,7 +574,7 @@ export function InspectorFormEditor() {
                           })()}
                           <PhotoUploadContext.Provider value={{ inspectionId: inspection.id, sectionKey: selectedKey }}>
                             <SectionFieldEditor
-                              fields={template.fields}
+                              fields={formOf(selectedSection, template, answerEdits[selectedKey] ?? (selectedSection.answers as AnswerTree | null | undefined) ?? {})}
                               scope={answerEdits[selectedKey] ?? (selectedSection.answers as AnswerTree | null | undefined) ?? {}}
                               onChange={(key, value) => setAnswer(selectedKey, key, value)}
                               readOnly={!isDraft}
@@ -577,29 +631,10 @@ export function InspectorFormEditor() {
             ) : (
               /* Default right panel */
               <>
-                {/* Add note + photo — only for non-completed inspections */}
+                {noteCard}
+                {/* Add photo — only for non-completed inspections */}
                 {!isCompleted && (
                   <>
-                    <div style={{ background: "white", borderRadius: "12px", border: "1px solid #e5e7eb", boxShadow: "0 1px 4px rgba(0,0,0,0.04)", padding: "20px" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
-                        <MessageSquare size={16} color="#2563eb" />
-                        <h4 style={{ fontSize: "13px", fontWeight: 700, color: "#1a2a4a", margin: 0 }}>Add Inspector Note</h4>
-                      </div>
-                      <textarea
-                        value={note}
-                        onChange={e => setNote(e.target.value)}
-                        placeholder="Add additional notes or observations..."
-                        rows={4}
-                        style={{ width: "100%", padding: "10px 12px", borderRadius: "8px", border: "1.5px solid #e5e7eb", fontSize: "13px", color: "#1a2a4a", resize: "vertical", outline: "none", fontFamily: "inherit", boxSizing: "border-box" }}
-                      />
-                      <button
-                        onClick={handleSaveNote}
-                        disabled={noteBusy || !note.trim() || !isDraft}
-                        style={{ marginTop: "10px", width: "100%", padding: "9px", borderRadius: "8px", background: "#2563eb", color: "white", border: "none", fontSize: "13px", fontWeight: 600, cursor: noteBusy || !note.trim() || !isDraft ? "default" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", opacity: !note.trim() || !isDraft ? 0.6 : 1 }}
-                      >
-                        {noteSaved ? <><CheckCircle size={14} /> Saved!</> : <><Plus size={14} /> {noteBusy ? "Saving…" : "Save Note"}</>}
-                      </button>
-                    </div>
                     <div style={{ background: "white", borderRadius: "12px", border: "1px solid #e5e7eb", boxShadow: "0 1px 4px rgba(0,0,0,0.04)", padding: "20px" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
                         <Camera size={16} color="#2563eb" />
@@ -617,31 +652,33 @@ export function InspectorFormEditor() {
                     </div>
                   </>
                 )}
-
-                {/* Job details — always shown */}
-                <div style={{ background: "white", borderRadius: "12px", border: "1px solid #e5e7eb", boxShadow: "0 1px 4px rgba(0,0,0,0.04)", padding: "20px" }}>
-                  <h4 style={{ fontSize: "13px", fontWeight: 700, color: "#1a2a4a", margin: "0 0 12px" }}>Job Details</h4>
-                  {[
-                    ["Client", inspection.client],
-                    ["Address", `${inspection.address}, ${inspection.suburb}`],
-                    ["Date", inspection.date],
-                    ["Type", inspection.type],
-                    ["Progress", `${inspection.overallProgress}%`],
-                    ["Status", inspection.status.replace("-", " ").replace(/\b\w/g, c => c.toUpperCase())],
-                  ].map(([label, value]) => (
-                    <div key={label} style={{ display: "flex", justifyContent: "space-between", padding: "7px 0", borderBottom: "1px solid #f1f5f9" }}>
-                      <span style={{ fontSize: "12px", color: "#94a3b8" }}>{label}</span>
-                      <span style={{ fontSize: "12px", fontWeight: 600, color: "#1a2a4a" }}>{value}</span>
-                    </div>
-                  ))}
-                </div>
-
-                {inspection.sections.length > 0 && (
-                  <p style={{ fontSize: "12px", color: "#94a3b8", textAlign: "center", margin: 0 }}>
-                    ← Click any section to view its details
-                  </p>
-                )}
               </>
+            )}
+
+            {selectedSection && noteCard}
+
+            {/* Job details — always shown */}
+            <div style={{ background: "white", borderRadius: "12px", border: "1px solid #e5e7eb", boxShadow: "0 1px 4px rgba(0,0,0,0.04)", padding: "20px" }}>
+              <h4 style={{ fontSize: "13px", fontWeight: 700, color: "#1a2a4a", margin: "0 0 12px" }}>Job Details</h4>
+              {[
+                ["Client", inspection.client],
+                ["Address", `${inspection.address}, ${inspection.suburb}`],
+                ["Date", inspection.date],
+                ["Type", inspection.type],
+                ["Progress", `${inspection.overallProgress}%`],
+                ["Status", inspection.status.replace("-", " ").replace(/\b\w/g, c => c.toUpperCase())],
+              ].map(([label, value]) => (
+                <div key={label} style={{ display: "flex", justifyContent: "space-between", padding: "7px 0", borderBottom: "1px solid #f1f5f9" }}>
+                  <span style={{ fontSize: "12px", color: "#94a3b8" }}>{label}</span>
+                  <span style={{ fontSize: "12px", fontWeight: 600, color: "#1a2a4a" }}>{value}</span>
+                </div>
+              ))}
+            </div>
+
+            {!selectedSection && inspection.sections.length > 0 && (
+              <p style={{ fontSize: "12px", color: "#94a3b8", textAlign: "center", margin: 0 }}>
+                ← Click any section to view its details
+              </p>
             )}
           </div>
         </div>
