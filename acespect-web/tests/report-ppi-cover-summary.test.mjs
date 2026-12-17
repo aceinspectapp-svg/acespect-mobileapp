@@ -34,7 +34,8 @@ const ANSWERS = {
   elevations: { subfloor_applicability: "na-apt", sides: { front: { condition: "fair" }, rear: { condition: "poor" } } },
   roof_chimneys: { roofcov_applicability: "na-apt", eaves_applicability: "applicable", eaves_condition: "fair" },
   internal_areas: { partywalls_applicability: "na" },
-  paving_paths: { areas: [{ location: "Common driveway", material: "concrete", condition: "average" }] },
+  // The Dec 2026 Common Areas: the template's Driveway, External paving, Pool / Spa and Fences.
+  paving_paths: { driveway_present: "yes", driveway_construction: "concrete", driveway_condition: "average" },
   notes: { structural_structurallySound: "yes", structural_comments: "Sound." },
 };
 const HEADER = { reportDate: "Monday, 23 November 2026", clientName: "C", yourReference: "", ourReference: "Yasiru-Test-8-PPI-AP", property: "Unit 12", inspectionDate: "Monday, 23 November 2026", weather: "Overcast", inspector: "Joe Briffa", inspectorRegistration: "DBU 58070", purpose: "" };

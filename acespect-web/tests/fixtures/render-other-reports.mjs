@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 // `webRoot` is the acespect-web folder to print with, so the same answers can be printed with main (to make the fixture) and with a branch.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { withPrePurchaseAsBefore } from "./item-photos-inspection.mjs";
 
 export async function renderOtherReports(webRoot, server) {
   // The Construction cover prints the day the report is made: everything is printed as of one fixed day, in UTC, so the hashes are the
@@ -38,7 +39,8 @@ async function printAll(webRoot, server) {
   const { buildReportHeader } = await server.ssrLoadModule("/src/web/report.ts");
 
   const latest = new Map();
-  for (const t of JSON.parse(readFileSync(resolve(webRoot, "../acespect-backend/prisma/templates-snapshot.json"), "utf8"))) {
+  // Pre-Purchase House / Commercial / Apartment: their forms as they were before the Dec 2026 source alignment (item-photos-inspection.mjs).
+  for (const t of withPrePurchaseAsBefore(JSON.parse(readFileSync(resolve(webRoot, "../acespect-backend/prisma/templates-snapshot.json"), "utf8")))) {
     const k = `${t.inspectionType}|${t.propertyType}|${t.sectionKey}`;
     if (!latest.has(k) || latest.get(k).version < t.version) latest.set(k, t);
   }

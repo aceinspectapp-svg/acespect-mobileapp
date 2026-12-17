@@ -3,10 +3,14 @@
 // the sections keep the provisional sentences (provisional.ts), with this report type's own fixes on top:
 //   - a list of sentences ("General Comments") prints one bullet per sentence, never joined with ".,";
 //   - a room's moisture observations: "None observed" says so in the template's words, and findings are listed ("Staining noted.");
-//   - no full stop is added after text that already ends with ".", "!" or "?".
+//   - no full stop is added after text that already ends with ".", "!" or "?";
+//   - Common Areas (Dec 2026 form: Driveway, External paving, Pool / Spa, Fences) and the General Description's building sentence are
+//     the template's own sentences.
 import type { Composer } from "./shared";
-import type { TemplateField } from "../templateFields";
-import { asStringArray, otherAnswerText } from "../templateFields";
+import { capitalize, conditionOf, damageSentences, lower, typedCase } from "./shared";
+import type { AnswerTree, ConditionSummaryRow, TemplateField } from "../templateFields";
+import { asString, asStringArray, buildDefectNote, isGateSatisfied, otherAnswerText, resolveInstances, withPeriod } from "../templateFields";
+import { gradeOf } from "../conditionGrades";
 import { provisionalWording } from "./provisional";
 import type { ReportWording } from "./types";
 
@@ -73,9 +77,120 @@ export function tidyFullStops(text: string): string {
   return text.replace(/([.!?])\.(?=\s|$)/g, "$1");
 }
 
+// ---------------------------------------------------------------------------------------------------------------------------------
+// COMMON AREAS (the paving_paths slot): the template's Driveway, External paving, Pool / Spa and Fences.
+
+const said = (a: AnswerTree, key: string): string => asString(a[key]).replace(/\s*\n+\s*/g, " ").trim().replace(/[.\s]+$/, "");
+const optionLabel = (fields: TemplateField[], key: string, raw: string) => fields.find((f) => f.key === key)?.options?.find((o) => o.value === raw)?.label ?? "";
+/** A choice's words mid-sentence; an "Other" says what its own box has. */
+function material(fields: TemplateField[], a: AnswerTree, key: string): string {
+  const raw = asString(a[key]);
+  if (raw === "other") return typedCase(said(a, `${key}Other`));
+  return fields.find((f) => f.key === key)?.options?.length ? lower(optionLabel(fields, key, raw)) : typedCase(said(a, key));
+}
+const grade = (fields: TemplateField[], a: AnswerTree, key: string): string => (asString(a[key]) ? conditionOf(fields, a, [key]).word : "");
+/** The ticked observations as sentences (an instruction to the inspector, "Add to Safety matters", is not one). */
+function ticks(fields: TemplateField[], a: AnswerTree, key: string): string[] {
+  return asStringArray(a[key])
+    .map((raw) => otherAnswerText(raw) ?? optionLabel(fields, key, raw))
+    .map((t) => t.replace(/\s*[–-]\s*add to safety matters\.?$/i, "").trim())
+    .filter((t) => t && !/^add to safety matters\.?$/i.test(t))
+    .map((t) => capitalize(withPeriod(t)));
+}
+
+/** Common Areas on the Dec 2026 form (undefined for the earlier form's list of areas, which keeps its own sentences). */
+export function apartmentCommonAreas(a: AnswerTree, fields: TemplateField[]): string | undefined {
+  if (!fields.some((f) => f.key === "driveway_present")) return undefined;
+  // Each defect list's defects, numbered where they start in the section's defect list (so each finds its own photos).
+  const starts = new Map<string, number>();
+  let n = 0;
+  for (const f of fields) {
+    if (f.type !== "damage-list" || !isGateSatisfied(f, a)) continue;
+    starts.set(f.key, n);
+    n += resolveInstances(f, a[f.key]).length;
+  }
+  const defects = (key: string) => (starts.has(key) ? damageSentences(a, fields, { key, indexOffset: starts.get(key) }) : "");
+  const typed = (key: string) => (said(a, key) ? capitalize(withPeriod(said(a, key))) : "");
+  const yes = (key: string) => asString(a[key]) === "yes";
+  const no = (key: string) => asString(a[key]) === "no";
+  const paragraph = (parts: string[]) => parts.filter(Boolean).join(" ");
+  const blocks: string[] = [];
+
+  if (yes("driveway_present")) {
+    const made = material(fields, a, "driveway_construction"), cond = grade(fields, a, "driveway_condition");
+    blocks.push(paragraph([made ? `The driveway is constructed of ${made}.` : "There is a driveway.", cond ? `It is in ${cond} condition.` : "", ...ticks(fields, a, "driveway_checks0")]), defects("driveway_damages"));
+  } else if (no("driveway_present")) blocks.push("There is no driveway.");
+
+  if (yes("paving_present")) {
+    const made = material(fields, a, "paving_construction"), cond = grade(fields, a, "paving_condition");
+    blocks.push(
+      paragraph([made ? `External paving is constructed of ${made}.` : "There is external paving.", cond ? `It is in ${cond} condition.` : "", ...ticks(fields, a, "paving_checks0")]),
+      typed("paving_comments"),
+      defects("paving_damages"),
+    );
+  } else if (no("paving_present")) blocks.push("There is no external paving.");
+
+  if (yes("pool_present")) {
+    const kinds = asStringArray(a.pool_type).filter((k) => k === "pool" || k === "spa");
+    const kind = kinds.length === 2 ? "pool and spa" : kinds[0] ?? "pool / spa";
+    const made = material(fields, a, "pool_construction");
+    const concerns = ticks(fields, a, "pool_checks0");
+    const where = asStringArray(a.pool_checks0).includes("item0") ? said(a, "pool_areasOfConcern") : "";
+    blocks.push(
+      paragraph([
+        made ? `There is a ${kind} constructed of ${made}.` : `There is a ${kind}.`,
+        yes("pool_fencingAdequate") ? `The ${kind} fencing appears to be adequate.` : no("pool_fencingAdequate") ? `The ${kind} fencing does not appear to be adequate.` : "",
+        ...concerns,
+        where ? `The areas of concern are ${where}.` : "",
+      ]),
+      typed("pool_comments"),
+    );
+  } else if (no("pool_present")) blocks.push("There is no pool or spa.");
+
+  if (yes("fences_present")) blocks.push(typed("fences_comments") || "There are fences.");
+  else if (no("fences_present")) blocks.push("There are no fences.");
+
+  return blocks.filter(Boolean).join("\n\n");
+}
+
+/** Common Areas on the Dec 2026 form: one Condition Summary row each for the Driveway and the External paving. */
+const isCommonAreas = (sectionKey: string, fields: TemplateField[]) => sectionKey === "paving_paths" && fields.some((f) => f.key === "driveway_present");
+function commonAreasRows(a: AnswerTree, fields: TemplateField[]): ConditionSummaryRow[] {
+  const rows: ConditionSummaryRow[] = [];
+  for (const [prefix, title] of [["driveway", "Driveway"], ["paving", "External Paving"]] as const) {
+    const field = fields.find((f) => f.key === `${prefix}_condition`);
+    if (!field || asString(a[`${prefix}_present`]) !== "yes") continue;
+    const g = gradeOf(field.options?.find((o) => o.value === asString(a[field.key])));
+    if (!g) continue;
+    const list = fields.find((f) => f.key === `${prefix}_damages`);
+    rows.push({ subLabel: title, conditionLabel: g.label, conditionColor: g.color, defectNote: list ? buildDefectNote(list, a) : undefined });
+  }
+  return rows;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// GENERAL DESCRIPTION: "Apartment: single storey / double storey / Other. Built around ... Renovations Yes / No".
+
+const COUNCIL_APPROVAL =
+  "The inspector recommends if the property has renovations or extensions, that you confirm if they have been approved by the local council. Renovations or extensions require a building permit and should have a transferable structural building warranty.";
+
+/** The General Description's sentences from the Description answers (none on an inspection started before the form asked them). */
+export function apartmentGeneralDescription(a: AnswerTree): string[] {
+  const design = asString(a.design) === "other" ? lower(said(a, "designOther")) : ({ single_storey: "single storey", double_storey: "double storey" } as Record<string, string>)[asString(a.design)] ?? "";
+  const built = said(a, "builtAround");
+  return [
+    design ? `The apartment is ${design}${built ? ` and was built around ${built}` : ""}.` : built ? `The apartment was built around ${built}.` : "",
+    asString(a.renovations) === "yes" ? COUNCIL_APPROVAL : "",
+  ].filter(Boolean);
+}
+
 export const prePurchaseApartment: ReportWording = {
   ...base,
   composers: { ...base.composers, internal_areas: internalAreas },
   listLine,
+  // The Dec 2026 Common Areas is one set of questions (no list of areas): written whole, with its own summary rows.
+  isFlatComposed: (sectionKey, fields) => isCommonAreas(sectionKey, fields) || base.isFlatComposed(sectionKey, fields),
+  summaryRows: (sectionKey, inst, fields, label) => (isCommonAreas(sectionKey, fields) ? commonAreasRows(inst, fields) : base.summaryRows?.(sectionKey, inst, fields, label)),
+  sectionText: (sectionKey, answers, fields) => (sectionKey === "paving_paths" ? apartmentCommonAreas(answers, fields) : undefined),
   finish: (_sectionKey, text) => tidyFullStops(text),
 };

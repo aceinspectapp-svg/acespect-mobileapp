@@ -35,6 +35,7 @@ import { markedKeys, markedPhotos, photoKey, splitParts } from "../reportParts";
 import {
   commercialGeneralDescription, COMMERCIAL_EXTERNAL_PARTS, COMMERCIAL_INTERNAL_INTRO, COMMERCIAL_NOTES_STANDARD, withRetiredAreas, COMMERCIAL_INTERNAL_PARTS, COMMERCIAL_ROOF_PARTS, COMMERCIAL_ROOF_SPACE_PARTS, COMMERCIAL_UNPLACED,
 } from "../wording/pre_purchase.commercial_properties";
+import { apartmentGeneralDescription } from "../wording/pre_purchase.apartment";
 import type { ConditionSummaryRow } from "../templateFields";
 
 /** True for the report this file lays out: Pre-Purchase / Apartment. */
@@ -169,7 +170,9 @@ export function usePrePurchaseSections(inspection?: Inspection, opts?: { include
       // Commercial: the General Description's sentences, from Job Information and the front elevation (wording/pre_purchase.commercial_properties.ts).
       if (commercial) {
         const answersOf = (key: string) => ((inspection.sections.find((x) => slug(x) === key)?.answers ?? {}) as AnswerTree);
-        const lines = commercialGeneralDescription(answersOf("job-info"), (await fieldsOf("job-info")) ?? [], answersOf("elevations"), (await fieldsOf("elevations")) ?? []);
+        const lines = commercialGeneralDescription(
+          answersOf("job-info"), (await fieldsOf("job-info")) ?? [], answersOf("elevations"), (await fieldsOf("elevations")) ?? [], answersOf("description"), (await fieldsOf("description")) ?? [],
+        );
         printed.forEach((x, i) => { if (slug(x).startsWith("description")) printed[i] = { ...x, reportText: lines.join("\n\n") }; });
       }
       if (!cancelled) setSections(printed.filter((s) => all || slug(s).startsWith("job-info") || s.reviewStatus === "approved"));
@@ -220,6 +223,7 @@ export function PrePurchaseReportBody({ inspection, sections, header }: { inspec
   const body = sections.filter((s) => !slug(s).startsWith("job-info"));
   const description = body.find((s) => slug(s).startsWith("description"));
   const front = frontPhotoOf(description);
+  const generalDescription = apartmentGeneralDescription((description?.answers ?? {}) as AnswerTree);
   // Every other section with something to print, in the template's order (no heading is printed with nothing under it).
   const rest = orderedPrePurchaseSections(body.filter((s) => s !== description && (s.reportText.trim() || s.photos.length > 0 || s.damages.length > 0)));
   const summary: SummarySection[] = rest.map(({ section: s, heading }) => ({
@@ -266,14 +270,15 @@ export function PrePurchaseReportBody({ inspection, sections, header }: { inspec
             </div>
           )}
 
-          {/* GENERAL DESCRIPTION. The template's "The building is a ... built around ..." sentence has no form field, so it is not printed. */}
-          {front && (
+          {/* GENERAL DESCRIPTION: the template's "Apartment ... Built around ... Renovations" sentences (an earlier inspection has none), then the front photo. */}
+          {(front || generalDescription.length > 0) && (
             <div className="report-page-break" data-ppi-title="General Description">
               <KeepTogether>
                 <Heading>General Description</Heading>
-                <PhotoMetaContext.Provider value={description?.photoMeta ?? {}}>
+                {generalDescription.map((p, i) => <p key={i} data-ppi="general-description" style={{ margin: "0 0 8px", textAlign: "justify" }}>{p}</p>)}
+                {front && <PhotoMetaContext.Provider value={description?.photoMeta ?? {}}>
                   <PhotoGrid photos={[front]} compact={false} maxHeight={7.5} />
-                </PhotoMetaContext.Provider>
+                </PhotoMetaContext.Provider>}
               </KeepTogether>
             </div>
           )}

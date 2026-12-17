@@ -32,7 +32,8 @@ const ANSWERS = {
   elevations: { subfloor_applicability: "na-apt", extwalls_material: "Rendered concrete", extwalls_condition: "fair" },
   roof_chimneys: { roofcov_applicability: "na-apt", eaves_applicability: "applicable", eaves_condition: "fair" },
   internal_areas: { partywalls_applicability: "na" },
-  paving_paths: { areas: [{ location: "Common driveway", material: "concrete", condition: "fair" }] },
+  // The Dec 2026 Common Areas: the template's Driveway, External paving, Pool / Spa and Fences.
+  paving_paths: { driveway_present: "yes", driveway_construction: "concrete", driveway_condition: "fair" },
   notes: { structural_structurallySound: "yes", structural_comments: "Sound." },
 };
 

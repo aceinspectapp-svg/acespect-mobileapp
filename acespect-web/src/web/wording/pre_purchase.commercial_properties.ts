@@ -36,7 +36,7 @@ export const APPLICABILITY_FIELDS: Record<string, string[]> = {
   garage_carport_sheds: ["sheds_applicability", "garage_applicability", "carport_applicability", "studio_applicability", "grannyflat_applicability"],
   elevations: ["cladding_applicability", "subfloor_applicability", "extstairs_applicability", "balconies_applicability", "verandah_applicability", "alfresco_applicability", "pool_applicability"],
   roof_chimneys: [
-    "eaves_applicability", "fascia_applicability", "gables_applicability", "flashings_applicability", "guttersvalleys_applicability", "chimneys_applicability",
+    "roofcov_applicability", "eaves_applicability", "fascia_applicability", "gables_applicability", "flashings_applicability", "guttersvalleys_applicability", "chimneys_applicability",
     "roofcavity_applicability", "sarking_applicability", "roofframe_applicability", "insulation_applicability",
   ],
   internal_areas: ["partywalls_applicability", "intstairs_applicability", "gas_applicability", "fireplace_applicability"],
@@ -139,6 +139,15 @@ const ticked = (a: AnswerTree, key: string): string[] => asStringArray(a[key]);
 /** A checklist the inspector went through: a choice not ticked was not seen. */
 const answered = (a: AnswerTree, key: string): boolean => ticked(a, key).length > 0;
 const all = (...parts: string[]) => parts.every(Boolean);
+
+/** What was typed, without its full stop, for use inside a sentence ("" when nothing was typed). */
+const typedClause = (a: AnswerTree, key: string): string => asString(a[key]).replace(/\s*\n+\s*/g, " ").trim().replace(/[.\s]+$/, "");
+
+/** An observation's "a / b" choice ("1 to 2 years / 3 to 5 years") as the inspector chose it; left as it is when nothing was chosen. */
+function chosen(text: string, choices: string, a: AnswerTree, fields: Fields, key: string): string {
+  const said = word(fields, a, key);
+  return said ? text.split(choices).join(said) : text;
+}
 
 /** An observation that is an instruction to the inspector, not a finding ("If nil RCDs, add to safety matters"). */
 const INSTRUCTION = /^(if\b|add to safety matters\.?$)|confirm "/i;
@@ -267,12 +276,16 @@ function roof(ctx: Ctx): string {
   const covReq = pick(a, "roofcov_requires", { item0: "it does not", item1: "some items", item2: "it does" });
   const covSentences = [cov ? `The roof covering is constructed of ${cov} material.` : "", all(covCond, covReq) ? `The condition of the covering appears to be ${covCond} in relation to its age and ${covReq} require attention.` : ""];
   // "The ridges and capping are in [...] condition.": no question asks it (the form asks the covering's condition only).
-  const covered = covSentences.some(Boolean);
+  // "Due to OH&S there was no safe access ...": the template's two OH&S sentences (an inspection from before the question was asked: assessed).
+  const access = asString(a.roofcov_applicability);
+  const noAccess = access === "no_safe_access_flat";
+  const accessSentence = noAccess || access === "limited_observations" ? withPeriod(fieldOf(F, "roofcov_applicability")?.options?.find((o) => o.value === access)?.label ?? "") : "";
+  const covered = !noAccess && covSentences.some(Boolean);
   const covering = element({
     title: "Roof Covering",
-    sentences: [...covSentences, covered ? "Consult a licensed plumber." : ""],
+    sentences: noAccess ? [accessSentence] : [accessSentence, ...covSentences, covered ? "Consult a licensed plumber." : ""],
     after: covered ? [STD.roofTiles] : [],
-    observations: observations(F, a, "roofcov_checks0"),
+    observations: noAccess ? "" : chosen(observations(F, a, "roofcov_checks0"), "1 to 2 years / 3 to 5 years", a, F, "roofcov_recoatWithin"),
     comments: typedText(a, "roofcov_comments"),
     defects: defects(ctx, F, a, "roofcov_damages"),
     photos: photosOf(a, "roofcov_photos"),
@@ -337,8 +350,10 @@ function roof(ctx: Ctx): string {
     sentences: [
       all(gMat, gCond, gutterReq) ? `The ${gutterNoun} are constructed of ${gMat} and are in ${gCond} condition and ${gutterReq}.` : "",
       all(vMat, vCond) ? `Valleys are constructed of ${vMat} and are in ${vCond} condition.` : "",
+      yn(a, "guttersvalleys_gutterCleaning", "The gutters need to be cleaned.", ""),
+      yn(a, "guttersvalleys_valleysCleaning", "The valleys need to be cleaned.", ""),
     ],
-    observations: observations(F, a, "guttersvalleys_checks0"),
+    observations: chosen(observations(F, a, "guttersvalleys_checks0"), "maintenance / to be replaced", a, F, "guttersvalleys_valleyIrons"),
     comments: typedText(a, "guttersvalleys_comments"),
     defects: [...defects(ctx, F, a, "guttersvalleys_damages"), ...defects(ctx, F, a, "guttersvalleys_valleys_damages")],
     photos: photosOf(a, "guttersvalleys_photos"),
@@ -384,7 +399,7 @@ function roofSpace(ctx: Ctx): string {
           grade(F, a, "roofcavity_condition") ? `The underside of the roof appears to be in ${grade(F, a, "roofcavity_condition")} condition.` : "",
           failure ? `To sections observed from the manhole, there are ${failure} points to indicate the failure of the covering surface. Consult a licensed plumber.` : "",
         ],
-        observations: observations(F, a, "roofcavity_checks0"),
+        observations: chosen(observations(F, a, "roofcavity_checks0"), "1 to 2 years / 3 to 5 years", a, F, "roofcavity_recoatWithin"),
         comments: typedText(a, "roofcavity_comments"),
         defects: defects(ctx, F, a, "roofcavity_damages"),
         photos: photosOf(a, "roofcavity_photos"),
@@ -676,7 +691,7 @@ function pool(ctx: Ctx): string {
       gates,
       windows,
     ],
-    observations: observations(F, a, "pool_checks0", ["item2", "item4"]),
+    observations: [observations(F, a, "pool_checks0", ["item2", "item4"]), ticked(a, "pool_checks0").includes("item1") && typedClause(a, "pool_areasOfConcern") ? `The areas of concern are ${afterComma(typedClause(a, "pool_areasOfConcern"))}.` : ""].filter(Boolean).join(" "),
     comments: typedText(a, "pool_comments"),
     photos: photosOf(a, "pool_photos"),
     standard: [PPI_POOL_SPA_TEXT],
@@ -707,7 +722,7 @@ function outbuildings(ctx: Ctx): string {
   });
   const carport = !assessed(a, "carport_applicability") ? "" : element({
     title: "Carport/Garage",
-    sentences: [carportSentence],
+    sentences: [carportSentence, yn(a, "carport_hardstand", "It has a concrete slab hardstand.", "")],
     observations: observations(F, a, "carport_checks0"),
     comments: typedText(a, "carport_comments"),
     defects: defects(ctx, F, a, "carport_damages"),
@@ -738,12 +753,16 @@ function outbuildings(ctx: Ctx): string {
 function driveway(ctx: Ctx): string {
   const { fields: F, a } = ctx;
   if (!assessed(a, "pp_driveway_applicability")) return "";
-  // "It is in ... condition and [does/does not] require attention.": the form asks neither.
+  // "... and [does/does not] require attention.": the form does not ask it.
   return element({
     title: "Driveway",
-    sentences: [word(F, a, "pp_driveway_material") ? `The driveway is constructed of ${word(F, a, "pp_driveway_material")}.` : ""],
+    sentences: [
+      word(F, a, "pp_driveway_material") ? `The driveway is constructed of ${word(F, a, "pp_driveway_material")}.` : "",
+      grade(F, a, "pp_driveway_condition") ? `It is in ${grade(F, a, "pp_driveway_condition")} condition.` : "",
+    ],
     observations: observations(F, a, "pp_driveway_checks0"),
     comments: typedText(a, "pp_driveway_comments"),
+    defects: defects(ctx, F, a, "pp_driveway_damages"),
     photos: photosOf(a, "pp_driveway_photos"),
   });
 }
@@ -751,8 +770,16 @@ function driveway(ctx: Ctx): string {
 function paving(ctx: Ctx): string {
   const { fields: F, a } = ctx;
   if (!assessed(a, "pp_paving_applicability")) return "";
-  // "External paving is in ... condition and [does not] require attention.": the form asks neither.
-  return element({ title: "External Paving", sentences: [], observations: observations(F, a, "pp_paving_checks0"), comments: typedText(a, "pp_paving_comments"), photos: photosOf(a, "pp_paving_photos") });
+  // "External paving is in ... condition and [does not] require attention.": the form does not ask the attention part.
+  const where = ticked(a, "pp_paving_checks0").includes("item3") ? typedClause(a, "pp_paving_settlementWhere") : "";
+  return element({
+    title: "External Paving",
+    sentences: [grade(F, a, "pp_paving_condition") ? `External paving is in ${grade(F, a, "pp_paving_condition")} condition.` : ""],
+    observations: [observations(F, a, "pp_paving_checks0"), where ? `The settlement is at ${afterComma(where)}.` : ""].filter(Boolean).join(" "),
+    comments: typedText(a, "pp_paving_comments"),
+    defects: defects(ctx, F, a, "pp_paving_damages"),
+    photos: photosOf(a, "pp_paving_photos"),
+  });
 }
 
 function fences(ctx: Ctx): string {
@@ -775,10 +802,30 @@ function retainingWalls(ctx: Ctx): string {
   const signs = yn(a, "pp_retaining_signsOfMajorCracking", "signs", "no signs");
   return element({
     title: "Retaining Walls",
-    sentences: [all(word(F, a, "pp_retaining_material"), signs) ? `The retaining walls are constructed of ${word(F, a, "pp_retaining_material")}, with ${signs} of significant cracking.` : ""],
+    sentences: [
+      typedClause(a, "pp_retaining_location") ? `There are retaining walls at ${afterComma(typedClause(a, "pp_retaining_location"))}.` : "",
+      all(word(F, a, "pp_retaining_material"), signs) ? `The retaining walls are constructed of ${word(F, a, "pp_retaining_material")}, with ${signs} of significant cracking.` : "",
+    ],
     observations: observations(F, a, "pp_retaining_checks0"),
     comments: typedText(a, "pp_retaining_comments"),
     photos: photosOf(a, "pp_retaining_photos"),
+  });
+}
+
+/** Trees (asked with the retaining walls, as the template has them). "No trees." is not printed: nothing to report. */
+function trees(ctx: Ctx): string {
+  const { fields: F, a } = ctx;
+  if (asString(a.trees_present) !== "yes") return "";
+  return element({
+    title: "Trees",
+    sentences: [
+      "There are trees and/or vegetation.",
+      yn(a, "trees_affectFoundations", "They currently affect the foundations.", "They do not currently affect the foundations."),
+      asString(a.trees_affectFoundations) === "yes" ? typedText(a, "trees_describe") : "",
+    ],
+    observations: observations(F, a, "trees_checks0"),
+    comments: typedText(a, "trees_comments"),
+    photos: photosOf(a, "trees_photos"),
   });
 }
 
@@ -1003,8 +1050,12 @@ function internal(ctx: Ctx): string {
     title: "Plumbing",
     sentences: waterOff ? ["Water was switched off at the time of inspection."] : [
       // "The water flow [is/is not] adequate.": no question asks it.
-      yn(a, "plumbing_waterHammer", "There are signs of water hammer.", "There are no signs of water hammer."),
+      yn(a, "plumbing_waterHammer", typedClause(a, "plumbing_whichTaps") ? `There are signs of water hammer at ${afterComma(typedClause(a, "plumbing_whichTaps"))}.` : "There are signs of water hammer.", "There are no signs of water hammer."),
       yn(a, "plumbing_tapsNormal", "All toilets were tested and are operational.", "All toilets were tested and are not operational."),
+      // The template's "If no, which failed?" / "If yes, where?" answers, said as found.
+      asString(a.plumbing_tapsNormal) === "no" && typedClause(a, "plumbing_whichFailed") ? `${capitalize(typedClause(a, "plumbing_whichFailed"))} did not operate normally.` : "",
+      asString(a.plumbing_drainsNormal) === "no" && typedClause(a, "plumbing_whichDrainFailed") ? `${capitalize(typedClause(a, "plumbing_whichDrainFailed"))} did not drain normally.` : "",
+      asString(a.plumbing_waterLeaks) === "yes" && typedClause(a, "plumbing_leakWhere") ? `There are water leaks at ${afterComma(typedClause(a, "plumbing_leakWhere"))}.` : "",
     ],
     after: !waterOff && asString(a.plumbing_waterLeaks) === "yes" ? [STD.plumbingLeaks] : [],
     comments: typedText(a, "plumbing_comments"),
@@ -1016,8 +1067,12 @@ function internal(ctx: Ctx): string {
   const gasType = pick(a, "gas_supplyType", { item0: "Mains", item1: "LPG" });
   const gas = !assessed(a, "gas_applicability") ? element({ title: "Gas", sentences: [], more: more("Gas") }) : element({
     title: "Gas",
-    // "There are detectable leaks at [location]": no question asks where.
-    sentences: [asString(a.gas_gasSupplyOn) === "no" ? "Gas was switched off at the time of inspection." : asString(a.gas_gasSupplyOn) === "yes" && gasType ? `${gasType} gas is connected to the property.` : ""],
+    sentences: [
+      asString(a.gas_gasSupplyOn) === "no" ? "Gas was switched off at the time of inspection." : asString(a.gas_gasSupplyOn) === "yes" && gasType ? `${gasType} gas is connected to the property.` : "",
+      // With the gas off nothing could be tested (as Plumbing and Electrical say only that they were off).
+      asString(a.gas_gasSupplyOn) !== "no" && asString(a.gas_detectedLeaks) === "yes" && typedClause(a, "gas_leakLocation") ? `There are detectable leaks at ${afterComma(typedClause(a, "gas_leakLocation"))}.` : "",
+      asString(a.gas_gasSupplyOn) !== "no" && asString(a.gas_appliancesOperated) === "no" && typedClause(a, "gas_whichFailed") ? `${capitalize(typedClause(a, "gas_whichFailed"))} did not operate.` : "",
+    ],
     observations: observations(F, a, "gas_checks0"),
     comments: typedText(a, "gas_comments"),
     photos: photosOf(a, "gas_photos"),
@@ -1055,7 +1110,10 @@ function internal(ctx: Ctx): string {
   const alarms = installed.length ? `${installed.join(" and ")} ${several ? "are" : "is"} installed${located ? " and the locations are appropriate" : ""}.` : "";
   const electrical = element({
     title: "Electrical",
-    sentences: powerOff ? ["Electricity was switched off at the time of inspection."] : [rcd ? `The circuit board has ${rcd} RCD (residual current device) safety ${rcd === "1" ? "switch" : "switches"}.` : ""],
+    sentences: powerOff ? ["Electricity was switched off at the time of inspection."] : [
+      rcd ? `The circuit board has ${rcd} RCD (residual current device) safety ${rcd === "1" ? "switch" : "switches"}.` : "",
+      asString(a.electrical_appliancesOperated) === "no" && typedClause(a, "electrical_whichFailed") ? `${capitalize(typedClause(a, "electrical_whichFailed"))} did not operate correctly.` : "",
+    ],
     after: !powerOff && alarms ? [alarms] : [],
     observations: observations(F, a, "electrical_checks0"),
     comments: typedText(a, "electrical_comments"),
@@ -1102,6 +1160,7 @@ function notes(ctx: Ctx): string | undefined {
   if (only("structural_")) {
     return [
       yn(a, "structural_structurallySound", "There are no structural defects evident at the time of inspection.", "There are structural defects evident at the time of inspection."),
+      asString(a.structural_structurallySound) === "no" ? typedText(a, "structural_describe") : "",
       typedText(a, "structural_comments"),
       ...photosOf(a, "structural_photos"),
     ].filter(Boolean).join("\n\n");
@@ -1109,6 +1168,7 @@ function notes(ctx: Ctx): string | undefined {
   if (only("majordefects_")) {
     const own = [
       yn(a, "majordefects_freeOfMajorDefects", "There are no major defects evident at the time of inspection.", "There are major defects evident at the time of inspection."),
+      asString(a.majordefects_freeOfMajorDefects) === "no" ? typedText(a, "majordefects_describe") : "",
       typedText(a, "majordefects_comments"),
       ...photosOf(a, "majordefects_photos"),
     ].filter(Boolean);
@@ -1133,7 +1193,7 @@ const SECTION_TEXT: Record<string, (ctx: Ctx) => string | undefined> = {
   driveway,
   paving_paths: paving,
   fences,
-  retaining_walls: retainingWalls,
+  retaining_walls: (ctx) => join([retainingWalls(ctx), trees(ctx)]),
   internal_areas: internal,
   pool_spa: officesOrPool,
 };
@@ -1144,7 +1204,7 @@ const LIST_ELEMENT: [RegExp, string][] = [
   [/^downpipes_/, "Downpipes"], [/^chimneys_/, "Chimney"], [/^roofcavity_/, "Roof Covering (underside)"],
   [/^extwalls_/, "Walls"], [/^cladding_/, "Cladding"], [/^lintels_/, "Lintels"], [/^windowsext_/, "Windows/Window Frames"], [/^frontdoor_/, "Front Door / Door Frames"],
   [/^otherdoors_/, "Other External Doors"], [/^extstairs_/, "Stairs"], [/^balconies_/, "Balconies"], [/^verandah_/, "Verandah or Front Porch or Decking"],
-  [/^sheds_/, "Sheds"], [/^(garage|carport)_/, "Carport/Garage"], [/^studio_/, "Studio"], [/^grannyflat_/, "Granny Flat"], [/^pp_fences_/, "Fences"],
+  [/^sheds_/, "Sheds"], [/^(garage|carport)_/, "Carport/Garage"], [/^studio_/, "Studio"], [/^grannyflat_/, "Granny Flat"], [/^pp_fences_/, "Fences"], [/^pp_driveway_/, "Driveway"], [/^pp_paving_/, "External Paving"],
   [/^ceilings_/, "Ceilings"], [/^walls_/, "Walls"], [/^intstairs_/, "Stairs"], [/^intwindows_/, "Windows"], [/^intdoors_/, "Doors"], [/^cabinets_/, "Cabinets"],
 ];
 
@@ -1186,18 +1246,42 @@ export function withRetiredAreas(fields: TemplateField[], answers: AnswerTree): 
 // GENERAL DESCRIPTION: the template's sentences, from Job Information and the front elevation.
 
 /**
- * The General Description's sentences. "The building is a [single storey / ...]." and "The design of the property is [modern/traditional]."
- * have no question; "The front of the building is facing approximately [Direction], on a [Sloping or flat] block of land." is filled from
+ * "The building is a [single storey / ...] [retail shop / offices / ...] built around [year]." from the Description's Commercial, Design and
+ * Built around answers (Dec 2026: the form asks them as the template does). Each part is left out when unanswered.
+ */
+export function buildingSentence(a: AnswerTree, F: TemplateField[]): string {
+  const typed = (key: string) => typedClause(a, key);
+  const kind = asString(a.commercialType) === "other" ? lower(typed("commercialTypeOther")) : pick(a, "commercialType", { retail_shop: "retail shop", offices: "office building", warehouse: "warehouse", factory: "factory" });
+  const design = asString(a.design);
+  const mezzanine = design === "with_mezzanine_floor";
+  const storeys = design === "other" ? lower(typed("designOther")) : mezzanine ? "" : word(F, a, "design");
+  const built = typed("builtAround");
+  if (!kind && !storeys && !mezzanine) return built ? `The building was built around ${built}.` : "";
+  const noun = [storeys, kind || "building"].filter(Boolean).join(" ");
+  return `The building is ${article(noun)} ${noun}${mezzanine ? " with a mezzanine floor" : ""}${built ? ` built around ${built}` : ""}.`;
+}
+
+/**
+ * The General Description's sentences. The building sentence is `buildingSentence`; "The design of the property is [modern/traditional]."
+ * has no question; "The front of the building is facing approximately [Direction], on a [Sloping or flat] block of land." is filled from
  * the front elevation's orientation and "The block is"; "There is an [addition/extension] at the [...] constructed around [...]. The design
  * of the extension is [...]." has no question for the addition / extension word or its design, and the form asks where and when it was
  * built in one typed answer -- so it is left out; the council-approval recommendation prints when there are additions / extensions.
  */
-export function commercialGeneralDescription(jobInfo: AnswerTree, jobInfoFields: TemplateField[], elevations: AnswerTree, elevationFields: TemplateField[]): string[] {
+export function commercialGeneralDescription(
+  jobInfo: AnswerTree,
+  jobInfoFields: TemplateField[],
+  elevations: AnswerTree,
+  elevationFields: TemplateField[],
+  description: AnswerTree = {},
+  descriptionFields: TemplateField[] = [],
+): string[] {
   const sides = fieldOf(elevationFields, "sides");
   const front = sides ? resolveInstances(sides, elevations.sides).find((i) => i.key === "front") : undefined;
   const direction = front && !isNotPresent(front.scope) ? word(sides!.itemFields ?? [], front.scope, "orientation") : "";
   const block = word(jobInfoFields, jobInfo, "blockSlope");
   return [
+    buildingSentence(description, descriptionFields),
     all(direction, block) ? `The front of the building is facing approximately ${capitalize(direction)}, on a ${block} block of land.` : "",
     asString(jobInfo.additionsExtensions) === "yes" ? STD.councilApproval : "",
   ].filter(Boolean);
@@ -1216,7 +1300,10 @@ export const prePurchaseCommercialProperties: ReportWording = {
   isFlatComposed: (sectionKey) => sectionKey === "description" || sectionKey.startsWith("custom_"),
   metadataFields: { ...base.metadataFields, ...APPLICABILITY_FIELDS, notes: [...(base.metadataFields.notes ?? [])] },
   // The Notes' typed comments are said as typed, not as "If Other — specify: ...".
-  plainFields: { ...base.plainFields, notes: [...(base.plainFields?.notes ?? []), "generalCommentsOther"] },
+  plainFields: { ...base.plainFields, notes: [...(base.plainFields?.notes ?? []), "generalCommentsOther", "notes_notes", "notes_clientList"] },
+  // "Client list of issues: Attached – responses provided next to each client item." said as a sentence ("Not applicable" says nothing).
+  answerLabel: (sectionKey, fieldKey, raw) =>
+    fieldKey === "notes_clientList" ? (raw === "attached_responses_provided_next_to_each_client_item" ? "The client's list of issues is attached, with responses provided next to each client item" : "") : base.answerLabel?.(sectionKey, fieldKey, raw),
   listLine,
   sectionText: commercialSectionText,
   finish: (_sectionKey, text) => tidyFullStops(notedOnce(text)),

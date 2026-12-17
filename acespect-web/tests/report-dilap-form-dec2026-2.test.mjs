@@ -11,13 +11,14 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
-import { inspectionFor, PROFILES } from "./fixtures/item-photos-inspection.mjs";
+import { inspectionFor, PROFILES, withPrePurchaseAsBefore } from "./fixtures/item-photos-inspection.mjs";
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const server = await createServer({ root: webRoot, server: { middlewareMode: true }, logLevel: "error" });
 after(() => server.close());
 const { flattenSectionToDraft } = await server.ssrLoadModule("/src/web/templateFields.ts");
-const snapshot = JSON.parse(readFileSync(resolve(webRoot, "../acespect-backend/prisma/templates-snapshot.json"), "utf8"));
+// Pre-Purchase as its forms were before the Dec 2026 source alignment (item-photos-inspection.mjs): this test is about the Dec 2026-2 order.
+const snapshot = withPrePurchaseAsBefore(JSON.parse(readFileSync(resolve(webRoot, "../acespect-backend/prisma/templates-snapshot.json"), "utf8")));
 const PRE = JSON.parse(readFileSync(resolve(webRoot, "tests/fixtures/templates-pre-dec2026-2.json"), "utf8")).sections;
 const HOUSE = { inspectionType: "dilapidation", propertyType: "residential_house" };
 const COMMERCIAL = { inspectionType: "dilapidation", propertyType: "commercial_properties" };

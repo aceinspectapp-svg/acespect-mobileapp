@@ -9,7 +9,16 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const preForms = (file) => JSON.parse(readFileSync(resolve(here, file), "utf8")).sections;
 const PRE_DEC2026_2 = { ...preForms("dilap-forms-pre-defect-question.json"), ...preForms("templates-pre-dec2026-2.json"), ...preForms("description-pre-construction-stage.json") };
-export const SNAPSHOT = JSON.parse(readFileSync(resolve(here, "../../../acespect-backend/prisma/templates-snapshot.json"), "utf8"));
+/**
+ * Pre-Purchase House, Commercial and Apartment as their forms were before align-ppi-source-dec2026.ts (fixtures/ppi-forms-pre-source-dec2026.json):
+ * an inspection started on them keeps them, and its report must print as before. The new forms' wording: tests/report-ppi-source-dec2026.test.mjs.
+ */
+export function withPrePurchaseAsBefore(rows) {
+  const before = JSON.parse(readFileSync(resolve(here, "ppi-forms-pre-source-dec2026.json"), "utf8")).rows;
+  const replaced = new Set(before.map((t) => `${t.inspectionType}|${t.propertyType}`));
+  return [...rows.filter((t) => !replaced.has(`${t.inspectionType}|${t.propertyType}`)), ...before];
+}
+export const SNAPSHOT = withPrePurchaseAsBefore(JSON.parse(readFileSync(resolve(here, "../../../acespect-backend/prisma/templates-snapshot.json"), "utf8")));
 
 export const PROFILES = [
   ["pre_purchase", "residential_house"], ["pre_purchase", "apartment"], ["pre_purchase", "commercial_properties"],
