@@ -11,6 +11,7 @@ import { photoFilesIn, screenStep } from '../../../utils/answerPath';
 import { computeCategoryGroups, defaultInstanceLabel, instancesOf } from '../../../utils/missingAnswers';
 import { MissingMark, QuestionAnchor, WindowScroll, useMissing, useOpenForJump } from './missing';
 import { DEFECT_DETAIL_FIELDS, defectKey, defectScope, isDefectOpen } from './defectDetail';
+import { AiLayersContext } from '../aiComment/AiScope';
 import {
   ChipMultiSelectFieldRenderer,
   ColorSelectFieldRenderer,
@@ -55,9 +56,12 @@ export function FieldListRenderer({
   const distinctLetters = new Set(visible.map((f) => f.sectionLetter).filter(Boolean));
   const lettersAreMeaningful = distinctLetters.size > 1;
   let lastLetter: string | undefined;
+  // "Write with AI" on a note reads the answers around it from here (see aiComment/AiScope).
+  const aiLayers = React.useContext(AiLayersContext);
+  const aiValue = React.useMemo(() => [...aiLayers, { fields: visible, scope: shown, path }], [aiLayers, visible, shown, path]);
 
   return (
-    <>
+    <AiLayersContext.Provider value={aiValue}>
       {visible.map((field) => {
         const Renderer = FIELD_RENDERERS[field.type];
         if (!Renderer) return null;
@@ -101,7 +105,7 @@ export function FieldListRenderer({
           </React.Fragment>
         );
       })}
-    </>
+    </AiLayersContext.Provider>
   );
 }
 
