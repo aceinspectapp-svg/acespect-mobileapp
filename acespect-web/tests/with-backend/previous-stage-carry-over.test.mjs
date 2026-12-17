@@ -3,19 +3,24 @@
 // reportDocxExtract, written by reportDocx); the backend reads that file back for Frame; Frame's inspector answers the items, Frame is
 // printed and read back for Lock-up: what is still open is carried, what was "Checked and okay." stops, Frame's own defects join.
 //
-// Run with: npm test (needs the backend's node_modules: puppeteer, jszip, sharp, pdfjs).
+// It reads files with the backend's own code, so it needs `npm ci` in acespect-backend too (jszip, sharp, pdf.js, puppeteer and its
+// browser, tsx). That is why it is not in `npm test` (the "wording" CI job installs only acespect-web): it runs in the "pdf" job of
+// .github/workflows/report-checks.yml, which installs both. Run with: npm run test:with-backend
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { createServer } from "vite";
 
-const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const be = resolve(webRoot, "../acespect-backend");
+if (!existsSync(resolve(be, "node_modules/jszip")) || !existsSync(resolve(be, "node_modules/puppeteer"))) {
+  throw new Error("This test needs the backend's packages: run `npm ci` in acespect-backend first (CI: the report-checks \"pdf\" job).");
+}
 process.env.DATABASE_URL ||= "postgresql://x:x@localhost:5432/x";
 process.env.JWT_ACCESS_SECRET ||= "x".repeat(32);
 process.env.JWT_REFRESH_SECRET ||= "y".repeat(32);
