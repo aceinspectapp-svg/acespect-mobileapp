@@ -25,6 +25,9 @@ import { getBaselineSections as fetchBaselineSections } from '../../services/ins
 import { mediaUri } from '../../config/api';
 import { pinAllSectionTemplates } from '../../utils/pinAllSectionTemplates';
 import { PhotoBackupBar } from '../../components/inspection/PhotoBackupBar';
+import { PreviousStageItems } from '../../components/inspection/PreviousStageItems';
+import { asTemplateField, usePreviousStage } from '../../hooks/usePreviousStage';
+import { fieldsFor, withoutOwnRequirements } from '../../previousStage/logic';
 
 /**
  * Every Post-Dilapidation job asks the same opinion of every section, on top
@@ -119,6 +122,19 @@ export function DynamicSectionScreen({
   const answers = useMemo(() => (formFields ? withAutoAnswers(formFields, saved) : saved), [formFields, saved]);
   const latest = () => (formFields ? withAutoAnswers(formFields, latestSaved()) : latestSaved());
   const scrollHere = useScrollHere(keyboardScroll.scrollRef);
+
+  // Construction Stage, Previous Defects / Client List of Issues: the office's previous stage details, when loaded, replace the section's
+  // own questions with the items and their answers (previousStage/logic.ts); with none loaded the section is exactly as before.
+  const prev = usePreviousStage({
+    sectionKey,
+    enabled: draft.getTop().inspectionTypeId === 'construction_stage',
+    inspectionId: draft.getTop().assignmentId ?? draft.getTop().draftId,
+    answers,
+    current: () => latestSaved(),
+    replace: (next) => replaceAnswers(next),
+  });
+  /** The loaded items' questions for these answers ([] when none are loaded). */
+  const prevQuestions = (tree: AnswerTree): TemplateField[] => (fieldsFor(sectionKey, tree) ?? []).filter((f) => f.type !== 'reference').map(asTemplateField);
 
   // Post-Dilapidation: this job is being assessed against an earlier
   // inspection. `undefined` = not checked yet, `null` = checked, no entry
@@ -216,6 +232,16 @@ export function DynamicSectionScreen({
     }, 3000);
   }
 
+  /** The office's items copied in (or updated): saved like an edit. */
+  function replaceAnswers(next: AnswerTree) {
+    change(() => next);
+    if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+    autosaveTimer.current = setTimeout(() => {
+      autosaveTimer.current = null;
+      saveLatest.current();
+    }, 1000);
+  }
+
   function retry() {
     if (!inspectionTypeId || !propertyTypeId) return;
     setLoadError(false);
@@ -244,10 +270,13 @@ export function DynamicSectionScreen({
   // actually blocks leaving rather than just nagging.
   const missingIn = useCallback(
     (tree: AnswerTree) => [
-      ...missingAnswers(template?.fields ?? [], tree, { nav: template?.layout?.mode === 'section-nav' }),
+      // While previous stage items show, the section's own (hidden) questions are not required; each item's answers are.
+      ...missingAnswers(withoutOwnRequirements(sectionKey, template?.fields ?? [], tree), tree, { nav: template?.layout?.mode === 'section-nav' }),
+      ...missingAnswers(prevQuestions(tree), tree).map((m) => ({ ...m, label: prev.missingLabels.get(m.steps[0] ?? '') ?? m.label })),
       ...(isPostDilapidation ? missingAnswers(COMPARISON_FIELDS, tree) : []),
     ],
-    [template, isPostDilapidation],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [template, isPostDilapidation, sectionKey, prev.missingLabels],
   );
   const missing = useMemo(() => missingIn(answers), [missingIn, answers]);
   const defectsComplete = !!template && !missing.some((m) => m.kind === 'defect');
@@ -440,7 +469,17 @@ export function DynamicSectionScreen({
 
             <AiAreaContext.Provider value={displayName}>
             <SectionCard title={displayName.toUpperCase()} accent="blue">
-              {template.layout?.mode === 'section-nav' ? (
+              {prev.refFields && prev.fields ? (
+                <PreviousStageItems
+                  refFields={prev.refFields}
+                  fields={prev.fields}
+                  scope={answers}
+                  onChange={setAnswer}
+                  path={[sectionKey]}
+                  photosOf={prev.photosOf}
+                  updated={prev.updated}
+                />
+              ) : template.layout?.mode === 'section-nav' ? (
                 <SectionNavRenderer
                   fields={template.fields}
                   layout={template.layout}

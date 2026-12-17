@@ -3,6 +3,8 @@ import { rebindAuditContext } from '../../lib/auditTrail';
 import multer from 'multer';
 import { inspectionsService } from './inspections.service';
 import { postDilapidationController } from '../postDilapidation/postDilapidation.controller';
+import { previousStageController } from '../previousStage/previousStage.controller';
+import { respondSchema } from '../previousStage/previousStage.schemas';
 import { inspectionsController } from './inspections.controller';
 import { validate } from '../../middleware/validate';
 import { requireAuth, requireHouspect } from '../../middleware/auth';
@@ -60,6 +62,9 @@ router.post('/:id/finalize', requireAuth, requireHouspect, inspectionsController
 router.get('/:id/baseline-sections', requireAuth, requireHouspect, inspectionsController.getBaselineSections);
 // Post-Dilapidation from an original report: the checked original (sections, paragraphs, photos) for the job's own inspector.
 router.get('/:id/baseline-report', requireAuth, requireHouspect, postDilapidationController.forInspector);
+// Construction Stage, Previous stage details: the report linked to this inspection, or one to offer ("is this your job?"), and the answer.
+router.get('/:id/previous-stage', requireAuth, requireHouspect, previousStageController.lookup);
+router.post('/:id/previous-stage/respond', requireAuth, requireHouspect, validate(respondSchema), previousStageController.respond);
 router.get('/:id/report.pdf', requireAuth, requireReportUnlocked, requireReportReviewed, inspectionsController.downloadReportPdf);
 router.get('/:id/report.docx', requireAuth, requireReportUnlocked, requireReportReviewed, inspectionsController.downloadReportDocx);
 // The same files made in the background, for large reports (lib/reportJobs.ts): start, ask how it is going, download.

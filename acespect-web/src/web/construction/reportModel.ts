@@ -16,6 +16,7 @@ import { defectItemName, headingMap, headingOf, photosIn } from "./words";
 import { GENERAL, PURPOSE, SECTION_ORDER, STAGES, coverTitleOf, kindOfKey, stageOfSectionKeys, type StageId } from "./stages";
 import { ITEM_STATUSES, SECTION_PHOTOS, TAGS, type ItemStatus } from "./compose";
 import library from "./codeLibrary.json";
+import { printedClient, printedPrevious, type PrintedItem, type PrintedPrevious } from "../previousStage/logic";
 
 export { stageOfSectionKeys, stageMeta } from "./stages";
 export type { StageId } from "./stages";
@@ -167,6 +168,10 @@ export interface ConstructionReportModel {
   waitingSections: string[];
   /** The section keys of the Previous Defects / Client Concerns lists, when present. */
   attachedKeys: { previous?: string; client?: string };
+  /** Previous stage details loaded into Previous Defects: printed as "Items identified at previous inspection" (previousStage/logic.ts). */
+  previousItems?: PrintedPrevious;
+  /** The client's points loaded into Client List of Issues: printed as "Client Queries", each with its bold status. */
+  clientItems?: PrintedItem[];
 }
 
 export interface SectionInput {
@@ -351,6 +356,8 @@ export function buildConstructionReport(sections: SectionInput[], jobInfo: Answe
   const noList = (): AttachedList => ({ attached: false, text: "", photos: [] });
   let previous = noList();
   let clientConcerns = noList();
+  let previousItems: PrintedPrevious | undefined;
+  let clientItems: PrintedItem[] | undefined;
 
   interface Raised { key: string; sub: string; text: string; photos: string[]; fromId?: string; heading: string; description: string; item: string; area: "EXTERNAL" | "INTERNAL" }
   const raised: Raised[] = [];
@@ -472,6 +479,13 @@ export function buildConstructionReport(sections: SectionInput[], jobInfo: Answe
     } else if (kind === "summary") {
       summaryLines = paragraphs(lines);
       notesBySection[s.key] = [...summaryLines];
+    } else if (kind === "previous" && printedPrevious(a)) {
+      // Previous stage details were loaded: they replace the old list (an inspection without them prints as before).
+      previousItems = printedPrevious(a)!;
+      attachedKeys.previous = s.key;
+    } else if (kind === "client" && printedClient(a)) {
+      clientItems = printedClient(a)!;
+      attachedKeys.client = s.key;
     } else if (kind === "client" || kind === "previous") {
       const text = paragraphs(lines);
       const entry: AttachedList = text.length
@@ -534,5 +548,6 @@ export function buildConstructionReport(sections: SectionInput[], jobInfo: Answe
   return {
     stage, stageLabel, coverTitle: coverTitleOf(stage), purpose: PURPOSE, general: GENERAL, description, streetPhotos, otherPhotos, tables, totals,
     defectGroups, defectCount: n, notes: printedNotes, commonAreaNotes: stage === "pci" && opts.apartment ? [...APARTMENT_COMMON_AREA_NOTES] : [], notesBySection, previous, clientConcerns, waitingSections, attachedKeys,
+    ...(previousItems ? { previousItems } : {}), ...(clientItems ? { clientItems } : {}),
   };
 }
