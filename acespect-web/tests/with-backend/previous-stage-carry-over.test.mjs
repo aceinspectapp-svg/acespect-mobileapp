@@ -89,7 +89,10 @@ function readPdfInBackend(pdf) {
   try {
     const file = resolve(dir, "r.pdf");
     writeFileSync(file, pdf);
-    const code = `const { readPdf } = await import(${JSON.stringify(`${be}/src/modules/previousStage/readPdf.ts`)}); const { extractReport } = await import(${JSON.stringify(`${be}/src/modules/previousStage/extract.ts`)});`
+    // The backend is CommonJS: imported from this ES module, some Node versions (22 on the CI runner) give its exports only as `default`
+    // (the module.exports object), others also as named exports (24). Take them either way.
+    const code = `const pick = async (file, name) => { const m = await import(file); const f = m[name] ?? m.default?.[name] ?? m["module.exports"]?.[name]; if (typeof f !== "function") throw new Error(name + " not exported by " + file + ": " + Object.keys(m).join(",")); return f; };`
+      + `const readPdf = await pick(${JSON.stringify(`${be}/src/modules/previousStage/readPdf.ts`)}, "readPdf"); const extractReport = await pick(${JSON.stringify(`${be}/src/modules/previousStage/extract.ts`)}, "extractReport");`
       + `const r = await readPdf((await import("node:fs")).readFileSync(${JSON.stringify(file)})); process.stdout.write(JSON.stringify(await extractReport(r.blocks, r.footer, async () => null)));`;
     return JSON.parse(execFileSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", code], { cwd: be, env: process.env, maxBuffer: 64 << 20 }).toString());
   } finally {
