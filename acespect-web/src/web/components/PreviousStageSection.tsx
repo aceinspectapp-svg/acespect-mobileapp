@@ -10,10 +10,11 @@ import { fieldsFor, withReport, type RefField } from "../previousStage/logic";
  * item as printed (with its photos, click to enlarge), "Still there?" and a note, or the client's point with its status -- the same
  * questions the phone asks (previousStage/logic.ts). Without loaded items the section's own form (`fallback`) shows, as always.
  *
- * The checked report linked to this inspection is copied into the answers here too when it is newer than the copy they hold, so a
- * change the office makes is seen ("Updated by the office").
+ * In the inspector's editor (`followOffice`), the checked report linked to this inspection is copied into the answers when it is newer
+ * than the copy they hold, so a change the office makes is seen ("Updated by the office"). On the review page it is only read, for
+ * the items' photos: reviewers see the inspector's answers as they are.
  */
-export function PreviousStageSection({ inspectionId, sectionKey, answers, onChange, readOnly, showMissing, fallback }: {
+export function PreviousStageSection({ inspectionId, sectionKey, answers, onChange, readOnly, showMissing, fallback, followOffice = false }: {
   inspectionId: string;
   sectionKey: string;
   answers: AnswerTree;
@@ -21,6 +22,8 @@ export function PreviousStageSection({ inspectionId, sectionKey, answers, onChan
   readOnly: boolean;
   showMissing?: boolean;
   fallback: ReactNode;
+  /** The inspector's own editor: a newer office version is copied into the answers. Elsewhere (the review page) the answers are only shown. */
+  followOffice?: boolean;
 }) {
   const [report, setReport] = useState<PreviousStageForInspector | null>(null);
   const [updated, setUpdated] = useState(false);
@@ -35,14 +38,14 @@ export function PreviousStageSection({ inspectionId, sectionKey, answers, onChan
   }, [applies, inspectionId]);
 
   useEffect(() => {
-    if (!report || readOnly) return;
+    if (!report || readOnly || !followOffice) return;
     const next = withReport(sectionKey, answers as Record<string, unknown>, report);
     if (!next.changed) return;
     const key = isPreviousDefectsKey(sectionKey) ? PREV_SNAPSHOT_KEY : CLIENT_SNAPSHOT_KEY;
     onChange(key, next.answers[key] as AnswerValue);
     setUpdated(next.updated);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [report, sectionKey, readOnly]);
+  }, [report, sectionKey, readOnly, followOffice]);
 
   const fields = applies ? fieldsFor(sectionKey, answers as Record<string, unknown>) : null;
   if (!fields) return <>{fallback}</>;

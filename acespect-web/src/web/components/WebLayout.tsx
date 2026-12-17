@@ -14,7 +14,6 @@ const ROLE_NAV: Record<Role, { to: string; icon: React.ElementType; label: strin
     { to: "/reviewer/dashboard",   icon: LayoutDashboard, label: "Dashboard" },
     { to: "/reviewer/inspections", icon: ClipboardCheck,  label: "Inspections" },
     { to: "/reviewer/post-dilapidation", icon: GitCompare, label: "Post-dilapidation" },
-    { to: "/reviewer/previous-stage", icon: Layers, label: "Previous stage report" },
   ],
   inspector: [
     { to: "/inspector/dashboard", icon: LayoutDashboard, label: "Dashboard" },

@@ -176,8 +176,6 @@ export default function App() {
             <Route path="/reviewer/review/:id" element={<ReviewerFormView />} />
             <Route path="/reviewer/post-dilapidation" element={<PostDilapOriginals />} />
             <Route path="/reviewer/post-dilapidation/:id" element={<PostDilapOriginal />} />
-            <Route path="/reviewer/previous-stage" element={<PreviousStageReports />} />
-            <Route path="/reviewer/previous-stage/:id" element={<PreviousStageReport />} />
           </Route>
 
           <Route element={<Protected role="inspector" />}>

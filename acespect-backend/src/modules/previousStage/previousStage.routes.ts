@@ -5,9 +5,13 @@ import { validate } from '../../middleware/validate';
 import { previousStageController as c } from './previousStage.controller';
 import { createSchema, splitSchema, updateSchema } from './previousStage.schemas';
 
-/** Office side of Previous stage details (reviewers and admins): upload, check, mark checked. */
+/**
+ * Office side of Previous stage details: upload, check, edit, mark checked, unlink, delete, client issues. ADMIN ONLY -- reviewers,
+ * inspectors and everyone else get 403. (Reviewers see the inspector's answers on the review page, which reads the section's answers and
+ * GET /web/inspections/:id/previous-stage, not these routes.)
+ */
 const router = Router();
-const office = requireRole('REVIEWER', 'ADMIN');
+const office = requireRole('ADMIN');
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 120 * 1024 * 1024, files: 1 } });
 
 router.get('/reports', requireAuth, office, c.list);

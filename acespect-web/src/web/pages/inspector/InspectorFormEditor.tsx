@@ -576,6 +576,7 @@ export function InspectorFormEditor() {
                           })()}
                           <PhotoUploadContext.Provider value={{ inspectionId: inspection.id, sectionKey: selectedKey }}>
                             <PreviousStageSection
+                              followOffice
                               inspectionId={inspection.id}
                               sectionKey={selectedKey}
                               answers={answerEdits[selectedKey] ?? (selectedSection.answers as AnswerTree | null | undefined) ?? {}}

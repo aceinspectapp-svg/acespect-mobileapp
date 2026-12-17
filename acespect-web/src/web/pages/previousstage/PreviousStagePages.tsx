@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { ArrowDown, ArrowUp, ExternalLink, FileUp, Merge, Scissors, Trash2 } from "lucide-react";
 import { resolveMediaUrl } from "../../api";
 import { PageShell, StatusBadge, TableCard } from "../../components/WebLayout";
@@ -19,7 +19,7 @@ import {
 } from "../../previousStage/types";
 
 /**
- * Construction Stage → Previous stage report (office side, admins and reviewers).
+ * Construction Stage → Previous stage report (office side, ADMIN ONLY; reviewers see the inspector's answers on the review page).
  *  1. Upload the FINAL report of the previous stage (Word or PDF) for the stage it is for (the NEXT one), and paste the client's issues.
  *  2. The server reads the defects (with photos), the site notes and the still-open items the report carried; the office checks and
  *     corrects them here (edit, split, join, delete, add, reorder, move photos) and marks them checked.
@@ -34,7 +34,8 @@ const STATUS: Record<PreviousStageStatus, { label: string; color: string; bg: st
 };
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const usePrefix = () => (useLocation().pathname.startsWith("/reviewer") ? "/reviewer" : "/admin");
+/** Admin only (the server refuses everyone else): the page lives under /admin. */
+const usePrefix = () => "/admin";
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
 const box: React.CSSProperties = { background: "white", border: "1px solid #e5e7eb", borderRadius: 12, padding: 16 };
 const boxTitle: React.CSSProperties = { fontSize: 11, fontWeight: 700, color: "#64748b", letterSpacing: 0.4, textTransform: "uppercase", marginBottom: 8 };

@@ -189,3 +189,34 @@ describe("Previous stage details: the copies on the phones are the same file", (
     assert.equal(readFileSync(resolve(webRoot, "../acespect-backend/src/modules/previousStage/types.ts"), "utf8"), readFileSync(resolve(webRoot, "src/web/previousStage/types.ts"), "utf8"));
   });
 });
+
+describe("Previous stage details: the office page is admin only", () => {
+  const src = (f) => readFileSync(resolve(webRoot, f), "utf8");
+  const navOf = (role) => {
+    const layout = src("src/web/components/WebLayout.tsx");
+    const at = layout.indexOf(`"/${role}/dashboard"`);
+    const end = layout.indexOf("],", at);
+    return layout.slice(at, end);
+  };
+  const routesOf = (role) => {
+    const app = src("src/App.tsx");
+    const at = app.indexOf(`<Protected role="${role}" />`);
+    return app.slice(at, app.indexOf("</Route>", at));
+  };
+  it("the admin has the page in the menu and its routes", () => {
+    assert.ok(navOf("admin").includes('"/admin/previous-stage"'));
+    assert.ok(routesOf("admin").includes('path="/admin/previous-stage"') && routesOf("admin").includes('path="/admin/previous-stage/:id"'));
+  });
+  for (const role of ["reviewer", "inspector"]) {
+    it(`a ${role} has neither the menu entry nor the route`, () => {
+      assert.ok(!navOf(role).includes("previous-stage"), navOf(role));
+      assert.ok(!routesOf(role).includes("previous-stage"));
+    });
+  }
+  it("the review page only shows the inspector's answers; only the inspector's editor takes in an office update", () => {
+    assert.ok(/<PreviousStageSection\s+followOffice\b/.test(src("src/web/pages/inspector/InspectorFormEditor.tsx")));
+    const review = src("src/web/pages/reviewer/ReviewerFormView.tsx");
+    assert.ok(review.includes("<PreviousStageSection") && !review.includes("followOffice"));
+    assert.ok(src("src/web/components/PreviousStageSection.tsx").includes("if (!report || readOnly || !followOffice) return;"));
+  });
+});
