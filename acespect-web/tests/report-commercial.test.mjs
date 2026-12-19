@@ -54,7 +54,7 @@ describe("Commercial: Description and Overview", () => {
     });
     assert.equal(
       d.reportText,
-      "The property is a warehouse, facing north on a mostly flat block of land and estimated to have been constructed around 1990. It is constructed of concrete panel walls on concrete slab with a pitched roof and a covering of Colorbond. Windows are constructed of aluminium.",
+      "The property is a warehouse, facing north on a mostly flat block of land and estimated to have been constructed around 1990. It is constructed of concrete panel walls on concrete slab with a pitched roof and a covering of colorbond. Windows are constructed of aluminium.",
     );
   });
 });
@@ -73,7 +73,7 @@ describe("Commercial: the template's design, decade and extension", () => {
       constructionIs: ["Warehouse"], constructedYear: "1990",
       extensionPresent: "yes", extensionLocation: "Rear", extensionYear: "2010", extensionWalls: ["Brick"], extensionFoundations: "Concrete slab", extensionRoofDesign: "Flat", extensionRoofCovering: ["Colorbond"],
     });
-    assert.ok(d.reportText.includes("There is an extension to the rear built around 2010. It is constructed of brick walls on a concrete slab with a flat roof and a covering of Colorbond."));
+    assert.ok(d.reportText.includes("There is an extension to the rear built around 2010. It is constructed of brick walls on a concrete slab with a flat roof and a covering of colorbond."));
   });
 
   it("does not take 'N/A' in the under-construction box as a stage", () => {
@@ -214,7 +214,7 @@ describe("Commercial: roof", () => {
     const poor = paras(draft("roof_chimneys", { inspectionStatus: ["Could not observe due to flat roof"], generalCondition: "Poor", generalObservations: ["Chimney appears unstable"] })).join(" ");
     assert.ok(poor.includes("The roof covering appears to be in poor condition. The roof covering could not be observed as the roof is flat. Chimney appears unstable."));
     const ladder = paras(draft("roof_chimneys", { inspectionStatus: ["Inspected from ladder", "Not inspected - multi-level building complex (common property)"], coveringType: ["Colorbond"], generalCondition: "Poor" })).join(" ");
-    assert.ok(ladder.includes("The roof covering of Colorbond appears to be in poor condition. Comments are based on limited observations standing on a ladder to the lower roof and from the ground using a camera zoom."));
+    assert.ok(ladder.includes("The roof covering of colorbond appears to be in poor condition. Comments are based on limited observations standing on a ladder to the lower roof and from the ground using a camera zoom."));
     assert.ok(ladder.includes("The roof could not be inspected as the building is a multi-level building complex. Roof coverings in a building complex are common property and need to be maintained through the Owners Corporation."));
     assert.ok(paras(draft("roof_chimneys", { coveringType: ["Tile"], generalCondition: SAT })).join(" ").includes("The roof covering of tile appears to be in satisfactory condition with typical weathering."));
   });
@@ -307,7 +307,7 @@ describe("Commercial: the Description's scope and safety answers", () => {
     });
     assert.equal(
       d.reportText,
-      "The property is a warehouse, facing north on a mostly flat block of land and estimated to have been constructed around 1990. It is constructed of concrete panel walls on concrete slab with a pitched roof and a covering of Colorbond. Windows are constructed of aluminium.",
+      "The property is a warehouse, facing north on a mostly flat block of land and estimated to have been constructed around 1990. It is constructed of concrete panel walls on concrete slab with a pitched roof and a covering of colorbond. Windows are constructed of aluminium.",
     );
   });
 

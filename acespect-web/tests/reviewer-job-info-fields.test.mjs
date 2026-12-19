@@ -20,14 +20,15 @@ const DILAPIDATION_ONLY = ["yourReference", "propertyOwner", "propertyOwnerEmail
 describe("the reviewer's Job Information fields", () => {
   it("are the Construction cover's own for a Construction report, with nothing Dilapidation-only", () => {
     const got = keys("Construction Stage");
-    assert.deepEqual(got, ["date", "clientName", "clientEmail", "jobNo", "address", "weather", "inspector", "inspectorRegistration"]);
+    // "attention": the Attention Name / Attention Email people (Dec 2026), printed under the client on every cover
+    assert.deepEqual(got, ["date", "clientName", "clientEmail", "attention", "jobNo", "address", "weather", "inspector", "inspectorRegistration"]);
     for (const k of DILAPIDATION_ONLY) assert.ok(!got.includes(k), `${k} is not on a Construction report`);
   });
 
   it("are the full Dilapidation set for a Dilapidation report", () => {
     const got = keys("Dilapidation");
     for (const k of DILAPIDATION_ONLY) assert.ok(got.includes(k), k);
-    assert.equal(got.length, 12);
+    assert.equal(got.length, 13);
   });
 
   it("each is read by the report header (so an edit lands on the cover)", () => {

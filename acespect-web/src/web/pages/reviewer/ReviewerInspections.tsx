@@ -7,6 +7,9 @@ import { useAppData } from "../../data";
 import { ChangedCount } from "../../components/ReviewRound";
 import { changedToReview } from "../../reviewRound";
 import { PageShell, StatusBadge, TableCard } from "../../components/WebLayout";
+import { headerControls, TableQuerySummary, useTableQuery } from "../../components/TableHeaderControls";
+import { reviewerInspectionColumns } from "../../inspectionColumns";
+import { applyTableQuery } from "../../tableQuery";
 
 type TabFilter = "all" | InspectionStatus;
 
@@ -31,10 +34,13 @@ export function ReviewerInspections() {
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<TabFilter>("all");
   const getInspectorName = (id: string): string => getUser(id)?.name ?? id;
+  // Click a header to sort by it; the funnel beside it filters by that column (kept while you open inspections and come back).
+  const table = useTableQuery("acespect.table.reviewer-inspections");
+  const columns = reviewerInspectionColumns(getInspectorName);
 
   const base = currentUser ? getInspectionsForReviewer(currentUser.id) : [];
 
-  const filtered = base.filter((i) => {
+  const searched = base.filter((i) => {
     const matchesTab = activeTab === "all" || i.status === activeTab;
     const q = search.toLowerCase();
     const matchesSearch =
@@ -46,6 +52,7 @@ export function ReviewerInspections() {
       getInspectorName(i.inspectorId).toLowerCase().includes(q);
     return matchesTab && matchesSearch;
   });
+  const filtered = applyTableQuery(searched, columns, table.query);
 
   return (
     <PageShell title="All Inspections" subtitle={`Assigned to ${currentUser?.name ?? "you"}`}>
@@ -137,24 +144,11 @@ export function ReviewerInspections() {
         </div>
       </div>
 
-      {/* Results count */}
-      <p style={{ fontSize: "12px", color: "#94a3b8", margin: "0 0 14px" }}>
-        {filtered.length} inspection{filtered.length !== 1 ? "s" : ""}
-      </p>
+      {/* Results count, and the way back from a sorted or filtered list */}
+      <TableQuerySummary shown={filtered.length} total={searched.length} noun={["inspection", "inspections"]} table={table} />
 
       {/* Table */}
-      <TableCard
-        headers={[
-          "Job No.",
-          "Address & Suburb",
-          "Client",
-          "Inspector",
-          "Date Submitted",
-          "Type",
-          "Status",
-          "Action",
-        ]}
-      >
+      <TableCard headers={columns.map((c) => c.label)} controls={headerControls(columns, searched, table)}>
         {filtered.length === 0 ? (
           <tr>
             <td
@@ -166,7 +160,7 @@ export function ReviewerInspections() {
                 fontSize: "14px",
               }}
             >
-              No inspections found
+              {table.filterCount > 0 && searched.length > 0 ? "No inspections match these filters" : "No inspections found"}
             </td>
           </tr>
         ) : (

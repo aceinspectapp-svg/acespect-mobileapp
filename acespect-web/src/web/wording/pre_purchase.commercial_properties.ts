@@ -116,7 +116,7 @@ const STD = {
 type Fields = TemplateField[];
 const fieldOf = (fields: Fields, key: string) => fields.find((f) => f.key === key);
 
-/** The answer's words mid-sentence ("Colorbond", "timber"), what was typed for an "Other", or "" when unanswered. */
+/** The answer's words mid-sentence ("Zincalume", "timber"), what was typed for an "Other", or "" when unanswered. */
 function word(fields: Fields, a: AnswerTree, key: string): string {
   const raw = asString(a[key]).trim();
   if (!raw) return "";

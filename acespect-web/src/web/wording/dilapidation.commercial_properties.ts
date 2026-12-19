@@ -211,7 +211,7 @@ export const makeDescription =
 
 /**
  * The template's extension: "There is an extension to the rear built around 2010. It is constructed of brick walls on a concrete
- * slab with a flat roof and a covering of Colorbond."
+ * slab with a flat roof and a covering of colorbond."
  */
 function extensionSentence(inst: AnswerTree, itemFields: TemplateField[]): string {
   if (!yesNo(inst, "extensionPresent")) return "";

@@ -5,6 +5,8 @@ import { Heading, Para, PhotoGrid, PhotoMetaContext, ReportWordingStyleContext, 
 import { InlineText } from "./InlineText";
 import { EditableText, ReportEditContext } from "./EditableText";
 import { markedKeys, markedPhotos, PART_RE, photoKey, PHOTOS_RE } from "../reportParts";
+import { hasInline } from "../textEdits";
+import { PHOTO_REF_GENERAL, photoRefOfDefect, photoRefOfItem, photoRefText, photoRefWords } from "../photoRefs";
 
 // Internal Areas' floor headings (see the report type's wording (src/web/wording/) internal_areas
 // composer) are injected as plain uppercase lines within the section's flat
@@ -76,11 +78,13 @@ const NOTE_RE = /^NOTE::([\s\S]*)$/;
 // One sentence of a list of sentences, printed as a bullet (Pre-Purchase / Apartment: "General Comments", as the template's Notes are).
 const BULLET_RE = /^BULLET::([\s\S]*)$/;
 
-function renderParsedItem(item: ParsedItem, compact: boolean, key: number | string, section: Pick<FormSection, "photos" | "damages" | "answers">) {
+function renderParsedItem(item: ParsedItem, compact: boolean, key: number | string, section: Pick<FormSection, "photos" | "damages" | "answers" | "textEdits">) {
   const damages = section.damages;
+  // The reviewer's own words for the photo references (photoRefs.ts).
+  const refs = section.textEdits?.blocks;
   switch (item.kind) {
     case "photos":
-      return <ItemPhotos key={key} photos={markedPhotos(section, item.keys)} compact={compact} at={String(key)} lead={item.lead} />;
+      return <ItemPhotos key={key} photos={markedPhotos(section, item.keys)} compact={compact} at={String(key)} lead={item.lead} refKey={photoRefOfItem(item.keys)} refs={refs} />;
     case "heading":
       return (
         <Heading key={key} compact={compact}>
@@ -102,7 +106,7 @@ function renderParsedItem(item: ParsedItem, compact: boolean, key: number | stri
     case "cond":
       return <ConditionTag key={key} color={item.color} label={item.label} />;
     case "defect":
-      return <DefectBlock key={key} text={item.text} line={item.line} damage={damages[item.index]} compact={compact} />;
+      return <DefectBlock key={key} text={item.text} line={item.line} damage={damages[item.index]} index={item.index} compact={compact} refs={refs} />;
     case "item":
       return (
         <div key={key} style={{ margin: "0 0 6px" }}>
@@ -128,16 +132,17 @@ function renderParsedItem(item: ParsedItem, compact: boolean, key: number | stri
  * photo grid. Sentence, caption and photos are kept together across a page
  * break. A defect with no photos is just the sentence.
  */
-function DefectBlock({ text, line, damage, compact }: { text: string; line?: number; damage?: DamageRecord; compact: boolean }) {
+function DefectBlock({ text, line, damage, index, compact, refs }: { text: string; line?: number; damage?: DamageRecord; index: number; compact: boolean; refs?: Record<string, string> }) {
   const photos = damage?.photos ?? [];
   const numbering = usePhotoNumbering(photos, `defect:${damage?.id ?? text}`);
   const { inlineRefs } = useContext(ReportWordingStyleContext);
   // The Industrial-Commercial template: "... 500 millimetres long. Please refer to Photographs 9 to 12." -- one sentence, the photos under it.
   const inline = inlineRefs && photos.length > 0;
+  const ref = (asPart: boolean) => <PhotoRef refKey={photoRefOfDefect(index)} standard={numbering.label} start={numbering.start} count={photos.length} refs={refs} inline={asPart} />;
   const sentence = (
     <Para style={{ margin: "0 0 6px" }}>
       <LineText text={text} line={line} />
-      {inline ? ` ${numbering.label}` : null}
+      {inline ? ref(true) : null}
     </Para>
   );
   if (photos.length === 0) return <div style={{ margin: "0 0 10px" }}>{sentence}</div>;
@@ -151,7 +156,7 @@ function DefectBlock({ text, line, damage, compact }: { text: string; line?: num
         caption={
           <>
             {sentence}
-            <Para style={{ margin: "0 0 4px", fontSize: "0.92em", color: reportTokens.inkMuted }}>{numbering.label}</Para>
+            {ref(false)}
           </>
         }
       />
@@ -160,10 +165,11 @@ function DefectBlock({ text, line, damage, compact }: { text: string; line?: num
 }
 
 /** One item's photos, printed where the report text marks them ("PHOTOS::..."): the template's "Please refer to Photographs 9 to 12." under the item. */
-function ItemPhotos({ photos, compact, at, lead }: { photos: string[]; compact: boolean; at: string; lead?: { text: string; line?: number } }) {
+function ItemPhotos({ photos, compact, at, lead, refKey, refs }: { photos: string[]; compact: boolean; at: string; lead?: { text: string; line?: number }; refKey: string; refs?: Record<string, string> }) {
   const numbering = usePhotoNumbering(photos, `item:${at}`);
+  const ref = (asPart: boolean) => <PhotoRef refKey={refKey} standard={numbering.label} start={numbering.start} count={photos.length} refs={refs} inline={asPart} />;
   // The part's own sentence, ending with its photo reference (the Industrial-Commercial template), kept with its photos.
-  const leadPara = lead ? <Para style={{ margin: "0 0 6px" }}><LineText text={lead.text} line={lead.line} />{photos.length ? ` ${numbering.label}` : null}</Para> : null;
+  const leadPara = lead ? <Para style={{ margin: "0 0 6px" }}><LineText text={lead.text} line={lead.line} />{photos.length ? ref(true) : null}</Para> : null;
   if (photos.length === 0) return leadPara;
   if (leadPara) return <div style={{ margin: "0 0 10px" }}><PhotoGrid photos={photos} compact={compact} startNumber={numbering.start} caption={leadPara} /></div>;
   return (
@@ -172,7 +178,7 @@ function ItemPhotos({ photos, compact, at, lead }: { photos: string[]; compact: 
         photos={photos}
         compact={compact}
         startNumber={numbering.start}
-        caption={<Para style={{ margin: "0 0 4px", fontSize: "0.92em", color: reportTokens.inkMuted }}>{numbering.label}</Para>}
+        caption={ref(false)}
       />
     </div>
   );
@@ -193,25 +199,47 @@ function withoutMarked(photos: string[], section: FormSection): string[] {
 }
 
 /** The section's own general photos (not tied to a defect) -- printed after the defects, with their own photo numbers. */
-function GeneralPhotos({ photos, compact }: { photos: string[]; compact: boolean }) {
+function GeneralPhotos({ photos, compact, refs }: { photos: string[]; compact: boolean; refs?: Record<string, string> }) {
   const numbering = usePhotoNumbering(photos, "general");
   const { nov2026 } = useContext(ReportWordingStyleContext);
   if (photos.length === 0) return null;
+  // The Nov 2026 template's own words: just "Please refer to Photographs 10 to 18."
+  const standard = nov2026 ? numbering.label : `General photographs — ${numbering.label.charAt(0).toLowerCase() + numbering.label.slice(1)}`;
   return (
     <div style={{ marginTop: "6px" }}>
       <PhotoGrid
         photos={photos}
         compact={compact}
         startNumber={numbering.start}
-        caption={
-          <Para style={{ margin: "0 0 4px", fontSize: "0.92em", color: reportTokens.inkMuted }}>
-            {/* The Nov 2026 template's own words: just "Please refer to Photographs 10 to 18." */}
-            {nov2026 ? numbering.label : `General photographs — ${numbering.label.charAt(0).toLowerCase() + numbering.label.slice(1)}`}
-          </Para>
-        }
+        caption={<PhotoRef refKey={PHOTO_REF_GENERAL} standard={standard} start={numbering.start} count={photos.length} refs={refs} />}
       />
     </div>
   );
+}
+
+/** The muted line a group of photos is introduced with. */
+const REF_STYLE = { margin: "0 0 4px", fontSize: "0.92em", color: reportTokens.inkMuted } as const;
+
+/**
+ * A group's photo reference ("Please refer to Photographs 9 to 12:"): the reviewer's own words for it when they wrote some, with the
+ * group's numbers put back (photoRefs.ts), else `standard`. Click-to-edit in the reviewer's preview; emptied there, it is not printed.
+ * `inline`: it ends the sentence before it (" Please refer to Photographs 9 to 12.") instead of being a line of its own.
+ */
+function PhotoRef({ refKey, standard, start, count, refs, inline = false }: {
+  refKey: string; standard: string; start?: number; count: number; refs?: Record<string, string>; inline?: boolean;
+}) {
+  const edit = useContext(ReportEditContext);
+  const own = refs?.[refKey];
+  const text = own === undefined ? standard : photoRefText(own, start, count);
+  if (edit?.saveBlock) {
+    const save = (next: string) => edit.saveBlock!(refKey, photoRefWords(next, start, count), photoRefWords(standard, start, count));
+    const body = <EditableText text={text} emptyHint="No photo reference (click to write one)" onSave={save} />;
+    return inline ? <> {body}</> : <Para style={REF_STYLE}>{body}</Para>;
+  }
+  if (!text) return null;
+  const words = hasInline(text) ? <InlineText text={text} /> : text;
+  if (inline) return typeof words === "string" ? <>{` ${words}`}</> : <> {words}</>;
+  return <Para style={REF_STYLE}>{words}</Para>;
 }
 
 /**
@@ -294,12 +322,16 @@ function ArchiveLink({ name, url }: { name: string; url: string }) {
  *  needs its own stable call so React can track them across renders. */
 function DamageBlock({
   damage,
+  index,
   compact,
   hideDamageText,
+  refs,
 }: {
   damage: DamageRecord;
+  index: number;
   compact: boolean;
   hideDamageText: boolean;
+  refs?: Record<string, string>;
 }) {
   const numbering = usePhotoNumbering(damage.photos, `damage:${damage.id}`);
   return (
@@ -312,7 +344,7 @@ function DamageBlock({
         // photos starting fresh on the next, which reads like the photos
         // reference has gone missing rather than just turned the page.
         <div style={{ breakInside: "avoid" }}>
-          <Para style={{ margin: "0 0 4px", fontSize: "0.92em", color: reportTokens.inkMuted }}>{numbering.label}</Para>
+          <PhotoRef refKey={photoRefOfDefect(index)} standard={numbering.label} start={numbering.start} count={damage.photos.length} refs={refs} />
           <PhotoGrid photos={damage.photos} compact={compact} startNumber={numbering.start} />
         </div>
       )}
@@ -430,13 +462,13 @@ export function ReportSection({
       {/* Defects without a tagged sentence (older saved text): photos after the text, as before */}
       {untaggedDefects &&
         section.damages.map((d, i) =>
-          taggedDefects.has(i) ? null : <DamageBlock key={d.id} damage={d} compact={compact} hideDamageText={hideDamageText} />,
+          taggedDefects.has(i) ? null : <DamageBlock key={d.id} damage={d} index={i} compact={compact} hideDamageText={hideDamageText} refs={section.textEdits?.blocks} />,
         )}
 
       {/* The section's general photographs come last, after every defect -- without the defects' own photos, already printed under each defect.
           (The phone lists every photo taken in the section, defect photos included, so the report would otherwise print those twice.)
           Photos already printed under their item (a PHOTOS mark) are not printed again. */}
-      <GeneralPhotos photos={generalPhotos ?? withoutMarked(generalPhotosOf(section), section)} compact={compact} />
+      <GeneralPhotos photos={generalPhotos ?? withoutMarked(generalPhotosOf(section), section)} compact={compact} refs={section.textEdits?.blocks} />
 
       {section.photos.length === 0 && section.damages.length === 0 && paras.length === 0 && (
         <p style={{ color: reportTokens.inkFaint, fontStyle: "italic" }}>No content recorded for this category.</p>

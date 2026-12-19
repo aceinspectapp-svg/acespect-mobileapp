@@ -1,4 +1,4 @@
-import { registrationLabel, type ReportHeader } from "../report";
+import { clientNoteLines, registrationLabel, type ReportHeader } from "../report";
 import { COVER_COLORS, CoverPage, DEFAULT_SIGNATURE } from "./CoverPage";
 
 // Acespect Pty Ltd trades AS Houspect Victoria -- this report carries that
@@ -23,7 +23,7 @@ export function ReportCover({ header: r, compact = false }: { header: ReportHead
       logo={<HouspectVictoriaLogo />}
       reportDate={r.reportDate}
       clientName={r.clientName}
-      clientNotes={[...(r.clientAttn ? [`Attn: ${r.clientAttn}`] : []), ...(r.clientEmail ? [`Via email: ${r.clientEmail}`] : [])]}
+      clientNotes={clientNoteLines(r.clientEmail, r.attention)}
       references={[
         ["Our Reference", r.ourReference],
         ...(r.yourReference ? ([["Your Reference", r.yourReference]] as [string, string][]) : []),

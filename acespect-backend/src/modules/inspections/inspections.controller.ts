@@ -11,7 +11,8 @@ import { recordSubmissionEvent } from '../../lib/submissionLog';
 import { audit, firstWithin, flushPhotoBatches, notePhotoUpload } from '../../lib/auditTrail';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { getReportJob, jobStatus, startReportJob, type ReportFormat } from '../../lib/reportJobs';
+import { getReportJob, jobStatus, reportsInProgress, startReportJob, type ReportFormat, type ReportJob } from '../../lib/reportJobs';
+import { reportStamp } from '../../lib/reportStamp';
 import { reportFileNameFor, reportKind, reportKindTitle } from '../../lib/reportKind';
 import { signAccessToken, verifyAccessToken } from '../../utils/jwt';
 import { canViewDetail } from '../web/assignment.rules';
@@ -29,6 +30,37 @@ const REPORT_MIME: Record<ReportFormat, string> = {
   pdf: 'application/pdf',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 };
+
+/**
+ * Starts the report job of one format for the person asking (or joins the one being made, or hands out the file already made while the
+ * inspection is unchanged -- reportJobs.ts). The report page is opened as that person, with a sign-in of its own that lasts long enough for
+ * a report that has to wait its turn (the caller's own one may run out meanwhile). Same user, role and session version, so a revoked
+ * session still stops it.
+ */
+async function startReportFor(
+  req: Request,
+  id: string,
+  inspection: Parameters<typeof reportDetails>[1],
+  format: ReportFormat,
+): Promise<{ job: ReportJob; joined: boolean; reused?: boolean }> {
+  const caller = verifyAccessToken((req.headers.authorization ?? '').slice('Bearer '.length).trim());
+  const jobToken = signAccessToken({ sub: caller.sub, role: caller.role, tv: caller.tv }, 45);
+  // The fingerprint first, and the header and footer details from that same read (reportStamp.ts says why).
+  const { stamp, inspection: current } = await reportStamp(id);
+  const details = await reportDetails(id, current ?? inspection, format);
+  return startReportJob({
+    inspectionId: id,
+    format,
+    userId: req.user!.id,
+    fileName: details.fileName,
+    meta: { kind: details.kind },
+    stamp,
+    make: (onStage) =>
+      format === 'pdf'
+        ? generateInspectionReportPdf(id, jobToken, details.meta, onStage)
+        : generateInspectionReportDocx(id, jobToken, details.meta, onStage),
+  });
+}
 
 /** What a report of this inspection needs: its kind, file name and the details printed in its header and footer. */
 async function reportDetails(id: string, inspection: { jobNo: string | null; client: string | null; date: Date | string; inspectionType: string | null; propertyType?: string | null; baselineReportId?: string | null }, format: ReportFormat) {
@@ -304,23 +336,37 @@ export const inspectionsController = {
     if (format !== 'pdf' && format !== 'docx') throw ApiError.badRequest('format must be "pdf" or "docx"');
     const inspection = await inspectionsService.getById(id);
     assertReviewerMayOpen(req.user, inspection);
-    const details = await reportDetails(id, inspection, format);
-    // The report page is opened as the person who asked, with a sign-in of its own that lasts long enough for a report that has to wait
-    // its turn (the caller's own one may run out meanwhile). Same user, role and session version, so a revoked session still stops it.
-    const caller = verifyAccessToken((req.headers.authorization ?? '').slice('Bearer '.length).trim());
-    const jobToken = signAccessToken({ sub: caller.sub, role: caller.role, tv: caller.tv }, 45);
-    const { job, joined } = startReportJob({
-      inspectionId: id,
-      format,
-      userId: req.user.id,
-      fileName: details.fileName,
-      meta: { kind: details.kind },
-      make: (onStage) =>
-        format === 'pdf'
-          ? generateInspectionReportPdf(id, jobToken, details.meta, onStage)
-          : generateInspectionReportDocx(id, jobToken, details.meta, onStage),
+    const { job, joined, reused } = await startReportFor(req, id, inspection, format);
+    res.status(joined ? 200 : 202).json({ job: jobStatus(job, { reused }) });
+  }),
+
+  // Has both files made in the background as soon as the report page opens, so the download that follows is immediate (or at least
+  // already under way): the job a download then asks for is the same one, joined while it runs or handed out once done, as long as the
+  // inspection has not changed meanwhile (reportJobs.ts). Word first (the file the office finishes and uploads), then the PDF, one at a
+  // time; nothing is started while the server is already busy with other reports, so a person's own download is never put behind it.
+  // REPORT_PREPARE=off turns it off (the downloads then make their files when asked, as before).
+  prepareReportJobs: asyncHandler(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    const { id } = req.params;
+    if (!id) throw ApiError.badRequest('Inspection id is required');
+    const inspection = await inspectionsService.getById(id);
+    assertReviewerMayOpen(req.user, inspection);
+    if (process.env.REPORT_PREPARE === 'off') {
+      res.status(200).json({ prepared: false, reason: 'off' });
+      return;
+    }
+    if (reportsInProgress() > 0) {
+      res.status(200).json({ prepared: false, reason: 'busy' });
+      return;
+    }
+    const first = await startReportFor(req, id, inspection, 'docx');
+    void first.job.settled.then(async () => {
+      // Asked again when the Word file is done: the inspection may have changed, or a final version been uploaded, meanwhile -- the
+      // PDF is then left to the person's own download, which checks those again.
+      if (first.job.state !== 'done' || reportsInProgress() > 0) return;
+      await startReportFor(req, id, inspection, 'pdf').catch((e: unknown) => console.warn(`[report] preparing the PDF of ${id} was skipped:`, e instanceof Error ? e.message : e));
     });
-    res.status(joined ? 200 : 202).json({ job: jobStatus(job) });
+    res.status(202).json({ prepared: true, jobs: [jobStatus(first.job, { reused: first.reused })] });
   }),
 
   getReportJob: asyncHandler(async (req: Request, res: Response) => {

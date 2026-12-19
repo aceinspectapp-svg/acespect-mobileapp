@@ -71,6 +71,8 @@ router.get('/:id/report.docx', requireAuth, requireReportUnlocked, requireReport
 // Every route that makes or hands out the generated report answers 423 once a final version is uploaded (lib/reportLock.ts), and 409
 // REPORT_NOT_REVIEWED while any section other than Job Information is not approved yet (lib/reportReviewGuard.ts).
 router.post('/:id/report-jobs', requireAuth, requireReportUnlocked, requireReportReviewed, inspectionsController.createReportJob);
+// Both files made ahead when the report page opens, so the download that follows is immediate (inspections.controller.ts).
+router.post('/:id/report-jobs/prepare', requireAuth, requireReportUnlocked, requireReportReviewed, inspectionsController.prepareReportJobs);
 router.get('/:id/report-jobs/:jobId', requireAuth, inspectionsController.getReportJob);
 router.get('/:id/report-jobs/:jobId/file', requireAuth, requireReportUnlocked, requireReportReviewed, inspectionsController.downloadReportJob);
 // "Download all photos": signed-in and allowed to see the inspection, or a short-lived signed link from /photos-link. Never public.

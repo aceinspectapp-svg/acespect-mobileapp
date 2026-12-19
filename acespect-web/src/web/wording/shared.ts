@@ -117,8 +117,11 @@ export function typedCase(text: string): string {
     .join("");
 }
 
-/** Product names that keep their capital mid-sentence ("a covering of Colorbond"), as the Houspect reports write them. */
-const BRAND_NAMES = new Set(["colorbond", "zincalume", "kliplock", "hebel", "scyon", "linea"]);
+/**
+ * Product names that keep their capital mid-sentence ("a covering of Zincalume"), as the Houspect reports write them. Colorbond is not
+ * one of them: the office asked (Dec 18 2026) for it in lower case like any other material ("a covering of colorbond").
+ */
+const BRAND_NAMES = new Set(["zincalume", "kliplock", "hebel", "scyon", "linea"]);
 
 /** "paint flaking" -> "Paint flaking" -- for an already-lowercased (mid-sentence-style) phrase that's actually being used to START a new sentence, so it needs its own capital letter back. */
 export function capitalize(s: string): string {

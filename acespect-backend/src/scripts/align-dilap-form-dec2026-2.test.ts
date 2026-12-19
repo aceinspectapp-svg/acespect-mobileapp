@@ -9,6 +9,7 @@ import { alignSection as alignFloorOther, PROFILES as FLOOR_PROFILES, SECTIONS a
 import { alignDefects, PROPERTY_TYPES as DEFECT_TYPES } from './align-dilap-defects-dec2026';
 import { alignSection as alignElevationItems } from './align-dilap-elevation-items-dec2026';
 import { alignSection as alignDec16 } from './align-dilap-requests-dec16-2026';
+import { alignSection as alignPartlyNa } from './align-partial-inspection-na-dec2026';
 
 type Row = { inspectionType: string; propertyType: string; sectionKey: string; fields: Field[] };
 const snapshot: Row[] = JSON.parse(readFileSync(join(__dirname, '..', '..', 'prisma', 'templates-snapshot.json'), 'utf-8'));
@@ -40,6 +41,8 @@ test('run on the forms as they were, it makes exactly the snapshot', () => {
     if (it === 'dilapidation' && ['residential_house', 'commercial_properties'].includes(pt)) alignElevationItems(section, f);
     // ... and, on every Dilapidation form, the Dec 16 inspector requests.
     if (it === 'dilapidation') alignDec16(pt, section, f);
+    // ... and, on House and Commercial, N/A on the elevations' "Could only be partly inspected to the" (Dec 18).
+    if (it === 'dilapidation' && ['residential_house', 'commercial_properties'].includes(pt)) alignPartlyNa(section, f);
     assert.equal(JSON.stringify(f), JSON.stringify(row(`${it}/${pt}`, section).fields), k);
   }
   assert.deepEqual(floorChanged.sort(), ['commercial_properties internal_areas', 'commercial_properties pool_spa', 'public_assets internal_areas', 'residential_house internal_areas']);

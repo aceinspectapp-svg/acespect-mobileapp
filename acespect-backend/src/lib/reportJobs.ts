@@ -1,5 +1,5 @@
 import { randomUUID, createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ApiError } from '../utils/ApiError';
@@ -19,7 +19,10 @@ import type { ReportStage } from './reportPdf';
  * app then says the report was lost and to try again. A restart loses running jobs the same way.
  *
  * The same report asked for again while it is still being made (a double click, or two people) joins that job rather than starting a
- * second browser. A finished job is not reused for a new request: the reviewer may have changed the report since.
+ * second browser. A finished file is handed out again only while the inspection is unchanged since it was made: each job carries the
+ * fingerprint of everything the report is made from at the time it started (reportStamp.ts), and a new request with a different
+ * fingerprint makes the report again. That is what lets the report page have both files made ahead (prepareReports) and the download
+ * then be immediate.
  */
 
 export type ReportFormat = 'pdf' | 'docx';
@@ -44,6 +47,10 @@ export interface ReportJob {
   photos?: ReportPhotoLog;
   /** Anything the caller wants back with the finished file (the audit details). */
   meta: Record<string, unknown>;
+  /** The fingerprint of the inspection when the job started (reportStamp.ts); a job without one is never handed out again. */
+  stamp?: string;
+  /** Settles when the job is done or has failed. */
+  settled: Promise<void>;
 }
 
 /** How long a finished file (or a failed job) is kept for the download, in ms. */
@@ -85,9 +92,10 @@ const sweeper = setInterval(() => sweepReportJobs(), 5 * 60_000);
 sweeper.unref();
 
 /** What the web app is shown about a job. */
-export function jobStatus(job: ReportJob) {
+export function jobStatus(job: ReportJob, extra: { reused?: boolean } = {}) {
   const st = job.photos?.stats();
   return {
+    ...(extra.reused ? { reused: true } : {}),
     id: job.id,
     inspectionId: job.inspectionId,
     format: job.format,
@@ -103,9 +111,22 @@ export function jobStatus(job: ReportJob) {
 
 export type MakeReport = (onStage: (stage: ReportStage, photos?: ReportPhotoLog) => void) => Promise<Buffer>;
 
+/** A finished file of that inspection and format, made from the same fingerprint, still on disk and within its time. */
+function reusableJob(inspectionId: string, format: ReportFormat, stamp: string | undefined, now = Date.now()): ReportJob | undefined {
+  if (!stamp) return undefined;
+  let best: ReportJob | undefined;
+  for (const job of jobs.values()) {
+    if (job.inspectionId !== inspectionId || job.format !== format || job.state !== 'done' || job.stamp !== stamp || !job.path) continue;
+    if (now - (job.finishedAt ?? job.createdAt) > FILE_TTL_MS || !existsSync(job.path)) continue;
+    if (!best || (job.finishedAt ?? 0) > (best.finishedAt ?? 0)) best = job;
+  }
+  return best;
+}
+
 /**
- * Starts making a report in the background, or joins the one already being made for the same inspection and format. Returns at once.
- * `make` does the work (generateInspectionReportPdf / Docx); it is told each stage as the report gets there.
+ * Starts making a report in the background, or joins the one already being made for the same inspection and format, or hands out the
+ * file already made while the inspection is unchanged (`stamp`, see above). Returns at once. `make` does the work
+ * (generateInspectionReportPdf / Docx); it is told each stage as the report gets there.
  */
 export function startReportJob(input: {
   inspectionId: string;
@@ -113,10 +134,16 @@ export function startReportJob(input: {
   userId: string;
   fileName: string;
   meta?: Record<string, unknown>;
+  /** The fingerprint of the inspection now (reportStamp.ts). Without one the job is neither handed out again nor joined by one with. */
+  stamp?: string;
   make: MakeReport;
-}): { job: ReportJob; joined: boolean } {
+}): { job: ReportJob; joined: boolean; reused?: boolean } {
+  const ready = reusableJob(input.inspectionId, input.format, input.stamp);
+  if (ready) return { job: ready, joined: true, reused: true };
   for (const job of jobs.values()) {
     if (job.inspectionId === input.inspectionId && job.format === input.format && job.state !== 'done' && job.state !== 'failed') {
+      // A report being made from what the inspection was a moment ago is not this one: it is made again (that one still finishes).
+      if (input.stamp && job.stamp && job.stamp !== input.stamp) continue;
       return { job, joined: true };
     }
   }
@@ -135,9 +162,11 @@ export function startReportJob(input: {
     createdAt: Date.now(),
     fileName: input.fileName,
     meta: input.meta ?? {},
+    ...(input.stamp ? { stamp: input.stamp } : {}),
+    settled: Promise.resolve(),
   };
   jobs.set(job.id, job);
-  void input
+  job.settled = input
     .make((stage, photos) => {
       job.state = stage;
       if (photos) job.photos = photos;
@@ -164,6 +193,13 @@ export function startReportJob(input: {
       job.finishedAt = Date.now();
     });
   return { job, joined: false };
+}
+
+/** Running and waiting reports right now, across every inspection (prepareReports leaves a busy server alone). */
+export function reportsInProgress(): number {
+  let n = 0;
+  for (const job of jobs.values()) if (job.state !== 'done' && job.state !== 'failed') n++;
+  return n;
 }
 
 /** The job, if this server has it and it belongs to that inspection. */

@@ -355,7 +355,7 @@ describe("House report: the Nov 2026 template's own sentences", () => {
 
   it("words a carport hidden by a parked car as the template does", () => {
     const p = paras(draft("garage_carport_sheds", { structures: { carport: { present: "yes", attachment: "Attached to house", position: "Left", walls: ["Metal"], wallsCondition: SAT, roof: ["Colorbond"], floor: ["Concrete hardstand"], obscuredBy: ["Parked car/s"] } } }));
-    assert.ok(p.includes("There is a carport to the house at the left, constructed of metal with a Colorbond roof and concrete hardstand, and is generally in satisfactory state of repair. A parked car obscured part of the hardstand."), p.join("\n"));
+    assert.ok(p.includes("There is a carport to the house at the left, constructed of metal with a colorbond roof and concrete hardstand, and is generally in satisfactory state of repair. A parked car obscured part of the hardstand."), p.join("\n"));
   });
 
   it("words the pool, then its fence and surrounds", () => {
@@ -395,7 +395,7 @@ describe("House report: the Nov 2026 template's own sentences", () => {
       { key: "extensionRoofCovering", type: "chip-multiselect", label: "Extension roof covering", options: opt("Tile", "Colorbond") },
     ]);
     const t = text("description", fields, { constructionIs: "Single storey house", extensionLocation: "Rear", extensionYear: "2010", extensionWalls: ["Weatherboards"], extensionFoundations: "Stumps", extensionRoofDesign: "Flat", extensionRoofCovering: ["Colorbond"] });
-    assert.ok(t.includes("There is an extension to the rear built around 2010. It is constructed of weatherboard walls on stumps with a flat roof and a covering of Colorbond."), t);
+    assert.ok(t.includes("There is an extension to the rear built around 2010. It is constructed of weatherboard walls on stumps with a flat roof and a covering of colorbond."), t);
   });
 });
 

@@ -7,6 +7,8 @@ import type { AddressInfo } from 'node:net';
 process.env.DATABASE_URL ||= 'postgresql://x:x@localhost:5432/x';
 process.env.JWT_ACCESS_SECRET ||= 'x'.repeat(32);
 process.env.JWT_REFRESH_SECRET ||= 'y'.repeat(32);
+// These tests serve their photographs from a small server of their own, so the report asks for them over HTTP (reportPhotoSource.ts).
+process.env.REPORT_PHOTOS_VIA_HTTP = '1';
 
 const MISSING_ID = 'aaaaaaaa-2222-4333-8444-555555555555';
 const OK_ID = 'bbbbbbbb-2222-4333-8444-555555555555';
@@ -69,4 +71,55 @@ test('Word: a refused photograph link (403) still stops the Word file', async (t
       (e: unknown) => (e as { code?: string }).code === 'REPORT_PHOTOS_FAILED' && String((e as Error).message).includes(REFUSED_ID),
     );
   } finally { s.close(); }
+});
+
+/** Each part of a .docx (a zip) with how it is stored: 0 as it is, 8 compressed. */
+function zipEntries(docx: Buffer): { name: string; method: number }[] {
+  const out: { name: string; method: number }[] = [];
+  for (let i = 0; i < docx.length - 30; i++) {
+    if (docx.readUInt32LE(i) !== 0x04034b50) continue;
+    const nameLen = docx.readUInt16LE(i + 26);
+    out.push({ name: docx.toString('utf8', i + 30, i + 30 + nameLen), method: docx.readUInt16LE(i + 8) });
+  }
+  return out;
+}
+
+test('Word: the photographs are stored in the file as they are (they are compressed already), the text is still compressed, and it opens as the same file', async () => {
+  const { packDocx } = await import('./reportDocx');
+  const { Document, ImageRun, Packer, Paragraph, TextRun } = await import('docx');
+  const JSZip = (await import('jszip')).default;
+  const make = () => new Document({ sections: [{ children: [
+    new Paragraph({ children: [new TextRun('Front fence photographs, see Photographs 1 to 2. '.repeat(40))] }),
+    new Paragraph({ children: [new ImageRun({ type: 'png', data: PNG, transformation: { width: 20, height: 20 } })] }),
+  ] }] });
+  const file = await packDocx(make());
+  const parts = zipEntries(file);
+  const media = parts.filter((e) => e.name.startsWith('word/media/') && !e.name.endsWith('/'));
+  assert.equal(media.length, 1);
+  assert.equal(media[0]!.method, 0, 'the photograph is stored as it is');
+  assert.equal(parts.find((e) => e.name === 'word/document.xml')?.method, 8, 'the text is compressed');
+  assert.match(documentXml(file), /Front fence photographs, see Photographs 1 to 2\./);
+  // A zip that reads back with every part the library's own packing has, and the photograph byte for byte.
+  const ours = await JSZip.loadAsync(file);
+  const theirs = await JSZip.loadAsync(await Packer.toBuffer(make()));
+  const names = (z: typeof ours) => Object.keys(z.files).filter((n) => !n.startsWith('word/media/')).sort();
+  assert.deepEqual(names(ours), names(theirs));
+  assert.deepEqual(await ours.file(media[0]!.name)!.async('nodebuffer'), PNG);
+  // The same document, apart from the picture number the library counts up across every file it makes in a process.
+  const xml = async (z: typeof ours) => (await z.file('word/document.xml')!.async('string')).replace(/<wp:docPr id="\d+"/g, '<wp:docPr id="n"');
+  assert.equal(await xml(ours), await xml(theirs));
+});
+
+test('Word: if the library is ever packed differently (no compiler where it is expected), the file is packed by the library itself, as before', async () => {
+  const { packDocx } = await import('./reportDocx');
+  const { Document, Packer, Paragraph } = await import('docx');
+  const holder = Packer as unknown as { compiler: unknown };
+  const compiler = holder.compiler;
+  holder.compiler = undefined;
+  try {
+    const file = await packDocx(new Document({ sections: [{ children: [new Paragraph('Still a Word file')] }] }));
+    assert.match(documentXml(file), /Still a Word file/);
+  } finally {
+    holder.compiler = compiler;
+  }
 });

@@ -20,12 +20,15 @@ import type { ActiveTemplate, AnswerTree } from "../templateFields";
 import { flattenSectionToDraft } from "../templateFields";
 import { reportProfileOf } from "../wording/profile";
 import { photoKey } from "../reportParts";
+import { frontPhotoField, frontPhotoPage, frontPhotoPicks, frontPhotosToPrint, isDescriptionSection, keptOnly, withFrontPick, FRONT_PHOTOS_KEY, MAX_FRONT_PHOTOS } from "../photoChoices";
 import { applyEdits, hasEdits } from "../textEdits";
 import {
   flatOrder, moved, photosAt, rotateEdit, SECTION_GROUP_ID, toolGroups, withPhotoAdded, withPhotoMoved, withPhotoRemoved, withPhotosMovedTo, type ToolGroup,
 } from "../photoToolGroups";
 import { PhotoEditorModal } from "./PhotoEditorModal";
 import { PhotoLightbox, type LightboxItem } from "./PhotoLightbox";
+import { InspectionPhotoPicker } from "./InspectionPhotoPicker";
+import type { PhotoSource } from "../photoGallery";
 
 type Info = PhotoInfo & { originalUrl?: string | null };
 const mediaId = (url: string): string => /\/media\/([0-9a-f-]{36})/i.exec(url)?.[1]?.toLowerCase() ?? "";
@@ -71,6 +74,9 @@ export function ReviewerPhotoPanel({
   locked,
   onSaveAnswers,
   onReopen,
+  gallery,
+  removed,
+  restoring,
 }: {
   inspection: Inspection;
   section: FormSection;
@@ -83,12 +89,32 @@ export function ReviewerPhotoPanel({
   onSaveAnswers: (answers: AnswerTree, extra: { photos?: string[] }) => Promise<void>;
   /** Takes the section out of "approved" (back to pending) so its photos can be changed again. */
   onReopen?: () => Promise<void>;
+  /** Every photo already taken in the inspection, by section: each group's "From inspection" offers them (photoGallery.ts). */
+  gallery?: PhotoSource[];
+  /**
+   * Photos the reviewer removed from the inspector's answers in Field Data, saved or not yet (removedPhotos.ts): out of the report, so not
+   * shown here either -- Field Data's "Removed photos" restores them. The section's own list keeps them.
+   */
+  removed?: string[];
+  /** Removed photos restored in Field Data, not saved yet: still left out until Save Changes, but shown as in the report already. */
+  restoring?: string[];
 }) {
   const { patchSection, patchInspection, editSectionPhoto, revertSectionPhoto, replaceSectionPhoto, deleteSectionPhoto } = useAppData();
   const sectionKey = section.key ?? section.id;
-  const groups = useMemo(() => toolGroups(template.fields, answers, section.photos), [template.fields, answers, section.photos]);
+  const removedKey = (removed ?? []).map(photoKey).sort().join("\n");
+  const groups = useMemo(() => {
+    const out = new Set(removedKey ? removedKey.split("\n") : []);
+    return toolGroups(template.fields, answers, out.size ? section.photos.filter((u) => !out.has(photoKey(u))) : section.photos);
+  }, [template.fields, answers, section.photos, removedKey]);
   const excluded = section.excludedPhotoUrls ?? [];
   const meta = (section.photoMeta ?? {}) as Record<string, { size?: PhotoPrintSize }>;
+  // The Description's front photo question: its photos can be starred to print as the front-of-property photo (photoChoices.ts).
+  const frontField = isDescriptionSection(section) ? frontPhotoField(answers) : null;
+  const isFrontGroup = (g: ToolGroup) => !!frontField && g.path?.length === 1 && g.path[0] === frontField;
+  const frontPicks = frontPhotoPicks(section);
+  const frontPage = frontPhotoPage(inspection);
+  const printingFront = new Set(frontField ? frontPhotosToPrint({ ...section, answers }).map(photoKey) : []);
+  const isStarred = (url: string) => frontPicks.some((u) => photoKey(u) === photoKey(url));
 
   const [info, setInfo] = useState<Record<string, Info>>({});
   const [editing, setEditing] = useState<string | null>(null);
@@ -108,6 +134,8 @@ export function ReviewerPhotoPanel({
   const [toast, setToast] = useState<Undo | null>(null);
   const [asking, setAsking] = useState<Ask | null>(null);
   const [moveAsk, setMoveAsk] = useState<MoveAsk | null>(null);
+  // The group "Photos from this inspection" is open for.
+  const [picking, setPicking] = useState<ToolGroup | null>(null);
 
   // The latest section and answers, for an undo that runs after later renders.
   const live = useRef({ section, answers });
@@ -212,7 +240,7 @@ export function ReviewerPhotoPanel({
     return true;
   }
 
-  const isOut = (url: string) => excluded.some((u) => photoKey(u) === photoKey(url));
+  const isOut = (url: string) => excluded.some((u) => photoKey(u) === photoKey(url)) && !(restoring ?? []).some((u) => photoKey(u) === photoKey(url));
   const sizeOf = (url: string): PhotoPrintSize => (meta[mediaId(url)]?.size as PhotoPrintSize | undefined) ?? "standard";
   const infoOf = (url: string): Info => info[mediaId(url)] ?? NO_INFO;
 
@@ -237,6 +265,41 @@ export function ReviewerPhotoPanel({
       return undoTo(snap);
     }, `${plural(urls.length, "photo")} set to print ${size === "large" ? "large" : "at the standard size"}`, urls);
   const toggleSize = (url: string) => setSizes([url], sizeOf(url) === "large" ? "standard" : "large");
+
+  /** Saves which photos print as the front photo; the photos in `putBack` are put back in the report at the same time (a starred photo prints). */
+  const setFrontPicks = (next: string[], putBack: string[], label: string) =>
+    run(async () => {
+      const before = { picks: frontPicks, excluded };
+      const back = new Set(putBack.map(photoKey));
+      const wasOut = excluded.some((u) => back.has(photoKey(u)));
+      await patchSection(inspection.id, section.id, { fields: { [FRONT_PHOTOS_KEY]: next }, ...(wasOut ? { excludedPhotoUrls: excluded.filter((u) => !back.has(photoKey(u))) } : {}) });
+      return async () => {
+        await patchSection(inspection.id, section.id, { fields: { [FRONT_PHOTOS_KEY]: before.picks }, ...(wasOut ? { excludedPhotoUrls: before.excluded } : {}) });
+      };
+    }, label, putBack.length ? putBack : next);
+  /** Stars or unstars a photo of the front photo question. */
+  function toggleStar(url: string) {
+    if (locked) return;
+    const on = !isStarred(url);
+    const got = withFrontPick(section, answers, url, on, frontPage);
+    if ("error" in got) { setError(got.error); return; }
+    void setFrontPicks(got.picks, on ? [url] : [], on ? `Starred a photo: it prints on the ${frontPage} page` : "Unstarred a photo");
+  }
+  /** The selected photos of the front photo question become the ones that print as the front photo. */
+  function printOnly(urls: string[]) {
+    if (urls.length > MAX_FRONT_PHOTOS) { setError(`Up to ${MAX_FRONT_PHOTOS} photos print on the ${frontPage} page. Select ${MAX_FRONT_PHOTOS} or fewer.`); return; }
+    void setFrontPicks(urls, urls, `${plural(urls.length, "photo")} ${urls.length === 1 ? "prints" : "print"} on the ${frontPage} page`);
+  }
+  /** "Keep only selected": the selected photos stay in the report, the other photos of their groups are left out (photoChoices.ts). */
+  function keepOnly(items: { url: string; from: ToolGroup }[]) {
+    const got = keptOnly(groups, items.map((s) => ({ url: s.url, groupId: s.from.id })), excluded);
+    if (!got.leftOut.length && !got.putBack.length) { setError("Nothing to change: the other photos of these groups are already left out."); return; }
+    void run(async () => {
+      const snap = snapshot();
+      await patchSection(inspection.id, section.id, { excludedPhotoUrls: got.excluded });
+      return undoTo(snap);
+    }, `Kept ${plural(items.length, "photo")}${got.leftOut.length ? `, left out ${plural(got.leftOut.length, "other")}` : ""}`, [...got.leftOut, ...got.putBack]);
+  }
 
   /** Turns photos a quarter turn, keeping any crop; one server copy each (the originals are kept). */
   const rotate = (urls: string[], dir: 1 | -1) =>
@@ -323,6 +386,20 @@ export function ReviewerPhotoPanel({
         setUploading((u) => { const n = { ...u }; delete n[group.id]; return n; });
       }
     }, `Added ${plural(images.length, "photo")} to ${group.title}`);
+  }
+
+  /** Puts photos already taken in this inspection into a group, at its end -- used again, not uploaded again. */
+  function addExisting(group: ToolGroup, urls: string[]) {
+    if (locked || urls.length === 0) return;
+    void run(async () => {
+      const snap = snapshot();
+      let next = answers;
+      urls.forEach((u) => { if (group.path) next = withPhotoAdded(next, group.path, u); });
+      const flat = [...section.photos, ...urls.filter((u) => !section.photos.some((p) => photoKey(p) === photoKey(u)))];
+      if (group.path) await onSaveAnswers(next, { photos: arranged(next, flat) });
+      else await patchSection(inspection.id, section.id, { photos: flat });
+      return undoTo(snap);
+    }, `Added ${plural(urls.length, "photo")} to ${group.title}`, urls);
   }
 
   /**
@@ -413,7 +490,10 @@ export function ReviewerPhotoPanel({
 
   const lightboxItems: LightboxItem[] = shown.map(({ g, url, i }) => {
     const inf = infoOf(url);
-    return { url, where: g.title, number: i + 1, count: g.photos.length, out: isOut(url), size: sizeOf(url), edited: !!inf.editedFromId && !inf.replaced, swapped: !!inf.replaced, added: inf.addedByReviewer };
+    return {
+      url, where: g.title, number: i + 1, count: g.photos.length, out: isOut(url), size: sizeOf(url), edited: !!inf.editedFromId && !inf.replaced, swapped: !!inf.replaced, added: inf.addedByReviewer,
+      ...(isFrontGroup(g) ? { star: isStarred(url), prints: printingFront.has(photoKey(url)) } : {}),
+    };
   });
   const openPreview = (g: ToolGroup, url: string) => {
     const at = shown.findIndex((x) => x.g.id === g.id && photoKey(x.url) === photoKey(url));
@@ -464,6 +544,7 @@ export function ReviewerPhotoPanel({
 
   const editingInfo = editing ? infoOf(editing) : NO_INFO;
   const anyAddedSelected = selectedUrls.some((u) => infoOf(u).addedByReviewer);
+  const frontSelected = selectedItems.filter((s) => isFrontGroup(s.from)).map((s) => s.url);
 
   // ---- layout -------------------------------------------------------------------------------------------------------------------
 
@@ -546,6 +627,18 @@ export function ReviewerPhotoPanel({
           <button type="button" data-action="bulk-standard" disabled={busy} onClick={() => void setSizes(selectedUrls, "standard")} style={barBtn}>▭ Standard</button>
           <button type="button" data-action="bulk-move" disabled={busy} onClick={() => void moveTo(selectedItems)} style={barBtn}>↪ Move to…</button>
           {anyAddedSelected && <button type="button" data-action="bulk-delete" disabled={busy} onClick={() => void remove(selectedUrls)} style={{ ...barBtn, background: "#b91c1c", borderColor: "#fca5a5" }}>🗑 Delete</button>}
+          {/* The Description prints only its front photo, so choosing there is starring; anywhere else it is leaving the others out. */}
+          {isDescriptionSection(section) ? (
+            frontSelected.length > 0 && (
+              <button type="button" data-action="bulk-print-front" disabled={busy} onClick={() => printOnly(frontSelected)} style={{ ...barBtn, background: "#facc15", borderColor: "#fde68a", color: "#422006" }} title={`The selected photos of “${groups.find(isFrontGroup)?.title ?? "the front photo"}” print on the ${frontPage} page, and no others`}>
+                ★ Print on the {frontPage} page
+              </button>
+            )
+          ) : (
+            <button type="button" data-action="bulk-keep-only" disabled={busy} onClick={() => keepOnly(selectedItems)} style={barBtn} title="In each group with a selected photo, the selected photos stay in the report and the others are left out (Undo puts them back)">
+              ✓ Keep only selected
+            </button>
+          )}
           <span style={{ flex: 1 }} />
           <button type="button" data-action="select-none" onClick={() => setSelected([])} style={{ ...barBtn, background: "transparent" }}>Clear</button>
         </div>
@@ -573,6 +666,12 @@ export function ReviewerPhotoPanel({
               onToggleCollapsed={() => setCollapsed((c) => (c.includes(g.id) ? c.filter((x) => x !== g.id) : [...c, g.id]))}
               onSelectAll={() => setSelected((cur) => (allSelected ? cur.filter((x) => !groupIds.includes(x)) : Array.from(new Set([...cur, ...groupIds]))))}
               onFiles={(files, index) => addFiles(g, files, index)}
+              onPick={gallery?.some((src) => src.photos.length > 0) ? () => setPicking(g) : undefined}
+              note={isFrontGroup(g)
+                ? (locked
+                  ? `★ marks the photos printed on the ${frontPage} page; with none starred, the first photo prints.`
+                  : `★ Star up to ${MAX_FRONT_PHOTOS} photos to print on the ${frontPage} page, side by side. With none starred, the first photo prints.`)
+                : undefined}
             >
               {visible.map(({ url, i }) => {
                 const inf = infoOf(url);
@@ -604,6 +703,7 @@ export function ReviewerPhotoPanel({
                     onDelete={() => void remove([url])}
                     onMove={() => void moveTo([{ url, from: g }])}
                     onShift={(by) => move(g, g, url, i + by)}
+                    star={isFrontGroup(g) ? { on: isStarred(url), prints: printingFront.has(photoKey(url)), page: frontPage, onToggle: () => toggleStar(url) } : undefined}
                   />
                 );
               })}
@@ -627,6 +727,16 @@ export function ReviewerPhotoPanel({
         </div>
       ) : body}
 
+      {picking && gallery && (
+        <InspectionPhotoPicker
+          sources={gallery}
+          exclude={picking.photos}
+          title={`Photos from this inspection — add to “${picking.title}”`}
+          onAdd={(urls) => { const to = picking; setPicking(null); addExisting(to, urls); }}
+          onClose={() => setPicking(null)}
+        />
+      )}
+
       {preview !== null && lightboxItems.length > 0 && (
         <PhotoLightbox
           items={lightboxItems}
@@ -639,6 +749,8 @@ export function ReviewerPhotoPanel({
           onToggleOut={(url) => void toggleOut(url)}
           onToggleSize={(url) => void toggleSize(url)}
           onEdit={(url) => setEditing(url)}
+          onToggleStar={frontField ? (url) => toggleStar(url) : undefined}
+          starPage={frontPage}
         />
       )}
 
@@ -718,10 +830,13 @@ const CSS_ESCAPE = (s: string) => (globalThis.CSS?.escape ? globalThis.CSS.escap
 // ---- one group of photos ---------------------------------------------------------------------------------------------------------
 
 function Group({
-  group, locked, busy, collapsed, shownCount, outCount, allSelected, uploading, canDropHere, onToggleCollapsed, onSelectAll, onFiles, children,
+  group, locked, busy, collapsed, shownCount, outCount, allSelected, uploading, canDropHere, onToggleCollapsed, onSelectAll, onFiles, onPick, note, children,
 }: {
   group: ToolGroup; locked: boolean; busy: boolean; collapsed: boolean; shownCount: number; outCount: number; allSelected: boolean; uploading: string[]; canDropHere: boolean;
-  onToggleCollapsed: () => void; onSelectAll: () => void; onFiles: (files: File[], index?: number) => void; children: ReactNode;
+  onToggleCollapsed: () => void; onSelectAll: () => void; onFiles: (files: File[], index?: number) => void; onPick?: () => void;
+  /** A line under the title on how the group's photos print (the Description's front photo question). */
+  note?: string;
+  children: ReactNode;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `drop:${group.id}`, data: { group: group.id }, disabled: locked });
   const [fileOver, setFileOver] = useState(false);
@@ -749,8 +864,9 @@ function Group({
       }}
       style={{ borderTop: "1px solid #f1f5f9", paddingTop: "8px", borderRadius: "8px", background: highlight ? "#eff6ff" : "transparent", outline: highlight ? "2px dashed #60a5fa" : canDropHere ? "1px dashed #cbd5e1" : "none", outlineOffset: "2px", transition: "background 0.1s", scrollMarginTop: "60px" }}
     >
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", marginBottom: collapsed ? 0 : "6px" }}>
-        <button type="button" data-action="toggle-group" onClick={onToggleCollapsed} aria-expanded={!collapsed} style={{ display: "flex", alignItems: "flex-start", gap: "6px", minWidth: 0, background: "none", border: "none", padding: 0, cursor: "pointer", textAlign: "left" }}>
+      {/* the group's buttons go under its title when the column is too narrow for both */}
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "6px 8px", marginBottom: collapsed ? 0 : "6px" }}>
+        <button type="button" data-action="toggle-group" onClick={onToggleCollapsed} aria-expanded={!collapsed} style={{ display: "flex", alignItems: "flex-start", gap: "6px", flex: "1 1 140px", minWidth: 0, background: "none", border: "none", padding: 0, cursor: "pointer", textAlign: "left" }}>
           <span aria-hidden style={{ fontSize: "10px", color: "#94a3b8", marginTop: "2px", transform: collapsed ? "rotate(-90deg)" : "none", transition: "transform 0.1s" }}>▼</span>
           <span style={{ minWidth: 0 }}>
             <span style={{ display: "block", fontSize: "12px", fontWeight: 700, color: group.defect ? "#b91c1c" : "#334155" }}>
@@ -765,9 +881,22 @@ function Group({
               <button type="button" data-action="select-group" onClick={onSelectAll} style={{ ...chip, padding: "3px 8px", fontSize: "11px" }}>{allSelected ? "Unselect" : "Select all"}</button>
             )}
             <AddFiles disabled={busy} onFiles={(files) => onFiles(files)} />
+            {onPick && (
+              <button
+                type="button"
+                data-action="pick-inspection-photos"
+                disabled={busy}
+                onClick={onPick}
+                title="Add photos already taken in this inspection"
+                style={{ flexShrink: 0, fontSize: "11px", fontWeight: 700, color: busy ? "#94a3b8" : "#2563eb", cursor: busy ? "default" : "pointer", padding: "3px 9px", border: `1px dashed ${busy ? "#cbd5e1" : "#93c5fd"}`, borderRadius: "999px", background: "#f8fafc" }}
+              >
+                🖼 From inspection
+              </button>
+            )}
           </div>
         )}
       </div>
+      {note && !collapsed && <p data-front-photo-note="" style={{ margin: "0 0 6px", fontSize: "11px", lineHeight: 1.4, color: "#a16207", fontWeight: 600 }}>{note}</p>}
       {!collapsed && (
         <>
           <SortableContext items={group.photos.map((u) => `${group.id}|${photoKey(u)}`)} strategy={rectSortingStrategy}>
@@ -793,12 +922,14 @@ function Group({
 
 function Tile({
   id, url, groupId, number, out, size, info, locked, busy, saving, selected, selecting, first, last,
-  onOpen, onSelect, onEdit, onRotate, onToggle, onSize, onReplace, onDelete, onMove, onShift,
+  onOpen, onSelect, onEdit, onRotate, onToggle, onSize, onReplace, onDelete, onMove, onShift, star,
 }: {
   id: string; url: string; groupId: string; number: number; out: boolean; size: PhotoPrintSize; info: Info; locked: boolean; busy: boolean; saving: boolean;
   selected: boolean; selecting: boolean; first: boolean; last: boolean;
   onOpen: () => void; onSelect: (e: ReactMouseEvent) => void; onEdit: () => void; onRotate: (dir: 1 | -1) => void; onToggle: () => void; onSize: () => void;
   onReplace: (f: File) => void; onDelete: () => void; onMove: () => void; onShift: (by: -1 | 1) => void;
+  /** A photo of the Description's front photo question: starred (`on`) to print as the front photo; `prints` when it does. */
+  star?: { on: boolean; prints: boolean; page: string; onToggle: () => void };
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, data: { group: groupId, url }, disabled: locked });
   const [fileOver, setFileOver] = useState(false);
@@ -837,8 +968,8 @@ function Tile({
         />
         {saving && <span className="rpp-spin rpp-spin-center" aria-label="Saving" />}
 
-        {/* top-left: select box + number */}
-        <div style={{ position: "absolute", top: "4px", left: "4px", display: "flex", gap: "4px", alignItems: "center" }}>
+        {/* top-left: select box + number (above the hover tools, which grow tall on a small photo) */}
+        <div style={{ position: "absolute", top: "4px", left: "4px", zIndex: 2, display: "flex", gap: "4px", alignItems: "center" }}>
           {!locked && (
             <input
               type="checkbox"
@@ -864,10 +995,28 @@ function Tile({
           disabled={locked || busy}
           title={out ? "Left out of the report — click to put it back" : "In the report — click to leave it out"}
           aria-label={out ? `Put photo ${number} back in the report` : `Leave photo ${number} out of the report`}
-          style={{ position: "absolute", top: "4px", right: "4px", width: "22px", height: "22px", borderRadius: "50%", border: "2px solid white", cursor: locked ? "default" : "pointer", fontSize: "11px", fontWeight: 700, color: "white", background: out ? "rgba(15,23,42,0.7)" : "#16a34a", boxShadow: "0 1px 3px rgba(0,0,0,0.3)", padding: 0 }}
+          style={{ position: "absolute", top: "4px", right: "4px", zIndex: 2, width: "22px", height: "22px", borderRadius: "50%", border: "2px solid white", cursor: locked ? "default" : "pointer", fontSize: "11px", fontWeight: 700, color: "white", background: out ? "rgba(15,23,42,0.7)" : "#16a34a", boxShadow: "0 1px 3px rgba(0,0,0,0.3)", padding: 0 }}
         >
           {out ? "✕" : "✓"}
         </button>
+
+        {/* beside it: the front photo's star (the Description's front photo question only) */}
+        {star && (!locked || star.on) && (
+          <button
+            type="button"
+            data-action="toggle-front-photo"
+            data-starred={star.on ? "" : undefined}
+            onClick={star.onToggle}
+            {...stop}
+            disabled={locked || busy}
+            aria-pressed={star.on}
+            title={star.on ? `Starred: prints on the ${star.page} page${locked ? "" : ". Click to unstar it"}` : `Star it: print this photo on the ${star.page} page`}
+            aria-label={star.on ? `Unstar photo ${number}` : `Star photo ${number} to print it on the ${star.page} page`}
+            style={{ position: "absolute", top: "4px", right: "30px", zIndex: 2, width: "22px", height: "22px", borderRadius: "50%", border: "2px solid white", cursor: locked ? "default" : "pointer", fontSize: "12px", lineHeight: 1, fontWeight: 700, color: star.on ? "#422006" : "white", background: star.on ? "#facc15" : "rgba(15,23,42,0.55)", boxShadow: "0 1px 3px rgba(0,0,0,0.3)", padding: 0 }}
+          >
+            {star.on ? "★" : "☆"}
+          </button>
+        )}
 
         {/* bottom-left: what has been done to it */}
         <div style={{ position: "absolute", left: "4px", bottom: "4px", display: "flex", gap: "3px", flexWrap: "wrap" }}>
@@ -877,6 +1026,7 @@ function Tile({
             : <span title="Rotated or cropped; the original is kept" style={badge}>edited</span>)}
           {info.addedByReviewer && <span title="Added by a reviewer" style={badge}>added</span>}
           {size === "large" && <span title="Prints large" style={{ ...badge, background: "#1d4ed8" }}>large</span>}
+          {star?.prints && <span data-front-photo-prints="" title={`Prints on the ${star.page} page`} style={{ ...badge, background: "#a16207" }}>prints</span>}
         </div>
 
         {/* quick tools, shown on hover (always on touch screens) */}
@@ -955,7 +1105,9 @@ const iconBtn: CSSProperties = { background: "none", border: "none", cursor: "po
 const PANEL_CSS = `
 .rpp .rpp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--rpp-thumb, 120px), 1fr)); gap: 10px; }
 .rpp .rpp-actions { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; padding: 18px 4px 4px;
-  background: linear-gradient(to top, rgba(15,23,42,0.8), rgba(15,23,42,0)); opacity: 0; transition: opacity 0.12s; }
+  background: linear-gradient(to top, rgba(15,23,42,0.8), rgba(15,23,42,0)); opacity: 0; transition: opacity 0.12s; pointer-events: none; }
+/* a click between the tools reaches the photo (it opens large): on a small photo the tools cover most of it */
+.rpp .rpp-actions > * { pointer-events: auto; }
 .rpp .rpp-tile:hover .rpp-actions, .rpp .rpp-tile:focus-within .rpp-actions { opacity: 1; }
 .rpp .rpp-check { opacity: 0; transition: opacity 0.12s; }
 .rpp .rpp-tile:hover .rpp-check, .rpp .rpp-tile:focus-within .rpp-check, .rpp .rpp-tile.is-selecting .rpp-check, .rpp .rpp-tile.is-selected .rpp-check { opacity: 1; }

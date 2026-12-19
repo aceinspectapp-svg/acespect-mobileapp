@@ -132,3 +132,32 @@ test('in the report browser: photographs load through the queue, a passing failu
     await browser.close();
   }
 });
+
+test('with a reader of its own, a media link is read without HTTP: a photograph is passed on, a refusal or a missing one is not tried again, a passing failure is', async () => {
+  let overHttp = 0;
+  const fetcher = (async () => { overHttp++; return new Response('png', { headers: { 'content-type': 'image/png' } }); }) as unknown as typeof fetch;
+  const asked = new Map<string, number>();
+  const local = async (url: string) => {
+    const k = mediaIdOf(url);
+    const n = (asked.get(k) ?? 0) + 1;
+    asked.set(k, n);
+    if (k === id(2)) return { status: 404, headers: { 'content-type': 'text/plain' }, body: Buffer.from('Photo not found') };
+    if (k === id(3)) return { status: 403, headers: { 'content-type': 'text/plain' }, body: Buffer.from('This link has expired') };
+    if (k === id(4) && n === 1) throw new Error('database not reachable');
+    return { status: 200, headers: { 'content-type': 'image/jpeg' }, body: Buffer.from(`jpeg ${k}`) };
+  };
+  const opts = { fetcher, local, delays: [0, 0, 0] };
+  const one = await fetchReportPhoto(media(1), {}, opts);
+  assert.equal(one.body.toString(), `jpeg ${id(1)}`);
+  assert.equal(one.headers['content-type'], 'image/jpeg');
+  await assert.rejects(fetchReportPhoto(media(2), {}, opts), (e: unknown) => e instanceof ReportPhotoError && e.missing);
+  await assert.rejects(fetchReportPhoto(media(3), {}, opts), (e: unknown) => e instanceof ReportPhotoError && e.status === 403);
+  assert.equal(asked.get(id(2)), 1, 'a missing photograph is asked for once');
+  assert.equal(asked.get(id(3)), 1, 'a refused link is asked for once');
+  assert.equal((await fetchReportPhoto(media(4), {}, opts)).body.toString(), `jpeg ${id(4)}`);
+  assert.equal(asked.get(id(4)), 2, 'a database hiccup is tried again');
+  assert.equal(overHttp, 0, 'no media link went over HTTP');
+  // Anything that is not a media link (a logo, say) still goes over HTTP.
+  await fetchReportPhoto('http://web.test/logo.png', {}, opts);
+  assert.equal(overHttp, 1);
+});

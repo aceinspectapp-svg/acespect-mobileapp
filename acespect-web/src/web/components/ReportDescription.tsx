@@ -11,6 +11,7 @@ import { dilapidationMethodFor, printsAgreement } from "../reportAgreement";
 import { InlineText } from "./InlineText";
 import { EditableText, ReportEditContext } from "./EditableText";
 import { notApplicableSentence } from "../notApplicable";
+import { frontPhotosToPrint } from "../photoChoices";
 
 /** How many distinct photos the inspection has. A defect's photos are also in its section's photo list, so each photo is counted once (by its address, ignoring any signing query). */
 export function countReportPhotos(inspection: Inspection): number {
@@ -53,7 +54,7 @@ export function useDescriptionContent(inspection: Inspection, reportText: string
   const property = `${inspection.address}, ${inspection.suburb}`;
 
   // The front-of-property photo lives here, not on the cover (which the reference report never puts one on -- see ReportCover). Read
-  // straight off this same section's own "front_elevation" answer field.
+  // straight off this same section's own front photo question (photoChoices.ts).
   const description = inspection.sections.find((s) => (s.key ?? s.id).startsWith("description"));
   const wording = wordingFor(reportProfileOf(inspection.type, inspection.propertyType));
   // What Job Information adds to the description's first sentence (Commercial: the business name / signage).
@@ -61,9 +62,8 @@ export function useDescriptionContent(inspection: Inspection, reportText: string
   const paras = wording.descriptionLead && rawParas.length ? [wording.descriptionLead(rawParas[0]!, jobInfo), ...rawParas.slice(1)] : rawParas;
   // The Residential form's "front_elevation" photo; the Apartment form's is its "Building & street overview pics" (the first of them);
   // Public Assets' is the first of its "Site & Assets Overview" photo sequence; Commercial Properties' the first of its "Street views".
-  const answers = (description?.answers as Record<string, unknown> | null | undefined) ?? {};
-  const frontPhotos = [answers.front_elevation, answers.overviewPhotos, answers.siteAssetsOverview, answers.streetViews].find((v) => Array.isArray(v) && typeof v[0] === "string") as string[] | undefined;
-  const photoUrl = frontPhotos?.[0];
+  // Or the photos of that question the reviewer starred instead (up to 4, side by side); never one left out of the report.
+  const frontPhotos = frontPhotosToPrint(description);
   const totalPhotos = countReportPhotos(inspection);
 
   // Scope, Safety and Limitations fields (projectSiteAddress, siteSide, siteDirection, scopeForInspection, ...) live in this section's
@@ -122,7 +122,7 @@ export function useDescriptionContent(inspection: Inspection, reportText: string
     }),
   ];
 
-  return { paras, description, wording, photoUrl, photoArchiveUrl, fullDownloadUrl, originals, areas, blocks };
+  return { paras, description, wording, frontPhotos, photoArchiveUrl, fullDownloadUrl, originals, areas, blocks };
 }
 
 /**
@@ -139,8 +139,8 @@ export function ReportDescription({
   reportText: string;
   compact?: boolean;
 }) {
-  const { paras, description, wording, photoUrl, photoArchiveUrl, fullDownloadUrl, originals, areas, blocks } = useDescriptionContent(inspection, reportText);
-  const frontPhotoNumbering = usePhotoNumbering(photoUrl ? [photoUrl] : [], "front");
+  const { paras, description, wording, frontPhotos, photoArchiveUrl, fullDownloadUrl, originals, areas, blocks } = useDescriptionContent(inspection, reportText);
+  const frontPhotoNumbering = usePhotoNumbering(frontPhotos, "front");
   const link: ReactNode = fullDownloadUrl ? (
     <a href={fullDownloadUrl} data-original-photos-link={originals.url ? "" : undefined} target="_blank" rel="noopener noreferrer" style={{ color: "#2563eb", textDecoration: "underline" }}>
       Click here
@@ -173,11 +173,11 @@ export function ReportDescription({
       ) : (
         <Placeholder>Insert property description (storeys, orientation, construction, roof, windows).</Placeholder>
       )}
-      {photoUrl ? (
-        // The front-of-property photo: the same photo grid as every other photo in the report.
-        // ("Size to fit the page and centre" where the report type's template says so -- Apartment.)
+      {frontPhotos.length > 0 ? (
+        // The front-of-property photo: the same photo grid as every other photo in the report; several starred photos print side by side.
+        // ("Size to fit the page and centre" where the report type's template says so -- Apartment -- for a single photo.)
         <PhotoMetaContext.Provider value={description?.photoMeta ?? {}}>
-          <PhotoGrid photos={[photoUrl]} compact={compact} startNumber={frontPhotoNumbering.start} fitPage={wording.frontPhoto?.fit === "page"} />
+          <PhotoGrid photos={frontPhotos} compact={compact} startNumber={frontPhotoNumbering.start} fitPage={wording.frontPhoto?.fit === "page"} />
         </PhotoMetaContext.Provider>
       ) : (
         <Placeholder>{wording.frontPhoto?.placeholder ?? DESCRIPTION_PHOTO_PLACEHOLDER}</Placeholder>

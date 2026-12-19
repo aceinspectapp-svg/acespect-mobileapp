@@ -32,6 +32,7 @@ import { SubHeading } from "../construction/ConstructionReport";
 import { commercialElementRows } from "./commercialSummary";
 import { generalPhotosOf } from "../components/ReportSection";
 import { markedKeys, markedPhotos, photoKey, splitParts } from "../reportParts";
+import { frontPhotosToPrint } from "../photoChoices";
 import {
   commercialGeneralDescription, COMMERCIAL_EXTERNAL_PARTS, COMMERCIAL_INTERNAL_INTRO, COMMERCIAL_NOTES_STANDARD, withRetiredAreas, COMMERCIAL_INTERNAL_PARTS, COMMERCIAL_ROOF_PARTS, COMMERCIAL_ROOF_SPACE_PARTS, COMMERCIAL_UNPLACED,
 } from "../wording/pre_purchase.commercial_properties";
@@ -180,11 +181,14 @@ export function usePrePurchaseSections(inspection?: Inspection, opts?: { include
   return ppi ? sections : null;
 }
 
-/** The front-of-property photo (Description's first "Front Elevation" photo). */
-function frontPhotoOf(description?: FormSection): string | undefined {
+/**
+ * The front-of-property photo: Description's first "Front Elevation" photo (else its first photo), or the photos of that question the
+ * reviewer starred instead (up to 4, side by side); never one left out of the report (photoChoices.ts).
+ */
+function frontPhotosOf(description?: FormSection): string[] {
   const a = (description?.answers as Record<string, unknown> | null | undefined) ?? {};
   const front = [a.front_elevation, a.overviewPhotos].find((v) => Array.isArray(v) && typeof v[0] === "string") as string[] | undefined;
-  return front?.[0] ?? description?.photos[0];
+  return frontPhotosToPrint(description, front ?? description?.photos ?? []);
 }
 
 /**
@@ -219,7 +223,7 @@ export function PrePurchaseReportBody({ inspection, sections, header }: { inspec
   const fullDownloadUrl = originals.url || inspection.photoArchiveUrl;
   const body = sections.filter((s) => !slug(s).startsWith("job-info"));
   const description = body.find((s) => slug(s).startsWith("description"));
-  const front = frontPhotoOf(description);
+  const front = frontPhotosOf(description);
   // Every other section with something to print, in the template's order (no heading is printed with nothing under it).
   const rest = orderedPrePurchaseSections(body.filter((s) => s !== description && (s.reportText.trim() || s.photos.length > 0 || s.damages.length > 0)));
   const summary: SummarySection[] = rest.map(({ section: s, heading }) => ({
@@ -267,12 +271,12 @@ export function PrePurchaseReportBody({ inspection, sections, header }: { inspec
           )}
 
           {/* GENERAL DESCRIPTION. The template's "The building is a ... built around ..." sentence has no form field, so it is not printed. */}
-          {front && (
+          {front.length > 0 && (
             <div className="report-page-break" data-ppi-title="General Description">
               <KeepTogether>
                 <Heading>General Description</Heading>
                 <PhotoMetaContext.Provider value={description?.photoMeta ?? {}}>
-                  <PhotoGrid photos={[front]} compact={false} maxHeight={7.5} />
+                  <PhotoGrid photos={front} compact={false} maxHeight={7.5} />
                 </PhotoMetaContext.Provider>
               </KeepTogether>
             </div>
@@ -431,7 +435,7 @@ function PrePurchaseCommercialBody({ inspection, sections, header }: { inspectio
   const fullDownloadUrl = originals.url || inspection.photoArchiveUrl;
   const body = sections.filter((s) => !slug(s).startsWith("job-info"));
   const description = body.find((s) => slug(s).startsWith("description"));
-  const front = frontPhotoOf(description);
+  const front = frontPhotosOf(description);
   // Every other section with something to print (no heading is printed with nothing under it); Pool/Spa only when one was assessed.
   const printable = body.filter((s) => s !== description && (s.reportText.trim() || s.photos.length > 0 || s.damages.length > 0) && !(slug(s) === "pool_spa" && isPoolSlot(s) && !poolAssessed(s)));
   const parts = commercialParts(printable);
@@ -471,14 +475,14 @@ function PrePurchaseCommercialBody({ inspection, sections, header }: { inspectio
               <Bullets items={siteAccess} lead={<Heading>{PPI_SITE_ACCESS_TITLE}</Heading>} />
             </div>
           )}
-          {(front || generalDescription.length > 0) && (
+          {(front.length > 0 || generalDescription.length > 0) && (
             <div className="report-page-break" data-ppi-title="General Description">
               <KeepTogether>
                 <Heading>General Description</Heading>
                 {generalDescription.map((p, i) => <p key={i} data-ppi="general-description" style={{ margin: "0 0 8px", textAlign: "justify" }}>{p}</p>)}
-                {front && (
+                {front.length > 0 && (
                   <PhotoMetaContext.Provider value={description?.photoMeta ?? {}}>
-                    <PhotoGrid photos={[front]} compact={false} maxHeight={7.5} />
+                    <PhotoGrid photos={front} compact={false} maxHeight={7.5} />
                   </PhotoMetaContext.Provider>
                 )}
               </KeepTogether>

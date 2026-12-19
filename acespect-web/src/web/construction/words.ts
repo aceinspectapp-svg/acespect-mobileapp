@@ -52,10 +52,11 @@ export function inline(typed: string): string {
 }
 
 /**
- * Brand and builder names the forms offer as choices ("Hebel", "Colorbond", "Simonds"): a name keeps its capital wherever the report
- * puts it inside a sentence ("Wall cladding is constructed of Hebel …"), as the office templates write it.
+ * Brand and builder names the forms offer as choices ("Hebel", "Zincalume", "Simonds"): a name keeps its capital wherever the report
+ * puts it inside a sentence ("Wall cladding is constructed of Hebel …"), as the office templates write it. Colorbond is written in lower
+ * case like any other material (the office asked, Dec 18 2026).
  */
-export const PROPER_NAMES = new Set(["hebel", "colorbond", "zincalume", "kliplock", "simonds", "mirvac", "hacer"]);
+export const PROPER_NAMES = new Set(["hebel", "zincalume", "kliplock", "simonds", "mirvac", "hacer"]);
 
 /**
  * The template's own spelling for a few words the forms spell another way ("Eave linings / sofitt" -> "Eave linings / soffit",

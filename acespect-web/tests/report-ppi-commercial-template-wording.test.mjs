@@ -112,7 +112,7 @@ describe("PPI Commercial: ROOF -- the template's sentences, in its order", () =>
   const { html } = report({ roof_chimneys: roof });
   const text = mainPart(html, "Roof");
   it("Roof Covering", () => {
-    has(text, "The roof covering is constructed of Colorbond material. The condition of the covering appears to be fair in relation to its age and it does not require attention. Consult a licensed plumber.");
+    has(text, "The roof covering is constructed of colorbond material. The condition of the covering appears to be fair in relation to its age and it does not require attention. Consult a licensed plumber.");
     has(text, "Rusted roof needs replacing.");
     has(text, "Sheets are dull.");
     has(text, "The materials of roofing, flashing, gutters and downpipes will be affected by weathering");
@@ -124,7 +124,7 @@ describe("PPI Commercial: ROOF -- the template's sentences, in its order", () =>
     has(text, "The flashings are constructed of sheet metal.");
   });
   it("Valleys/Gutters, Downpipes, Chimney", () => {
-    has(text, "The perimeter gutters are constructed of Zincalume and are in fair condition and require normal maintenance. Valleys are constructed of Colorbond steel and are in average condition.");
+    has(text, "The perimeter gutters are constructed of Zincalume and are in fair condition and require normal maintenance. Valleys are constructed of colorbond steel and are in average condition.");
     has(text, "Roof guttering and downpipes can be blocked by tree litter");
     has(text, "The downpipes are fabricated of PVC material and are in fair condition. They do not require repairs. Ensure downpipes are cleaned of tree litter regularly to avoid storm water overflows.");
     has(text, "The chimney is constructed of brick and is in average structural condition. It was not operating at the time of inspection.");

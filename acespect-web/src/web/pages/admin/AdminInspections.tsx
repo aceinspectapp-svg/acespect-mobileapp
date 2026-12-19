@@ -9,6 +9,9 @@ import { AssignPicker } from "../../components/AssignPicker";
 import { ChangedCount } from "../../components/ReviewRound";
 import { changedToReview } from "../../reviewRound";
 import { PageShell, StatusBadge, TableCard, StatCard } from "../../components/WebLayout";
+import { headerControls, TableQuerySummary, useTableQuery } from "../../components/TableHeaderControls";
+import { adminInspectionColumns } from "../../inspectionColumns";
+import { applyTableQuery } from "../../tableQuery";
 
 type TabFilter = "all" | InspectionStatus;
 
@@ -34,11 +37,14 @@ export function AdminInspections() {
   const { overview, reload: reloadOverview } = useAssignments();
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<TabFilter>("all");
+  // Click a header to sort by it; the funnel beside it filters by that column (kept while you open inspections and come back).
+  const table = useTableQuery("acespect.table.admin-inspections");
 
   const resolveUserName = (id: string | null): string => {
     if (!id) return "Unassigned";
     return users.find((u) => u.id === id)?.name ?? id;
   };
+  const columns = adminInspectionColumns(resolveUserName);
   const getUserInitials = (id: string | null): string => {
     const name = resolveUserName(id);
     if (name === "Unassigned") return "—";
@@ -51,7 +57,7 @@ export function AdminInspections() {
   const inReviewCount = INSPECTIONS.filter((i) => i.status === "in-review").length;
   const approvedCount = INSPECTIONS.filter((i) => i.status === "approved").length;
 
-  const filtered = INSPECTIONS.filter((i) => {
+  const searched = INSPECTIONS.filter((i) => {
     const matchesTab = activeTab === "all" || i.status === activeTab;
     const q = search.toLowerCase();
     const matchesSearch =
@@ -64,6 +70,7 @@ export function AdminInspections() {
       resolveUserName(i.reviewerId).toLowerCase().includes(q);
     return matchesTab && matchesSearch;
   });
+  const filtered = applyTableQuery(searched, columns, table.query);
 
   const miniChips: { label: string; count: number; color: string; bg: string }[] = [
     { label: "Total",     count: totalCount,    color: "#1a2a4a", bg: "#f1f5f9" },
@@ -197,24 +204,10 @@ export function AdminInspections() {
       </div>
 
       {/* Results count */}
-      <p style={{ fontSize: "12px", color: "#94a3b8", margin: "0 0 14px" }}>
-        {filtered.length} inspection{filtered.length !== 1 ? "s" : ""}
-      </p>
+      <TableQuerySummary shown={filtered.length} total={searched.length} noun={["inspection", "inspections"]} table={table} />
 
       {/* Table */}
-      <TableCard
-        headers={[
-          "Job No.",
-          "Address",
-          "Client",
-          "Inspector",
-          "Reviewer",
-          "Date",
-          "Type",
-          "Status",
-          "Actions",
-        ]}
-      >
+      <TableCard headers={columns.map((c) => c.label)} controls={headerControls(columns, searched, table)}>
         {filtered.length === 0 ? (
           <tr>
             <td
@@ -226,7 +219,7 @@ export function AdminInspections() {
                 fontSize: "14px",
               }}
             >
-              No inspections found
+              {table.filterCount > 0 && searched.length > 0 ? "No inspections match these filters" : "No inspections found"}
             </td>
           </tr>
         ) : (

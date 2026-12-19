@@ -140,7 +140,7 @@ describe("Apartment: EXTERNAL (template lines 31-118)", () => {
       "PART::Garage/Carport/Loading Bay",
       "There is a garage located in the basement, constructed of concrete with a concrete slab roof, and is generally in fair state of repair. Sections of the walls were obscured by shelving. A parked car obscured part of the hardstand.",
       "PART::Any other free standing Structures",
-      "There is a shed located at the rear of the property, constructed of metal with a Colorbond roof, and is generally in satisfactory state of repair. There is no visible significant damage.",
+      "There is a shed located at the rear of the property, constructed of metal with a colorbond roof, and is generally in satisfactory state of repair. There is no visible significant damage.",
     ]);
   });
 

@@ -8,8 +8,10 @@ import { InlineText } from "./InlineText";
  * the section's report text (by its position in it); `saveBlock` one of the Description page's own sentences.
  */
 export interface ReportEditApi {
-  /** False when the section is approved: the text shows why instead of opening. */
+  /** False when the section is approved, or the inspection's final report is uploaded: the text shows why instead of opening. */
   editable: boolean;
+  /** Why the text cannot be edited (default: the section is approved). */
+  lockedReason?: string;
   saveLine?: (index: number, text: string) => Promise<void>;
   saveBlock?: (key: string, text: string, standard: string) => Promise<void>;
 }
@@ -47,7 +49,7 @@ export function EditableText({ text, onSave, link, emptyHint }: { text: string; 
   ensureStyles();
 
   if (!ctx.editable) {
-    return <span title="This section is approved. Reopen it to edit its text." data-editable-text="locked"><InlineText text={text} link={link} /></span>;
+    return <span title={ctx.lockedReason ?? "This section is approved. Reopen it to edit its text."} data-editable-text="locked"><InlineText text={text} link={link} /></span>;
   }
 
   async function finish(save: boolean) {

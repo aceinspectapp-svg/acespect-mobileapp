@@ -80,7 +80,8 @@ describe("the report page in its new tab", () => {
 
 describe("the rest of PR #63 stays", () => {
   it("Additional Photos keep their remove / Add back buttons", () => {
-    assert.match(review, /<PhotosGrid photos=\{selectedSection\.photos\} excluded=\{selectedSection\.excludedPhotoUrls \?\? \[\]\} onToggle=/);
+    // (photos taken out in Field Data are not listed; they are in the Removed photos box -- removedPhotos.ts)
+    assert.match(review, /<PhotosGrid photos=\{additional\} excluded=\{leftOut\} onToggle=/);
     assert.match(review, /title="Remove from the report"/);
     assert.match(review, /Add back/);
   });
