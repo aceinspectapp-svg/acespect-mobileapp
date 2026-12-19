@@ -31,7 +31,8 @@ for (const a of APPS) {
     flat: await server.ssrLoadModule(`/@fs${fsPath(`../${a}/src/utils/flattenSectionToDraft.ts`)}`),
     types: await server.ssrLoadModule(`/@fs${fsPath(`../${a}/src/components/inspection/fieldRenderers/types.ts`)}`),
     sections: await server.ssrLoadModule(`/@fs${fsPath(`../${a}/src/constants/inspectionSections.ts`)}`),
-    src: (p) => readFileSync(resolve(webRoot, `../${a}/src/${p}`), "utf8"),
+    // With LF line ends, as git stores the files: a Windows checkout has CRLF (core.autocrlf), and the patterns below match "\n".
+    src: (p) => readFileSync(resolve(webRoot, `../${a}/src/${p}`), "utf8").replace(/\r\n/g, "\n"),
   };
 }
 
@@ -159,7 +160,7 @@ describe("website: the same name-box rule, and a draft held open only by a blank
     assert.deepEqual([rooms, parts, noAccess, houseWalls].map(web.hasStandardName), [true, true, false, false]);
   });
   it("the inspector page reads a section Complete when its answers meet every rule, whatever status an older app saved", () => {
-    const page = readFileSync(resolve(webRoot, "src/web/pages/inspector/InspectorFormEditor.tsx"), "utf8");
+    const page = readFileSync(resolve(webRoot, "src/web/pages/inspector/InspectorFormEditor.tsx"), "utf8").replace(/\r\n/g, "\n");
     assert.match(page, /function readsComplete\(section: FormSection\): boolean \{\n\s+if \(section\.status === "complete"\) return true;/);
     assert.match(page, /Object\.keys\(answers\)\.length > 0 && isSectionComplete\(section\)/);
     assert.ok(!/section\.status === "complete"\) \? "Complete"/.test(page), "the badge reads readsComplete, not the stored status alone");

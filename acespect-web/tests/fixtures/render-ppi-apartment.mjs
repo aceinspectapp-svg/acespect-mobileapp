@@ -3,10 +3,11 @@
 // covers (a builder, an architect, not occupied, no registration).
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 export async function renderPpiApartment(webRoot, server) {
-  const { createElement } = await import(resolve(webRoot, "node_modules/react/index.js"));
-  const { renderToStaticMarkup } = await import(resolve(webRoot, "node_modules/react-dom/server.node.js"));
+  const { createElement } = await import(pathToFileURL(resolve(webRoot, "node_modules/react/index.js")).href);
+  const { renderToStaticMarkup } = await import(pathToFileURL(resolve(webRoot, "node_modules/react-dom/server.node.js")).href);
   const R = await server.ssrLoadModule("/src/web/prepurchase/PrePurchaseReport.tsx");
   const PPI = { inspectionType: "pre_purchase", propertyType: "apartment" };
   const latest = new Map();

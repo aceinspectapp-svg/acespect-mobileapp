@@ -14,7 +14,8 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const src = (p) => readFileSync(resolve(webRoot, p), "utf8");
+// With LF line ends, as git stores the files: a Windows checkout has CRLF (core.autocrlf), and the page is split at "\n".
+const src = (p) => readFileSync(resolve(webRoot, p), "utf8").replace(/\r\n/g, "\n");
 const server = await createServer({ root: webRoot, server: { middlewareMode: true }, logLevel: "error" });
 after(() => server.close());
 const { openingSectionKey } = await server.ssrLoadModule("/src/web/pages/inspector/InspectorFormEditor.tsx");

@@ -26,7 +26,8 @@ const server = await createServer({ root: webRoot, resolve: { alias }, server: {
 after(() => server.close());
 
 const APPS = ["acespect-mobile", "acespect-ios"];
-const src = (a, p) => readFileSync(resolve(webRoot, `../${a}/src/${p}`), "utf8");
+// With LF line ends, as git stores the files: a Windows checkout has CRLF (core.autocrlf), and the patterns below match "\n".
+const src = (a, p) => readFileSync(resolve(webRoot, `../${a}/src/${p}`), "utf8").replace(/\r\n/g, "\n");
 // A fresh copy of the module per test: its "moved already" and "sending" flags start over, like a new app start.
 let n = 0;
 const fresh = (a) => server.ssrLoadModule(`/@fs${fsPath(`../${a}/src/services/drafts.ts`)}?t=${++n}`);

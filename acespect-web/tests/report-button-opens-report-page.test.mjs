@@ -13,7 +13,8 @@ const server = await createServer({ root: webRoot, server: { middlewareMode: tru
 after(() => server.close());
 const { openReportPage, reportPagePath, reportBackAction, reviewPagePath } = await server.ssrLoadModule("/src/web/reportPage.ts");
 
-const src = (p) => readFileSync(resolve(webRoot, p), "utf8");
+// With LF line ends, as git stores the files: a Windows checkout has CRLF (core.autocrlf), and the Report button is found by "\n".
+const src = (p) => readFileSync(resolve(webRoot, p), "utf8").replace(/\r\n/g, "\n");
 const review = src("src/web/pages/reviewer/ReviewerFormView.tsx");
 const reportView = src("src/web/pages/ReportView.tsx");
 const app = src("src/App.tsx");

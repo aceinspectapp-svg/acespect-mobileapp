@@ -18,7 +18,8 @@ const app = {};
 for (const a of APPS) {
   app[a] = {
     draft: await server.ssrLoadModule(`/@fs${fsPath(`../${a}/src/utils/returnedDraft.ts`)}`),
-    src: (p) => readFileSync(resolve(webRoot, `../${a}/src/${p}`), "utf8"),
+    // With LF line ends, as git stores the files: a Windows checkout has CRLF (core.autocrlf), and the patterns below match "\n".
+    src: (p) => readFileSync(resolve(webRoot, `../${a}/src/${p}`), "utf8").replace(/\r\n/g, "\n"),
   };
 }
 
