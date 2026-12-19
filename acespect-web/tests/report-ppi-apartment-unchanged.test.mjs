@@ -16,6 +16,9 @@ import { createServer } from "vite";
 import { renderPpiApartment } from "./fixtures/render-ppi-apartment.mjs";
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+// The hashes were printed with the default API address (src/web/api.ts), as CI has no acespect-web/.env. Report photo links are
+// built from it, so it is set here: Vite lets process.env win over a local .env, and this also replaces a VITE_API_URL from the shell.
+process.env.VITE_API_URL = "http://localhost:4000/api/v1";
 const server = await createServer({ root: webRoot, server: { middlewareMode: true }, logLevel: "error" });
 after(() => server.close());
 const { before, hashes } = JSON.parse(readFileSync(resolve(webRoot, "tests/fixtures/ppi-apartment-report-hashes.json"), "utf8"));
