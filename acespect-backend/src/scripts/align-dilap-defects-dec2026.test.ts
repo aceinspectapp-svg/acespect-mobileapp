@@ -7,6 +7,7 @@ import { updateTemplateSchema } from '../modules/templates/templates.schemas';
 import type { Field } from './lib/align-helpers';
 import { alignSection as alignElevationItems } from './align-dilap-elevation-items-dec2026';
 import { alignSection as alignDec16 } from './align-dilap-requests-dec16-2026';
+import { alignSection as alignPartlyNa } from './align-partial-inspection-na-dec2026';
 
 type Row = { inspectionType: string; propertyType: string; sectionKey: string; version: number; fields: Field[] };
 const root = join(__dirname, '..', '..', '..');
@@ -23,13 +24,18 @@ const later = (id: string, fields: Field[]): boolean => {
   const photos = it === 'dilapidation' && alignDec16(pt, section, fields);
   return items || photos;
 };
+/** Then Dec 18 2026: N/A on the elevations' "Could only be partly inspected to the" (House and Commercial). True when it changed the section. */
+const partlyNa = (id: string, fields: Field[]): boolean => {
+  const [, pt, section] = id.split('|') as [string, string, string];
+  return ['residential_house', 'commercial_properties'].includes(pt) && alignPartlyNa(section, fields);
+};
 
 test('each section: the old form becomes the snapshot\'s, twice is the same as once, and the template editor keeps the new settings', () => {
   assert.equal(before.length, 41);
   for (const [id, old] of before) {
     const fields = copy(old.fields);
     assert.ok(alignDefects(fields).changes.length, id);
-    const steps = later(id, fields) ? 2 : 1;
+    const steps = (later(id, fields) ? 2 : 1) + (partlyNa(id, fields) ? 1 : 0);
     assert.deepEqual(fields, now(id).fields, id);
     // At least one version per step; later steps (Dec 16: no photo required) may have published one more.
     assert.ok(now(id).version >= old.version + steps && now(id).version <= old.version + steps + 1, `${id}: v${now(id).version}`);

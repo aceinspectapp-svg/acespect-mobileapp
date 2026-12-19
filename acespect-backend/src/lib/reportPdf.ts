@@ -1,10 +1,11 @@
-import puppeteer, { type Page } from 'puppeteer';
+import puppeteer, { type Browser, type BrowserContext, type Page } from 'puppeteer';
 import { MemoryPeak, memoryText } from './reportMemory';
 import { env } from '../config/env';
 import { ApiError } from '../utils/ApiError';
 import { reportBrowserPath } from './reportBrowserSetup';
 import { HOUSPECT_LOGO_DATA_URI } from './assets/houspectLogoBase64';
 import { photosFailedMessage, routeReportPhotos, type ReportPhotoLog } from './reportPhotos';
+import { reportPhotoSource } from './reportPhotoSource';
 import { assertReportUnlocked } from './reportLock';
 import { assertReportReviewed } from './reportReviewGuard';
 
@@ -180,6 +181,108 @@ export async function withReportPage<T>(
   }
 }
 
+// ---- one report browser, kept open between reports ------------------------------------------------------------------------
+/**
+ * Starting the headless browser takes a few seconds on a small server, every report. So it is kept open between reports, and each report
+ * gets a browser context of its own (like a private window: its own storage -- the report page's sign-in -- cookies and cache), closed
+ * when that report is done. The browser itself is closed after REPORT_BROWSER_IDLE_MS (default 2 minutes) without a report, to give its
+ * memory back, and started again when it has closed or crashed. REPORT_BROWSER_KEEP=off starts one browser per report, as before.
+ */
+const KEEP_BROWSER = process.env.REPORT_BROWSER_KEEP !== 'off';
+const BROWSER_IDLE_MS = Math.max(5_000, Number(process.env.REPORT_BROWSER_IDLE_MS ?? 120_000));
+let sharedBrowser: Promise<Browser> | null = null;
+let browserUsers = 0;
+let idleTimer: NodeJS.Timeout | null = null;
+
+async function launchReportBrowser(): Promise<Browser> {
+  return puppeteer.launch({
+    headless: true,
+    // Chromium writes its profile and crash-reporter database under HOME / XDG folders. On a cloud container (Azure App Service)
+    // those can be unset or read-only, and Chromium then exits at once ("chrome_crashpad_handler: --database is required"), so it is
+    // pointed at /tmp, which is always writable. Locally (Windows, macOS) the defaults are left alone.
+    env: process.platform === 'linux'
+      ? { ...process.env, HOME: process.env.HOME || '/tmp', XDG_CONFIG_HOME: '/tmp/.chromium', XDG_CACHE_HOME: '/tmp/.chromium' }
+      : process.env,
+    // --disable-dev-shm-usage: containers (Azure App Service included) give /dev/shm only 64 MB, which a long report with many photos
+    // overruns, crashing the page part-way ("Target closed"); Chromium then uses /tmp instead.
+    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-crash-reporter', '--no-zygote'],
+    // In the production container this points at Alpine's own `chromium`
+    // package (see Dockerfile) instead of Puppeteer's bundled download --
+    // that download is a glibc build that doesn't run on Alpine's musl libc
+    // anyway, and PUPPETEER_SKIP_DOWNLOAD skips fetching it at install time.
+    // Unset locally, so `npm install`'s own downloaded Chrome is used as-is.
+    // On Azure App Service (Node code deployment, no Dockerfile) it is the Chrome set up at start-up -- see reportBrowserSetup.ts.
+    executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || (await reportBrowserPath()) || undefined,
+  });
+}
+
+/** The kept browser, started when there is none (or it has closed). */
+async function keptBrowser(): Promise<Browser> {
+  if (sharedBrowser) {
+    const browser = await sharedBrowser.catch(() => null);
+    if (browser?.connected) return browser;
+    sharedBrowser = null;
+  }
+  const starting = launchReportBrowser();
+  sharedBrowser = starting;
+  starting.then(
+    (b) => b.on('disconnected', () => { if (sharedBrowser === starting) sharedBrowser = null; }),
+    () => { if (sharedBrowser === starting) sharedBrowser = null; },
+  );
+  return starting;
+}
+
+function closeWhenIdle(): void {
+  if (browserUsers > 0 || !sharedBrowser || idleTimer) return;
+  idleTimer = setTimeout(() => {
+    idleTimer = null;
+    if (browserUsers > 0 || !sharedBrowser) return;
+    const closing = sharedBrowser;
+    sharedBrowser = null;
+    void closing.then((b) => b.close()).catch(() => undefined);
+  }, BROWSER_IDLE_MS);
+  idleTimer.unref();
+}
+
+/** A browser for one report, and what to call when the report is done with it. */
+export async function takeReportBrowser(): Promise<{ browser: Browser; done: () => Promise<void> }> {
+  if (!KEEP_BROWSER) {
+    const browser = await launchReportBrowser();
+    return { browser, done: async () => { await browser.close().catch(() => undefined); } };
+  }
+  if (idleTimer) {
+    clearTimeout(idleTimer);
+    idleTimer = null;
+  }
+  browserUsers++;
+  try {
+    const browser = await keptBrowser();
+    let released = false;
+    return {
+      browser,
+      done: async () => {
+        if (released) return;
+        released = true;
+        browserUsers--;
+        closeWhenIdle();
+      },
+    };
+  } catch (e) {
+    browserUsers--;
+    closeWhenIdle();
+    throw e;
+  }
+}
+
+/** For tests and shutdown: closes the kept browser now. */
+export async function closeReportBrowser(): Promise<void> {
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = null;
+  const closing = sharedBrowser;
+  sharedBrowser = null;
+  await closing?.then((b) => b.close()).catch(() => undefined);
+}
+
 /** Where the report pages are opened from. Production must point at the deployed web app, never the local default. */
 export function reportPageOrigin(): string {
   return env.WEB_APP_URL.replace(/\/+$/, '');
@@ -210,36 +313,26 @@ async function withReportPageNow<T>(
     console.error('[report] WEB_APP_URL is not set on this server (still ' + reportPageOrigin() + '), so the report page cannot be opened.');
     throw new ApiError(503, 'Reports cannot be made yet: the server is not told where the web app is (WEB_APP_URL). Ask an administrator to set it.', 'REPORT_NOT_CONFIGURED');
   }
-  let browser: Awaited<ReturnType<typeof puppeteer.launch>>;
+  let lease: Awaited<ReturnType<typeof takeReportBrowser>>;
   try {
-    browser = await puppeteer.launch({
-      headless: true,
-      // Chromium writes its profile and crash-reporter database under HOME / XDG folders. On a cloud container (Azure App Service)
-      // those can be unset or read-only, and Chromium then exits at once ("chrome_crashpad_handler: --database is required"), so it is
-      // pointed at /tmp, which is always writable. Locally (Windows, macOS) the defaults are left alone.
-      env: process.platform === 'linux'
-        ? { ...process.env, HOME: process.env.HOME || '/tmp', XDG_CONFIG_HOME: '/tmp/.chromium', XDG_CACHE_HOME: '/tmp/.chromium' }
-        : process.env,
-      // --disable-dev-shm-usage: containers (Azure App Service included) give /dev/shm only 64 MB, which a long report with many photos
-      // overruns, crashing the page part-way ("Target closed"); Chromium then uses /tmp instead.
-      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-crash-reporter', '--no-zygote'],
-      // In the production container this points at Alpine's own `chromium`
-      // package (see Dockerfile) instead of Puppeteer's bundled download --
-      // that download is a glibc build that doesn't run on Alpine's musl libc
-      // anyway, and PUPPETEER_SKIP_DOWNLOAD skips fetching it at install time.
-      // Unset locally, so `npm install`'s own downloaded Chrome is used as-is.
-      // On Azure App Service (Node code deployment, no Dockerfile) it is the Chrome set up at start-up -- see reportBrowserSetup.ts.
-      executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || (await reportBrowserPath()) || undefined,
-    });
+    lease = await takeReportBrowser();
   } catch (e) {
     throw reportFailure('browser', 'The server could not start its report printer (headless browser). Check the server log for "[report] browser".', e);
   }
-  timer.mark('launch');
+  const browser = lease.browser;
   // This server's and the browser's memory, sampled while the report is made (for the timing line: how close a large report comes to the
   // plan's limit).
   const memory = new MemoryPeak(browser.process()?.pid);
+  let context: BrowserContext | undefined;
   try {
-    const page = await browser.newPage();
+    // A context of its own (like a private window), so two reports made at once never share a sign-in, and nothing is left behind.
+    try {
+      context = await browser.createBrowserContext();
+    } catch (e) {
+      throw reportFailure('browser', 'The server could not start its report printer (headless browser). Check the server log for "[report] browser".', e);
+    }
+    timer.mark('launch');
+    const page = await context.newPage();
     if (options.print) await page.emulateMediaType('print');
     // The width the page prints at (A4 less its side margins), so the page lays out the way the PDF does.
     if (options.width) await page.setViewport({ width: options.width, height: 1100, deviceScaleFactor: 2 });
@@ -253,7 +346,7 @@ async function withReportPageNow<T>(
       localStorage.setItem('acespect_token', token);
     }, authToken);
     // The photographs are fetched by this server, a few at a time and tried again on a failure (reportPhotos.ts).
-    const photos = await routeReportPhotos(page, inspectionId);
+    const photos = await routeReportPhotos(page, inspectionId, { local: reportPhotoSource() });
     options.onStage?.('opening', photos);
 
     const url = `${reportPageOrigin()}/report/${inspectionId}`;
@@ -310,7 +403,8 @@ async function withReportPageNow<T>(
     }
   } finally {
     timer.tail = memoryText(memory.stop());
-    await browser.close().catch(() => undefined);
+    await context?.close().catch(() => undefined);
+    await lease.done();
   }
 }
 

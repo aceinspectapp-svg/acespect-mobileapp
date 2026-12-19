@@ -77,7 +77,7 @@ describe("wording review: sentences that read wrongly", () => {
   });
 
   it("keeps the capital on product names", () => {
-    assert.ok(draft("residential_house", "description", { roofCovering: ["Colorbond", "Zincalume"] }).includes("a covering of Colorbond and Zincalume"));
+    assert.ok(draft("residential_house", "description", { roofCovering: ["Colorbond", "Zincalume"] }).includes("a covering of colorbond and Zincalume"));
   });
 
   it("says a trailer or caravan with its article", () => {

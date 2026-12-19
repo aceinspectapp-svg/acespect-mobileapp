@@ -79,6 +79,22 @@ export interface MakeReportOptions {
 }
 
 /**
+ * Asks the server to make both files of the report in the background now (POST /inspections/:id/report-jobs/prepare), so a download asked
+ * for a little later is ready at once, or already under way: the server hands the same file out again while the inspection is unchanged.
+ * Nothing is waited for and nothing is shown -- a refusal (an older server, a locked or unreviewed report, a busy server) changes nothing,
+ * as the download then makes the file as before. Resolves true when the server took it on.
+ */
+export async function prepareReportFiles(id: string, request: ApiRequest): Promise<boolean> {
+  try {
+    const res = await request(`/inspections/${id}/report-jobs/prepare`, { method: "POST" });
+    if (!res.ok) return false;
+    return (await res.json().catch(() => null))?.prepared === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Asks for the report and waits until it is made, telling `onProgress` each time it hears how far it has got. Resolves with the finished
  * file. Throws with the server's own reason when the report could not be made, or SignInAgainError when the login has ended.
  *
@@ -96,7 +112,8 @@ export async function makeReportFile(
     onProgress = () => undefined,
     onRetry = () => undefined,
     session = async () => "ok",
-    pollMs = 2500,
+    // Asked every second: the file is fetched within a second of being ready (asking is cheap -- the server only looks the job up).
+    pollMs = 1000,
     giveUpAfterMs = 30 * 60_000,
     retryForMs = 4 * 60_000,
     sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),

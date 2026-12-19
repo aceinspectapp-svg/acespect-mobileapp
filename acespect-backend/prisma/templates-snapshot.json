@@ -68562,7 +68562,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 18,
+    "version": 19,
     "fields": [
       {
         "key": "sides",
@@ -68754,6 +68754,11 @@
               {
                 "value": "other",
                 "label": "Other"
+              },
+              {
+                "value": "not_applicable_item",
+                "label": "N/A",
+                "exclusive": true
               }
             ],
             "required": false,
@@ -92790,7 +92795,7 @@
     "propertyType": "residential_house",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 17,
+    "version": 18,
     "fields": [
       {
         "key": "sides",
@@ -92941,6 +92946,11 @@
               {
                 "value": "other",
                 "label": "Other"
+              },
+              {
+                "value": "not_applicable_item",
+                "label": "N/A",
+                "exclusive": true
               }
             ],
             "required": false,

@@ -1,6 +1,6 @@
 import { API_BASE, ensureSession, getToken } from "./api";
 import { constructionFileName } from "./construction/ConstructionReport";
-import { makeReportFile, progressText, SignInAgainError, type ReportFormat } from "./reportJob";
+import { makeReportFile, prepareReportFiles, progressText, SignInAgainError, type ReportFormat } from "./reportJob";
 
 /** The name the report file is saved under (the same one the report page's Download PDF / Word buttons use). */
 /** `kind`: true for a Construction report, "pre-purchase" for Pre-Purchase / Apartment, false for every other report (as before). */
@@ -51,6 +51,22 @@ function openFile(doc: Document, format: ReportFormat, url: string, fileName: st
  * "Please sign in again" with a link, and SignInAgainError is thrown. `onProgress` is told the same progress text (for the page's own
  * status line). Throws (after showing the reason in the new tab) when the file could not be made.
  */
+/**
+ * Has the server make this report's PDF and Word files ahead, so the download buttons answer at once (reportJob.ts, prepareReportFiles).
+ * Quietly does nothing when the login cannot be checked or the server says no.
+ */
+export async function prepareReports(id: string): Promise<boolean> {
+  const login = await ensureSession({ redirect: false }).catch(() => "unavailable");
+  if (login !== "ok") return false;
+  return prepareReportFiles(id, (path, init = {}) => {
+    const token = getToken();
+    return fetch(`${API_BASE}${path}`, {
+      ...init,
+      headers: { "X-App-Client": "web", ...(init.headers as Record<string, string> | undefined), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+  });
+}
+
 export async function openReportFile(id: string, format: ReportFormat, fileName: string, onProgress?: (text: string) => void): Promise<ReadyReport> {
   const label = format === "pdf" ? "PDF" : "Word document";
   const win = window.open("", "_blank");

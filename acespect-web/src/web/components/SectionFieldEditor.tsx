@@ -17,6 +17,9 @@ import { api, resolveMediaUrl } from "../api";
 import { DEFECT_DETAIL_FIELDS, defectKey, defectScope, isDefectAnswer } from "../construction/defectDetail";
 import { showRetired } from "../retiredFields";
 import { asLevel, isAutoYes, withAutoAnswers } from "../defectQuestion";
+import type { PhotoSource } from "../photoGallery";
+import { PhotoLightbox } from "./PhotoLightbox";
+import { InspectionPhotoPicker } from "./InspectionPhotoPicker";
 
 /**
  * Which inspection/section a "photos" field's uploads belong to, so an
@@ -26,7 +29,14 @@ import { asLevel, isAutoYes, withAutoAnswers } from "../defectQuestion";
  * however deep it sits (inside a repeating-group/damage-list instance) --
  * a context avoids threading it through every renderer that doesn't care.
  */
-export const PhotoUploadContext = createContext<{ inspectionId: string; sectionKey: string } | null>(null);
+export const PhotoUploadContext = createContext<{
+  inspectionId: string;
+  sectionKey: string;
+  /** Every photo already taken in the inspection, by section: "Photos from this inspection" offers them (photoGallery.ts). */
+  gallery?: PhotoSource[];
+  /** Why photos cannot be added or taken out here (the section is approved); unset when they can. */
+  photosLocked?: string;
+} | null>(null);
 
 /**
  * Editable, template-driven field editor -- the web equivalent of the
@@ -465,6 +475,9 @@ function PhotosField({ field, value, onChange, readOnly }: RendererProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The photo shown large (click a thumbnail), and the "Photos from this inspection" picker.
+  const [viewing, setViewing] = useState<number | null>(null);
+  const [picking, setPicking] = useState(false);
 
   async function handleFiles(files: FileList | null) {
     if (!files || files.length === 0 || !uploadCtx) return;
@@ -487,7 +500,9 @@ function PhotosField({ field, value, onChange, readOnly }: RendererProps) {
     onChange(uris.filter((_, idx) => idx !== i));
   }
 
-  const canUpload = !readOnly && !field.readOnly && !!uploadCtx;
+  const locked = uploadCtx?.photosLocked;
+  const canUpload = !readOnly && !field.readOnly && !!uploadCtx && !locked;
+  const inGallery = (uploadCtx?.gallery ?? []).some((g) => g.photos.length > 0);
 
   return (
     <div>
@@ -498,7 +513,17 @@ function PhotosField({ field, value, onChange, readOnly }: RendererProps) {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(90px, 1fr))", gap: "6px", marginBottom: canUpload ? "10px" : 0 }}>
           {uris.map((u, i) => (
             <div key={i} style={{ position: "relative" }}>
-              <img src={resolveMediaUrl(u)} alt="" style={{ width: "100%", aspectRatio: "4/3", objectFit: "cover", borderRadius: "8px", border: "1px solid #e5e7eb", display: "block" }} />
+              <button
+                type="button"
+                data-action="view-field-photo"
+                data-readonly-ok=""
+                onClick={() => setViewing(i)}
+                title="Click to see it large"
+                aria-label={`Show photo ${i + 1} of ${field.label} large`}
+                style={{ display: "block", width: "100%", padding: 0, border: "none", background: "none", cursor: "zoom-in", borderRadius: "8px" }}
+              >
+                <img src={resolveMediaUrl(u)} alt="" style={{ width: "100%", aspectRatio: "4/3", objectFit: "cover", borderRadius: "8px", border: "1px solid #e5e7eb", display: "block" }} />
+              </button>
               {canUpload && (
                 <button
                   onClick={() => removePhoto(i)}
@@ -536,8 +561,46 @@ function PhotosField({ field, value, onChange, readOnly }: RendererProps) {
           >
             {uploading ? "Uploading…" : "+ Add photos from device"}
           </button>
+          {inGallery && (
+            <button
+              type="button"
+              data-action="pick-inspection-photos"
+              onClick={() => setPicking(true)}
+              disabled={uploading}
+              title="Use a photo already taken in this inspection"
+              style={{
+                marginLeft: "6px", fontSize: "11px", fontWeight: 600, color: "#2563eb", background: "#eff6ff", border: "1px dashed #93c5fd",
+                borderRadius: "7px", padding: "7px 12px", cursor: uploading ? "wait" : "pointer",
+              }}
+            >
+              🖼 Photos from this inspection
+            </button>
+          )}
           {error && <p style={{ fontSize: "11px", color: "#dc2626", margin: "6px 0 0" }}>{error}</p>}
         </>
+      )}
+      {locked && !readOnly && !field.readOnly && <p data-photos-locked="" style={{ fontSize: "11px", color: "#92400e", margin: uris.length ? "6px 0 0" : 0 }}>{locked}</p>}
+      {viewing !== null && viewing < uris.length && (
+        <PhotoLightbox
+          items={uris.map((url, i) => ({ url, where: field.label, number: i + 1, count: uris.length }))}
+          index={viewing}
+          locked={false}
+          busy={false}
+          onIndex={setViewing}
+          onClose={() => setViewing(null)}
+        />
+      )}
+      {picking && uploadCtx?.gallery && (
+        <InspectionPhotoPicker
+          sources={uploadCtx.gallery}
+          exclude={uris}
+          title={`Photos from this inspection — add to “${field.label}”`}
+          onAdd={(picked) => {
+            onChange([...uris, ...picked]);
+            setPicking(false);
+          }}
+          onClose={() => setPicking(false)}
+        />
       )}
     </div>
   );

@@ -33,6 +33,21 @@ export function answerPhotoKeys(answers: unknown): Set<string> {
   return out;
 }
 
+/** Every photo anywhere in some answers, as linked (with its query), in the order the answers list them, each once. */
+export function answerPhotoUrls(answers: unknown): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) v.forEach((x) => {
+      if (typeof x !== "string") return walk(x);
+      if (/^https?:|^\//.test(x) && !seen.has(photoKey(x))) { seen.add(photoKey(x)); out.push(x); }
+    });
+    else if (v && typeof v === "object") Object.values(v).forEach(walk);
+  };
+  walk(answers);
+  return out;
+}
+
 /**
  * The photos a PHOTOS mark names: those answers' photos, as the section lists them (so a photo the reviewer left out of the report is
  * left out here too), without any that are a defect's own (printed under the defect).

@@ -25,6 +25,7 @@ import { REPORT_EXTRACT_SOURCE } from './reportDocxExtract';
 import { BRAND_NAVY, BRAND_RED, COMPANY_ABN_ACN, COMPANY_NAME, withReportPage, type ReportPageOptions } from './reportPdf';
 import { HOUSPECT_LOGO_DATA_URI } from './assets/houspectLogoBase64';
 import { fetchReportPhoto, isMediaUrl, photosFailedMessage, ReportPhotoError, warnMissingPhoto } from './reportPhotos';
+import { reportPhotoSource } from './reportPhotoSource';
 import { ApiError } from '../utils/ApiError';
 import { MemoryPeak, memoryText } from './reportMemory';
 
@@ -156,7 +157,7 @@ function kindOf(buf: Buffer): ImageKind | null {
  */
 async function loadImage(src: string, token: string, inspectionId = ''): Promise<{ data: Buffer; kind: ImageKind } | null | 'missing'> {
   if (isMediaUrl(src)) {
-    const { body } = await fetchReportPhoto(src, { Authorization: `Bearer ${token}` }).catch((e: unknown) => {
+    const { body } = await fetchReportPhoto(src, { Authorization: `Bearer ${token}` }, { local: reportPhotoSource() }).catch((e: unknown) => {
       // A photograph that is not there (404) prints as "Photograph unavailable", as in the PDF, with a warning; any other failure stops it.
       if (e instanceof ReportPhotoError && e.missing) {
         warnMissingPhoto(src, inspectionId);
@@ -536,11 +537,11 @@ async function loadPictures(blocks: Block[], page: Page, token: string, inspecti
         let loaded = got;
         // Word may not honour a phone photo's rotation note (the PDF does: the browser turns it), so a photo that carries one is redrawn by the browser, upright.
         if (loaded?.kind === 'jpg' && exifOrientation(loaded.data) > 1) {
-          scratch ??= await page.browser().newPage();
+          scratch ??= await page.browserContext().newPage();
           loaded = (await rasterise(scratch, src, 'jpeg')) ?? loaded;
         }
         if (!loaded) {
-          scratch ??= await page.browser().newPage();
+          scratch ??= await page.browserContext().newPage();
           loaded = await rasterise(scratch, src);
         }
         out.set(src, loaded);
@@ -575,6 +576,31 @@ async function rasterise(scratch: Page, src: string, type: 'png' | 'jpeg' = 'png
 }
 
 // ---- the file ---------------------------------------------------------------------------------------------------------------
+const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+/** The parts of the zip library (inside docx) used here: each part of the file, and the writing of the whole. */
+interface DocxZip {
+  forEach(each: (path: string, part: { options: { compression?: string | null } }) => void): void;
+  generateAsync(options: { type: 'nodebuffer'; mimeType: string; compression: 'DEFLATE' }): Promise<Buffer>;
+}
+
+/**
+ * The Word file's bytes. A .docx is a zip, and the library compresses every part of it, photographs included -- but a photograph is a JPEG
+ * or PNG, compressed already, so it hardly gets smaller and compressing it again was most of the time spent writing a report's Word file
+ * (8 of 8.3 seconds for 561 photographs, on a fast computer; several times that on the server). The photographs are stored as they are
+ * (the file comes out under 1% larger); the text parts are still compressed. If the library's compiler is not where this expects it (a
+ * later version of docx), the library packs the file itself, as before.
+ */
+export async function packDocx(doc: Document): Promise<Buffer> {
+  const compiler = (Packer as unknown as { compiler?: { compile?: (file: Document, prettify?: unknown, overrides?: unknown[]) => DocxZip } }).compiler;
+  if (typeof compiler?.compile !== 'function') return Packer.toBuffer(doc);
+  const zip = compiler.compile(doc, undefined, []);
+  zip.forEach((path, part) => {
+    if (path.startsWith('word/media/')) part.options.compression = 'STORE';
+  });
+  return zip.generateAsync({ type: 'nodebuffer', mimeType: DOCX_MIME, compression: 'DEFLATE' });
+}
+
 export async function generateInspectionReportDocx(
   inspectionId: string,
   authToken: string,
@@ -619,7 +645,7 @@ export async function generateInspectionReportDocx(
         },
       ],
     });
-    const file = await Packer.toBuffer(doc);
+    const file = await packDocx(doc);
     console.log(`[report] docx ${inspectionId} write: ${((Date.now() - built) / 1000).toFixed(1)}s for ${pictures.size} pictures · ${(file.length / 1048576).toFixed(1)} MB · ${memoryText(memory.stop())}`);
     return file;
   } finally {
@@ -632,6 +658,6 @@ export const __forTests = {
   loadPictures: (blocks: unknown[], token: string, inspectionId: string) => loadPictures(blocks as Block[], {} as Page, token, inspectionId),
   write: async (blocks: unknown[], pictures: Map<string, unknown>) => {
     const body = await new Writer(1, pictures as Map<string, Picture>).blocks(blocks as Block[]);
-    return Packer.toBuffer(new Document({ sections: [{ children: body }] }));
+    return packDocx(new Document({ sections: [{ children: body }] }));
   },
 };

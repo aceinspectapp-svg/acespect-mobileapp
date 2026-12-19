@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
-  ArrowLeft, CheckCircle, RotateCcw, Send, ChevronRight, ChevronDown, ChevronLeft,
-  Image as ImageIcon, FileText, AlertTriangle, Layers, Save, X,
+  ArrowLeft, CheckCircle, RotateCcw, Send, ChevronRight, ChevronDown,
+  Image as ImageIcon, FileText, AlertTriangle, Layers, Save, Plus, X,
 } from "lucide-react";
 import {
   statusConfigOf,
@@ -28,13 +28,23 @@ import { ReportAgreement } from "../../components/ReportAgreement";
 import { printsAgreement } from "../../reportAgreement";
 import { ReportConditions } from "../../components/ReportConditions";
 import { ReportSection } from "../../components/ReportSection";
-import { buildReportHeader, defaultPurposeFor, withExcludedPhotosRemoved } from "../../report";
+import { ReportWordingStyleContext } from "../../components/reportKit";
+import { wordingFor } from "../../wording/registry";
+import { isPrePurchaseLayout } from "../../prepurchase/PrePurchaseReport";
+import { attentionContacts, buildReportHeader, defaultPurposeFor, withExcludedPhotosRemoved, type AttentionContact } from "../../report";
 import { SectionFieldEditor, PhotoUploadContext } from "../../components/SectionFieldEditor";
 import { constructionSectionText, isConstructionKey } from "../../construction/sectionText";
 import { Cover as ConstructionCover, ConstructionSectionPreview, useConstructionReport } from "../../construction/ConstructionReport";
 import { constructionPhotoGroups, withPhotoAdded, type PhotoGroup } from "../../construction/photoGroups";
 import { ConstructionPhotoPicker } from "../../components/ConstructionPhotoPicker";
 import { ReviewerPhotoPanel } from "../../components/ReviewerPhotoPanel";
+import { PhotoLightbox } from "../../components/PhotoLightbox";
+import { inspectionPhotoSources, photosAfterAnswers } from "../../photoGallery";
+import { toolGroups, withPhotoAdded as withPhotoPutBack } from "../../photoToolGroups";
+import { answerPhotoUrls, photoKey } from "../../reportParts";
+import { REMOVED_PHOTOS_KEY, removedAfterSave, removedNow, removedPhotosOf, restoredNow, restorePlace, type RemovedNow } from "../../removedPhotos";
+import { RemovedPhotosBox } from "../../components/RemovedPhotosBox";
+import { FRONT_PHOTOS_KEY } from "../../photoChoices";
 import { PreviousStageSection } from "../../components/PreviousStageSection";
 import { unanswered, withoutOwnRequirements } from "../../previousStage/logic";
 import { ActiveTemplate, AnswerTree, AnswerValue, TemplateFieldOption, flattenSectionToDraft, fetchActiveTemplate, listMissingItems } from "../../templateFields";
@@ -65,7 +75,8 @@ function formatFieldKey(key: string): string {
 
 function formatFieldValue(val: unknown): string {
   if (val === null || val === undefined) return "—";
-  if (Array.isArray(val)) return val.join(", ");
+  // a list of people (Job Information's attention names and emails) reads as "Jane Smith jane@example.com, ..."
+  if (Array.isArray(val)) return val.map((x) => (x && typeof x === "object" ? Object.values(x).filter(Boolean).join(" ") : String(x))).join(", ");
   if (typeof val === "boolean") return val ? "Yes" : "No";
   return String(val);
 }
@@ -159,7 +170,9 @@ function SectionListItem({
 
 /* ─── column 2: form content renderers ──────────────────────────────*/
 function FieldsView({ section }: { section: FormSection }) {
-  const entries = Object.entries(section.fields);
+  // The reviewer's backup of removed photos and their front photo stars are kept in `fields` too (removedPhotos.ts, photoChoices.ts);
+  // they are not recorded answers.
+  const entries = Object.entries(section.fields).filter(([key]) => key !== REMOVED_PHOTOS_KEY && key !== FRONT_PHOTOS_KEY);
   if (entries.length === 0) return <EmptyState message="No fields recorded" />;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "0" }}>
@@ -215,6 +228,15 @@ function asDraftString(v: unknown, fallback = ""): string {
   if (Array.isArray(v)) return v.join(", ");
   return String(v);
 }
+/** A Job Information draft value: text, a multi-select's choices, or the attention people. */
+type JobInfoDraftValue = string | string[] | AttentionContact[];
+const BLANK_CONTACT: AttentionContact = { name: "", email: "" };
+const contactsOf = (v: JobInfoDraftValue | undefined): AttentionContact[] =>
+  Array.isArray(v) && v.length && typeof v[0] === "object" ? (v as AttentionContact[]) : [BLANK_CONTACT];
+/** What is saved: each name and email trimmed, and a pair left blank dropped. */
+const contactsToSave = (v: JobInfoDraftValue | undefined): AttentionContact[] =>
+  contactsOf(v).map((c) => ({ name: c.name.trim(), email: c.email.trim() })).filter((c) => c.name || c.email);
+
 function asDraftArray(v: unknown, fallback: string[] = []): string[] {
   if (Array.isArray(v)) return v.filter((x): x is string => typeof x === "string");
   if (typeof v === "string" && v.trim()) return [v];
@@ -245,21 +267,26 @@ function JobInfoFieldsForm({
 }) {
   // only the fields this report type's cover reads (Dilapidation and Construction differ)
   const JOB_INFO_FIELDS = jobInfoFieldsFor(inspection);
-  const [draft, setDraft] = useState<Record<string, string | string[]>>({});
+  const [draft, setDraft] = useState<Record<string, JobInfoDraftValue>>({});
   // Snapshot of what `draft` was seeded to, so "dirty" reflects the
   // reviewer's own edits rather than flipping true just because a fallback
   // (e.g. inspection.jobNo standing in for an unset report override) differs
   // from the literal, possibly-empty stored value.
-  const [baseline, setBaseline] = useState<Record<string, string | string[]>>({});
+  const [baseline, setBaseline] = useState<Record<string, JobInfoDraftValue>>({});
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
 
   // Same fallback chain buildReportHeader (report.ts) applies when rendering
   // the actual report, so what the reviewer sees here always matches what
   // would be printed right now if they hit Submit without changing anything.
-  function seed(key: string): string | string[] {
+  function seed(key: string): JobInfoDraftValue {
     const raw = (section.fields as Record<string, unknown>)[key];
     switch (key) {
+      case "attention": {
+        // one blank pair to start with, so the two fields are there to fill in
+        const people = attentionContacts(section.fields as Record<string, unknown>);
+        return people.length ? people : [BLANK_CONTACT];
+      }
       case "date":
         return asDraftString(raw, inspection.date);
       case "clientName":
@@ -315,7 +342,11 @@ function JobInfoFieldsForm({
     setSaving(true);
     try {
       // a job number left as the inspection's own is no correction: nothing is kept, so the report keeps following the inspection's
-      await onSave({ ...draft, ...(JOB_INFO_FIELDS.some((f) => f.key === "jobNo") ? { jobNo: asDraftString(draft.jobNo).trim() === inspection.jobNo.trim() ? "" : asDraftString(draft.jobNo).trim() } : {}) });
+      await onSave({
+        ...draft,
+        ...(JOB_INFO_FIELDS.some((f) => f.key === "jobNo") ? { jobNo: asDraftString(draft.jobNo).trim() === inspection.jobNo.trim() ? "" : asDraftString(draft.jobNo).trim() } : {}),
+        ...(JOB_INFO_FIELDS.some((f) => f.key === "attention") ? { attention: contactsToSave(draft.attention) } : {}),
+      });
       setBaseline(draft);
       setSavedAt(Date.now());
     } finally {
@@ -326,6 +357,9 @@ function JobInfoFieldsForm({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "12px", padding: "14px 16px" }}>
       {JOB_INFO_FIELDS.map(({ key, label, type }) => {
+        if (type === "contacts") {
+          return <AttentionContactsEditor key={key} value={contactsOf(draft[key])} onChange={(next) => setDraft((prev) => ({ ...prev, [key]: next }))} />;
+        }
         const templateField = template?.fields.find((f) => f.key === key);
         const isSelect = !!templateField && SELECT_TYPES.has(templateField.type);
         return (
@@ -386,6 +420,48 @@ function JobInfoFieldsForm({
           <span style={{ fontSize: "11px", color: "#16a34a", fontWeight: 600 }}>Saved</span>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Job Information's optional "Attention Name" / "Attention Email" (Dec 2026). A reviewer can add more people with "Add another attention";
+ * each prints "Attn: <name>" then "Via email: <email>" under the client's name on the report's cover (report.ts clientNoteLines).
+ */
+function AttentionContactsEditor({ value, onChange }: { value: AttentionContact[]; onChange: (next: AttentionContact[]) => void }) {
+  const many = value.length > 1;
+  const change = (i: number, patch: Partial<AttentionContact>) => onChange(value.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  // the last pair is cleared rather than removed, so the two fields stay on the form
+  const remove = (i: number) => onChange(many ? value.filter((_, j) => j !== i) : [BLANK_CONTACT]);
+  const labelStyle: React.CSSProperties = { fontSize: "11px", fontWeight: 600, color: "#94a3b8", display: "block", marginBottom: "4px" };
+  const linkButton: React.CSSProperties = { display: "inline-flex", alignItems: "center", gap: "4px", padding: 0, border: "none", background: "none", fontSize: "12px", fontWeight: 600, cursor: "pointer" };
+  return (
+    <div data-attention-editor="" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+      {value.map((c, i) => {
+        const n = many ? ` ${i + 1}` : "";
+        return (
+          <div key={i} data-attention-entry="" style={{ display: "flex", flexDirection: "column", gap: "12px", ...(many ? { padding: "10px", border: "1px dashed #e5e7eb", borderRadius: "8px" } : {}) }}>
+            <div>
+              <label style={labelStyle}>Attention Name{n}</label>
+              <input type="text" aria-label={`Attention Name${n}`} value={c.name} onChange={(e) => change(i, { name: e.target.value })} style={inputStyle}
+                onFocus={(e) => (e.currentTarget.style.borderColor = "#2563eb")} onBlur={(e) => (e.currentTarget.style.borderColor = "#e5e7eb")} />
+            </div>
+            <div>
+              <label style={labelStyle}>Attention Email{n}</label>
+              <input type="email" aria-label={`Attention Email${n}`} value={c.email} onChange={(e) => change(i, { email: e.target.value })} style={inputStyle}
+                onFocus={(e) => (e.currentTarget.style.borderColor = "#2563eb")} onBlur={(e) => (e.currentTarget.style.borderColor = "#e5e7eb")} />
+            </div>
+            {(many || c.name || c.email) && (
+              <button type="button" onClick={() => remove(i)} aria-label={`Remove attention${n}`} style={{ ...linkButton, color: "#dc2626", alignSelf: "flex-start" }}>
+                <X size={12} /> {many ? "Remove" : "Clear"}
+              </button>
+            )}
+          </div>
+        );
+      })}
+      <button type="button" onClick={() => onChange([...value, BLANK_CONTACT])} style={{ ...linkButton, color: "#2563eb", alignSelf: "flex-start" }}>
+        <Plus size={13} /> Add another attention
+      </button>
     </div>
   );
 }
@@ -475,6 +551,7 @@ function MultiSelectDropdown({
 }
 
 function DamageCard({ damage }: { damage: FormSection["damages"][0] }) {
+  const [open, setOpen] = useState<number | null>(null);
   return (
     <div style={{
       background: "white",
@@ -536,63 +613,30 @@ function DamageCard({ damage }: { damage: FormSection["damages"][0] }) {
                 key={i}
                 src={resolveMediaUrl(url)}
                 alt={`Damage photo ${i + 1}`}
-                style={{ width: "80px", height: "60px", objectFit: "cover", borderRadius: "10px", border: "1px solid #e5e7eb" }}
+                onClick={() => setOpen(i)}
+                title="Click to see it large"
+                style={{ width: "80px", height: "60px", objectFit: "cover", borderRadius: "10px", border: "1px solid #e5e7eb", cursor: "zoom-in" }}
               />
             ))}
           </div>
+        )}
+        {open !== null && open < damage.photos.length && (
+          <PhotoLightbox
+            items={damage.photos.map((url, i) => ({ url, where: damage.type, number: i + 1, count: damage.photos.length }))}
+            index={open}
+            locked={false}
+            busy={false}
+            onIndex={setOpen}
+            onClose={() => setOpen(null)}
+          />
         )}
       </div>
     </div>
   );
 }
 
-/** A full-size view of one photo, with previous/next. Closes on the backdrop, the ✕ button or Escape; ← and → step through. */
-function PhotoViewer({ photos, index, onIndex, onClose }: { photos: string[]; index: number; onIndex: (i: number) => void; onClose: () => void }) {
-  const count = photos.length;
-  const step = (d: number) => onIndex((index + d + count) % count);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      else if (e.key === "ArrowLeft" && count > 1) step(-1);
-      else if (e.key === "ArrowRight" && count > 1) step(1);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
-  const navBtn: React.CSSProperties = { position: "absolute", top: "50%", transform: "translateY(-50%)", width: "44px", height: "44px", borderRadius: "50%", border: "none", background: "rgba(255,255,255,0.15)", color: "white", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" };
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Photo ${index + 1} of ${count}`}
-      onClick={onClose}
-      style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(15,23,42,0.88)", display: "flex", alignItems: "center", justifyContent: "center", padding: "48px 72px" }}
-    >
-      <img
-        src={resolveMediaUrl(photos[index]!)}
-        alt={`Photo ${index + 1} of ${count}`}
-        onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: "6px", boxShadow: "0 10px 40px rgba(0,0,0,0.5)" }}
-      />
-      <span style={{ position: "absolute", top: "16px", left: "50%", transform: "translateX(-50%)", color: "white", fontSize: "13px", fontWeight: 600 }}>
-        {index + 1} / {count}
-      </span>
-      <button type="button" aria-label="Close" onClick={(e) => { e.stopPropagation(); onClose(); }} style={{ ...navBtn, top: "16px", right: "16px", transform: "none", width: "36px", height: "36px" }}>
-        <X size={18} />
-      </button>
-      {count > 1 && (
-        <>
-          <button type="button" aria-label="Previous photo" onClick={(e) => { e.stopPropagation(); step(-1); }} style={{ ...navBtn, left: "16px" }}>
-            <ChevronLeft size={22} />
-          </button>
-          <button type="button" aria-label="Next photo" onClick={(e) => { e.stopPropagation(); step(1); }} style={{ ...navBtn, right: "16px" }}>
-            <ChevronRight size={22} />
-          </button>
-        </>
-      )}
-    </div>
-  );
-}
+/** Why the report text cannot be edited once the inspection's final report is uploaded. */
+const TEXT_LOCKED_BY_FINAL_REPORT = "A final report has been uploaded for this inspection, so its report text can no longer be edited.";
 
 /**
  * The section's photos as thumbnails; click one to enlarge it. When `onToggle` is given, each also has the same small remove button as
@@ -614,6 +658,7 @@ function PhotosGrid({ photos, excluded = [], onToggle }: { photos: string[]; exc
             <div key={i} data-photo-thumb={onToggle ? (out ? "removed" : "included") : undefined} style={{ position: "relative" }}>
               <button
                 type="button"
+                data-readonly-ok=""
                 onClick={() => setOpen(i)}
                 title="Click to enlarge"
                 style={{ padding: 0, border: "none", background: "none", cursor: "zoom-in", borderRadius: "10px", overflow: "hidden", display: "block", width: "100%" }}
@@ -651,7 +696,16 @@ function PhotosGrid({ photos, excluded = [], onToggle }: { photos: string[]; exc
           );
         })}
       </div>
-      {open !== null && open < photos.length && <PhotoViewer photos={photos} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />}
+      {open !== null && open < photos.length && (
+        <PhotoLightbox
+          items={photos.map((url, i) => ({ url, where: "Additional photos", number: i + 1, count: photos.length, out: !!onToggle && excluded.includes(url) }))}
+          index={open}
+          locked={false}
+          busy={false}
+          onIndex={setOpen}
+          onClose={() => setOpen(null)}
+        />
+      )}
     </div>
   );
 }
@@ -900,6 +954,9 @@ export function ReviewerFormView() {
   // (InspectorFormEditor's answerEdits), just scoped to the reviewer's
   // Field Data card instead of a whole-inspection draft save.
   const [answerEdits, setAnswerEdits] = useState<Record<string, AnswerTree>>({});
+  // Removed photos the reviewer has restored into the section's own photos (their place in the answers is gone), by photo address --
+  // staged with the Field Data edits until Save Changes (removedPhotos.ts).
+  const [restoreEdits, setRestoreEdits] = useState<Record<string, string[]>>({});
   const [savingAnswersFor, setSavingAnswersFor] = useState<string | null>(null);
   const [answersSavedAt, setAnswersSavedAt] = useState<Record<string, number>>({});
   // The section whose report text is open in the in-place editor (null: the printed preview is shown).
@@ -989,6 +1046,10 @@ export function ReviewerFormView() {
     ? constructionSectionText(selectedSection, templates[selectedKey]?.fields, reportProfileOf(inspection.type, inspection.propertyType))
     : null;
   const shownSection = selectedSection && constructionView ? { ...selectedSection, reportText: constructionView.reportText, damages: constructionView.damages, photos: [] } : selectedSection;
+  // The report's own photo references ("Please refer to Photographs 9 to 12." or "…:", or ending the sentence before them), as the report
+  // page prints them (ReportView / PrePurchaseReport), so the line a reviewer edits here reads as it will print.
+  const profile = reportProfileOf(inspection.type, inspection.propertyType);
+  const photoRefStyle = isPrePurchaseLayout(inspection) ? { nov2026: true } : { nov2026: printsAgreement(profile), inlineRefs: wordingFor(profile).photoRefsInline === true };
   const reviewedCount = sections.filter((s) => s.reviewStatus !== "pending").length;
   const resubmission = latestResubmission(history);
   // Changed by the inspector after the reviewer had it: the text from the new answers next to what the reviewer had (ChangedSectionCompare).
@@ -1128,8 +1189,9 @@ export function ReviewerFormView() {
    * controls also write to, so the backend merges rather than replaces
    * (see updateSection in web.service.ts): a photo added either way is
    * kept, never silently dropped by whichever save happens to land last.
-   * `excludedPhotoUrls` is untouched here -- exclusion stays exclusively
-   * that separate mechanism's job.
+   * `excludedPhotoUrls` changes here only for a photo the save takes out of
+   * the answers (or one restored): it is left out of the report, and kept
+   * in the section's backup of removed photos (removedPhotos.ts).
    */
   // The form with the rules it had when this inspection was filled in (constructionAge.ts).
   const formOf = (section: FormSection, template: ActiveTemplate, answers: AnswerTree) => {
@@ -1148,6 +1210,43 @@ export function ReviewerFormView() {
     if (!template || key.startsWith("job-info") || section.status === "complete") return [];
     const answers = answerEdits[section.id] ?? ((section.answers as AnswerTree | null | undefined) ?? {});
     return [...listMissingItems(formOf(section, template, answers), answers), ...unanswered(key, answers)];
+  }
+
+  /** The photos taken out of a section's answers in Field Data: the saved backup, then those of edits not saved yet (removedPhotos.ts). */
+  function removedPhotosNow(section: FormSection): RemovedNow[] {
+    const template = templates[section.key ?? section.id];
+    if (!template) return [];
+    const saved = (section.answers as AnswerTree | null | undefined) ?? {};
+    return removedNow({
+      savedGroups: toolGroups(template.fields, saved, section.photos),
+      saved,
+      staged: answerEdits[section.id] ?? saved,
+      removed: removedPhotosOf(section),
+      restore: restoreEdits[section.id],
+    });
+  }
+
+  /** Removed photos restored in Field Data, not saved yet: Save Changes puts them back into the report (removedPhotos.ts). */
+  function restoredPhotosNow(section: FormSection): string[] {
+    const staged = answerEdits[section.id] ?? ((section.answers as AnswerTree | null | undefined) ?? {});
+    return restoredNow({ staged, removed: removedPhotosOf(section), restore: restoreEdits[section.id] });
+  }
+
+  /**
+   * Puts a removed photo back where it was -- the same photo list, at the same position -- or, when that place is gone (its defect or
+   * room was deleted), into the section's own photos. Staged like any Field Data edit, so Save Changes keeps it.
+   */
+  function restoreRemovedPhoto(section: FormSection, photo: RemovedNow) {
+    const template = templates[section.key ?? section.id];
+    if (!template) return;
+    const current = answerEdits[section.id] ?? ((section.answers as AnswerTree | null | undefined) ?? {});
+    const place = restorePlace(photo, toolGroups(template.fields, current, section.photos));
+    if (place?.path) {
+      const next = withPhotoPutBack(current, place.path, photo.url, photo.index);
+      setAnswerEdits((prev) => ({ ...prev, [section.id]: withAutoAnswers(formOf(section, template, next), next) }));
+    } else {
+      setRestoreEdits((prev) => ({ ...prev, [section.id]: [...(prev[section.id] ?? []).filter((k) => k !== photoKey(photo.url)), photoKey(photo.url)] }));
+    }
   }
 
   /**
@@ -1184,17 +1283,50 @@ export function ReviewerFormView() {
   }
 
   async function saveSectionAnswers(section: FormSection, given?: AnswerTree, extra?: { photos?: string[]; replaceDamagePhotos?: boolean }) {
-    const answers = given ?? answerEdits[section.id];
+    const saved = (section.answers as AnswerTree | null | undefined) ?? {};
+    const restoring = restoreEdits[section.id] ?? [];
+    const answers = given ?? answerEdits[section.id] ?? (restoring.length ? saved : undefined);
     const template = templates[section.key ?? section.id];
     if (!answers || !template) return;
     const derived = flattenSectionToDraft(template.fields, answers, section.key ?? section.id, reportProfileOf(inspection!.type, inspection!.propertyType));
     // The reviewer's own wording goes back into the freshly written text; an edit whose sentence changed is kept aside as "stale".
     const kept = hasEdits(section.textEdits) ? applyEdits(derived.reportText, section.textEdits) : null;
+    // A photo put into an answer in the Field Data card (uploaded, or picked from "Photos from this inspection") joins the section's photo
+    // list, which the report prints an answer's photos from; one picked from another section and taken out again leaves it (photoGallery.ts).
+    // Construction and Post-dilapidation reports print their photos from the answers themselves.
+    const key = section.key ?? section.id;
+    let listed = extra?.photos ?? (isConstructionKey(key) || isPostDilapKey(key) ? undefined : photosAfterAnswers(section, answers, inspection!.sections));
+    // A photo taken out of the answers (Field Data's ×, or a defect or room deleted with its photos) leaves the report and goes into the
+    // section's backup, from which it can be restored; one back in the answers leaves the backup (removedPhotos.ts).
+    const removedBefore = removedPhotosOf(section);
+    const removal = removedAfterSave({
+      savedGroups: toolGroups(template.fields, saved, section.photos),
+      saved,
+      staged: answerEdits[section.id] ?? saved,
+      next: answers,
+      removed: removedBefore,
+      restore: restoring,
+      at: new Date().toISOString(),
+      excluded: section.excludedPhotoUrls ?? [],
+      // An approved section's left-out photos are locked (the server refuses a change); its backup alone keeps a removed photo out.
+      leaveOut: section.reviewStatus !== "approved",
+    });
+    const excludedChanged = !!removal && removal.excluded.map(photoKey).sort().join("\n") !== (section.excludedPhotoUrls ?? []).map(photoKey).sort().join("\n");
+    // A photo restored into the section's own photos stays listed, even one first picked from another section (whose list it left).
+    if (restoring.length) {
+      const base = listed ?? section.photos;
+      const known = [...removedBefore.map((e) => e.url), ...answerPhotoUrls(saved), ...section.photos];
+      const missing = restoring
+        .map((k) => known.find((u) => photoKey(u) === photoKey(k)))
+        .filter((u): u is string => !!u && !base.some((x) => photoKey(x) === photoKey(u)));
+      if (missing.length) listed = [...base, ...missing];
+    }
     setSavingAnswersFor(section.id);
     try {
       await patchSection(inspection!.id, section.id, {
         answers,
-        fields: derived.fields,
+        fields: removal ? { ...derived.fields, [REMOVED_PHOTOS_KEY]: removal.removed } : derived.fields,
+        ...(removal && excludedChanged ? { excludedPhotoUrls: removal.excluded } : {}),
         reportText: kept ? kept.text : derived.reportText,
         ...(kept ? { textEdits: kept.edits } : {}),
         damages: derived.damages.map((d) => ({
@@ -1207,8 +1339,15 @@ export function ReviewerFormView() {
           photos: d.photos,
         })),
         ...(extra ?? {}),
+        ...(listed ? { photos: listed } : {}),
       });
       setAnswerEdits((prev) => {
+        const next = { ...prev };
+        delete next[section.id];
+        return next;
+      });
+      setRestoreEdits((prev) => {
+        if (!(section.id in prev)) return prev;
         const next = { ...prev };
         delete next[section.id];
         return next;
@@ -1239,6 +1378,9 @@ export function ReviewerFormView() {
             locked={selectedSection.reviewStatus === "approved"}
             onSaveAnswers={(next, extra) => saveSectionAnswers(selectedSection, next, { ...extra, replaceDamagePhotos: true })}
             onReopen={() => setReviewStatus(selectedSection.id, "pending")}
+            gallery={inspectionPhotoSources(inspection!.sections, selectedSection.id)}
+            removed={removedPhotosNow(selectedSection).map((p) => p.url)}
+            restoring={restoredPhotosNow(selectedSection)}
           />
         </div>
       </div>
@@ -1294,10 +1436,11 @@ export function ReviewerFormView() {
     await patchSection(inspection!.id, section.id, { textEdits });
   }
 
-  /** What the preview of a section offers for click-to-edit. */
+  /** What the preview of a section offers for click-to-edit: every sentence and photo reference, until the final report is uploaded. */
   function editApiFor(section: FormSection): ReportEditApi {
     return {
-      editable: section.reviewStatus !== "approved" && !isConstructionKey(section.key ?? section.id),
+      editable: reportLocked !== true && section.reviewStatus !== "approved" && !isConstructionKey(section.key ?? section.id),
+      ...(reportLocked === true ? { lockedReason: TEXT_LOCKED_BY_FINAL_REPORT } : {}),
       saveLine: (index, text) => saveLineOf(section, index, text),
       saveBlock: (key, text, standard) => saveBlockOf(section, key, text, standard),
     };
@@ -1333,6 +1476,10 @@ export function ReviewerFormView() {
   /** "Edit text" for the selected section, with a warning when some of the reviewer's edits need checking. */
   function editTextButton(section: FormSection) {
     const stale = section.textEdits?.stale?.length ?? 0;
+    // Finalised: the text is as the uploaded final report has it.
+    if (reportLocked === true) {
+      return <p data-text-locked-final="" style={{ margin: "12px 0 0", fontSize: "11.5px", color: "#64748b" }}>{TEXT_LOCKED_BY_FINAL_REPORT}</p>;
+    }
     return (
       <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", marginTop: "12px" }}>
         <button
@@ -1766,33 +1913,40 @@ export function ReviewerFormView() {
                     </div>
                   ) : template ? (() => {
                     const currentAnswers = answerEdits[selectedSection.id] ?? ((selectedSection.answers as AnswerTree | null | undefined) ?? {});
-                    const dirty = selectedSection.id in answerEdits;
+                    const dirty = selectedSection.id in answerEdits || (restoreEdits[selectedSection.id]?.length ?? 0) > 0;
+                    const removedHere = removedPhotosNow(selectedSection);
+                    const photosLocked = selectedSection.reviewStatus === "approved" ? "This section is approved, so its photos are locked. Press Undo approval to add or remove photos." : undefined;
                     const saving = savingAnswersFor === selectedSection.id;
+                    // Save Changes sits at the top and again at the bottom of the card, so a reviewer who has scrolled down the questions need not scroll back up to save.
+                    const saveControls = (
+                      <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                        {!dirty && answersSavedAt[selectedSection.id] && (
+                          <span style={{ fontSize: "11px", color: "#16a34a", fontWeight: 600 }}>Saved</span>
+                        )}
+                        <button
+                          data-action="save-field-data"
+                          onClick={() => { saveSectionAnswers(selectedSection).catch((e) => window.alert(e instanceof Error ? e.message : "Could not save the changes. Please try again.")); }}
+                          disabled={!dirty || saving}
+                          style={{
+                            display: "flex", alignItems: "center", gap: "6px",
+                            padding: "6px 13px", borderRadius: "7px",
+                            background: !dirty || saving ? "#94a3b8" : "#1a2a4a",
+                            color: "white", fontSize: "11px", fontWeight: 700, border: "none",
+                            cursor: !dirty || saving ? "not-allowed" : "pointer",
+                          }}
+                        >
+                          <Save size={12} />
+                          {saving ? "Saving…" : "Save Changes"}
+                        </button>
+                      </div>
+                    );
                     return (
                       <div style={{ background: "white", border: "1px solid #e5e7eb", borderRadius: "12px", overflow: "hidden", marginBottom: "16px", boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
                         <div style={{ padding: "12px 16px", borderBottom: "1px solid #f1f5f9", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                           <p style={{ fontSize: "11px", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.06em", margin: 0, display: "flex", alignItems: "center", gap: "5px" }}>
                             <FileText size={12} /> Field Data — editable
                           </p>
-                          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                            {!dirty && answersSavedAt[selectedSection.id] && (
-                              <span style={{ fontSize: "11px", color: "#16a34a", fontWeight: 600 }}>Saved</span>
-                            )}
-                            <button
-                              onClick={() => saveSectionAnswers(selectedSection)}
-                              disabled={!dirty || saving}
-                              style={{
-                                display: "flex", alignItems: "center", gap: "6px",
-                                padding: "6px 13px", borderRadius: "7px",
-                                background: !dirty || saving ? "#94a3b8" : "#1a2a4a",
-                                color: "white", fontSize: "11px", fontWeight: 700, border: "none",
-                                cursor: !dirty || saving ? "not-allowed" : "pointer",
-                              }}
-                            >
-                              <Save size={12} />
-                              {saving ? "Saving…" : "Save Changes"}
-                            </button>
-                          </div>
+                          {saveControls}
                         </div>
                         <div style={{ padding: "16px" }}>
                           {(() => {
@@ -1818,7 +1972,14 @@ export function ReviewerFormView() {
                               not just the generic section/damage sidecar lists
                               below. See saveSectionAnswers for how this is kept
                               from conflicting with that separate mechanism. */}
-                          <PhotoUploadContext.Provider value={{ inspectionId: inspection!.id, sectionKey: selectedSection.key ?? selectedSection.id }}>
+                          <PhotoUploadContext.Provider
+                            value={{
+                              inspectionId: inspection!.id,
+                              sectionKey: selectedSection.key ?? selectedSection.id,
+                              gallery: inspectionPhotoSources(sections, selectedSection.id),
+                              ...(photosLocked ? { photosLocked } : {}),
+                            }}
+                          >
                             <PreviousStageSection
                               inspectionId={inspection!.id}
                               sectionKey={selectedSection.key ?? selectedSection.id}
@@ -1837,6 +1998,10 @@ export function ReviewerFormView() {
                               }
                             />
                           </PhotoUploadContext.Provider>
+                          <RemovedPhotosBox photos={removedHere} locked={photosLocked} onRestore={(photo) => restoreRemovedPhoto(selectedSection, photo)} />
+                        </div>
+                        <div data-field-data-footer="" style={{ padding: "12px 16px", borderTop: "1px solid #f1f5f9", display: "flex", alignItems: "center", justifyContent: "flex-end" }}>
+                          {saveControls}
                         </div>
                       </div>
                     );
@@ -1866,20 +2031,28 @@ export function ReviewerFormView() {
                   {/* Additional photos -- attached by the inspector outside any
                       specific template field (e.g. shots from an external
                       camera). Bulk-downloadable so a reviewer isn't stuck
-                      opening them one at a time. */}
-                  {selectedSection.photos.length > 0 && (
+                      opening them one at a time. A photo removed in Field Data is
+                      not listed: it is restored from Field Data's "Removed photos". */}
+                  {(() => {
+                    const removedKeys = new Set(removedPhotosNow(selectedSection).map((p) => photoKey(p.url)));
+                    const additional = selectedSection.photos.filter((u) => !removedKeys.has(photoKey(u)));
+                    // A removed photo restored in Field Data shows as in the report already (Save Changes puts it back).
+                    const restoringKeys = new Set(restoredPhotosNow(selectedSection).map(photoKey));
+                    const leftOut = (selectedSection.excludedPhotoUrls ?? []).filter((u) => !restoringKeys.has(photoKey(u)));
+                    return additional.length > 0 && (
                     <div style={{ background: "white", border: "1px solid #e5e7eb", borderRadius: "12px", padding: "16px 20px", boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px" }}>
                         <p style={{ fontSize: "11px", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.06em", margin: 0 }}>
-                          Additional Photos ({selectedSection.photos.length})
+                          Additional Photos ({additional.length})
                         </p>
                         <button type="button" onClick={() => { api.downloadSectionPhotos(selectedSection.id).catch((e) => window.alert(e instanceof Error ? e.message : "Could not download the photos.")); }} style={{ fontSize: "11px", fontWeight: 600, color: "#2563eb", background: "none", border: "none", padding: 0, cursor: "pointer" }}>
                           Download all
                         </button>
                       </div>
-                      <PhotosGrid photos={selectedSection.photos} excluded={selectedSection.excludedPhotoUrls ?? []} onToggle={(url) => toggleSectionPhoto(selectedSection, url)} />
+                      <PhotosGrid photos={additional} excluded={leftOut} onToggle={(url) => toggleSectionPhoto(selectedSection, url)} />
                     </div>
-                  )}
+                    );
+                  })()}
 
                   {!template && Object.keys(selectedSection.fields).length === 0 && selectedSection.damages.length === 0 && selectedSection.photos.length === 0 && (
                     <EmptyState message="No data recorded for this section" />
@@ -1910,32 +2083,97 @@ export function ReviewerFormView() {
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
+            gap: "8px",
+            flexWrap: "wrap",
           }}>
             <span style={{ fontSize: "11px", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.06em" }}>
               Report Content
             </span>
-            <button
-              onClick={approveAll}
-              style={{
-                padding: "5px 11px",
-                borderRadius: "7px",
-                background: "#1a2a4a",
-                color: "white",
-                fontSize: "11px",
-                fontWeight: 700,
-                border: "none",
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                gap: "5px",
-                transition: "background 0.12s",
-              }}
-              onMouseEnter={e => (e.currentTarget.style.background = "#0f1d35")}
-              onMouseLeave={e => (e.currentTarget.style.background = "#1a2a4a")}
-            >
-              <CheckCircle size={12} />
-              Approve All
-            </button>
+            {/* The selected section's own Approve. Approve All is only on the last section of the list, after the reviewer has been
+                through the others: on every section it was too easy to press by mistake. */}
+            {selectedSection && (() => {
+              const approved = selectedSection.reviewStatus === "approved";
+              const isLast = selectedSection.id === sections[sections.length - 1]?.id;
+              const allApproved = sections.every((s) => s.reviewStatus === "approved");
+              return (
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                  <button
+                    data-action="approve-section"
+                    onClick={() => setReviewStatus(selectedSection.id, "approved")}
+                    disabled={approved || busy}
+                    title={approved ? "This section is approved" : `Approve ${selectedSection.name}`}
+                    style={{
+                      padding: "5px 11px",
+                      borderRadius: "7px",
+                      background: approved ? "#16a34a" : "#dcfce7",
+                      color: approved ? "white" : "#16a34a",
+                      fontSize: "11px",
+                      fontWeight: 700,
+                      border: `1.5px solid ${approved ? "#16a34a" : "#bbf7d0"}`,
+                      cursor: approved || busy ? "default" : "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "5px",
+                    }}
+                  >
+                    <CheckCircle size={12} />
+                    {approved ? "Approved" : "Approve"}
+                  </button>
+                  {/* Approved by mistake: back to not reviewed, so it can be checked and approved again. */}
+                  {approved && (
+                    <button
+                      data-action="undo-approve"
+                      onClick={() => setReviewStatus(selectedSection.id, "pending")}
+                      disabled={busy}
+                      title={`Undo the approval of ${selectedSection.name} (it goes back to not reviewed)`}
+                      style={{
+                        padding: "5px 11px",
+                        borderRadius: "7px",
+                        background: "white",
+                        color: "#92400e",
+                        fontSize: "11px",
+                        fontWeight: 700,
+                        border: "1.5px solid #f59e0b",
+                        cursor: busy ? "default" : "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "5px",
+                      }}
+                    >
+                      <RotateCcw size={12} />
+                      Undo approval
+                    </button>
+                  )}
+                  {isLast && (
+                    <button
+                      data-action="approve-all"
+                      onClick={approveAll}
+                      disabled={allApproved || busy}
+                      title={allApproved ? "Every section is approved" : "Approve every section of this inspection"}
+                      style={{
+                        padding: "5px 11px",
+                        borderRadius: "7px",
+                        background: allApproved || busy ? "#94a3b8" : "#1a2a4a",
+                        color: "white",
+                        fontSize: "11px",
+                        fontWeight: 700,
+                        border: "none",
+                        cursor: allApproved || busy ? "not-allowed" : "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "5px",
+                        transition: "background 0.12s",
+                      }}
+                      onMouseEnter={e => { if (!allApproved && !busy) e.currentTarget.style.background = "#0f1d35"; }}
+                      onMouseLeave={e => { if (!allApproved && !busy) e.currentTarget.style.background = "#1a2a4a"; }}
+                    >
+                      <CheckCircle size={12} />
+                      Approve All
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
           {/* col3 scrollable body */}
@@ -2059,8 +2297,8 @@ export function ReviewerFormView() {
                     <label style={{ fontSize: "11px", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em", display: "block", marginBottom: "8px" }}>
                       Report Content
                     </label>
-                    {selectedSection.reviewStatus !== "approved" && !isConstructionKey(selectedKey) && (
-                      <p data-click-edit-hint="" style={{ margin: "-4px 0 8px", fontSize: "11px", color: "#64748b" }}>Click any sentence to edit it in place, or use ✏ Edit text for the whole section.</p>
+                    {selectedSection.reviewStatus !== "approved" && reportLocked !== true && !isConstructionKey(selectedKey) && (
+                      <p data-click-edit-hint="" style={{ margin: "-4px 0 8px", fontSize: "11px", color: "#64748b" }}>Click any sentence (or a "Please refer to Photographs" line) to edit it in place, or use ✏ Edit text for the whole section.</p>
                     )}
                     <div style={{
                       background: "white",
@@ -2073,7 +2311,11 @@ export function ReviewerFormView() {
                         <>
                           {constructionView && constructionModel
                             ? <ConstructionSectionPreview model={constructionModel} sectionKey={selectedKey} />
-                            : <ReportEditContext.Provider value={editApiFor(selectedSection)}><ReportSection section={withExcludedPhotosRemoved(shownSection)} compact /></ReportEditContext.Provider>}
+                            : (
+                              <ReportWordingStyleContext.Provider value={photoRefStyle}>
+                                <ReportEditContext.Provider value={editApiFor(selectedSection)}><ReportSection section={withExcludedPhotosRemoved(shownSection)} compact /></ReportEditContext.Provider>
+                              </ReportWordingStyleContext.Provider>
+                            )}
                           {editTextButton(selectedSection)}
                         </>
                       )}
@@ -2119,6 +2361,9 @@ export function ReviewerFormView() {
                               locked={selectedSection.reviewStatus === "approved"}
                               onSaveAnswers={(next, extra) => saveSectionAnswers(selectedSection, next, { ...extra, replaceDamagePhotos: true })}
                               onReopen={() => setReviewStatus(selectedSection.id, "pending")}
+                              gallery={inspectionPhotoSources(inspection!.sections, selectedSection.id)}
+                              removed={removedPhotosNow(selectedSection).map((p) => p.url)}
+                              restoring={restoredPhotosNow(selectedSection)}
                             />
                           </div>
                         </>

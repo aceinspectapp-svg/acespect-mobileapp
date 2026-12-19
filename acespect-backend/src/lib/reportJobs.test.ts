@@ -1,8 +1,8 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { ApiError } from '../utils/ApiError';
-import { FILE_TTL_MS, clearReportJobs, getReportJob, jobStatus, startReportJob, sweepReportJobs, writeTestFile, type MakeReport } from './reportJobs';
+import { FILE_TTL_MS, clearReportJobs, getReportJob, jobStatus, reportsInProgress, startReportJob, sweepReportJobs, writeTestFile, type MakeReport } from './reportJobs';
 
 afterEach(() => clearReportJobs());
 
@@ -96,4 +96,68 @@ test('finished files are removed after their time, with files an earlier server 
   sweepReportJobs(Date.now() + FILE_TTL_MS + 1000);
   assert.ok(!existsSync(path));
   assert.equal(getReportJob(INSP, job.id), undefined);
+});
+
+test('a finished file is handed out again while the inspection is unchanged (same fingerprint), and made again once it has changed', async () => {
+  const c = controllable();
+  const first = startReportJob({ ...input(c.make), stamp: 'S1' });
+  c.finish(Buffer.from('%PDF first'));
+  await first.job.settled;
+  let made = 0;
+  const again = startReportJob({ ...input(() => { made++; return Promise.resolve(Buffer.from('x')); }), stamp: 'S1' });
+  assert.equal(again.reused, true);
+  assert.equal(again.job.id, first.job.id, 'the same finished job, so the download is immediate');
+  assert.equal(jobStatus(again.job, { reused: again.reused }).reused, true);
+  assert.equal(jobStatus(again.job).state, 'done');
+  assert.equal(made, 0, 'nothing is made again');
+  // The inspection changed (another fingerprint): made again.
+  const changed = startReportJob({ ...input(() => { made++; return Promise.resolve(Buffer.from('%PDF second')); }), stamp: 'S2' });
+  assert.equal(changed.joined, false);
+  assert.equal(changed.reused, undefined);
+  await changed.job.settled;
+  assert.equal(made, 1);
+  assert.equal(readFileSync(changed.job.path!, 'utf8'), '%PDF second');
+  // The other format is never handed out for this one.
+  assert.equal(startReportJob({ ...input(controllable().make, 'docx'), stamp: 'S2' }).reused, undefined);
+});
+
+test('a file without a fingerprint, past its time, or gone from the disk is not handed out again', async () => {
+  const none = startReportJob(input(() => Promise.resolve(Buffer.from('a'))));
+  await none.job.settled;
+  assert.equal(startReportJob(input(controllable().make)).reused, undefined, 'no fingerprint: never handed out again (as before)');
+  clearReportJobs();
+  const old = startReportJob({ ...input(() => Promise.resolve(Buffer.from('b'))), stamp: 'S1' });
+  await old.job.settled;
+  old.job.finishedAt = Date.now() - FILE_TTL_MS - 1;
+  assert.equal(startReportJob({ ...input(controllable().make), stamp: 'S1' }).reused, undefined, 'past its 30 minutes');
+  clearReportJobs();
+  const gone = startReportJob({ ...input(() => Promise.resolve(Buffer.from('c'))), stamp: 'S1' });
+  await gone.job.settled;
+  rmSync(gone.job.path!);
+  assert.equal(startReportJob({ ...input(controllable().make), stamp: 'S1' }).reused, undefined, 'its file is gone');
+});
+
+test('a report being made from an older fingerprint is not joined: the current one is made beside it', async () => {
+  const older = controllable();
+  const first = startReportJob({ ...input(older.make), stamp: 'S1' });
+  const same = startReportJob({ ...input(controllable().make), stamp: 'S1' });
+  assert.equal(same.joined, true);
+  assert.equal(same.job.id, first.job.id, 'the same fingerprint joins as before');
+  const newer = startReportJob({ ...input(controllable().make), stamp: 'S2' });
+  assert.equal(newer.joined, false);
+  assert.notEqual(newer.job.id, first.job.id);
+  assert.equal(reportsInProgress(), 2);
+  older.finish(Buffer.from('x'));
+  await first.job.settled;
+  assert.equal(reportsInProgress(), 1, 'a finished one is no longer counted');
+});
+
+test('settled: resolves when the job is done and when it has failed', async () => {
+  const c = controllable();
+  const { job } = startReportJob(input(c.make));
+  c.fail(new ApiError(409, 'locked', 'REPORT_LOCKED'));
+  await job.settled;
+  assert.equal(job.state, 'failed');
+  assert.equal(job.error?.code, 'REPORT_LOCKED');
+  assert.equal(reportsInProgress(), 0);
 });

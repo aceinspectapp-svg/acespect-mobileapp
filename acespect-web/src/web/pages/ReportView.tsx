@@ -6,7 +6,7 @@ import { ArrowLeft, Printer, Download, FileText, Lock } from "lucide-react";
 import type { FormSection } from "../mockData";
 import { buildReportHeader, withExcludedPhotosRemoved } from "../report";
 import { useAppData, useInspectionDetail } from "../data";
-import { openReportFile, reportFileName, signInAgainHref, type ReadyReport } from "../reportFile";
+import { openReportFile, prepareReports, reportFileName, signInAgainHref, type ReadyReport } from "../reportFile";
 import { SignInAgainError } from "../reportJob";
 import { reportBackAction, reviewPagePath } from "../reportPage";
 import { ReportCover } from "../components/ReportCover";
@@ -75,6 +75,17 @@ export function ReportView() {
     );
     return () => { live = false; };
   }, [id, printer]);
+
+  // Both files made ahead as soon as the report can be downloaded (unlocked, every section approved), once per visit: the PDF and Word
+  // buttons are then answered at once, while the inspection stays as it is (the server makes them again if it changes). Never from the
+  // report printer itself.
+  const reviewedNow = !!inspection && reportReview(inspection).reviewed;
+  const [prepared, setPrepared] = useState(false);
+  useEffect(() => {
+    if (printer || !id || prepared || reportLock !== "unlocked" || !reviewedNow) return;
+    setPrepared(true);
+    void prepareReports(id);
+  }, [id, printer, prepared, reportLock, reviewedNow]);
 
   // The actual branded PDF (real logo, per-page footer, page breaks) --
   // generated server-side by the backend's own Puppeteer pipeline, not the

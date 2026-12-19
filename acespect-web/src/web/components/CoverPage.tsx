@@ -12,7 +12,7 @@ const C = COVER_COLORS;
 export interface CoverPageProps {
   reportDate: string;
   clientName: string;
-  /** Smaller grey lines under the client's name: "Attn: ...", "Via email: ...". */
+  /** Smaller grey lines under the client's name: "Attn: ...", "Via email: ..." (report.ts clientNoteLines). A "Via email:" line is in italics, as in the office template. */
   clientNotes?: string[];
   /** "Our Reference", "Your Reference": a label and its value each, in the right-hand column. */
   references: [string, string][];
@@ -53,8 +53,8 @@ export function CoverPage(p: CoverPageProps) {
         <div data-cover="client">
           <div data-cover="label" style={label}>Client</div>
           <div data-cover="value" style={{ fontSize: `${base}px`, marginTop: "3px" }}>{p.clientName}</div>
-          {(p.clientNotes ?? []).map((n) => (
-            <div key={n} data-cover="note" style={{ fontSize: `${base - 2}px`, color: C.grey }}>{n}</div>
+          {(p.clientNotes ?? []).map((n, i) => (
+            <div key={i} data-cover="note" style={{ fontSize: `${base - 2}px`, color: C.grey, ...(n.startsWith("Via email:") ? { fontStyle: "italic" } : {}) }}>{n}</div>
           ))}
         </div>
         <div data-cover="refs">

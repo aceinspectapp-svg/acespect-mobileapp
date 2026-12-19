@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TableHeaderRow, type HeaderControl } from "./TableHeaderControls";
 import { Link, Outlet, useNavigate, useLocation } from "react-router";
 import {
   LayoutDashboard, FileText, Users, Settings, LogOut,
@@ -305,18 +306,13 @@ export function QcSubNav() {
 }
 
 /* ─── Table ──────────────────────────────────────────────────────── */
-export function TableCard({ headers, children }: { headers: string[]; children: React.ReactNode }) {
+/** A list table. With `controls` (one per header, see TableHeaderControls.tsx) its headers sort and filter the list. */
+export function TableCard({ headers, controls, children }: { headers: string[]; controls?: HeaderControl[]; children: React.ReactNode }) {
   return (
     <div style={{ background: "white", borderRadius: "12px", border: "1px solid #e5e7eb", overflow: "hidden", boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
       <table style={{ width: "100%", borderCollapse: "collapse" }}>
         <thead>
-          <tr style={{ background: "#f8fafc" }}>
-            {headers.map((h, i) => (
-              <th key={`${h}-${i}`} style={{ padding: "11px 16px", textAlign: "left", fontSize: "11px", fontWeight: 600, color: "#94a3b8", letterSpacing: "0.04em", textTransform: "uppercase", borderBottom: "1px solid #e5e7eb" }}>
-                {h}
-              </th>
-            ))}
-          </tr>
+          <TableHeaderRow headers={headers} controls={controls} />
         </thead>
         <tbody>{children}</tbody>
       </table>

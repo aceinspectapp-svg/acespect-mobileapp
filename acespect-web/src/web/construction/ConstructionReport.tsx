@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import type { Inspection } from "../mockData";
-import { formatLongDate, registrationLabel, type ReportHeader } from "../report";
+import { clientNoteLines, formatLongDate, registrationLabel, type ReportHeader } from "../report";
 import { fetchActiveTemplate, type AnswerTree, type TemplateField } from "../templateFields";
 import { reportProfileOf } from "../wording/profile";
 import { PhotoGrid, PhotoNumberProvider, usePhotoNumbering } from "../components/reportKit";
@@ -146,7 +146,7 @@ export function Cover({ r, model, inspection, compact = false }: { r: ReportHead
       logo={<img src="/houspect-logo.png" alt="Houspect Building Inspections" style={{ height: "56px", width: "auto", display: "block" }} />}
       reportDate={r.reportDate}
       clientName={r.clientName}
-      clientNotes={email ? [`Via email: ${email}`] : []}
+      clientNotes={clientNoteLines(email, r.attention)}
       references={[["Our Reference", r.ourReference]]}
       kicker="Construction Report"
       title={model.coverTitle}

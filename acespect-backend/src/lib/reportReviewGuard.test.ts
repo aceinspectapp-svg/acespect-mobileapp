@@ -49,13 +49,13 @@ test('the four report routes check the review in the real inspections router (af
   const { requireAuth } = await import('../middleware/auth');
   type Layer = { route?: { path: string; methods: Record<string, boolean>; stack: { handle: unknown }[] } };
   const stack = (inspectionsRouter as unknown as { stack: Layer[] }).stack;
-  for (const [method, path] of [['get', '/:id/report.pdf'], ['get', '/:id/report.docx'], ['post', '/:id/report-jobs'], ['get', '/:id/report-jobs/:jobId/file']] as const) {
+  for (const [method, path] of [['get', '/:id/report.pdf'], ['get', '/:id/report.docx'], ['post', '/:id/report-jobs'], ['post', '/:id/report-jobs/prepare'], ['get', '/:id/report-jobs/:jobId/file']] as const) {
     const handles = stack.find((l) => l.route?.path === path && l.route.methods[method])!.route!.stack.map((h) => h.handle);
     assert.deepEqual(handles.slice(0, 3), [requireAuth, requireReportUnlocked, requireReportReviewed], path);
     assert.equal(handles.length, 4, `${path}: then the report handler`);
   }
   // Nothing else in the router uses it (job progress, photos zips, final versions ... stay as they were).
-  const others = stack.filter((l) => l.route && !['/:id/report.pdf', '/:id/report.docx', '/:id/report-jobs', '/:id/report-jobs/:jobId/file'].includes(l.route.path));
+  const others = stack.filter((l) => l.route && !['/:id/report.pdf', '/:id/report.docx', '/:id/report-jobs', '/:id/report-jobs/prepare', '/:id/report-jobs/:jobId/file'].includes(l.route.path));
   assert.ok(others.every((l) => !l.route!.stack.some((h) => h.handle === requireReportReviewed)));
 });
 

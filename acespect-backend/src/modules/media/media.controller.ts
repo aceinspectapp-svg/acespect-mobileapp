@@ -43,28 +43,43 @@ export interface MediaDeps {
   logSecurityEvent: typeof logSecurityEvent;
 }
 
+/**
+ * Every photo and file needs a valid, unexpired signed link (`?e=<expiry>&s=<signature>`) -- the API hands those out only to signed-in users.
+ * The one exception is the roll-out window: until MEDIA_ALLOW_UNSIGNED_UNTIL an old unsigned link to an inspection photo (not a tenant's
+ * file) still works, and each such access is logged. Throws 400 / 403 as the route answers; returns whether the link was signed.
+ * Shared by this route and the report printer, which reads a report page's photographs straight from storage (lib/reportPhotos.ts).
+ */
+export async function checkMediaAccess(
+  { isTenantFile, logSecurityEvent }: Pick<MediaDeps, 'isTenantFile' | 'logSecurityEvent'>,
+  id: string | undefined,
+  query: { e?: unknown; s?: unknown },
+  ip: string | null,
+): Promise<{ signed: boolean }> {
+  if (!id || !UUID_RE.test(id)) throw ApiError.badRequest('Invalid photo id');
+  const tenantFile = await isTenantFile(id);
+  const signed = verifyMediaSignature(id, query.e, query.s);
+  if (!signed) {
+    if (!tenantFile && unsignedAllowed()) {
+      await logSecurityEvent({ type: 'MEDIA_UNSIGNED', detail: { id, hasSignature: query.s !== undefined }, ip });
+    } else {
+      await logSecurityEvent({ type: 'MEDIA_DENIED', detail: { id, hasSignature: query.s !== undefined }, ip });
+      throw ApiError.forbidden('This link has expired or is not valid. Open the file again from ACE SPECT.');
+    }
+  } else if (tenantFile) {
+    await logSecurityEvent({ type: 'FILE_ACCESS', detail: { id }, ip });
+  }
+  return { signed };
+}
+
+/** The same checks with this server's own database and security log (for the report printer). */
+export const mediaAccess = (id: string, query: { e?: unknown; s?: unknown }) => checkMediaAccess({ isTenantFile, logSecurityEvent }, id, query, null);
+
 export function makeMediaGet({ isTenantFile, fetchPhotoStream, logSecurityEvent }: MediaDeps) {
-  // Every photo and file needs a valid, unexpired signed link (`?e=<expiry>&s=<signature>`) -- the API hands those out only to signed-in users.
-  // The one exception is the roll-out window: until MEDIA_ALLOW_UNSIGNED_UNTIL an old unsigned link to an inspection photo (not a tenant's
-  // file) still works, and each such access is logged.
   return asyncHandler(async (req: Request, res: Response) => {
     const { id } = req.params;
-    if (!id || !UUID_RE.test(id)) throw ApiError.badRequest('Invalid photo id');
+    const { signed } = await checkMediaAccess({ isTenantFile, logSecurityEvent }, id, req.query, req.ip ?? null);
 
-    const tenantFile = await isTenantFile(id);
-    const signed = verifyMediaSignature(id, req.query.e, req.query.s);
-    if (!signed) {
-      if (!tenantFile && unsignedAllowed()) {
-        await logSecurityEvent({ type: 'MEDIA_UNSIGNED', detail: { id, hasSignature: req.query.s !== undefined }, ip: req.ip ?? null });
-      } else {
-        await logSecurityEvent({ type: 'MEDIA_DENIED', detail: { id, hasSignature: req.query.s !== undefined }, ip: req.ip ?? null });
-        throw ApiError.forbidden('This link has expired or is not valid. Open the file again from ACE SPECT.');
-      }
-    } else if (tenantFile) {
-      await logSecurityEvent({ type: 'FILE_ACCESS', detail: { id }, ip: req.ip ?? null });
-    }
-
-    const photo = await fetchPhotoStream(id);
+    const photo = await fetchPhotoStream(id!);
     if (!photo) throw ApiError.notFound('Photo not found');
 
     res.setHeader('Content-Type', photo.contentType);

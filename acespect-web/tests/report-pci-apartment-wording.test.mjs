@@ -75,11 +75,12 @@ describe("1. Apartment construction line", () => {
   });
 });
 
-describe("2. brand and builder names keep their capital", () => {
+describe("2. brand and builder names keep their capital (Colorbond is written in lower case)", () => {
   it("'Hebel' in the cladding line, and every brand in the forms' choices", () => {
     const m = build();
     assert.ok(m.description.includes("Wall cladding is constructed of concrete panels and Hebel."), m.description.join("\n"));
-    for (const name of ["Hebel", "Colorbond", "Zincalume", "Kliplock", "Simonds", "Mirvac", "Hacer"]) assert.equal(inline(name), name);
+    for (const name of ["Hebel", "Zincalume", "Kliplock", "Simonds", "Mirvac", "Hacer"]) assert.equal(inline(name), name);
+    assert.equal(inline("Colorbond"), "colorbond");
     assert.equal(inline("Hebel panels to the rear."), "Hebel panels to the rear");
     assert.equal(inline("Rendered brick"), "rendered brick");
   });
@@ -87,16 +88,16 @@ describe("2. brand and builder names keep their capital", () => {
     const brands = new Set();
     for (const t of SNAP.filter((x) => x.inspectionType === "construction_stage")) for (const f of t.fields) for (const o of f.options ?? []) {
       const first = o.label.split(/\s+/)[0].replace(/[^A-Za-z]/g, "");
-      if (/^(hebel|colorbond|zincalume|kliplock|simonds|mirvac|hacer)$/i.test(first)) brands.add(first.toLowerCase());
+      if (/^(hebel|zincalume|kliplock|simonds|mirvac|hacer)$/i.test(first)) brands.add(first.toLowerCase());
     }
     for (const b of brands) assert.ok(PROPER_NAMES.has(b), b);
   });
-  it("the House roof covering keeps 'Colorbond' too", () => {
+  it("the House roof covering writes 'colorbond' in lower case", () => {
     const t = templateOf("pci_description", "residential_house");
     const colorbond = t.fields.find((f) => f.key === "roofCoveringIs")?.options.find((o) => /^colorbond/i.test(o.label));
     if (!colorbond) return;
     const m = build({ prop: "residential_house", patch: { pci_description: { roofCoveringIs: colorbond.value } } });
-    assert.ok(m.description.some((l) => /constructed of Colorbond/.test(l)), m.description.join("\n"));
+    assert.ok(m.description.some((l) => /constructed of colorbond/.test(l)), m.description.join("\n"));
   });
 });
 

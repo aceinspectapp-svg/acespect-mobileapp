@@ -665,6 +665,9 @@ const make_elevations = (nov: boolean): Composer => (inst, itemFields, label) =>
   const partyWall = yesNo(inst, "partyWall");
   const partyWallNumber = asString(inst.partyWallNumber).trim();
   const partial = many(itemFields, inst, ["partialInspection"]).map(lower);
+  // "N/A" on "Could only be partly inspected to the" (Dec 2026): `many` already leaves it out, so no "Could only be partly inspected"
+  // sentence; on a party wall it also means the wall is not "could not be inspected" -- its condition is given as for any elevation.
+  const partlyNotApplicable = asStringArray(inst.partialInspection).includes("not_applicable_item");
   // "to the front and rear", "to the parapet above the roof line": the options are places, some already worded "To parapet ..."
   const partialPlaces = partial.map((p) => p.replace(/^to\s+(the\s+)?/, ""));
   const partialText = partialPlaces.every((p) => !/\s/.test(p)) ? `the ${joinList(partialPlaces)}` : joinList(partialPlaces.map((p) => `the ${p}`));
@@ -686,6 +689,8 @@ const make_elevations = (nov: boolean): Composer => (inst, itemFields, label) =>
     const grade = cond.word ? ` which is in ${cond.word === "satisfactory" ? "satisfactory and in typical" : cond.word} condition` : "";
     access = `The ${side} elevation is a party wall abutting the next property${at ? ` at ${at}` : ""} and could only be partly inspected to ${partialText}${grade}.`;
     gradeSaid = true;
+  } else if (partyWall && partlyNotApplicable) {
+    access = `The ${side} elevation is a party wall abutting the next property${at ? ` at ${at}` : ""}.`;
   } else if (partyWall) {
     // Not inspected at all: there is no condition to state.
     access = `The ${side} elevation is a party wall abutting the next property${at ? ` at ${at}` : ""} and could not be inspected.`;
@@ -1038,7 +1043,7 @@ const description: Composer = (inst, itemFields) => {
   if (windows.length) parts.push(`Windows are constructed of ${joinList(windows)}.`);
 
   // The template's extension: "There is an extension to the rear built around 2010. It is constructed of weatherboard walls on concrete
-  // slab with a pitched roof and a covering of Colorbond." -- once the form asks about an extension.
+  // slab with a pitched roof and a covering of colorbond." -- once the form asks about an extension.
   const extWhere = one(itemFields, inst, ["extensionLocation"]);
   const extYear = asString(inst.extensionYear).trim();
   const extWalls = materialWords(many(itemFields, inst, ["extensionWalls"]).map(lower));

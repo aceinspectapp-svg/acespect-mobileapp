@@ -9,7 +9,7 @@
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Inspection } from "../mockData";
-import { registrationKind, registrationLabel, type ReportHeader } from "../report";
+import { clientNoteLines, registrationKind, registrationLabel, type ReportHeader } from "../report";
 import { reportProfileOf } from "../wording/profile";
 import { propertyTitle } from "../constants/inspectionData";
 import { COVER_COLORS, CoverPage, DEFAULT_SIGNATURE, type CoverPageProps } from "../components/CoverPage";
@@ -154,7 +154,7 @@ export function PrePurchaseCover({ r, inspection, compact = false }: { r: Report
     compact,
     reportDate: r.reportDate,
     clientName: r.clientName,
-    clientNotes: email ? [`Via email: ${email}`] : [],
+    clientNotes: clientNoteLines(email, r.attention),
     references: [["Our Reference", r.ourReference]],
     kicker: PPI_KICKER,
     title: prePurchaseCoverTitle(inspection),

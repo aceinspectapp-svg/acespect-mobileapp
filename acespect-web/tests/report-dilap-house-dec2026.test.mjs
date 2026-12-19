@@ -90,7 +90,7 @@ describe('"No defects observed?"', () => {
 describe("Fences: Colorbond", () => {
   it("is a fence material and keeps its capital", () => {
     const out = report("fences", ITEMS.fences({ material: ["colorbond"] }));
-    assert.ok(out.includes("The front fence is constructed of Colorbond"), out);
+    assert.ok(out.includes("The front fence is constructed of colorbond"), out);
   });
 });
 

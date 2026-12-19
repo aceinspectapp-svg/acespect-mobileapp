@@ -2,6 +2,7 @@ import type { FormSection, Inspection, User } from "./mockData";
 import { getReportSigner } from "./mockData";
 import { reportProfileOf } from "./wording/profile";
 import { propertyTitle } from "./constants/inspectionData";
+import { removedPhotoKeys } from "./removedPhotos";
 
 /** The front-matter of a Dilapidation Report, derived from Job Information. */
 export interface ReportHeader {
@@ -16,8 +17,9 @@ export interface ReportHeader {
    *  as the PDF footer's own "Date:" line (see reportPdf.ts). */
   reportDate: string;
   clientName: string;
-  clientAttn?: string;
   clientEmail?: string;
+  /** The people at the client the report is for ("Attn: ..."), each with the email it goes to; entered in Job Information (Dec 2026). */
+  attention?: AttentionContact[];
   yourReference: string;
   ourReference: string;
   property: string;
@@ -197,6 +199,39 @@ function str(v: unknown, fallback = ""): string {
   return String(v);
 }
 
+/** A person at the client the report is for, and the email it is sent to: "Attn: Jane Smith" / "Via email: jane@example.com". */
+export interface AttentionContact {
+  name: string;
+  email: string;
+}
+
+/**
+ * Job Information's "Attention Name" / "Attention Email" people (Dec 2026): `fields.attention`, a list a reviewer can add to. Entries
+ * with neither a name nor an email are dropped. An older single `clientAttn` (a name only) still reads while there is no list.
+ */
+export function attentionContacts(fields: Record<string, unknown> | null | undefined): AttentionContact[] {
+  const f = fields ?? {};
+  if (!Array.isArray(f.attention)) {
+    const legacy = typeof f.clientAttn === "string" ? f.clientAttn.trim() : "";
+    return legacy ? [{ name: legacy, email: "" }] : [];
+  }
+  return f.attention
+    .map((x) => (x && typeof x === "object" ? (x as Record<string, unknown>) : {}))
+    .map((x) => ({ name: typeof x.name === "string" ? x.name.trim() : "", email: typeof x.email === "string" ? x.email.trim() : "" }))
+    .filter((x) => x.name || x.email);
+}
+
+/**
+ * The lines under the client's name on a cover, as the office template has them ("Client : <name> / Attn: / Via email:"): the client's own
+ * "Via email:" first, then for each attention person their "Attn:" and the "Via email:" it goes to.
+ */
+export function clientNoteLines(clientEmail: string | undefined, attention: AttentionContact[] = []): string[] {
+  return [
+    ...(clientEmail ? [`Via email: ${clientEmail}`] : []),
+    ...attention.flatMap((a) => [...(a.name ? [`Attn: ${a.name}`] : []), ...(a.email ? [`Via email: ${a.email}`] : [])]),
+  ];
+}
+
 /**
  * Build the report front-matter from an inspection's Job Information section,
  * falling back to top-level inspection data when a field isn't recorded.
@@ -248,8 +283,8 @@ export function buildReportHeader(inspection: Inspection, inspector?: Pick<User,
     reportType,
     reportDate: formatLongDate(new Date().toISOString()),
     clientName: str(f.clientName, inspection.client),
-    clientAttn: str(f.clientAttn) || undefined,
     clientEmail: str(f.clientEmail) || undefined,
+    attention: attentionContacts(f),
     yourReference: str(f.yourReference, inspection.jobNo),
     // the job number a reviewer corrected in Job Information, else the inspection's own (the PDF and Word footers follow the same rule)
     ourReference: str(f.ourReference) || str(f.jobNo).trim() || inspection.jobNo,
@@ -273,12 +308,13 @@ export function buildReportHeader(inspection: Inspection, inspector?: Pick<User,
  * `photos` and every damage's own `photos`. Used right before handing a
  * section to `ReportSection` -- both the reviewer's live preview and the
  * final printed report call this first, so the two always agree on exactly
- * which photos are in the report.
+ * which photos are in the report. A photo the reviewer removed from the
+ * inspector's answers in Field Data (removedPhotos.ts) is left out the same way.
  */
 export function withExcludedPhotosRemoved(section: FormSection): FormSection {
   // Matched by the photo's address without its signed-link query, so a re-signed link is still recognised.
   const key = (url: string) => url.split("?")[0]!;
-  const sectionExcluded = new Set((section.excludedPhotoUrls ?? []).map(key));
+  const sectionExcluded = new Set([...(section.excludedPhotoUrls ?? []).map(key), ...removedPhotoKeys(section)]);
   return {
     ...section,
     photos: section.photos.filter((url) => !sectionExcluded.has(key(url))),
