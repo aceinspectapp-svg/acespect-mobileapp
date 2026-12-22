@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../../middleware/auth';
-import { validate } from '../../middleware/validate';
 import { auditController } from './audit.controller';
-import { clientEventsSchema } from './audit.service';
+import { clientEventsSchema, invalidClientEvents } from './audit.service';
+import { ApiError } from '../../utils/ApiError';
 
 const router = Router();
 const admins = requireRole('ADMIN');
@@ -21,6 +21,12 @@ router.get('/reports/inspection/:id', requireAuth, admins, auditController.inspe
 router.get('/reports/:kind', requireAuth, admins, auditController.periodReport);
 
 // Events the phone recorded (some while offline); idempotent by event id.
-router.post('/client-events', requireAuth, validate(clientEventsSchema), auditController.clientEvents);
+// A refused upload says which of its events are invalid (invalidEvents), so the phone keeps the rest (services/auditEvents.ts).
+router.post('/client-events', requireAuth, (req, _res, next) => {
+  const r = clientEventsSchema.safeParse(req.body);
+  if (!r.success) throw ApiError.badRequest('Validation failed', { ...r.error.flatten().fieldErrors, invalidEvents: invalidClientEvents(req.body) });
+  req.body = r.data;
+  next();
+}, auditController.clientEvents);
 
 export const auditRouter = router;
