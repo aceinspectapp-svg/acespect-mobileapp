@@ -57,6 +57,8 @@ export async function startApp(before) {
 
   const textOf = (n) => (typeof n === 'string' ? n : n.children.map(textOf).join(''));
   ui.text = () => textOf(tree.root);
+  /** The first element (of any kind) that `ok` accepts. */
+  ui.find = (ok) => tree.root.find(ok);
   const within = (el) => el ?? tree.root;
   const host = (type, where) => within(where).findAll((n) => n.type === type);
   ui.press = async (el) => { await act(async () => el.props.onPress()); await ui.sleep(5); };

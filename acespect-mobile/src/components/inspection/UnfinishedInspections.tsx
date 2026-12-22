@@ -12,6 +12,7 @@ import { allHeld, heldText, subscribeHeld, type HeldCopy } from '../../services/
 import { getInProgressInspections, type InProgressInspection } from '../../services/inspectionApi';
 import { continueOnThisPhone, PhotoDownloadFailed } from '../../services/returnedInspection';
 import { pinAllSectionTemplates } from '../../utils/pinAllSectionTemplates';
+import { cancelSubmitAfterSync, retrySubmitAfterSync, subscribeWaitingSubmits, type WaitingSubmit } from '../../services/submitAfterSync';
 
 const edited = (iso: string) => {
   const d = new Date(iso);
@@ -44,6 +45,9 @@ export function UnfinishedInspections({ onResume }: { onResume: (snapshot: Draft
   const [held, setHeld] = useState<Record<string, HeldCopy>>({});
   const [elsewhere, setElsewhere] = useState<InProgressInspection[]>([]);
   const [opening, setOpening] = useState<{ id: string; done: number; total: number } | null>(null);
+  // Submitted while something was not on the server yet: submitted by itself once it is (services/submitAfterSync.ts).
+  const [waiting, setWaiting] = useState<Record<string, WaitingSubmit>>({});
+  useEffect(() => subscribeWaitingSubmits((list) => setWaiting(Object.fromEntries(list.map((w) => [w.draftId, w])))), []);
 
   const load = useCallback(() => {
     // The open inspection's latest changes are saved first, so its line is up to date.
@@ -114,6 +118,21 @@ export function UnfinishedInspections({ onResume }: { onResume: (snapshot: Draft
   const resume = async (item: DraftSummary) => {
     const h = held[item.draftId];
     if (h) return showHeld(item, h);
+    if (waiting[item.draftId]) {
+      const open = await new Promise<boolean>((done) =>
+        Alert.alert(
+          'Open it again?',
+          'This inspection will be submitted by itself once everything is on the server. Opening it cancels that: submit it again when you are done.',
+          [
+            { text: 'Cancel', style: 'cancel', onPress: () => done(false) },
+            { text: 'Open', onPress: () => done(true) },
+          ],
+          { cancelable: true, onDismiss: () => done(false) },
+        ),
+      );
+      if (!open) return;
+      await cancelSubmitAfterSync(item.draftId);
+    }
     const snapshot = await loadDraft(item.draftId).catch(() => null);
     if (!snapshot) {
       Alert.alert('Could not open it', 'This unfinished inspection could not be read on this phone.');
@@ -135,9 +154,12 @@ export function UnfinishedInspections({ onResume }: { onResume: (snapshot: Draft
         : item.assignmentId
           ? ' The assigned job stays on the server; you can open it again from "Assigned jobs".'
           : '';
+    // Work the server never got is lost with it: said first, never dropped silently.
+    const lost = held[item.draftId] ? neverSent(held[item.draftId]!, unsent[item.draftId]) : notSent(unsent[item.draftId]);
+    const lostNote = lost ? `\n\nNever sent to the server, and lost if you discard: ${lost}.` : '';
     Alert.alert(
       'Discard this inspection?',
-      `${label}\n\nIts answers and ${item.photoCount} photo${item.photoCount === 1 ? '' : 's'} will be deleted from this phone. This can't be undone.${serverNote}`,
+      `${label}\n\nIts answers and ${item.photoCount} photo${item.photoCount === 1 ? '' : 's'} will be deleted from this phone. This can't be undone.${serverNote}${lostNote}`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -145,6 +167,7 @@ export function UnfinishedInspections({ onResume }: { onResume: (snapshot: Draft
           style: 'destructive',
           onPress: () => {
             setItems((cur) => cur.filter((d) => d.draftId !== item.draftId));
+            void cancelSubmitAfterSync(item.draftId);
             void draft.discard(item.draftId).finally(load);
           },
         },
@@ -197,6 +220,14 @@ export function UnfinishedInspections({ onResume }: { onResume: (snapshot: Draft
                   <Text testID={`never-sent-${item.draftId}`} style={styles.meta}>Never sent: {neverSent(held[item.draftId]!, unsent[item.draftId])}</Text>
                 )}
               </>
+            ) : waiting[item.draftId] ? (
+              <Text testID={`after-sync-${item.draftId}`} style={styles.unsent}>
+                {waiting[item.draftId]!.state === 'failed'
+                  ? `Not submitted – ${waiting[item.draftId]!.failed ?? 0} item${waiting[item.draftId]!.failed === 1 ? '' : 's'} could not be sent${waiting[item.draftId]!.lastError ? ` (${waiting[item.draftId]!.lastError})` : ''}`
+                  : waiting[item.draftId]!.state === 'sending'
+                    ? 'Sending to the server – will submit after sync'
+                    : 'Waiting for connection – will submit after sync'}
+              </Text>
             ) : notSent(unsent[item.draftId]) ? (
               <Text testID={`unsent-${item.draftId}`} style={styles.unsent}>
                 Not sent yet: {notSent(unsent[item.draftId])}
@@ -215,6 +246,10 @@ export function UnfinishedInspections({ onResume }: { onResume: (snapshot: Draft
                   {opening?.id === held[item.draftId]!.rowId ? <ActivityIndicator color={colors.accentBlueFg} /> : <Text style={styles.resumeText}>Continue</Text>}
                 </Pressable>
               ) : null
+            ) : waiting[item.draftId]?.state === 'failed' ? (
+              <Pressable testID={`retry-${item.draftId}`} style={styles.resume} onPress={() => void retrySubmitAfterSync(item.draftId).finally(load)} hitSlop={6} accessibilityLabel="Retry">
+                <Text style={styles.resumeText}>Retry</Text>
+              </Pressable>
             ) : (
               <Pressable testID={`resume-${item.draftId}`} style={styles.resume} onPress={() => void resume(item)} hitSlop={6}>
                 <Text style={styles.resumeText}>Resume</Text>

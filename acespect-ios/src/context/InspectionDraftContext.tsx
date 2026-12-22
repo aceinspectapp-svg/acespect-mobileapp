@@ -6,6 +6,7 @@ import type { AnswerTree } from '../components/inspection/fieldRenderers/types';
 import type { DraftSnapshot } from '../services/offlineStorage';
 import { processServerDiscards, queueServerDiscard, loadDraft, removeDraft, saveDraft, setActiveDraftId, startedOnPhone } from '../services/drafts';
 import { attachDraft, forgetDraft, initLiveSync, liveSyncIdle, resetLiveSync, scheduleSectionSync, sendNow } from '../services/liveSync';
+import { initSubmitAfterSync } from '../services/submitAfterSync';
 import { buildPayloadFromSnapshot } from '../services/draftPayload';
 import { getCurrentUserId, subscribeCurrentUser } from '../services/owner';
 import { forgetRemovedPhoto, noteSectionAnswers, resetPhotoBackup } from '../services/syncManager';
@@ -534,6 +535,7 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
   useEffect(() => {
     attachDraft({ snapshot: snapshotNow });
     initLiveSync();
+    initSubmitAfterSync(); // submits kept on the phone until everything was on the server carry on (services/submitAfterSync.ts)
     return () => attachDraft(null);
   }, [snapshotNow]);
 

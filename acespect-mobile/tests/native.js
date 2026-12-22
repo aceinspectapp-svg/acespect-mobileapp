@@ -96,6 +96,7 @@ module.exports = {
   'expo-network': {
     __esModule: true,
     getNetworkStateAsync: async () => ({ isConnected: native.online, isInternetReachable: native.online, type: 'WIFI' }),
+    useNetworkState: () => ({ isConnected: native.online, isInternetReachable: native.online, type: 'WIFI' }),
     addNetworkStateListener: (l) => { native.netListeners.add(l); return { remove: () => native.netListeners.delete(l) }; },
     NetworkStateType: { WIFI: 'WIFI' },
   },
