@@ -14,6 +14,7 @@ import { stripSignedMediaLinks } from '../../middleware/stripMediaSignatures';
 import { makeOriginalPhotosZip, makeSectionPhotosZip } from './photosZip';
 import { webService } from '../web/web.service';
 import { fetchOriginalPhoto, fetchPhotoStream } from '../../lib/storage';
+import { latestPrintedPhotoNumbers } from '../../lib/reportPhotoNumbers';
 import { audit } from '../../lib/auditTrail';
 import { logSecurityEvent } from '../../lib/securityLog';
 import { submitInspectionSchema, syncSectionSchema, updateInspectionSchema } from './inspections.schemas';
@@ -31,6 +32,7 @@ export const originalPhotosZip = makeOriginalPhotosZip({
   assertCanViewInspection: webService.assertCanViewInspection,
   getInspectionPhotos: inspectionsService.getInspectionPhotos,
   fetchOriginalPhoto,
+  getReportPhotoNumbers: latestPrintedPhotoNumbers,
   audit: audit as never,
   logSecurityEvent,
   requireAuth,

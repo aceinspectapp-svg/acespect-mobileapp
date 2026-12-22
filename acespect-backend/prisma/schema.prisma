@@ -299,6 +299,8 @@ model Inspection {
 
   @@index([withInspectorId])
   finalVersions    ReportFinalVersion[]
+  /// The photo numbers its latest report printed, one per version (ReportPhotoNumbers).
+  reportPhotoNumbers ReportPhotoNumbers[]
 
   @@index([inspectorId])
   @@index([reviewerId])
@@ -1622,4 +1624,26 @@ model PreviousStageReport {
   @@index([target, status])
   @@index([createdAt])
   @@map("previous_stage_reports")
+}
+
+/// The numbers a report printed under its photographs ("Photo 12"), read from the report page each time the report is made (PDF or Word;
+/// lib/reportPhotoNumbers.ts). The "download all original photos" zip names its files by them, so "Photo 12" in the report is
+/// "Photo 012 - <section>.jpg" in the zip. One per inspection version, replaced each time that version's report is made again.
+model ReportPhotoNumbers {
+  id           String     @id @default(uuid())
+  inspectionId String
+  inspection   Inspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  /// The inspection's version when the report was made (a resubmission after a return is the next version).
+  version      Int
+  /// The fingerprint of what the report was made from (lib/reportStamp.ts).
+  stamp        String?
+  /// Photo ids by printed number: printed[0] is "Photo 1". "" where that number's photograph could not be read.
+  printed      Json
+  /// Photographs the report shows without a number (the front photo of some reports, comparison photos).
+  unnumbered   Json
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([inspectionId, version])
+  @@map("report_photo_numbers")
 }

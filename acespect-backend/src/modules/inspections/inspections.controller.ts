@@ -6,6 +6,7 @@ import { inspectionsService, receiptFor, referencedPhotoIds, missingPhotoIds } f
 import { alertAdmins } from '../../lib/submissionAlerts';
 import { signMediaLinks } from '../../lib/mediaLinks';
 import { generateInspectionReportPdf } from '../../lib/reportPdf';
+import { reusePrintedPhotoNumbers } from '../../lib/reportPhotoNumbers';
 import { generateInspectionReportDocx } from '../../lib/reportDocx';
 import { recordSubmissionEvent } from '../../lib/submissionLog';
 import { audit, firstWithin, flushPhotoBatches, notePhotoUpload } from '../../lib/auditTrail';
@@ -48,7 +49,7 @@ async function startReportFor(
   // The fingerprint first, and the header and footer details from that same read (reportStamp.ts says why).
   const { stamp, inspection: current } = await reportStamp(id);
   const details = await reportDetails(id, current ?? inspection, format);
-  return startReportJob({
+  const started = startReportJob({
     inspectionId: id,
     format,
     userId: req.user!.id,
@@ -60,6 +61,9 @@ async function startReportFor(
         ? generateInspectionReportPdf(id, jobToken, details.meta, onStage)
         : generateInspectionReportDocx(id, jobToken, details.meta, onStage),
   });
+  // The same finished file handed out again: its photo numbers are the latest again, so the original-photos zip matches it.
+  if (started.reused) await reusePrintedPhotoNumbers(id, started.job.stamp).catch(() => undefined);
+  return started;
 }
 
 /** What a report of this inspection needs: its kind, file name and the details printed in its header and footer. */

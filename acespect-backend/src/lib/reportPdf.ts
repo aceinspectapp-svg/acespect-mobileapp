@@ -8,6 +8,8 @@ import { photosFailedMessage, routeReportPhotos, type ReportPhotoLog } from './r
 import { reportPhotoSource } from './reportPhotoSource';
 import { assertReportUnlocked } from './reportLock';
 import { assertReportReviewed } from './reportReviewGuard';
+import { readPrintedPhotoNumbers, savePrintedPhotoNumbers, type PrintedPhotoNumbers } from './reportPhotoNumbers';
+import { reportStamp } from './reportStamp';
 
 /**
  * Renders the inspection report to a real PDF by pointing a headless browser
@@ -122,6 +124,8 @@ export interface ReportPageOptions {
   onStage?: (stage: ReportStage, photos?: ReportPhotoLog) => void;
   /** For the timing line in the log: which file this is ('pdf' / 'docx'). */
   label?: string;
+  /** The fingerprint of what the report is made from (reportStamp.ts); worked out when the report starts if not given. */
+  stamp?: string;
 }
 
 /** Seconds, one decimal, for the timing line. */
@@ -172,7 +176,9 @@ export async function withReportPage<T>(
     // Asked again after waiting its turn: a final version may have been uploaded, or a section reopened, meanwhile.
     await assertReportUnlocked(inspectionId);
     await assertReportReviewed(inspectionId);
-    const result = await withReportPageNow(inspectionId, authToken, use, options, timer);
+    // What the report is made from now (reportStamp.ts), kept with its photo numbers (reportPhotoNumbers.ts).
+    const stamp = options.stamp ?? (await reportStamp(inspectionId).then((r) => r.stamp).catch(() => undefined));
+    const result = await withReportPageNow(inspectionId, authToken, use, { ...options, stamp }, timer);
     outcome = Buffer.isBuffer(result) ? `${(result.length / 1048576).toFixed(1)} MB` : 'done';
     return result;
   } finally {
@@ -392,9 +398,17 @@ async function withReportPageNow<T>(
       throw new ApiError(502, photoProblem, 'REPORT_PHOTOS_FAILED', { stage: 'photos' });
     }
     options.onStage?.('printing', photos);
+    // The photo numbers this report prints, read (never changed) from the settled page, for the original-photos zip (reportPhotoNumbers.ts).
+    const numbers: PrintedPhotoNumbers | null = await readPrintedPhotoNumbers(page).catch((e) => {
+      console.error(`[report] photo numbers could not be read for inspection ${inspectionId}:`, e);
+      return null;
+    });
     try {
       const result = await use(page);
       timer.mark('print');
+      if (numbers) {
+        await savePrintedPhotoNumbers(inspectionId, numbers, options.stamp).catch((e) => console.error(`[report] photo numbers not saved for inspection ${inspectionId}:`, e));
+      }
       return result;
     } catch (e) {
       timer.mark('print');
