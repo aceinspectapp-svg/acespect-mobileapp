@@ -12,6 +12,7 @@ import { FieldListRenderer, SectionNavRenderer } from '../../components/inspecti
 import { AiAreaContext } from '../../components/inspection/aiComment/AiScope';
 import { applyChange, withAutoAnswers, type AnswerChange, type AnswerTree } from '../../components/inspection/fieldRenderers/types';
 import { useSectionAnswers } from '../../hooks/useSectionAnswers';
+import { useInspectionPosition } from '../../hooks/useInspectionPosition';
 import { useInspectionDraft, BaselineSectionRef } from '../../context/InspectionDraftContext';
 import { ActiveTemplate, getActiveTemplateCached, TemplateField } from '../../services/templateApi';
 import { flattenSectionToDraft } from '../../utils/flattenSectionToDraft';
@@ -109,6 +110,7 @@ export function DynamicSectionScreen({
   selection,
 }: DynamicSectionScreenProps) {
   const draft = useInspectionDraft();
+  useInspectionPosition(sectionKey, sectionName); // where the inspector is, for when they leave (services/inspectionExit.ts)
   const keyboardScroll = useKeyboardAwareScroll();
   const [template, setTemplate] = useState<ActiveTemplate | null>(null);
   const [loadError, setLoadError] = useState(false);

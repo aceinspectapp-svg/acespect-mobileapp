@@ -173,6 +173,8 @@ const LABELS: Record<string, string> = {
   "queue.delivered": "Queued inspection delivered",
   "queue.dropped": "Queued leftover dropped",
   "draft.resumed": "Unfinished inspection reopened",
+  "inspection.exit": "Left the inspection",
+  "inspection.exit_unexpected": "App closed unexpectedly",
   "security.login_ok": "Signed in",
   "security.login_failed": "Sign-in failed",
   "security.lockout": "Account locked after failed sign-ins",
@@ -184,7 +186,42 @@ const LABELS: Record<string, string> = {
   "security.file_access": "File opened",
 };
 
-export function labelOf(e: Pick<AuditEvent, "action">): string {
+/** Where the inspector left an inspection (recorded by the phone: services/inspectionExit.ts), as one readable line. */
+export const EXIT_ACTIONS = ["inspection.exit", "inspection.exit_unexpected"] as const;
+const HOW: Record<string, string> = {
+  back: "back button",
+  home_or_other_app: "app closed",
+  screen_locked: "screen locked",
+  switched_inspection: "switched to another inspection",
+  logout: "logged out",
+  submit: "submitted",
+};
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+function exitLine(action: string, m: Record<string, unknown>): string {
+  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : "");
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  const where = [str(m.sectionName) || str(m.sectionKey), str(m.screen)].filter(Boolean).join(" – ") || "the inspection";
+  if (action === "inspection.exit_unexpected") {
+    const seen = str(m.lastSeenAt) && !Number.isNaN(Date.parse(str(m.lastSeenAt)))
+      ? new Date(str(m.lastSeenAt)).toLocaleTimeString("en-AU", { hour: "2-digit", minute: "2-digit", hour12: false })
+      : "";
+    return `App closed unexpectedly at ${where}${seen ? ` (last seen ${seen})` : ""}`;
+  }
+  const how = str(m.how);
+  const why = how === "camera" ? (m.via === "gallery" ? "from the gallery" : "from the camera") : HOW[how] ?? how.replace(/_/g, " ");
+  const sections = num(m.unsentSections);
+  const photos = num(m.unsentPhotos);
+  const unsent = sections + photos > 0 ? ` · ${plural(sections, "section")}, ${plural(photos, "photo")} unsent` : "";
+  return `Left at ${where}${why ? ` (${why})` : ""}${unsent}`;
+}
+
+/** The phone's own message, when the line does not already say it (an exit line is built from the same facts). */
+export const extraMessage = (e: Pick<AuditEvent, "action" | "message">): string | null =>
+  (EXIT_ACTIONS as readonly string[]).includes(e.action) ? null : e.message ?? null;
+
+export function labelOf(e: Pick<AuditEvent, "action"> & { metadata?: Record<string, unknown> | null }): string {
+  if ((EXIT_ACTIONS as readonly string[]).includes(e.action)) return exitLine(e.action, e.metadata ?? {});
   if (LABELS[e.action]) return LABELS[e.action]!;
   if (e.action.startsWith("legacy.")) return `Earlier record: ${e.action.slice(7).replace(/_/g, " ")}`;
   if (e.action.startsWith("qc.")) return `QC: ${e.action.slice(3).replace(/[._]/g, " ")}`;

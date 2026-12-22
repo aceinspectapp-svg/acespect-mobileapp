@@ -27,3 +27,4 @@ export { AssignedJobsScreen } from '../src/screens/inspection/AssignedJobsScreen
 export { ReportSummaryScreen } from '../src/screens/inspection/ReportSummaryScreen';
 export { unsentOf, waitingSubmits } from '../src/services/submitAfterSync';
 export { flushEvents } from '../src/services/auditEvents';
+export { currentSessionForTests, focusedRoute, notePosition, noteRoute, noteScreenLocked, recordExit, setClockForTests } from '../src/services/inspectionExit';

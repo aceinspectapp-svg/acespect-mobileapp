@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Download, ShieldCheck, ChevronDown, ChevronUp } from "lucide-react";
-import { auditApi, dotColor, downloadAuditFile, labelOf, when, type AuditEvent, type AuditTimeline as Timeline, type VerifyResult } from "../auditApi";
+import { auditApi, dotColor, downloadAuditFile, extraMessage, labelOf, when, type AuditEvent, type AuditTimeline as Timeline, type VerifyResult } from "../auditApi";
 import { AuditDetail, CategoryPill, OutcomePill, VerifyBanner } from "./AuditParts";
 
 type Chip = "all" | "mobile" | "web" | "problems";
@@ -98,7 +98,7 @@ export function AuditTimeline({ inspectionId, isAdmin }: { inspectionId: string;
                   <div style={{ fontSize: "12px", color: "#64748b", marginLeft: "70px" }}>
                     {e.actor.name ?? "System"}{e.actor.role ? ` (${e.actor.role.toLowerCase()})` : ""}
                     {e.client.version ? ` · app ${e.client.version}` : ""}{e.client.device ? ` · ${e.client.device}` : ""}
-                    {e.message ? ` — ${e.message}` : ""}
+                    {extraMessage(e) ? ` — ${extraMessage(e)}` : ""}
                   </div>
                   {isOpen && <div style={{ marginTop: "8px", marginLeft: "70px", padding: "12px", background: "#f8fafc", border: "1px solid #e5e7eb", borderRadius: "10px" }}><AuditDetail e={e} showNetwork={isAdmin} /></div>}
                 </li>

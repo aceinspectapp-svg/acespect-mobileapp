@@ -3,17 +3,24 @@ import { useNavigate } from "react-router";
 import { ChevronDown, ChevronUp, Download, RefreshCw, ShieldCheck } from "lucide-react";
 import { PageShell, TableCard, GhostBtn } from "../../components/WebLayout";
 import { AuditDetail, CategoryPill, OutcomePill, VerifyBanner } from "../../components/AuditParts";
-import { auditApi, dotColor, downloadAuditFile, labelOf, when, type AuditEvent, type AuditFilters, type AuditHealth, type VerifyResult } from "../../auditApi";
+import { auditApi, dotColor, downloadAuditFile, EXIT_ACTIONS, extraMessage, labelOf, when, type AuditEvent, type AuditFilters, type AuditHealth, type VerifyResult } from "../../auditApi";
 
 const PRESETS: { label: string; filters: AuditFilters }[] = [
   { label: "Everything", filters: {} },
   { label: "Problems", filters: { severity: "warning,error", outcome: "failure,denied" } },
   { label: "Phone incidents", filters: { source: "mobile", severity: "notice,warning,error" } },
   { label: "Approvals & edits", filters: { action: "section.*,damage.*,inspection.*", category: "web" } },
+  { label: "Where inspectors left", filters: { action: EXIT_ACTIONS.join(",") } },
   { label: "Downloads", filters: { action: "report.download,photos.download,audit.export,audit.report" } },
   { label: "Sign-ins & security", filters: { category: "security" } },
   { label: "Admin changes", filters: { category: "admin" } },
 ];
+
+/** The actions seen so far, and the two "where the inspector left" actions always (they can be chosen before the first one arrives). */
+export function actionOptions(seen: { value: string; count: number }[]): { value: string; count: number }[] {
+  const missing = EXIT_ACTIONS.filter((a) => !seen.some((s) => s.value === a)).map((value) => ({ value, count: 0 }));
+  return [...seen, ...missing];
+}
 
 export function AdminAuditLog() {
   const navigate = useNavigate();
@@ -123,7 +130,7 @@ export function AdminAuditLog() {
         </select>
         <select aria-label="Action" style={field} value={filters.action ?? ""} onChange={(e) => set({ action: e.target.value || undefined })}>
           <option value="">Any action</option>
-          {(facets?.actions ?? []).map((a) => <option key={a.value} value={a.value}>{a.value} ({a.count})</option>)}
+          {actionOptions(facets?.actions ?? []).map((a) => <option key={a.value} value={a.value}>{a.value} ({a.count})</option>)}
         </select>
         <select aria-label="Person" style={field} value={filters.actorId ?? ""} onChange={(e) => set({ actorId: e.target.value || undefined })}>
           <option value="">Anyone</option>
@@ -159,7 +166,7 @@ export function AdminAuditLog() {
                 <td style={{ padding: "10px 12px", fontSize: "12px", color: "#475569", whiteSpace: "nowrap" }}>{when(e.occurredAt)}</td>
                 <td style={{ padding: "10px 12px", fontSize: "13px", color: "#1a2a4a", maxWidth: "420px" }}>
                   <strong>{labelOf(e)}</strong>
-                  {e.message && <div style={{ fontSize: "12px", color: "#64748b", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.message}</div>}
+                  {extraMessage(e) && <div style={{ fontSize: "12px", color: "#64748b", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{extraMessage(e)}</div>}
                 </td>
                 <td style={{ padding: "10px 12px", fontSize: "12px", color: "#374151" }}>{e.actor.name ?? "System"}<div style={{ color: "#94a3b8" }}>{e.actor.role?.toLowerCase() ?? ""}</div></td>
                 <td style={{ padding: "10px 12px", fontSize: "12px" }}><CategoryPill category={e.category} /><div style={{ color: "#94a3b8", marginTop: "2px" }}>{[e.client.version && `v${e.client.version}`, e.client.device].filter(Boolean).join(" · ")}</div></td>

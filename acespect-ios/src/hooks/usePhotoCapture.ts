@@ -10,6 +10,7 @@ import { numberPhoto } from '../services/photoNumbers';
 import { savePhotoFile } from '../services/photoFiles';
 import { forgetCapture, rememberCapture } from '../services/pendingCapture';
 import { recordEvent } from '../services/auditEvents';
+import { notePickerClosed, notePickerOpen } from '../services/inspectionExit';
 
 /**
  * Camera + gallery capture via the OS pickers (works in Expo Go).
@@ -104,6 +105,8 @@ export function usePhotoCapture() {
         await rememberCapture({ draftId, steps: opts.steps });
       }
       let result: ImagePicker.ImagePickerResult;
+      // The camera or gallery takes the screen: leaving the app for it is not an exit unless the inspector stays away (inspectionExit.ts).
+      notePickerOpen(source === 'camera' ? 'camera' : 'gallery');
       try {
         result = await launch();
       } catch (err) {
@@ -111,6 +114,7 @@ export function usePhotoCapture() {
         Alert.alert(source === 'camera' ? 'Camera problem' : 'Gallery problem', 'No photo was added. Please try again.');
         return null;
       } finally {
+        notePickerClosed();
         await forgetCapture();
       }
       if (result.canceled || !result.assets?.length) return null;

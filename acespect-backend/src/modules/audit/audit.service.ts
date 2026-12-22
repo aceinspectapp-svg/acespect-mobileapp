@@ -184,7 +184,12 @@ export async function trailHealth() {
 
 // ───────────────────────── events recorded by the phone ─────────────────────────
 
-const ACTION = /^(app|photo|submit|sync|network|draft|queue|auth|section)\.[a-z0-9_.]{1,60}$/;
+/**
+ * What a phone may record: its own kinds of event, plus these exact actions in the inspection.* family (only these: the phone must not be
+ * able to file server actions such as inspection.finalize). inspection.exit / inspection.exit_unexpected: where the inspector left an
+ * inspection (acespect-mobile and acespect-ios, services/inspectionExit.ts).
+ */
+const ACTION = /^(?:(?:app|photo|submit|sync|network|draft|queue|auth|section)\.[a-z0-9_.]{1,60}|inspection\.exit|inspection\.exit_unexpected)$/;
 export const clientEventsSchema = z.object({
   sentAt: z.string().datetime(),
   device: z

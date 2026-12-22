@@ -1,9 +1,10 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { CameraView } from 'expo-camera';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing } from '../../theme';
+import { notePickerClosed, notePickerOpen } from '../../services/inspectionExit';
 
 /**
  * The in-app camera (Dec 2026, inspector request): it stays open, with no OK / Cancel after each shot, so the inspector takes every photo
@@ -24,6 +25,12 @@ export function ContinuousCamera({
   onClose: () => void;
 }) {
   const camera = useRef<CameraView>(null);
+  // Leaving the app from the camera is judged as "from the camera" (services/inspectionExit.ts).
+  useEffect(() => {
+    if (!visible) return undefined;
+    notePickerOpen('camera');
+    return () => notePickerClosed();
+  }, [visible]);
   const [ready, setReady] = useState(false);
   const [shooting, setShooting] = useState(false);
   const [pending, setPending] = useState(0);

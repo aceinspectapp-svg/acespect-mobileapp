@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { noteSubScreen } from '../../../services/inspectionExit';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -304,6 +305,12 @@ function FixedTabsRenderer({ field, value, onChange, path, missing }: FieldRende
   const active = allInstances.find((i) => i.key === activeKey) ?? allInstances[0];
   const { has } = useMissing();
   useOpenForJump(path, setActiveKey);
+  // The tab in front of a section's own tab strip (Elevations → Rear) is part of where the inspector is (services/inspectionExit.ts).
+  const sectionOfTabs = path.length === 2 ? String(path[0]) : undefined;
+  const activeLabel = active?.label;
+  useEffect(() => {
+    if (sectionOfTabs && activeLabel) void noteSubScreen(sectionOfTabs, activeLabel);
+  }, [sectionOfTabs, activeLabel]);
 
   function addInstance() {
     const key = `extra_${Date.now()}`;

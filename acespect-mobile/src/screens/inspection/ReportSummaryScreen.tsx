@@ -27,6 +27,7 @@ import { unsentPartOf } from '../../services/liveSync';
 import { reportProblem, reportStep } from '../../services/problemReport';
 import { beginCorrelation, recordEvent } from '../../services/auditEvents';
 import { countOf, describeCount, handOverSubmit, queueSubmitAfterSync, syncInspection, unsentOf } from '../../services/submitAfterSync';
+import { recordExit } from '../../services/inspectionExit';
 import { PhotoBackupBar } from '../../components/inspection/PhotoBackupBar';
 import { JobSetupData } from '../../types/jobSetup';
 
@@ -227,6 +228,7 @@ export function ReportSummaryScreen({ navigation, route }: AppScreenProps<'Repor
       }
       if (outcome.offline) {
         await queueSubmitAfterSync(draftId, payload, outcome.left);
+        await recordExit('submit');
         await draft.closeCurrent();
         setSubmitting(false);
         setSubmitStatus('');
@@ -351,6 +353,7 @@ export function ReportSummaryScreen({ navigation, route }: AppScreenProps<'Repor
     if (!isOnline) {
       reportStep('submit queued: phone reports no connection', { inspectionId: payload.id, jobNo: payload.jobNo, sections: payload.sections.length });
       await enqueueSubmission(payload);
+      await recordExit('submit');
       draft.finishCurrent();
       setSubmitting(false);
       Alert.alert(
@@ -367,6 +370,7 @@ export function ReportSummaryScreen({ navigation, route }: AppScreenProps<'Repor
       const res = await runSubmission(payload);
       reportStep('submit finished', { inspectionId: payload.id, jobNo: payload.jobNo, sections: res.receipt?.sections, photos: res.receipt?.photos, skipped: res.skippedPhotos ?? 0 });
       const ok = receiptMatches(payload, res);
+      await recordExit('submit');
       Alert.alert(
         ok ? 'Sent ✓' : 'Sent — please check',
         ok
@@ -386,6 +390,7 @@ export function ReportSummaryScreen({ navigation, route }: AppScreenProps<'Repor
       // same way an offline submit would be and let the sync queue retry.
       reportProblem('submit', err, { inspectionId: payload.id, jobNo: payload.jobNo, sections: payload.sections.length, photos: payload.expected?.photos });
       await enqueueSubmission(payload);
+      await recordExit('submit');
       draft.finishCurrent();
       const e = err as { response?: { data?: { error?: { message?: string } } }; message?: string };
       Alert.alert(
