@@ -135,7 +135,7 @@ test('a draft on the earlier form keeps its rules: an Average / Poor side with n
   await ui.stop();
 });
 
-test('"Any damage / defects?": Poor sets it to Yes and locks it, the defect needs a description (a photo is optional), and nothing recorded is lost', async () => {
+test('"Any damage / defects?": Poor sets it to Yes and locks it, the defect needs a description and a photo (Dec 22 2026), and nothing recorded is lost', async () => {
   const form = template('residential_house', 'driveway');
   const start = finish(form.fields, { present: 'yes', condition: 'fair' });
   assert.equal(start.hasDefects, 'no');
@@ -159,7 +159,7 @@ test('"Any damage / defects?": Poor sets it to Yes and locks it, the defect need
   await ui.tap('Complete Section');
   assert.equal(ui.native.lastAlert().title, 'Section incomplete');
   assert.equal(lines(ui)[0], '• Defect 1: Description');
-  assert.ok(!lines(ui).some((l) => l.includes('Photographs')), 'no photo needed');
+  assert.ok(lines(ui).includes('• Defect 1: Photographs'), 'a photo is needed');
   await ui.answer('Keep Editing');
   await settle(ui);
 
@@ -171,7 +171,7 @@ test('"Any damage / defects?": Poor sets it to Yes and locks it, the defect need
   assert.deepEqual(missingAnswers(form.fields, { ...saved(), hasDefects: 'no' }), []);
   // Poor again brings it back.
   const again = missingAnswers(form.fields, { ...saved(), hasDefects: 'no', condition: 'poor' }).map((m) => m.label);
-  assert.ok(again.includes('Description') && !again.includes('Photographs'));
+  assert.ok(again.includes('Description') && again.includes('Photographs'));
   await ui.stop();
 });
 
@@ -191,7 +191,7 @@ test('"Any damage / defects?" in all four Dilapidation forms: what it asks for, 
           assert.deepEqual(ask({ [q.key]: 'no' }), [], name);
           assert.deepEqual(ask({ [q.key]: 'yes' }), ['a defect'], name);
           const defects = (...d) => ({ [q.key]: 'yes', [list.key]: d });
-          assert.deepEqual(ask(defects({ notes: 'x', photos: ['p'] }, { notes: 'y' })), [], name); // a defect without a photo is complete
+          assert.deepEqual(ask(defects({ notes: 'x', photos: ['p'] }, { notes: 'y' })), ['Photographs'], name); // every defect needs a photo (Dec 22 2026)
           assert.deepEqual(ask(defects({ photos: ['p'] })), ['Description'], name);
           assert.deepEqual(ask(defects({ notes: 'x', photos: ['p'] })), [], name);
           // Defects from before the question: it counts as Yes.
@@ -340,4 +340,59 @@ test('Construction Stage defects: all 16 forms; a draft from before the question
     assert.deepEqual(missingAnswers(form.fields, old), [], `${name}: an older draft with a full defect is complete`);
     assert.deepEqual(missingAnswers(form.fields, { defects: [{ location: 'Kitchen' }] }).map((m) => m.label).sort(), ['Defect description and measurements', 'Photos'], name);
   }
+});
+
+test('"Any damage / defects?": an answer that means a defect sets it to Yes and locks it, as Poor does (Dec 22 2026)', async () => {
+  // The House pool: its fence in Poor condition.
+  const pool = template('residential_house', 'pool_spa');
+  const start = { ...finish(pool.fields, { present: 'yes', condition: 'fair', hasDefects: 'no' }), hasDefects: 'no' };
+  assert.deepEqual(missingAnswers(pool.fields, start), []);
+  const poor = missingAnswers(pool.fields, { ...start, fenceCondition: 'poor' });
+  assert.equal(poor.length, 1, 'Yes, so a defect is needed');
+  assert.equal(poor[0].kind, 'defect');
+  const ui = await openSection(pool, { key: 'pool_spa', answers: { ...start, fenceCondition: 'poor' } });
+  assert.ok(ui.text().includes('Set to Yes because of the answer “Poor” (Pool / spa fence condition).'), ui.text().slice(0, 300));
+  await ui.stop();
+
+  // A fence noted as leaning; "typical weathering and some gaps" is not a defect (for now).
+  const fences = template('residential_house', 'fences');
+  const side = (conditionDetails) => ({ items: { front: { ...finish(fences.fields.find((f) => f.key === 'items').itemFields, { present: 'yes', condition: 'fair', hasDefects: 'no' }), hasDefects: 'no', conditionDetails } } });
+  const kinds = (answers) => missingAnswers(fences.fields, answers).map((m) => m.kind);
+  assert.deepEqual(kinds(side(['typical_weathering_and_some_gaps'])), []);
+  assert.deepEqual(kinds(side(['leaning'])), ['defect']);
+  assert.deepEqual(kinds(side(['decayed', 'typical_weathering_and_some_gaps'])), ['defect']);
+
+  // Public Assets: a damaged street asset in a part; one counted as Nil does not print, so it is not.
+  const street = template('public_assets', 'elevations');
+  const q = street.fields.find((f) => f.key === 'parts').itemFields.find((f) => f.key === 'footpaths_hasDefects');
+  assert.equal(q.autoYesWhenAny[0].reason, 'a street asset is damaged or in Average or Poor condition');
+});
+
+test('a defect\'s Location: chosen from the sections and areas, starting at the one it is logged in; old typed words stay (Dec 22 2026)', async () => {
+  // A flat section: the section itself.
+  const driveway = template('residential_house', 'driveway');
+  const add = driveway.fields.find((f) => f.key === 'damages').repeat.addButtonLabel;
+  let ui = await openSection(driveway, { key: 'driveway', answers: { present: 'yes', condition: 'fair', hasDefects: 'yes', damages: [] } });
+  await ui.tap(add);
+  assert.equal(ui.answers().damages[0].location, 'driveway');
+  for (const choice of ['Driveway', 'Paving & Paths', 'Elevations', 'Internal Areas', 'Other (type your own)']) assert.ok(ui.text().includes(choice), choice);
+  assert.ok(!ui.text().includes('Job Information') && !ui.text().includes('Report Summary'), 'not places');
+  // Another place, then the inspector's own words.
+  await ui.tap('Paving & Paths');
+  assert.equal(ui.answers().damages[0].location, 'paving & paths');
+  await ui.tap('Other (type your own)');
+  assert.equal(ui.answers().damages[0].location, '');
+  assert.ok(ui.text().includes('(your own words)'));
+  await ui.stop();
+
+  // A side of the elevations: that side; an older defect's typed location shows as Other with its words.
+  const elevations = template('residential_house', 'elevations');
+  const sideAdd = elevations.fields.find((f) => f.key === 'sides').itemFields.find((f) => f.key === 'damages').repeat.addButtonLabel;
+  ui = await openSection(elevations, { answers: { sides: { front: { inScope: 'yes', condition: 'fair', hasDefects: 'yes', damages: [{ location: 'near the garden tap', notes: 'x' }] } } } });
+  assert.ok(ui.text().includes('Front elevation') && ui.text().includes('Rear elevation'));
+  assert.ok(ui.text().includes('(your own words)'), 'the typed location is kept as Other');
+  await ui.tap(sideAdd);
+  assert.equal(ui.answers().sides.front.damages[1].location, 'front elevation');
+  assert.equal(ui.answers().sides.front.damages[0].location, 'near the garden tap');
+  await ui.stop();
 });

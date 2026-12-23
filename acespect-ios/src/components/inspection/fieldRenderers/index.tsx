@@ -7,7 +7,8 @@ import { EmojiGlyph } from '../EmojiGlyph';
 import { colors, radius, spacing, typography } from '../../../theme';
 import { Button, ProgressBar } from '../../ui';
 import type { TemplateField, TemplateFieldType, TemplateLayout } from '../../../services/templateApi';
-import { AnswerChange, AnswerTree, AnswerValue, FieldRendererProps, applyChange, isAutoYes, isGateSatisfied, isRepeatRequirementMet, withGroupLeads, withoutHiddenAnswers } from './types';
+import { AnswerChange, AnswerTree, AnswerValue, FieldRendererProps, applyChange, autoYesReason, isAutoYes, isGateSatisfied, isRepeatRequirementMet, withGroupLeads, withoutHiddenAnswers } from './types';
+import { AreaLevelsContext, AreaPickerRenderer, firstLocation, useAreaPlace } from './areaPlace';
 import { useInspectionDraft } from '../../../context/InspectionDraftContext';
 import { photoFilesIn, screenStep } from '../../../utils/answerPath';
 import { computeCategoryGroups, defaultInstanceLabel, instancesOf } from '../../../utils/missingAnswers';
@@ -58,11 +59,14 @@ export function FieldListRenderer({
   const distinctLetters = new Set(visible.map((f) => f.sectionLetter).filter(Boolean));
   const lettersAreMeaningful = distinctLetters.size > 1;
   let lastLetter: string | undefined;
+  // A defect's Location finds the side, room or structure it is in from here (areaPlace.tsx).
+  const areaLevels = React.useContext(AreaLevelsContext);
+  const areaValue = React.useMemo(() => [...areaLevels, { fields, scope, path }], [areaLevels, fields, scope, path]);
 
   return (
-    <>
+    <AreaLevelsContext.Provider value={areaValue}>
       {visible.map((field) => {
-        const Renderer = FIELD_RENDERERS[field.type];
+        const Renderer = field.type === 'text' && field.areaPicker ? AreaPickerRenderer : FIELD_RENDERERS[field.type];
         if (!Renderer) return null;
         const showLetterHeader = lettersAreMeaningful && field.sectionLetter && field.sectionLetter !== lastLetter;
         // A field with no letter (e.g. "Number of storeys") sits inside the current group: it must not reset it, or the same band prints again after it.
@@ -86,6 +90,7 @@ export function FieldListRenderer({
               scope={shown}
               missing={is([...path, field.key])}
               locked={isAutoYes(field, shown)}
+              lockedReason={autoYesReason(field, visible, shown)}
             />
             {isDefectOpen(field, scope) && (
               <View style={styles.defectCard}>
@@ -105,7 +110,7 @@ export function FieldListRenderer({
           </React.Fragment>
         );
       })}
-    </>
+    </AreaLevelsContext.Provider>
   );
 }
 
@@ -649,6 +654,7 @@ const asList = (v: AnswerValue): AnswerTree[] => (Array.isArray(v) ? (v as Answe
 /** Scrollable, freely addable list of instances (most sections) or a damage-list. State mostly lives in the answer tree; only which modal (if any) is open is local. */
 function StripListRenderer({ field, value, onChange, path, scope, missing }: FieldRendererProps) {
   const itemFields = field.itemFields ?? [];
+  const place = useAreaPlace();
   const list = asList(value);
   const requirementMet = isRepeatRequirementMet(field, value, scope);
   const requireWhen = field.repeat?.requireWhen;
@@ -695,7 +701,9 @@ function StripListRenderer({ field, value, onChange, path, scope, missing }: Fie
     });
   }
   function addInstance() {
-    onChange((latest) => [...asList(latest), {}]);
+    // A new defect starts at the place the inspector is in; its Location can still be changed (areaPlace.tsx).
+    const first = field.type === 'damage-list' ? firstLocation(itemFields, place) : undefined;
+    onChange((latest) => [...asList(latest), first ?? {}]);
     if (openInModal) setOpenIdx(list.length);
   }
   function removeInstance(idx: number) {

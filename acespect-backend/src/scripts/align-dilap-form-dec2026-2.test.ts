@@ -9,6 +9,7 @@ import { alignSection as alignFloorOther, PROFILES as FLOOR_PROFILES, SECTIONS a
 import { alignDefects, PROPERTY_TYPES as DEFECT_TYPES } from './align-dilap-defects-dec2026';
 import { alignSection as alignElevationItems } from './align-dilap-elevation-items-dec2026';
 import { alignSection as alignDec16 } from './align-dilap-requests-dec16-2026';
+import { alignFeedback } from './align-dilap-feedback-dec22-2026';
 import { alignSection as alignPartlyNa } from './align-partial-inspection-na-dec2026';
 
 type Row = { inspectionType: string; propertyType: string; sectionKey: string; fields: Field[] };
@@ -43,6 +44,8 @@ test('run on the forms as they were, it makes exactly the snapshot', () => {
     if (it === 'dilapidation') alignDec16(pt, section, f);
     // ... and, on House and Commercial, N/A on the elevations' "Could only be partly inspected to the" (Dec 18).
     if (it === 'dilapidation' && ['residential_house', 'commercial_properties'].includes(pt)) alignPartlyNa(section, f);
+    // ... and the Dec 22 client feedback: more answers set "Any damage / defects?" to Yes, and each defect needs a photo.
+    if (it === 'dilapidation' && (DEFECT_TYPES as readonly string[]).includes(pt)) alignFeedback(pt, section, f);
     assert.equal(JSON.stringify(f), JSON.stringify(row(`${it}/${pt}`, section).fields), k);
   }
   assert.deepEqual(floorChanged.sort(), ['commercial_properties internal_areas', 'commercial_properties pool_spa', 'public_assets internal_areas', 'residential_house internal_areas']);

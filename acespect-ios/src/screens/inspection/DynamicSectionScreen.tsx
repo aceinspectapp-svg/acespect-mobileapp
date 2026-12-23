@@ -8,6 +8,7 @@ import { Button, ProgressBar } from '../../components/ui';
 import { InspectionHeader } from '../../components/inspection/InspectionHeader';
 import { SectionCard } from '../../components/inspection/SectionCard';
 import { FieldListRenderer, SectionNavRenderer } from '../../components/inspection/fieldRenderers';
+import { AreaSectionContext } from '../../components/inspection/fieldRenderers/areaPlace';
 import { applyChange, withAutoAnswers, type AnswerChange, type AnswerTree } from '../../components/inspection/fieldRenderers/types';
 import { useSectionAnswers } from '../../hooks/useSectionAnswers';
 import { useInspectionPosition } from '../../hooks/useInspectionPosition';
@@ -19,7 +20,7 @@ import { screenStep } from '../../utils/answerPath';
 import { MissingContext, ScrollHereContext, useMissingAnswers, useScrollHere } from '../../components/inspection/fieldRenderers/missing';
 import { InspectionDraftSelection } from '../../types/inspection';
 import { INSPECTION_TYPES, PROPERTY_LABELS } from '../../constants/inspectionData';
-import { getSectionTitle } from '../../constants/inspectionSections';
+import { getSectionGroupsForProperty, getSectionTitle } from '../../constants/inspectionSections';
 import { getBaselineSections as fetchBaselineSections } from '../../services/inspectionApi';
 import { mediaUri } from '../../config/api';
 import { pinAllSectionTemplates } from '../../utils/pinAllSectionTemplates';
@@ -196,6 +197,13 @@ export function DynamicSectionScreen({
   const { inspectionTypeId, propertyTypeId } = draft.getTop();
   const pinKey = `${inspectionTypeId}:${propertyTypeId}:${templateKey}`;
   const displayName = getSectionTitle(sectionKey, propertyTypeId, sectionName, inspectionTypeId);
+  // A defect's Location is chosen from the inspection's sections and the area it is logged in (fieldRenderers/areaPlace.tsx).
+  const stageId = draft.getTop().stageId;
+  const customNames = draft.getAllSections().filter((s) => s.key.startsWith('custom_')).map((s) => s.name).join('\n');
+  const areaSection = useMemo(() => {
+    const hub = getSectionGroupsForProperty(propertyTypeId, inspectionTypeId, stageId).flatMap((g) => g.sections.map((s) => s.title));
+    return { section: displayName, sections: [...hub, ...(customNames ? customNames.split('\n') : [])] };
+  }, [propertyTypeId, inspectionTypeId, stageId, customNames, displayName]);
 
   useEffect(() => {
     if (!inspectionTypeId || !propertyTypeId) return;
@@ -461,6 +469,7 @@ export function DynamicSectionScreen({
               </View>
             )}
 
+            <AreaSectionContext.Provider value={areaSection}>
             <SectionCard title={displayName.toUpperCase()} accent="blue">
               {prev.refFields && prev.fields ? (
                 <PreviousStageItems
@@ -489,6 +498,7 @@ export function DynamicSectionScreen({
                 />
               )}
             </SectionCard>
+            </AreaSectionContext.Provider>
 
             {isPostDilapidation && (
               <SectionCard title="COMPARED TO PREVIOUS INSPECTION" accent="blue">

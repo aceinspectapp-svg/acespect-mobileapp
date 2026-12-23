@@ -84,8 +84,8 @@ const CONSTRUCTION_NOT_PRINTED = ["plansSpecs", "plansSpecsOther", "previousDefe
 const NOT_PRINTED_BY_DESIGN = {
   "construction_stage/residential_house": CONSTRUCTION_NOT_PRINTED,
   "construction_stage/apartment": CONSTRUCTION_NOT_PRINTED,
-  // "No defects observed?" prints "No defects were observed." only when no defect was added; this test's answers always add defects,
-  // so it is checked on its own in report-dilap-house-dec2026.test.mjs.
+  // "No defects observed?" (an older form's question) prints nothing: "No defects were observed." is no longer printed (Dec 2026); see
+  // report-dilap-house-dec2026.test.mjs.
   "dilapidation/residential_house": ["description: proposedWorksTypeOther", ".noDefects", "driveway: noDefects", "pool_spa: noDefects"],
   // The Industrial-Commercial template's crack line ("At the {location}, there is a crack starting at ... and running to the ... The
   // crack is ... wide and ... long.") has no severity, no direction word and no notes: recorded, not printed.
@@ -150,6 +150,8 @@ function unprintedFields(w) {
         // the year prints for an established property; the stage prints instead of it on "Is the property under construction?" Yes
         if (f.key === "constructedYear" && "underConstruction" in a) a.underConstruction = "no";
         setAt(a, trail, f.key, v, null);
+        // "Any damage / defects?" is locked to Yes by an answer that means a defect (Dec 22 2026): those answers are cleared to see it print.
+        for (const rule of f.autoYesWhenAny ?? []) setAt(a, trail, rule.fieldKey, undefined, null);
         try { outs.add(render(fields, a, t.sectionKey, profile)); } catch (e) { outs.add("ERR" + v); }
       }
       if (outs.size <= 1 && variants.length > 1) unprinted.push(`${t.sectionKey}: ${[...trail, f.key].join(".")}  "${(f.label || "").slice(0, 60)}"`);

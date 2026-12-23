@@ -1,9 +1,9 @@
 import { API_BASE, fetchWithRefresh, getToken } from "./api";
-import { NO_DEFECTS_SENTENCE, atLocation, damageSentences, isNotPresent, stripKeepMarks } from "./wording/shared";
+import { atLocation, damageSentences, isNotPresent, stripKeepMarks } from "./wording/shared";
 import { toSlug, type ReportProfile } from "./wording/profile";
 import { withRetiredFields } from "./retiredFields";
 import { withConstructionAge } from "./constructionAge";
-import { asLevel, hasDefectQuestion, saidNoDefects, withAutoAnswers, withoutDeniedDefects } from "./defectQuestion";
+import { asLevel, hasDefectQuestion, withAutoAnswers, withLockedAnswers, withoutDeniedDefects } from "./defectQuestion";
 import { inReportOrder } from "./reportFieldOrder";
 import { withItemPhotoMarks } from "./reportParts";
 import { wordingFor } from "./wording/registry";
@@ -61,6 +61,18 @@ export interface RepeatConfig {
   requiredInEach?: string[];
 }
 
+/**
+ * One answer that means the item has a defect (`autoYesWhenAny`): the named sibling's answer (or one of its ticked answers) is one of
+ * `equals`; or, for a list of rows (Public Assets' street assets), one row that counts (`rows.when`) has one of `rows.anyOf`.
+ * `reason` is said under the locked answer when the answer itself does not say it ("a street asset is damaged").
+ */
+export interface AutoYesRule {
+  fieldKey: string;
+  equals?: string[];
+  rows?: { when?: { fieldKey: string; equals: string[] }; anyOf: { fieldKey: string; equals: string[] }[] };
+  reason?: string;
+}
+
 export interface TemplateField {
   key: string;
   label: string;
@@ -72,6 +84,13 @@ export interface TemplateField {
   requiredInGroup?: boolean;
   /** yesno only: while the named sibling's answer is one of `equals`, this answer is Yes and locked (defectQuestion.ts). */
   autoYesWhen?: { fieldKey: string; equals: string[] };
+  /**
+   * yesno only: more answers on the same item that set this answer to Yes and lock it (Dec 2026: "Leaning", "Cracked tiles", a pool fence
+   * in Poor condition, a damaged street asset; defectQuestion.ts). Phone builds from before it read only `autoYesWhen`.
+   */
+  autoYesWhenAny?: AutoYesRule[];
+  /** text only: a defect's location, chosen from the inspection's sections and areas or typed (areaChoices.ts). Older apps show a text box. */
+  areaPicker?: boolean;
   readOnly?: boolean;
   placeholder?: string;
   maxLength?: number;
@@ -649,6 +668,8 @@ export function flattenSectionToDraft(
   templateFields = withConstructionAge(templateFields, answers);
   // The report reads the questions in their old form order, so moving a question on the form never moves report text (reportFieldOrder.ts).
   templateFields = inReportOrder(profile, sectionKey, templateFields);
+  // "Any damage / defects?" locked to Yes by the condition or another answer reads Yes, whatever an older app saved (defectQuestion.ts).
+  answers = withLockedAnswers(templateFields, answers);
   // "Any damage / defects? No": whatever was recorded before stays saved, and none of it is reported (defectQuestion.ts).
   answers = withoutDeniedDefects(templateFields, answers);
   const draft = walk(templateFields, answers, [], sectionKey, wording);
@@ -897,12 +918,10 @@ function walk(
       if (own !== undefined) return own;
       return field.options?.find((o) => o.value === raw)?.label ?? raw;
     };
-    // "Any damage / defects?" never prints as its own line. A section with no wording of its own says the No here; the Notes say nothing,
-    // because the defects of the rest of the report are not the Notes' to deny.
+    // "Any damage / defects?" never prints as its own line, and its No says nothing ("No defects were observed." is no longer printed:
+    // Dec 2026 client feedback).
     if (field.type === "yesno" && hasDefectQuestion([field])) {
       fields[field.key] = toLabel(String(value));
-      const list = templateFields.find((f) => f.type === "damage-list" && f.gate?.fieldKey === field.key);
-      if (list && !isFlatComposedSection && !sectionKey?.startsWith("notes") && saidNoDefects(templateFields, scope, list.key)) textParts.push(NO_DEFECTS_SENTENCE);
       continue;
     }
     const strValue = Array.isArray(value)

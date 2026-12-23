@@ -16,7 +16,8 @@ import {
 import { api, resolveMediaUrl } from "../api";
 import { DEFECT_DETAIL_FIELDS, defectKey, defectScope, isDefectAnswer } from "../construction/defectDetail";
 import { showRetired } from "../retiredFields";
-import { asLevel, isAutoYes, withAutoAnswers } from "../defectQuestion";
+import { asLevel, autoYesReason, isAutoYes, withAutoAnswers } from "../defectQuestion";
+import { OTHER_LOCATION, areaChoices, choiceOf, firstLocation, locationValue, type AreaPlace } from "../areaChoices";
 import type { PhotoSource } from "../photoGallery";
 import { PhotoLightbox } from "./PhotoLightbox";
 import { InspectionPhotoPicker } from "./InspectionPhotoPicker";
@@ -29,6 +30,12 @@ import { InspectionPhotoPicker } from "./InspectionPhotoPicker";
  * however deep it sits (inside a repeating-group/damage-list instance) --
  * a context avoids threading it through every renderer that doesn't care.
  */
+/**
+ * Where the form is: the section being edited and the inspection's sections, given by the page; the area (a side, a room) is added by
+ * each instance of a repeating group. A defect's Location is chosen from these (areaChoices.ts). Without it, Location stays a text box.
+ */
+export const AreaContext = createContext<AreaPlace | null>(null);
+
 export const PhotoUploadContext = createContext<{
   inspectionId: string;
   sectionKey: string;
@@ -120,7 +127,7 @@ export function SectionFieldEditor({
                 showMissing={showMissing}
                 disablePhotoEditing={disablePhotoEditing}
               />
-              {locked && <p style={{ fontSize: "12px", color: "#64748b", margin: "6px 0 0" }}>Set to Yes because the condition is {humanizeList(field.autoYesWhen!.equals)}.</p>}
+              {locked && <p style={{ fontSize: "12px", color: "#64748b", margin: "6px 0 0" }}>Set to Yes because {autoYesReason(field, visible, shown)}.</p>}
               {/* A row answered "Defect" carries its own details and photos (the same form the iOS app opens under the row), printed as that row's defect. */}
               {isDefectAnswer(field, scope[field.key]) && (
                 <DefectDetail
@@ -195,7 +202,7 @@ function ReadValue({ text }: { text: string }) {
 function FieldRenderer(props: RendererProps) {
   switch (props.field.type) {
     case "text":
-      return <TextField {...props} />;
+      return props.field.areaPicker ? <AreaPickerField {...props} /> : <TextField {...props} />;
     case "textarea":
       return <TextareaField {...props} />;
     case "numeric":
@@ -240,6 +247,49 @@ function TextField({ field, value, onChange, readOnly }: RendererProps) {
           />
         </div>
       )}
+    </div>
+  );
+}
+
+/** A defect's Location: the place the inspector is in, its section's other areas, the other sections, or their own words (areaChoices.ts). */
+function AreaPickerField(props: RendererProps) {
+  const { field, value, onChange, readOnly } = props;
+  const place = useContext(AreaContext);
+  const raw = asString(value);
+  const choices = place ? areaChoices(place) : [];
+  const chosen = choiceOf(raw, choices);
+  const [typing, setTyping] = useState(false);
+  if (!place || !choices.length) return <TextField {...props} />;
+  if (readOnly || field.readOnly) return <TextField {...props} />;
+  // An older defect's typed location (or the inspector's own words) shows as Other, with the words kept.
+  const other = !chosen && (typing || !!raw.trim());
+  return (
+    <div>
+      <Label field={field} />
+      <select
+        style={inputStyle}
+        aria-label={field.label}
+        value={chosen ?? (other ? OTHER_LOCATION : "")}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (v === OTHER_LOCATION) {
+            setTyping(true);
+            if (chosen) onChange("");
+          } else {
+            setTyping(false);
+            onChange(v ? locationValue(v) : "");
+          }
+        }}
+      >
+        <option value="">Choose…</option>
+        {choices.map((c) => (
+          <option key={c} value={c}>
+            {c}
+          </option>
+        ))}
+        <option value={OTHER_LOCATION}>{OTHER_LOCATION}</option>
+      </select>
+      {other && <input style={{ ...inputStyle, marginTop: "6px" }} aria-label={`${field.label} (your own words)`} value={raw} placeholder={field.placeholder ?? "Type the location"} onChange={(e) => onChange(e.target.value)} />}
     </div>
   );
 }
@@ -616,6 +666,7 @@ function humanizeList(values: string[]): string {
 function RepeatingField({ field, value, onChange, scope, readOnly, showMissing, disablePhotoEditing }: RendererProps) {
   const presentation = field.repeat?.presentation ?? "strip";
   const itemFields = field.itemFields ?? [];
+  const place = useContext(AreaContext);
 
   if (presentation === "checklist") {
     const record = asAnswerTree(value) as unknown as Record<string, AnswerTree>;
@@ -655,7 +706,8 @@ function RepeatingField({ field, value, onChange, scope, readOnly, showMissing, 
   }
   function addArrayInstance() {
     const list = Array.isArray(value) ? [...(value as AnswerTree[])] : [];
-    onChange([...list, {}]);
+    // A new defect starts at the place the inspector is in; the Location can still be changed.
+    onChange([...list, (field.type === "damage-list" ? firstLocation(itemFields, place) : undefined) ?? {}]);
   }
   function removeArrayInstance(idx: number) {
     const list = Array.isArray(value) ? [...(value as AnswerTree[])] : [];
@@ -724,14 +776,17 @@ function RepeatingField({ field, value, onChange, scope, readOnly, showMissing, 
                 )}
               </div>
               <div style={{ padding: "14px" }}>
-                <SectionFieldEditor
-                  fields={itemFields}
-                  scope={inst.scope}
-                  onChange={(k, v) => (isArrayBacked ? updateArrayInstance(idx, k, v) : key !== undefined ? updateRecordInstance(key, k, v) : undefined)}
-                  readOnly={readOnly}
-                  showMissing={showMissing}
-                  disablePhotoEditing={disablePhotoEditing}
-                />
+                {/* Each side, room or structure is the area a defect logged in it is at (a defect is not an area of its own). */}
+                <AreaContext.Provider value={place && field.type !== "damage-list" ? { ...place, area: inst.label, areas: instances.map((i) => i.label) } : place}>
+                  <SectionFieldEditor
+                    fields={itemFields}
+                    scope={inst.scope}
+                    onChange={(k, v) => (isArrayBacked ? updateArrayInstance(idx, k, v) : key !== undefined ? updateRecordInstance(key, k, v) : undefined)}
+                    readOnly={readOnly}
+                    showMissing={showMissing}
+                    disablePhotoEditing={disablePhotoEditing}
+                  />
+                </AreaContext.Provider>
               </div>
             </div>
           );

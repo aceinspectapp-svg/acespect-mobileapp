@@ -6,7 +6,7 @@ import { useAppData, useInspectionDetail } from "../../data";
 import { AuditHistoryButton } from "../../components/AuditHistoryButton";
 import { resolveMediaUrl } from "../../api";
 import { StatusBadge } from "../../components/WebLayout";
-import { SectionFieldEditor, PhotoUploadContext } from "../../components/SectionFieldEditor";
+import { SectionFieldEditor, PhotoUploadContext, AreaContext } from "../../components/SectionFieldEditor";
 import { PreviousStageSection } from "../../components/PreviousStageSection";
 import { unanswered, withoutOwnRequirements } from "../../previousStage/logic";
 import {
@@ -575,6 +575,7 @@ export function InspectorFormEditor() {
                             );
                           })()}
                           <PhotoUploadContext.Provider value={{ inspectionId: inspection.id, sectionKey: selectedKey }}>
+                            <AreaContext.Provider value={{ section: selectedSection.name, sections: inspection.sections.map((s) => s.name) }}>
                             <PreviousStageSection
                               followOffice
                               inspectionId={inspection.id}
@@ -593,6 +594,7 @@ export function InspectorFormEditor() {
                               />
                               }
                             />
+                            </AreaContext.Provider>
                           </PhotoUploadContext.Provider>
                         </div>
                       ) : (

@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { InlineText } from "../components/InlineText";
 import { canEditInspection } from "../reviewerQueue";
 import { ArrowLeft, Printer, Download, FileText, Lock } from "lucide-react";
 import type { FormSection } from "../mockData";
-import { buildReportHeader, withExcludedPhotosRemoved } from "../report";
+import { buildReportHeader, withExcludedPhotosRemoved, withoutRetiredSentences } from "../report";
 import { useAppData, useInspectionDetail } from "../data";
 import { openReportFile, prepareReports, reportFileName, signInAgainHref, type ReadyReport } from "../reportFile";
 import { SignInAgainError } from "../reportJob";
@@ -45,7 +45,9 @@ export function ReportView() {
   // The "Edit text" jump on each section: for a reviewer or admin who can edit this inspection, on screen only -- never in the PDF / Word
   // file, which the server makes from this same page in a headless browser (navigator.webdriver).
   const canEditText = !!currentUser && !(typeof navigator !== "undefined" && navigator.webdriver);
-  const { inspection, loadingDetail } = useInspectionDetail(id);
+  const { inspection: loaded, loadingDetail } = useInspectionDetail(id);
+  // Printed without "No defects were observed.", which an older saved section text can still hold (report.ts).
+  const inspection = useMemo(() => (loaded ? withoutRetiredSentences(loaded) : loaded), [loaded]);
   // The report type decides which wording applies (see wording/registry.ts).
   const reportWording = wordingFor(reportProfileOf(inspection?.type ?? "", inspection?.propertyType ?? ""));
   // A Construction Stage inspection has its own report layout (undefined while its templates load).

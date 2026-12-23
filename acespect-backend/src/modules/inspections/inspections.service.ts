@@ -1,5 +1,6 @@
 import { savedFrom, takeSaveNumber } from './saveNumber';
 import { Prisma } from '@prisma/client';
+import { reportClientNameFrom, syncClientFromJobInfo } from './jobInfoClient';
 import { prisma } from '../../lib/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { audit, diffFields, firstWithin } from '../../lib/auditTrail';
@@ -56,7 +57,9 @@ async function syncSection(inspectorId: string, id: string, input: SyncSectionIn
     await tx.$queryRaw`SELECT id FROM inspections WHERE id = ${id} FOR UPDATE`;
     const saveNumber = await takeSaveNumber(tx, id, inspectorId, input);
     await tx.inspection.update({ where: { id }, data: top });
-    return { merged: await mergeSections(tx, id, [input.section], { full: false, actorId: inspectorId }), saveNumber };
+    const merged = await mergeSections(tx, id, [input.section], { full: false, actorId: inspectorId });
+    await syncClientFromJobInfo(tx, id); // the Job Information client name is the inspection's client (jobInfoClient.ts)
+    return { merged, saveNumber };
   });
   await auditChangedSections(id, input.jobNo ?? existing?.jobNo ?? null, merged, 'mobile', inspectorId);
   // The photo folder is placed once, when the inspection is first created or its job number changes -- not on every section.
@@ -198,18 +201,23 @@ async function submit(inspectorId: string, input: SubmitInspectionInput) {
     const inspection = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM inspections WHERE id = ${existing.id} FOR UPDATE`;
       await takeSaveNumber(tx, existing.id, inspectorId, input);
-      const updated = await tx.inspection.update({ where: { id: existing.id }, data: fields });
+      await tx.inspection.update({ where: { id: existing.id }, data: fields });
       merged = await mergeSections(tx, existing.id, input.sections, { full: true, actorId: inspectorId });
-      return updated;
+      await syncClientFromJobInfo(tx, existing.id);
+      return tx.inspection.findUniqueOrThrow({ where: { id: existing.id } });
     });
     if (merged) await auditChangedSections(existing.id, input.jobNo ?? null, merged, 'mobile', inspectorId);
     await settleEgnyteFolder(existing.id, input.jobNo);
     return { inspection, mode: 'completed' as const };
   }
 
-  const inspection = await prisma.inspection.create({
-    // A client-supplied id (the phone's draft id, made at the start of the inspection) is what its photos were uploaded under.
-    data: { ...data, inspectorId, ...(input.id ? { id: input.id } : {}), saveNumber: 1, lastSavedById: inspectorId, lastSavedAt: new Date(), lastSavedDevice: input.deviceId ?? null },
+  const inspection = await prisma.$transaction(async (tx) => {
+    const made = await tx.inspection.create({
+      // A client-supplied id (the phone's draft id, made at the start of the inspection) is what its photos were uploaded under.
+      data: { ...data, inspectorId, ...(input.id ? { id: input.id } : {}), saveNumber: 1, lastSavedById: inspectorId, lastSavedAt: new Date(), lastSavedDevice: input.deviceId ?? null },
+    });
+    await syncClientFromJobInfo(tx, made.id);
+    return tx.inspection.findUniqueOrThrow({ where: { id: made.id } });
   });
   // The folder was created under that draft-local id the moment the first
   // photo was taken, well before the job number was known -- now that it
@@ -291,6 +299,10 @@ async function update(id: string, inspectorId: string, input: UpdateInspectionIn
         ...(input.notes !== undefined ? { notes: input.notes } : {}),
         ...(input.overallProgress !== undefined ? { overallProgress: input.overallProgress } : {}),
       },
+    }).then(async (row) => {
+      if (!input.sections) return row;
+      await syncClientFromJobInfo(tx, id);
+      return tx.inspection.findUniqueOrThrow({ where: { id } });
     });
   });
   if (merged) await auditChangedSections(id, updated.jobNo, merged, 'web', inspectorId);
@@ -626,6 +638,12 @@ async function getById(id: string) {
  * The job number a report prints (its footer): the one a reviewer typed into Job Information when they corrected it, otherwise the
  * inspection's own. The inspection's own job number (its folder, its lists) is not touched by that correction.
  */
+/** The client name the report prints (the cover and the PDF / Word footers): see jobInfoClient.ts. */
+async function reportClientName(id: string, client: string | null): Promise<string> {
+  const section = await prisma.section.findFirst({ where: { inspectionId: id, key: { startsWith: 'job-info' } }, select: { fields: true } });
+  return reportClientNameFrom(section?.fields, client);
+}
+
 async function reportJobNo(id: string, jobNo: string | null): Promise<string> {
   const section = await prisma.section.findFirst({ where: { inspectionId: id, key: { startsWith: 'job-info' } }, select: { fields: true } });
   const typed = (section?.fields as Record<string, unknown> | null)?.jobNo;
@@ -719,6 +737,7 @@ export const inspectionsService = {
   finalize,
   getById,
   reportJobNo,
+  reportClientName,
   uploadPhoto,
   listAssigned,
   getBaselineSections,

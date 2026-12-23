@@ -184,9 +184,6 @@ export function conditionOf(
   return { word: lower(shortConditionLabel(option?.label ?? raw)) };
 }
 
-/** What an item with no defects says. */
-export const NO_DEFECTS_SENTENCE = "No defects were observed.";
-
 /** "Several minor cracks" -> "Several minor cracks observed." / "Numerous cracking throughout" -> "Numerous cracks observed throughout." */
 export function observedSentence(label: string): string {
   // "Numerous cracking" is not English: the form's choice is said "numerous cracks".

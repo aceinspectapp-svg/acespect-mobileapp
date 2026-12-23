@@ -51,9 +51,11 @@ const ITEMS = {
 
 describe('"No defects observed?"', () => {
   for (const [key, answers] of Object.entries(ITEMS)) {
-    it(`${key}: Yes with no defect added prints "${NO_DEFECTS}"`, () => {
-      assert.ok(report(key, answers({ noDefects: "yes" })).includes(NO_DEFECTS));
-      assert.ok(report(key, answers({ noDefects: "yes", condition: "new" })).includes(NO_DEFECTS), "New too");
+    // "No defects were observed." is no longer printed in any report (Dec 2026 client feedback, point 2).
+    it(`${key}: Yes with no defect added prints nothing about defects (no "${NO_DEFECTS}")`, () => {
+      assert.ok(!report(key, answers({ noDefects: "yes" })).includes(NO_DEFECTS));
+      assert.ok(!report(key, answers({ noDefects: "yes", condition: "new" })).includes(NO_DEFECTS), "New too");
+      assert.equal(report(key, answers({ noDefects: "yes" })), report(key, answers({})), "prints exactly as if the question had not been answered");
     });
     it(`${key}: not answered, or No, prints nothing about defects`, () => {
       assert.ok(!report(key, answers({})).includes(NO_DEFECTS));

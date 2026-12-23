@@ -39,9 +39,7 @@ import {
   proposedWorksParagraph,
   scopeAndSafetyParagraphs,
   yesNo,
-  NO_DEFECTS_SENTENCE,
 } from "./shared";
-import { saidNoDefects } from "../defectQuestion";
 import type { ReportWording } from "./types";
 
 /**
@@ -254,27 +252,9 @@ export function houseDamageSentences(
     .join("\n\n");
 }
 
-/**
- * "No defects were observed." for an item the inspector marked "No defects observed?" Yes (noDefects, Dec 2026) -- only while the
- * question is showing (its condition is Satisfactory or New) and only when no defect was added after all: recorded defects are
- * always listed instead. The same for "Any damage / defects?" No, which replaced that question on the Dilapidation forms
- * (defectQuestion.ts); `listKey` names the list when the item has several.
- */
-export function noDefectsSentence(itemFields: TemplateField[], inst: AnswerTree, listKey?: string): string {
-  if (saidNoDefects(itemFields, inst, listKey)) return NO_DEFECTS_SENTENCE;
-  if (inst.noDefects !== "yes") return "";
-  const field = itemFields.find((f) => f.key === "noDefects");
-  if (!field || !isGateSatisfied(field, inst)) return "";
-  const listed = ["damages", "cracks"].some((k) => {
-    const list = inst[k];
-    return Array.isArray(list) && list.some((d) => d && typeof d === "object" && Object.values(d).some((v) => (Array.isArray(v) ? v.length > 0 : v !== "" && v != null)));
-  });
-  return listed ? "" : NO_DEFECTS_SENTENCE;
-}
-
-/** The end of an item's text: its defects (or that there were none), then its notes. */
+/** The end of an item's text: its defects, then its notes ("No defects were observed." is no longer said: Dec 2026 client feedback). */
 export function houseTail(parts: string[], itemFields: TemplateField[], inst: AnswerTree, style?: DefectStyle): string {
-  const damages = houseDamageSentences(inst, itemFields, { style }) || noDefectsSentence(itemFields, inst);
+  const damages = houseDamageSentences(inst, itemFields, { style });
   if (damages) parts.push(damages);
   const notes = asString(inst.notes);
   if (notes) parts.push(withPeriod(notes));
@@ -755,7 +735,7 @@ const make_roofChimneys = (nov: boolean): Composer => (inst, itemFields, label) 
   const text = [main, ...status.map(roofStatusSentence), observed.length ? `${capitalize(joinList(observed))} noted.` : "", ...chimney].filter(Boolean).join(" ");
   if (text) parts.push(text);
   const notes = asString(inst.notes);
-  const damages = houseDamageSentences(inst, itemFields, { style: nov ? NOV2026 : undefined }) || noDefectsSentence(itemFields, inst);
+  const damages = houseDamageSentences(inst, itemFields, { style: nov ? NOV2026 : undefined });
   if (damages) parts.push(damages);
   if (notes) parts.push(withPeriod(notes));
   return parts.join("\n\n");
@@ -789,7 +769,7 @@ function novRoof(inst: AnswerTree, itemFields: TemplateField[], status: string[]
   const notes = asString(inst.notes);
   const recordedDamages = houseDamageSentences(inst, itemFields, { style: NOV2026 });
   const nothingRecorded = !covering.length && !noted.length && !cond.word && !notes && !recordedDamages;
-  const damages = recordedDamages || noDefectsSentence(itemFields, inst);
+  const damages = recordedDamages;
   // Every status "not applicable": an apartment's roof gets the template's complex sentence (once, on the main roof); a single-storey house's "lower roof" says nothing.
   if (status.length > 0 && status.every((x) => /^not applicable/i.test(x)) && nothingRecorded) {
     return apartment && !lowerRoof

@@ -1,4 +1,4 @@
-import type { AnswerTree, AnswerValue, TemplateField } from "./templateFields";
+import type { AnswerTree, AnswerValue, AutoYesRule, TemplateField } from "./templateFields";
 import { isGateSatisfied, otherAnswerText, withoutHiddenAnswers } from "./templateFields";
 import { isRetiredField } from "./retiredFields";
 
@@ -58,7 +58,7 @@ export function asLevel(fields: TemplateField[], scope: AnswerTree, older = fals
     if (!older && !(q as TemplateField & { [OLDER]?: boolean })[OLDER]) continue;
     const alwaysShown = fields.some((f) => LIST_ALWAYS_SHOWN.has(f.key));
     out = out.map((f) => {
-      if (f.key === q.key) return { ...f, required: false, autoYesWhen: undefined };
+      if (f.key === q.key) return { ...f, required: false, autoYesWhen: undefined, autoYesWhenAny: undefined };
       if (!opens(q, f)) return f;
       if (f.type !== "damage-list") return { ...f, gate: q.gate };
       return {
@@ -72,10 +72,55 @@ export function asLevel(fields: TemplateField[], scope: AnswerTree, older = fals
   return out;
 }
 
-/** True while the condition is one that sets the answer to Yes and locks it. `scope`: this level's answers, without those of hidden questions. */
-export function isAutoYes(field: TemplateField, scope: AnswerTree): boolean {
+const answersIn = (value: unknown, equals: string[]): string[] =>
+  (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === "string" && equals.includes(v));
+
+/**
+ * What sets the answer to Yes and locks it, or null: the condition (`autoYesWhen`, Average or Poor), or another answer on the item that
+ * means a defect (`autoYesWhenAny`, Dec 2026). `scope`: this level's answers, without those of hidden questions. The phone apps have the
+ * same rule (fieldRenderers/types.ts autoYesCause).
+ */
+export function autoYesCause(field: TemplateField, scope: AnswerTree): { fieldKey: string; equals?: string[]; rows?: AutoYesRule["rows"]; reason?: string } | null {
+  if (field.type !== "yesno" || !isGateSatisfied(field, scope)) return null;
   const auto = field.autoYesWhen;
-  return !!auto && isGateSatisfied(field, scope) && auto.equals.includes(scope[auto.fieldKey] as string);
+  if (auto && auto.equals.includes(scope[auto.fieldKey] as string)) return auto;
+  for (const rule of field.autoYesWhenAny ?? []) {
+    const value = scope[rule.fieldKey];
+    if (rule.rows) {
+      const { when, anyOf } = rule.rows;
+      const rows = Array.isArray(value) ? (value as unknown[]) : [];
+      const hit = rows.some((row) => {
+        if (!row || typeof row !== "object" || Array.isArray(row)) return false;
+        const r = row as AnswerTree;
+        return (!when || answersIn(r[when.fieldKey], when.equals).length > 0) && anyOf.some((c) => answersIn(r[c.fieldKey], c.equals).length > 0);
+      });
+      if (hit) return rule;
+    } else if (rule.equals && answersIn(value, rule.equals).length > 0) return rule;
+  }
+  return null;
+}
+
+/** True while the answer is set to Yes and locked (autoYesCause). `scope`: this level's answers, without those of hidden questions. */
+export function isAutoYes(field: TemplateField, scope: AnswerTree): boolean {
+  return autoYesCause(field, scope) !== null;
+}
+
+/** Why the answer is locked, said under it: "the condition is Average or Poor" / "of the answer “Leaning” (Condition details)". */
+export function autoYesReason(field: TemplateField, fields: TemplateField[], scope: AnswerTree): string {
+  const cause = autoYesCause(field, scope);
+  if (!cause) return "";
+  if (cause === field.autoYesWhen) return `the condition is ${humanList(cause.equals ?? [])}`;
+  if (cause.reason) return cause.reason;
+  const asked = fields.find((f) => f.key === cause.fieldKey);
+  const said = answersIn(scope[cause.fieldKey], cause.equals ?? []).map((v) => `“${asked?.options?.find((o) => o.value === v)?.label ?? v}”`);
+  const label = asked?.label?.replace(/\s*\*$/, "");
+  return `of the answer ${said.join(", ")}${label ? ` (${label})` : ""}`;
+}
+
+/** "average", "poor" -> "Average or Poor". */
+function humanList(values: string[]): string {
+  const words = values.map((v) => v.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()));
+  return words.length > 1 ? `${words.slice(0, -1).join(", ")} or ${words[words.length - 1]}` : words[0] ?? "";
 }
 
 /**
@@ -101,6 +146,31 @@ export function withAutoAnswers(allFields: TemplateField[], answers: AnswerTree)
     } else {
       const entries = Object.entries(value).map(([k, v]) => [k, each(v)] as const);
       if (entries.some(([k, v]) => v !== (value as AnswerTree)[k])) set(f.key, Object.fromEntries(entries) as AnswerTree);
+    }
+  }
+  return out;
+}
+
+/**
+ * `answers` with every "Any damage / defects?" that is locked (autoYesCause) read as Yes, at any depth -- what the report reads, so an
+ * older phone build that saved No beside "Leaning" or a Poor condition prints the item as the form shows it. Unlike withAutoAnswers,
+ * a question never answered is left alone. The same tree when there is nothing to set.
+ */
+export function withLockedAnswers(fields: TemplateField[], answers: AnswerTree): AnswerTree {
+  if (!fields.some((f) => f.autoYesWhen || f.autoYesWhenAny || f.itemFields)) return answers;
+  let out = answers;
+  const shown = withoutHiddenAnswers(fields, answers);
+  for (const f of fields) {
+    if (isDefectQuestion(f) && out[f.key] === "no" && isAutoYes(f, shown)) out = { ...out, [f.key]: "yes" };
+    const value = out[f.key];
+    if (f.type !== "repeating-group" || !f.itemFields || !value || typeof value !== "object") continue;
+    const each = (item: unknown) => (item && typeof item === "object" && !Array.isArray(item) ? withLockedAnswers(f.itemFields!, item as AnswerTree) : item);
+    if (Array.isArray(value)) {
+      const next = (value as unknown[]).map(each);
+      if (next.some((x, i) => x !== (value as unknown[])[i])) out = { ...out, [f.key]: next as AnswerTree[] };
+    } else {
+      const entries = Object.entries(value).map(([k, v]) => [k, each(v)] as const);
+      if (entries.some(([k, v]) => v !== (value as AnswerTree)[k])) out = { ...out, [f.key]: Object.fromEntries(entries) as AnswerTree };
     }
   }
   return out;
@@ -133,7 +203,7 @@ export function withoutDeniedDefects(fields: TemplateField[], answers: AnswerTre
   return out;
 }
 
-// ---- "No defects were observed." is not said of an item whose other answers describe damage --------------------------------------------
+// ---- Answers on an item that describe damage ("No defects were observed." is no longer printed, Dec 2026) --------------------------------------------
 
 /** Tick-lists of what is wrong. Anything ticked or typed counts, except the answers that say there is nothing or only ordinary weathering. */
 const DAMAGE_LISTS = new Set([
@@ -171,7 +241,7 @@ function assetIsDamaged(field: TemplateField, asset: AnswerTree): boolean {
 }
 
 /**
- * True when another answer on the item describes damage, so the report must not add that no defects were observed. `prefix`: the area of
+ * True when another answer on the item describes damage. `prefix`: the area of
  * a form that holds several ("wh_", "footpaths_"); only that area's answers are its own. Free notes are not read.
  */
 export function describesDamage(fields: TemplateField[], answers: AnswerTree, prefix = ""): boolean {
@@ -189,15 +259,4 @@ export function describesDamage(fields: TemplateField[], answers: AnswerTree, pr
     if (key === "assets" && Array.isArray(value)) return (value as AnswerTree[]).some((asset) => assetIsDamaged(f, asset));
     return !!DAMAGE_ANSWERS[key]?.includes(value as string);
   });
-}
-
-/**
- * True when the report says no defects were observed: the item (or, with `listKey`, the area whose defects that list holds) was answered
- * "Any damage / defects? No" and none of its other answers describes damage.
- */
-export function saidNoDefects(fields: TemplateField[], inst: AnswerTree, listKey?: string): boolean {
-  const list = fields.find((f) => f.type === "damage-list" && (listKey ? f.key === listKey : f.key === "damages" || f.key === "cracks"));
-  const q = list && fields.find((f) => isDefectQuestion(f) && opens(f, list));
-  // An app from before the lock could send No for an Average or Poor item: the report does not say it.
-  return !!q && inst[q.key] === "no" && !isAutoYes(q, inst) && !describesDamage(fields, inst, q.key.slice(0, -DEFECT_QUESTION.length));
 }
