@@ -5,6 +5,7 @@ import { asyncHandler } from '../../utils/asyncHandler';
 import { ApiError } from '../../utils/ApiError';
 import { ZIP_LINK_SECONDS, signOriginalPhotosQuery, signSectionZipQuery, verifyOriginalPhotosSignature, verifySectionZipSignature } from '../../lib/mediaLinks';
 import type { logSecurityEvent } from '../../lib/securityLog';
+import type { PrintedPhotoNumbers } from '../../lib/reportPhotoNumbers';
 
 type User = { id: string; role: string };
 
@@ -98,9 +99,46 @@ export interface OriginalsZipDeps {
   assertCanViewInspection: (inspectionId: string, user: User) => Promise<void>;
   getInspectionPhotos: (inspectionId: string) => Promise<{ jobNo: string | null; sections: { name: string; photoIds: string[] }[] }>;
   fetchOriginalPhoto: (id: string) => Promise<{ body: Readable; fileName: string; original: boolean } | null>;
+  /** The photo numbers the latest report of the inspection printed (lib/reportPhotoNumbers.ts); null for a report made before they were kept. */
+  getReportPhotoNumbers?: (inspectionId: string) => Promise<PrintedPhotoNumbers | null>;
   audit: (e: Record<string, unknown>) => Promise<unknown>;
   logSecurityEvent: typeof logSecurityEvent;
   requireAuth: RequestHandler;
+}
+
+/** Folders of the zip laid out by the report's numbers (see planByReportNumbers). */
+export const NOT_IN_REPORT = 'Not in report';
+export const WITHOUT_NUMBER = 'In report without a number';
+
+/** One file of the zip: which photo, and where it goes. `name` null: the photo's own current name (known once it is read). */
+interface Entry { id: string; folder: string | null; name: string | null }
+
+/**
+ * The zip in the report's order, by the numbers the report printed: "Photo 012 - Driveway.jpg" for "Photo 12" (padded to the
+ * number of digits of the last number, at least 3, so the files sort in report order), all at the top of the zip. The inspection's
+ * other photos keep their current names: those the report shows without a number in "In report without a number", the rest in
+ * "Not in report". A number whose photograph could not be read when the report was made is listed in MISSING PHOTOS.txt.
+ */
+export function planByReportNumbers(numbers: PrintedPhotoNumbers, sections: { name: string; photoIds: string[] }[]): { entries: Entry[]; unreadNumbers: number[] } {
+  const sectionOf = new Map<string, string>();
+  for (const s of sections) for (const id of s.photoIds) if (!sectionOf.has(id)) sectionOf.set(id, s.name);
+  const width = Math.max(3, String(numbers.printed.length).length);
+  const entries: Entry[] = [];
+  const unreadNumbers: number[] = [];
+  const printed = new Set<string>();
+  numbers.printed.forEach((id, i) => {
+    if (!id) { unreadNumbers.push(i + 1); return; }
+    printed.add(id);
+    const section = zipName(sectionOf.get(id) ?? '', '');
+    entries.push({ id, folder: null, name: `Photo ${String(i + 1).padStart(width, '0')}${section ? ` - ${section}` : ''}` });
+  });
+  const shown = new Set(numbers.unnumbered);
+  for (const id of sections.flatMap((s) => s.photoIds)) {
+    if (printed.has(id)) continue;
+    printed.add(id); // once each
+    entries.push({ id, folder: shown.has(id) ? WITHOUT_NUMBER : NOT_IN_REPORT, name: null });
+  }
+  return { entries, unreadNumbers };
 }
 
 /** A folder or file name inside the zip: no slashes or odd characters, never empty. */
@@ -181,6 +219,34 @@ export function makeOriginalPhotosZip(deps: OriginalsZipDeps) {
     res.on('close', () => { if (!res.writableFinished) archive.abort(); });
     archive.pipe(res);
     const missing: string[] = [];
+    // In the report's own numbers when the report that was made last kept them (lib/reportPhotoNumbers.ts).
+    const numbers = deps.getReportPhotoNumbers ? await deps.getReportPhotoNumbers(inspectionId).catch(() => null) : null;
+    if (numbers) {
+      const { entries, unreadNumbers } = planByReportNumbers(numbers, sections);
+      const used = new Set<string>();
+      for (const entry of entries) {
+        if (res.destroyed) return;
+        const photo = await deps.fetchOriginalPhoto(entry.id).catch(() => null);
+        if (!photo) { missing.push(entry.id); continue; }
+        const own = zipName(photo.fileName, `${entry.id}.jpg`);
+        const ext = /\.[a-z0-9]{1,5}$/i.exec(own)?.[0]?.toLowerCase() ?? '.jpg';
+        let path = `${entry.folder ? `${entry.folder}/` : ''}${entry.name ? `${entry.name}${ext}` : own}`;
+        if (used.has(path)) path = path.replace(/(\.[^./]*)?$/, `-${entry.id.slice(0, 8)}$1`);
+        used.add(path);
+        await new Promise<void>((resolve, reject) => {
+          photo.body.once('end', resolve).once('error', reject);
+          archive.append(photo.body, { name: path });
+        }).catch(() => missing.push(entry.id));
+      }
+      if (unreadNumbers.length > 0) {
+        archive.append(`The report could not show ${unreadNumbers.length === 1 ? 'this photograph' : 'these photographs'} when it was made, so ${unreadNumbers.length === 1 ? 'it is' : 'they are'} not in this download: Photo ${unreadNumbers.join(', ')}\n`, { name: 'PHOTOS NOT SHOWN IN THE REPORT.txt' });
+      }
+      if (missing.length > 0) {
+        archive.append(`${missing.length} photo(s) could not be read from storage and are not in this download:\n${missing.join('\n')}\n`, { name: 'MISSING PHOTOS.txt' });
+      }
+      await archive.finalize();
+      return;
+    }
     const folders = new Set<string>();
     for (const [i, section] of sections.entries()) {
       let folder = `${String(i + 1).padStart(2, '0')} ${zipName(section.name, 'Section')}`;
