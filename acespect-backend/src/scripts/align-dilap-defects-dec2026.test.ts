@@ -66,8 +66,10 @@ test('no question is lost but the four it replaces, and the three Public Assets 
   for (const [id, old] of before) {
     const after = new Set(keys(now(id).fields));
     for (const k of keys(old.fields)) if (!after.has(k)) assert.ok(REPLACED.includes(k.split('.').pop()!), `${id} ${k}`);
+    // (Their Location is chosen from the sections and areas since Dec 22 2026, align-dilap-feedback-dec22-2026.ts: left out here.)
+    const unpicked = (f: Field): Field => ({ ...f, itemFields: f.itemFields?.map(({ areaPicker: _a, ...x }) => x as Field) });
     const details = (fields: Field[]) =>
-      fields.flatMap((f) => f.itemFields ?? []).filter((f) => LEFT_ALONE.includes(f.key)).map((f) => ({ ...f, order: 0 }));
+      fields.flatMap((f) => f.itemFields ?? []).filter((f) => LEFT_ALONE.includes(f.key)).map((f) => ({ ...unpicked(f), order: 0 }));
     assert.deepEqual(details(now(id).fields), details(old.fields), id);
     kept += details(old.fields).length;
   }

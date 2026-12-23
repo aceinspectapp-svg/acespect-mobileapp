@@ -105,7 +105,8 @@ describe("the forms", () => {
     const part = (fields) => fields.find((f) => f.key === "parts").itemFields;
     const pa = FORMS.find((f) => f.id === "dilapidation|public_assets|elevations");
     for (const key of ["guardRailsDamages", "retainingWallsDamages", "bridgesDamages"]) {
-      const strip = ({ order, ...f }) => f;
+      // (Their Location is chosen from the sections and areas since Dec 22 2026: defect-location-dec22.test.mjs.)
+      const strip = ({ order, ...f }) => ({ ...f, itemFields: f.itemFields.map(({ areaPicker, ...x }) => x) });
       assert.deepEqual(strip(part(pa.now).find((f) => f.key === key)), strip(part(pa.old).find((f) => f.key === key)));
     }
     for (const t of snap.filter((t) => !isConstructionDefects(t) && !FORMS.some((f) => f.id === `${t.inspectionType}|${t.propertyType}|${t.sectionKey}`))) {

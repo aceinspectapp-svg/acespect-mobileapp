@@ -59901,7 +59901,8 @@
             "type": "text",
             "label": "Location",
             "order": 0,
-            "required": true
+            "required": true,
+            "areaPicker": true
           },
           {
             "key": "element",
@@ -61212,7 +61213,8 @@
             "type": "text",
             "label": "At the (where)",
             "required": true,
-            "order": 0
+            "order": 0,
+            "areaPicker": true
           },
           {
             "key": "element",
@@ -61800,7 +61802,8 @@
                 "type": "text",
                 "label": "At the (where)",
                 "required": true,
-                "order": 0
+                "order": 0,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -62342,7 +62345,8 @@
                 "type": "text",
                 "label": "At the (where)",
                 "required": true,
-                "order": 0
+                "order": 0,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -62941,7 +62945,8 @@
                 "type": "text",
                 "label": "At the (where)",
                 "required": true,
-                "order": 0
+                "order": 0,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -63534,7 +63539,8 @@
                 "type": "text",
                 "label": "At the (where)",
                 "required": true,
-                "order": 0
+                "order": 0,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -64279,7 +64285,8 @@
                 "type": "text",
                 "label": "At the (where)",
                 "required": true,
-                "order": 0
+                "order": 0,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -64876,7 +64883,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -65591,7 +65599,8 @@
                 "type": "text",
                 "label": "At the (where)",
                 "required": true,
-                "order": 0
+                "order": 0,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -66130,7 +66139,8 @@
             "type": "text",
             "label": "At the (where)",
             "required": true,
-            "order": 0
+            "order": 0,
+            "areaPicker": true
           },
           {
             "key": "element",
@@ -66767,7 +66777,8 @@
             "type": "text",
             "label": "Location",
             "order": 0,
-            "required": true
+            "required": true,
+            "areaPicker": true
           },
           {
             "key": "element",
@@ -68164,7 +68175,8 @@
             "type": "text",
             "label": "Location",
             "order": 0,
-            "required": true
+            "required": true,
+            "areaPicker": true
           },
           {
             "key": "element",
@@ -68978,7 +68990,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -69851,7 +69864,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -70684,7 +70698,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -71706,7 +71721,8 @@
             "type": "text",
             "label": "Location",
             "order": 0,
-            "required": true
+            "required": true,
+            "areaPicker": true
           },
           {
             "key": "element",
@@ -72322,7 +72338,8 @@
             "type": "text",
             "label": "Location",
             "order": 0,
-            "required": true
+            "required": true,
+            "areaPicker": true
           },
           {
             "key": "element",
@@ -72938,7 +72955,8 @@
             "type": "text",
             "label": "Location",
             "order": 0,
-            "required": true
+            "required": true,
+            "areaPicker": true
           },
           {
             "key": "element",
@@ -73578,7 +73596,8 @@
             "type": "text",
             "label": "Location",
             "order": 0,
-            "required": true
+            "required": true,
+            "areaPicker": true
           },
           {
             "key": "element",
@@ -74259,7 +74278,8 @@
             "type": "text",
             "label": "Location",
             "order": 0,
-            "required": true
+            "required": true,
+            "areaPicker": true
           },
           {
             "key": "element",
@@ -74952,7 +74972,8 @@
             "type": "text",
             "label": "Location",
             "order": 0,
-            "required": true
+            "required": true,
+            "areaPicker": true
           },
           {
             "key": "element",
@@ -75562,7 +75583,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -76214,7 +76236,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -76865,7 +76888,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -77466,7 +77490,8 @@
             "type": "text",
             "label": "Location",
             "order": 0,
-            "required": true
+            "required": true,
+            "areaPicker": true
           },
           {
             "key": "element",
@@ -78016,7 +78041,8 @@
             "type": "text",
             "label": "Location",
             "order": 0,
-            "required": true
+            "required": true,
+            "areaPicker": true
           },
           {
             "key": "element",
@@ -78852,7 +78878,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -79685,7 +79712,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -80587,7 +80615,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -81477,7 +81506,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -82375,7 +82405,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -83123,7 +83154,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -83577,7 +83609,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -84031,7 +84064,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -84674,7 +84708,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -85576,7 +85611,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -86478,7 +86514,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -87414,7 +87451,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -88119,7 +88157,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -88771,7 +88810,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -89499,7 +89539,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -90216,7 +90257,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -90828,7 +90870,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -91583,7 +91626,8 @@
             "type": "text",
             "label": "Location",
             "order": 0,
-            "required": true
+            "required": true,
+            "areaPicker": true
           },
           {
             "key": "element",
@@ -92874,7 +92918,8 @@
             "type": "text",
             "label": "Location",
             "order": 0,
-            "required": true
+            "required": true,
+            "areaPicker": true
           },
           {
             "key": "element",
@@ -93642,7 +93687,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -94553,7 +94599,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -95398,7 +95445,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -96351,7 +96399,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -97392,7 +97441,8 @@
             "type": "text",
             "label": "Location",
             "order": 0,
-            "required": true
+            "required": true,
+            "areaPicker": true
           },
           {
             "key": "element",
@@ -97997,7 +98047,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -98639,7 +98690,8 @@
             "type": "text",
             "label": "Location",
             "order": 0,
-            "required": true
+            "required": true,
+            "areaPicker": true
           },
           {
             "key": "element",
@@ -99477,7 +99529,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",
@@ -100146,7 +100199,8 @@
                 "type": "text",
                 "label": "Location",
                 "order": 0,
-                "required": true
+                "required": true,
+                "areaPicker": true
               },
               {
                 "key": "element",

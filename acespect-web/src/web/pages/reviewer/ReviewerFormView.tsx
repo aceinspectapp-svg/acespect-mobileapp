@@ -32,7 +32,7 @@ import { ReportWordingStyleContext } from "../../components/reportKit";
 import { wordingFor } from "../../wording/registry";
 import { isPrePurchaseLayout } from "../../prepurchase/PrePurchaseReport";
 import { attentionContacts, buildReportHeader, defaultPurposeFor, withExcludedPhotosRemoved, type AttentionContact } from "../../report";
-import { SectionFieldEditor, PhotoUploadContext } from "../../components/SectionFieldEditor";
+import { SectionFieldEditor, PhotoUploadContext, AreaContext } from "../../components/SectionFieldEditor";
 import { constructionSectionText, isConstructionKey } from "../../construction/sectionText";
 import { Cover as ConstructionCover, ConstructionSectionPreview, useConstructionReport } from "../../construction/ConstructionReport";
 import { constructionPhotoGroups, withPhotoAdded, type PhotoGroup } from "../../construction/photoGroups";
@@ -1980,6 +1980,7 @@ export function ReviewerFormView() {
                               ...(photosLocked ? { photosLocked } : {}),
                             }}
                           >
+                            <AreaContext.Provider value={{ section: selectedSection.name, sections: sections.map((s) => s.name) }}>
                             <PreviousStageSection
                               inspectionId={inspection!.id}
                               sectionKey={selectedSection.key ?? selectedSection.id}
@@ -1997,6 +1998,7 @@ export function ReviewerFormView() {
                               />
                               }
                             />
+                            </AreaContext.Provider>
                           </PhotoUploadContext.Provider>
                           <RemovedPhotosBox photos={removedHere} locked={photosLocked} onRestore={(photo) => restoreRemovedPhoto(selectedSection, photo)} />
                         </div>

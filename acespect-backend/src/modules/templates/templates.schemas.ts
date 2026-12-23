@@ -135,6 +135,9 @@ const baseFieldShape = {
   // asset). Each is a sibling's answer in `equals`, or a list of rows where one counting row (`rows.when`) has one of `rows.anyOf`.
   // Apps that predate it keep the `autoYesWhen` rule.
   autoYesWhenAny: z.array(autoYesRuleSchema).max(40).optional(),
+  // text only: a defect's location, chosen from the inspection's sections and areas or typed (Dec 2026). Apps that predate it show a
+  // text box; the answer is text either way.
+  areaPicker: z.boolean().optional(),
   readOnly: z.boolean().optional(),
   placeholder: z.string().max(200).optional(),
   maxLength: z.number().int().positive().optional(),
@@ -216,6 +219,7 @@ export interface TemplateField {
   requiredInGroup?: boolean;
   autoYesWhen?: { fieldKey: string; equals: string[] };
   autoYesWhenAny?: AutoYesRule[];
+  areaPicker?: boolean;
   readOnly?: boolean;
   placeholder?: string;
   maxLength?: number;

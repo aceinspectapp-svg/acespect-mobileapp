@@ -4,6 +4,9 @@
 //      updated apps and website; builds from before it keep the Average / Poor rule). The answers are DEFECT_ANSWERS below, as approved.
 //      While the answer is Yes, at least one defect is needed (as today) and every defect needs a description AND a photo ("photos" goes
 //      back into `repeat.requiredInEach`; it left on Dec 16 2026, align-dilap-requests-dec16-2026.ts).
+//   4. A defect's Location is chosen from the inspection's sections and areas, starting at the one the defect is logged in, with
+//      "Other (type your own)" (`areaPicker` on its text box, read by the updated apps and website; older builds keep the text box).
+//      The answer is still text, so old locations print as they are. Every defect list of the four report types.
 //
 // Never a defect: satisfactory with typical wear and tear, fair, new, no visible significant damage, not applicable, typical weathering,
 // satisfactory to fair with typical weathering, and -- for now -- "paint is weathered", "surface wear" and "typical weathering and some
@@ -197,6 +200,13 @@ function alignLevel(fields: Field[], entries: Entry[], streetAssets: boolean, wh
     else if (!(repeat.requiredInEach ?? []).includes('photos')) {
       set(repeat as Record<string, unknown>, 'requiredInEach', [...(repeat.requiredInEach ?? []), 'photos'], out, `${where}${list.key}: every defect needs a photo`);
     }
+  }
+  // 4. A defect's Location from the inspection's sections and areas.
+  for (const list of fields.filter((f) => f.type === 'damage-list')) {
+    const location = list.itemFields?.find((f) => f.key === 'location');
+    if (!location) out.skipped.push(`${where}${list.key}: a defect has no location`);
+    else if (location.type !== 'text') out.skipped.push(`${where}${list.key}.location: is ${location.type}, not a text box`);
+    else set(location as Record<string, unknown>, 'areaPicker', true, out, `${where}${list.key}.location: chosen from the sections and areas`);
   }
   for (const f of fields) if (f.type === 'repeating-group' && f.itemFields) alignLevel(f.itemFields, entries, streetAssets, `${where}${f.key}.`, used, out);
 }

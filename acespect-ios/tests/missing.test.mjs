@@ -367,3 +367,32 @@ test('"Any damage / defects?": an answer that means a defect sets it to Yes and 
   const q = street.fields.find((f) => f.key === 'parts').itemFields.find((f) => f.key === 'footpaths_hasDefects');
   assert.equal(q.autoYesWhenAny[0].reason, 'a street asset is damaged or in Average or Poor condition');
 });
+
+test('a defect\'s Location: chosen from the sections and areas, starting at the one it is logged in; old typed words stay (Dec 22 2026)', async () => {
+  // A flat section: the section itself.
+  const driveway = template('residential_house', 'driveway');
+  const add = driveway.fields.find((f) => f.key === 'damages').repeat.addButtonLabel;
+  let ui = await openSection(driveway, { key: 'driveway', answers: { present: 'yes', condition: 'fair', hasDefects: 'yes', damages: [] } });
+  await ui.tap(add);
+  assert.equal(ui.answers().damages[0].location, 'driveway');
+  for (const choice of ['Driveway', 'Paving & Paths', 'Elevations', 'Internal Areas', 'Other (type your own)']) assert.ok(ui.text().includes(choice), choice);
+  assert.ok(!ui.text().includes('Job Information') && !ui.text().includes('Report Summary'), 'not places');
+  // Another place, then the inspector's own words.
+  await ui.tap('Paving & Paths');
+  assert.equal(ui.answers().damages[0].location, 'paving & paths');
+  await ui.tap('Other (type your own)');
+  assert.equal(ui.answers().damages[0].location, '');
+  assert.ok(ui.text().includes('(your own words)'));
+  await ui.stop();
+
+  // A side of the elevations: that side; an older defect's typed location shows as Other with its words.
+  const elevations = template('residential_house', 'elevations');
+  const sideAdd = elevations.fields.find((f) => f.key === 'sides').itemFields.find((f) => f.key === 'damages').repeat.addButtonLabel;
+  ui = await openSection(elevations, { answers: { sides: { front: { inScope: 'yes', condition: 'fair', hasDefects: 'yes', damages: [{ location: 'near the garden tap', notes: 'x' }] } } } });
+  assert.ok(ui.text().includes('Front elevation') && ui.text().includes('Rear elevation'));
+  assert.ok(ui.text().includes('(your own words)'), 'the typed location is kept as Other');
+  await ui.tap(sideAdd);
+  assert.equal(ui.answers().sides.front.damages[1].location, 'front elevation');
+  assert.equal(ui.answers().sides.front.damages[0].location, 'near the garden tap');
+  await ui.stop();
+});

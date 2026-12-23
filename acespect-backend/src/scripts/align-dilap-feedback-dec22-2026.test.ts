@@ -47,11 +47,13 @@ test('from the form before it: each change is made once, and twice is the same a
   let changed = 0;
   for (const row of ours) {
     const before = copy(row.fields);
-    // Undo it: no extra answers, and no photo needed in each defect.
+    // Undo it: no extra answers, no photo needed in each defect, and the Location a text box.
     for (const { q } of questions(before)) delete q.autoYesWhenAny;
     for (const l of lists(before)) {
       const repeat = l.repeat as { requiredInEach?: string[] } | undefined;
       if (repeat?.requiredInEach) repeat.requiredInEach = repeat.requiredInEach.filter((k) => k !== 'photos');
+      const location = l.itemFields?.find((f) => f.key === 'location');
+      if (location) delete location.areaPicker;
     }
     const once = alignFeedback(row.propertyType, row.sectionKey, before);
     assert.deepEqual(before, row.fields, `${row.propertyType} ${row.sectionKey}`);
@@ -113,9 +115,26 @@ test('every defect of the four report types needs a description and a photo whil
   assert.equal(n, 51);
 });
 
+test('every defect\'s Location (54 lists, the guard rails\', retaining walls\' and bridges\' too) is chosen from the sections and areas; it is still text', () => {
+  let n = 0;
+  for (const row of ours) {
+    for (const l of lists(row.fields)) {
+      const location = l.itemFields?.find((f) => f.key === 'location');
+      assert.equal(location?.type, 'text', `${row.propertyType} ${row.sectionKey} ${l.key}`);
+      assert.equal(location?.areaPicker, true, `${row.propertyType} ${row.sectionKey} ${l.key}`);
+      n += 1;
+    }
+  }
+  assert.equal(n, 54);
+  // Nothing else on the forms is a picker.
+  assert.equal((JSON.stringify(ours.map((r) => r.fields)).match(/"areaPicker":true/g) ?? []).length, 54);
+  const others = [...latest.values()].filter((r) => !ours.includes(r));
+  assert.ok(!JSON.stringify(others.map((r) => r.fields)).includes('areaPicker'), 'Construction, Investigations and Pre-Purchase (PPI House among them) keep free text');
+});
+
 test('the template editor keeps the new settings', () => {
   for (const row of ours) {
-    const settings = (v: unknown) => JSON.stringify(v).match(/"(autoYesWhenAny|requiredInEach)":\[[^\]]*\]?/g);
+    const settings = (v: unknown) => JSON.stringify(v).match(/"(autoYesWhenAny|requiredInEach)":\[[^\]]*\]?|"areaPicker":true/g);
     assert.deepEqual(settings(updateTemplateSchema.parse({ fields: row.fields }).fields), settings(row.fields), `${row.propertyType} ${row.sectionKey}`);
   }
   assert.throws(() => updateTemplateSchema.parse({ fields: [{ key: 'q', label: 'Q', type: 'yesno', order: 0, autoYesWhenAny: [{ fieldKey: 'x' }] }] }), 'a rule says what it matches');

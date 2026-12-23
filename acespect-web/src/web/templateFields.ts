@@ -89,6 +89,8 @@ export interface TemplateField {
    * in Poor condition, a damaged street asset; defectQuestion.ts). Phone builds from before it read only `autoYesWhen`.
    */
   autoYesWhenAny?: AutoYesRule[];
+  /** text only: a defect's location, chosen from the inspection's sections and areas or typed (areaChoices.ts). Older apps show a text box. */
+  areaPicker?: boolean;
   readOnly?: boolean;
   placeholder?: string;
   maxLength?: number;

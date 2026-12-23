@@ -32,15 +32,17 @@ test('Public Assets: "If so, please describe" and "If so, where and why" only on
   assert.deepEqual(await shows({ safetyAssessed: 'yes', scopeLimitations: 'yes' }), [true, true]);
 });
 
-test('no photo holds a Dilapidation section open, and a defect needs only its description', () => {
+test('no photo question holds a Dilapidation section open; a defect needs its description and, since Dec 22 2026, a photo', () => {
   for (const t of TEMPLATES.filter((x) => x.inspectionType === 'dilapidation')) {
     const photoLabels = new Set(all(t.fields).filter((f) => f.type === 'photos').map((f) => f.label));
     for (const m of missingAnswers(t.fields, {})) assert.ok(!photoLabels.has(m.label), `${t.propertyType} ${t.sectionKey}: ${m.label}`);
   }
   const form = template('residential_house', 'driveway');
   const list = form.fields.find((f) => f.key === 'damages');
-  const asked = missingAnswers(form.fields, { present: 'yes', condition: 'fair', hasDefects: 'yes', damages: [{ notes: 'crack near the gate' }] }).map((m) => m.label);
-  assert.ok(!asked.includes(list.itemFields.find((f) => f.key === 'photos').label), asked.join(', '));
+  const photos = list.itemFields.find((f) => f.key === 'photos').label;
+  const asked = (damage) => missingAnswers(form.fields, { present: 'yes', condition: 'fair', hasDefects: 'yes', damages: [damage] }).map((m) => m.label);
+  assert.ok(asked({ notes: 'crack near the gate' }).includes(photos), asked({ notes: 'crack near the gate' }).join(', '));
+  assert.ok(!asked({ notes: 'crack near the gate', photos: ['file:///docs/p.jpg'] }).includes(photos));
 });
 
 test('cladding, windows / doors, eaves and downpipes / gutters: optional wherever they are asked', () => {
