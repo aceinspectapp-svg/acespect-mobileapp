@@ -18,7 +18,11 @@ const { renderToStaticMarkup } = await import("react-dom/server");
 const web = await server.ssrLoadModule("/src/web/templateFields.ts");
 const { autoYesCause, autoYesReason, withAutoAnswers } = await server.ssrLoadModule("/src/web/defectQuestion.ts");
 const { SectionFieldEditor } = await server.ssrLoadModule("/src/web/components/SectionFieldEditor.tsx");
-const phone = (app) => server.ssrLoadModule(resolve(webRoot, `../${app}/src/components/inspection/fieldRenderers/types.ts`).replaceAll("\\", "/"));
+// The phone files load without their app's tsconfig (it extends expo's, which only the mobile job installs), as the app-*.test.mjs checks do:
+// the same source, so the check is unchanged.
+const phoneServer = await createServer({ root: webRoot, server: { middlewareMode: true, fs: { strict: false } }, esbuild: { tsconfigRaw: '{"compilerOptions":{}}' }, optimizeDeps: { noDiscovery: true, entries: [] }, logLevel: "error" });
+after(() => phoneServer.close());
+const phone = (app) => phoneServer.ssrLoadModule(resolve(webRoot, `../${app}/src/components/inspection/fieldRenderers/types.ts`).replaceAll("\\", "/"));
 const android = await phone("acespect-mobile");
 const ios = await phone("acespect-ios");
 
