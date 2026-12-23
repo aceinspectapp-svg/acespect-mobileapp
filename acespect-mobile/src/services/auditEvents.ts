@@ -150,6 +150,26 @@ function scheduleFlush(ms: number): void {
   }, ms);
 }
 
+/** The server judged what was sent unusable (not a connection problem): sending it again unchanged would never work. */
+function refused(err: unknown): boolean {
+  const status = (err as { response?: { status?: number } }).response?.status;
+  return status === 400 || status === 413 || status === 422;
+}
+
+/** The events of `batch` a refusal names as invalid (the server's invalidEvents: by id, else by position in the batch). */
+function namedInvalid(err: unknown, batch: PhoneEvent[]): Set<string> {
+  const listed = (err as { response?: { data?: { error?: { details?: { invalidEvents?: unknown } } } } }).response?.data?.error?.details?.invalidEvents;
+  const out = new Set<string>();
+  if (!Array.isArray(listed)) return out;
+  for (const item of listed as { id?: unknown; index?: unknown }[]) {
+    const byId = typeof item?.id === 'string' ? batch.find((e) => e.id === item.id) : undefined;
+    const byIndex = typeof item?.index === 'number' ? batch[item.index] : undefined;
+    const e = byId ?? byIndex;
+    if (e) out.add(e.id);
+  }
+  return out;
+}
+
 export async function flushEvents(): Promise<void> {
   await load();
   if (flushing || queue.length === 0) return;
@@ -157,19 +177,39 @@ export async function flushEvents(): Promise<void> {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { api } = require('./apiClient') as { api: import('axios').AxiosInstance }; // loaded here, not at the top: apiClient itself uses this file
+    const send = (events: PhoneEvent[]) => api.post('/audit/client-events', { sentAt: new Date().toISOString(), device: deviceInfo(), events }, { timeout: 20000 });
+    const drop = (ids: Set<string>) => {
+      queue = queue.filter((e) => !ids.has(e.id));
+      saveSoon();
+    };
     while (queue.length > 0) {
       const batch = queue.slice(0, 100);
       try {
-        await api.post('/audit/client-events', { sentAt: new Date().toISOString(), device: deviceInfo(), events: batch }, { timeout: 20000 });
+        await send(batch);
       } catch (err) {
-        const status = (err as { response?: { status?: number } }).response?.status;
-        // The server judged these events unusable (not a connection problem): drop them rather than send them for ever.
-        if (status === 400 || status === 413 || status === 422) {
-          queue = queue.filter((e) => !batch.some((b) => b.id === e.id));
-          saveSoon();
+        // A connection problem (or a server error): everything stays for the next try.
+        if (!refused(err)) throw err;
+        // The server refused the upload. One bad event must never cost the others, so only events it cannot take are dropped:
+        // 1. the ones it names (invalidEvents, from servers that say);
+        const named = namedInvalid(err, batch);
+        if (named.size > 0) {
+          drop(named);
           continue;
         }
-        throw err;
+        // 2. otherwise each is sent on its own, and only those refused on their own are dropped.
+        if (batch.length > 1) {
+          for (const e of batch) {
+            try {
+              await send([e]);
+            } catch (one) {
+              if (!refused(one)) throw one;
+            }
+            drop(new Set([e.id])); // sent, or refused on its own
+          }
+          continue;
+        }
+        drop(new Set([batch[0]!.id]));
+        continue;
       }
       const sent = new Set(batch.map((b) => b.id));
       queue = queue.filter((e) => !sent.has(e.id));

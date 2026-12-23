@@ -9,6 +9,7 @@ import { prisma } from '../../lib/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { audit, auditHealth } from '../../lib/auditTrail';
 import { recordSubmissionEvent } from '../../lib/submissionLog';
+import { PHONE_ACTION } from './phoneActions';
 
 export type Viewer = { id: string; role: string };
 
@@ -184,7 +185,8 @@ export async function trailHealth() {
 
 // ───────────────────────── events recorded by the phone ─────────────────────────
 
-const ACTION = /^(app|photo|submit|sync|network|draft|queue|auth|section)\.[a-z0-9_.]{1,60}$/;
+// What a phone may record: phoneActions.ts (one list, which the phone apps' tests check every recorded action against).
+const ACTION = PHONE_ACTION;
 export const clientEventsSchema = z.object({
   sentAt: z.string().datetime(),
   device: z
@@ -198,7 +200,16 @@ export const clientEventsSchema = z.object({
     .default({}),
   events: z
     .array(
-      z.object({
+      clientEventSchema(),
+    )
+    .min(1)
+    .max(200),
+});
+export type ClientEvents = z.infer<typeof clientEventsSchema>;
+
+/** One event the phone recorded. */
+function clientEventSchema() {
+  return z.object({
         id: z.string().uuid(),
         at: z.string().datetime(),
         action: z.string().regex(ACTION),
@@ -209,12 +220,25 @@ export const clientEventsSchema = z.object({
         correlationId: z.string().max(64).optional(),
         message: z.string().max(300).optional(),
         metadata: z.record(z.string(), z.unknown()).optional(),
-      }),
-    )
-    .min(1)
-    .max(200),
-});
-export type ClientEvents = z.infer<typeof clientEventsSchema>;
+  });
+}
+
+/**
+ * The events of a refused upload that are themselves invalid (an action not allowed, a bad id or time), by id, with why. Sent back with the
+ * 400, so the phone drops only these and sends the rest again: one bad event never costs the others.
+ */
+export function invalidClientEvents(body: unknown): { index: number; id: string | null; reason: string }[] {
+  const events = (body as { events?: unknown } | null)?.events;
+  if (!Array.isArray(events)) return [];
+  const one = clientEventSchema();
+  return events.flatMap((e, index) => {
+    const r = one.safeParse(e);
+    if (r.success) return [];
+    const id = typeof (e as { id?: unknown } | null)?.id === 'string' ? (e as { id: string }).id : null;
+    const issue = r.error.issues[0];
+    return [{ index, id, reason: `${issue?.path.join('.') || 'event'}: ${issue?.message ?? 'invalid'}`.slice(0, 200) }];
+  });
+}
 
 /**
  * Stores a batch of events the phone recorded (some while it was offline). The phone's clock is not trusted: each event keeps the device time

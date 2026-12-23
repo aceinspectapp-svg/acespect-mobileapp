@@ -6,6 +6,8 @@ import type { AnswerTree } from '../components/inspection/fieldRenderers/types';
 import type { DraftSnapshot } from '../services/offlineStorage';
 import { processServerDiscards, queueServerDiscard, loadDraft, removeDraft, saveDraft, setActiveDraftId, startedOnPhone } from '../services/drafts';
 import { attachDraft, forgetDraft, initLiveSync, liveSyncIdle, resetLiveSync, scheduleSectionSync, sendNow } from '../services/liveSync';
+import { initSubmitAfterSync } from '../services/submitAfterSync';
+import { attachOpenInspection, initInspectionExit, noteSwitchingTo } from '../services/inspectionExit';
 import { buildPayloadFromSnapshot } from '../services/draftPayload';
 import { getCurrentUserId, subscribeCurrentUser } from '../services/owner';
 import { forgetRemovedPhoto, noteSectionAnswers, resetPhotoBackup } from '../services/syncManager';
@@ -329,6 +331,7 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
 
   const startNew = useCallback(() => {
     void persistNow(); // kept on the list (an untouched draft is not saved)
+    void noteSwitchingTo(''); // the inspection open now is left (services/inspectionExit.ts)
     fresh();
     void setActiveDraftId(null);
   }, [persistNow, fresh]);
@@ -374,6 +377,7 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
       return;
     }
     // The draft open now is saved as it is first (it stays on the list), and nothing of it carries over to the one being opened.
+    void noteSwitchingTo(snapshot.top.draftId);
     void persistNow();
     fresh();
     // One downloaded onto the phone (returned to the inspector, an assigned job) is not tagged yet: it is the signed-in inspector's.
@@ -534,6 +538,14 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
   useEffect(() => {
     attachDraft({ snapshot: snapshotNow });
     initLiveSync();
+    initSubmitAfterSync(); // submits kept on the phone until everything was on the server carry on (services/submitAfterSync.ts)
+    // Where the inspector leaves an inspection (services/inspectionExit.ts) reads the open one through this.
+    attachOpenInspection(() => {
+      const top = topRef.current;
+      const job = answersRef.current['job-info'] as Record<string, unknown> | undefined;
+      return top.draftId ? { draftId: top.draftId, inspectionId: top.assignmentId ?? top.draftId, jobNo: typeof job?.jobNumber === 'string' && job.jobNumber ? job.jobNumber : undefined } : null;
+    });
+    void initInspectionExit();
     return () => attachDraft(null);
   }, [snapshotNow]);
 

@@ -21,6 +21,8 @@ import type { DraftSnapshot } from './offlineStorage';
  *     passed-on        a reviewer passed it to another inspector;
  *     signed-out       this phone was signed out because the inspector signed in on another phone: held until the next sign-in here
  *                      compares it with the server (then it is sent as normal if nothing changed there).
+ *     sent-for-review  the server answered NOT_A_DRAFT to a save: the inspection was already sent for review (finalized on the web), so
+ *                      it takes no more changes. What this phone never sent is kept and listed, and discarding it warns first.
  *
  * Same file in acespect-mobile and acespect-ios.
  */
@@ -28,7 +30,7 @@ import type { DraftSnapshot } from './offlineStorage';
 const NUMBERS_KEY = 'offline:savenumbers:v1';
 const HELD_KEY = 'offline:heldcopies:v1';
 
-export type HeldReason = 'newer-elsewhere' | 'submitted' | 'discarded' | 'passed-on' | 'signed-out';
+export type HeldReason = 'newer-elsewhere' | 'submitted' | 'discarded' | 'passed-on' | 'signed-out' | 'sent-for-review';
 export interface UnsentPart { sections: { key: string; name: string }[]; photos: number }
 export interface HeldCopy {
   reason: HeldReason;
@@ -156,6 +158,7 @@ export function heldText(h: HeldCopy): string {
     case 'submitted': return 'Older copy on this phone. This inspection was already submitted from another device.';
     case 'discarded': return 'Older copy on this phone. This inspection was discarded on another device.';
     case 'passed-on': return 'Older copy on this phone. This inspection was passed to another inspector.';
+    case 'sent-for-review': return 'Not sent: this inspection was already sent for review, so the server takes no more changes from this phone. This copy is kept, read-only.';
     case 'signed-out': return 'Not sent: you signed in on another device. It is checked against the server when you sign in here again.';
   }
 }

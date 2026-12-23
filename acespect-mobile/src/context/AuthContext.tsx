@@ -13,6 +13,7 @@ import { claimQueueFor, onConnectionBack, processQueue } from '../services/syncM
 import { compareWithServer } from '../services/serverCopy';
 import { sendNow } from '../services/liveSync';
 import { holdUnsentWork, type LeftOnPhone } from '../services/signedInElsewhere';
+import { recordExit } from '../services/inspectionExit';
 import { describeUnsent, nothingUnsent, sendEverything, unsentTotal } from '../services/unsent';
 import { colors, radius, spacing, typography } from '../theme';
 import { authApi } from '../services/authApi';
@@ -217,6 +218,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOutNow = useCallback(async () => {
+    await recordExit('logout'); // the inspection open now is left (services/inspectionExit.ts)
     const refresh = await tokenStorage.getRefreshToken();
     if (refresh) {
       try {

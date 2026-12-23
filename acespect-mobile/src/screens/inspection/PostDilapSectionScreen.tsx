@@ -6,6 +6,7 @@ import * as Crypto from 'expo-crypto';
 import { Ionicons } from '@expo/vector-icons';
 import type { AppScreenProps } from '../../navigation/types';
 import { useInspectionDraft } from '../../context/InspectionDraftContext';
+import { useInspectionPosition } from '../../hooks/useInspectionPosition';
 import { InspectionHeader } from '../../components/inspection/InspectionHeader';
 import { PhotoBackupBar } from '../../components/inspection/PhotoBackupBar';
 import { FieldLabel, PillSelect, PlainTextInput } from '../../components/inspection/fieldKit';
@@ -53,6 +54,7 @@ const suggestShowOriginal = (s: ParagraphStatus) => s === 'changed' || s === 're
 export function PostDilapSectionScreen({ navigation, route }: AppScreenProps<'PostDilapSection'>) {
   const { baselineSectionId, title, order } = route.params;
   const draft = useInspectionDraft();
+  useInspectionPosition(sectionKeyFor(baselineSectionId), title);
   const { original, error } = useOriginal(draft.getTop().assignmentId);
   const section = useMemo(() => (original ? findSection(original, baselineSectionId) : undefined), [original, baselineSectionId]);
   const key = sectionKeyFor(baselineSectionId);

@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { AuthNavigator } from './AuthNavigator';
 import { AppNavigator } from './AppNavigator';
 import { colors } from '../theme';
+import { focusedRoute, noteRoute, type NavState } from '../services/inspectionExit';
 
 /**
  * Top-level navigation switch. Authentication state — not imperative
@@ -25,7 +26,8 @@ export function RootNavigator() {
   }
 
   return (
-    <NavigationContainer>
+    // Every screen change is noted: where the inspector is in an inspection, and when they leave it (services/inspectionExit.ts).
+    <NavigationContainer onStateChange={(state) => void noteRoute(focusedRoute(state as NavState))}>
       {isAuthenticated ? <AppNavigator /> : <AuthNavigator />}
     </NavigationContainer>
   );

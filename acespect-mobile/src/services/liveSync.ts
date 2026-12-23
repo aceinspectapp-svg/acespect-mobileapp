@@ -329,8 +329,17 @@ async function put(snap: DraftSnapshot, key: string, payload: object): Promise<'
       return 'held';
     }
     if (isWithOtherInspector(err)) { stopped.set(d, WITH_OTHER_INSPECTOR_MESSAGE); return 'final'; }
-    // Already sent for review, or not this inspector's: saving more of it can never work.
-    if (e.response?.data?.error?.code === 'NOT_A_DRAFT' || st === 403) return 'final';
+    // Already sent for review: the server takes no more changes. What this phone never sent is NOT dropped: the copy is held, read-only,
+    // with its unsent sections listed, and discarding it says what would be lost (services/serverCopy.ts).
+    if (e.response?.data?.error?.code === 'NOT_A_DRAFT') {
+      await markHeld(d, { reason: 'sent-for-review', rowId: rowOf(snap), unsent: await unsentPartOf(d, snap) });
+      const h = await heldCopy(d);
+      stopped.set(d, h ? heldText(h) : 'Already sent for review.');
+      recordEvent('sync.not_a_draft', { inspectionId: rowOf(snap), severity: 'warning', message: 'Not sent: the inspection was already sent for review; the phone keeps its copy read-only', metadata: { sections: (pending[d] ?? []).length } });
+      return 'held';
+    }
+    // Not this inspector's: saving more of it can never work.
+    if (st === 403) return 'final';
     // The server judged THIS section invalid: skip it, carry on with the others, and say so.
     if (st === 400 || st === 413 || st === 422) { refused.set(id2(d, key), e.response?.data?.error?.message ?? 'refused'); return 'refused'; }
     throw err;

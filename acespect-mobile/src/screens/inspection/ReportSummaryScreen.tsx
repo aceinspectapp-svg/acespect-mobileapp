@@ -20,12 +20,14 @@ import { colors, radius, shadows, spacing, typography } from '../../theme';
 import { getSectionGroupsForProperty } from '../../constants/inspectionSections';
 import { INSPECTION_TYPES } from '../../constants/inspectionData';
 import { AppScreenProps } from '../../navigation/types';
-import { useInspectionDraft } from '../../context/InspectionDraftContext';
+import { useInspectionDraft, type SubmitPayload } from '../../context/InspectionDraftContext';
 import { runSubmission, enqueueSubmission, receiptMatches } from '../../services/syncManager';
 import { heldCopy, heldText, isStaleCopy, markHeld, staleDetails, type HeldCopy } from '../../services/serverCopy';
 import { unsentPartOf } from '../../services/liveSync';
 import { reportProblem, reportStep } from '../../services/problemReport';
-import { beginCorrelation } from '../../services/auditEvents';
+import { beginCorrelation, recordEvent } from '../../services/auditEvents';
+import { countOf, describeCount, handOverSubmit, queueSubmitAfterSync, syncInspection, unsentOf } from '../../services/submitAfterSync';
+import { recordExit } from '../../services/inspectionExit';
 import { PhotoBackupBar } from '../../components/inspection/PhotoBackupBar';
 import { JobSetupData } from '../../types/jobSetup';
 
@@ -190,6 +192,71 @@ export function ReportSummaryScreen({ navigation, route }: AppScreenProps<'Repor
   // attempt. If the network really is down the attempt fails quickly and the inspection is queued exactly the same way.
   const isOnline = net.isConnected !== false;
 
+  /** Back to the screen as it was: Submit can be pressed again. */
+  const stopHere = () => {
+    startedRef.current = false;
+    setSubmitting(false);
+    setSubmitStatus('');
+  };
+
+  /** A question with Cancel and one action: true when the action was chosen. */
+  const ask = (title: string, message: string, action: string) =>
+    new Promise<boolean>((done) =>
+      Alert.alert(title, message, [
+        { text: 'Cancel', style: 'cancel', onPress: () => done(false) },
+        { text: action, onPress: () => done(true) },
+      ], { cancelable: true, onDismiss: () => done(false) }),
+    );
+
+  /**
+   * Sends what of this inspection is not on the server yet, showing how far it is. True once the server has confirmed all of it (the submit
+   * may go now). Without a connection the submit is kept on the phone and sent by itself after the sync; when something cannot be sent,
+   * nothing is submitted and the inspector can retry.
+   */
+  const syncFirst = async (draftId: string, payload: SubmitPayload, goHome: () => void, olderCopy: (h?: HeldCopy) => Promise<void>): Promise<boolean> => {
+    for (;;) {
+      setSubmitStatus('Sending to the server…');
+      const outcome = await syncInspection(draftId, (done, total) => setSubmitStatus(`Sending to the server: ${done} of ${total}…`));
+      if (outcome.ok) {
+        await handOverSubmit(draftId, payload, 'now');
+        setSubmitStatus('');
+        return true;
+      }
+      if (outcome.held) {
+        await olderCopy(await heldCopy(draftId));
+        return false;
+      }
+      if (outcome.offline) {
+        await queueSubmitAfterSync(draftId, payload, outcome.left);
+        await recordExit('submit');
+        await draft.closeCurrent();
+        setSubmitting(false);
+        setSubmitStatus('');
+        Alert.alert(
+          'Waiting for connection – will submit after sync',
+          `${describeCount(outcome.left)} of this inspection are not on the server yet. They stay on this phone and are sent when it is back online; the inspection is then submitted by itself. Until then it is listed under "Unfinished inspections".`,
+          [{ text: 'OK', onPress: goHome }],
+          { cancelable: false },
+        );
+        return false;
+      }
+      const n = countOf(outcome.left);
+      recordEvent('submit.blocked_unsynced', {
+        inspectionId: payload.id, jobNo: payload.jobNo, severity: 'warning',
+        message: `Not submitted: ${n} item${n === 1 ? '' : 's'} could not be sent`, metadata: { ...outcome.left, reason: 'failed', error: outcome.error ?? null },
+      });
+      const again = await ask(
+        `Not submitted – ${n} item${n === 1 ? '' : 's'} could not be sent`,
+        `${describeCount(outcome.left)} did not reach the server${outcome.error ? ` (${outcome.error})` : ''}. Nothing was submitted, and everything is still on this phone.`,
+        'Retry',
+      );
+      if (!again) {
+        stopHere();
+        return false;
+      }
+    }
+  };
+
   const onGenerate = async () => {
     // A second tap (or one made after a failed attempt cleared the draft) must never send a blank inspection under this job number.
     if (!canSubmit || submitting || startedRef.current) return;
@@ -264,6 +331,21 @@ export function ReportSummaryScreen({ navigation, route }: AppScreenProps<'Repor
     const heldNow = await heldCopy(draft.getTop().draftId);
     if (heldNow) return olderCopy(heldNow);
 
+    // Everything of this inspection must be on the server before it is submitted (services/submitAfterSync.ts).
+    const draftId = draft.getTop().draftId;
+    await draft.flush();
+    const unsent = await unsentOf(draftId);
+    if (countOf(unsent) > 0) {
+      reportStep('submit held: not everything sent yet', { inspectionId: payload.id, jobNo: payload.jobNo, ...unsent });
+      recordEvent('submit.blocked_unsynced', {
+        inspectionId: payload.id, jobNo: payload.jobNo, severity: 'notice',
+        message: `Submit held: ${describeCount(unsent)} not on the server yet`, metadata: { ...unsent, reason: 'unsent' },
+      });
+      const go = await ask('Not everything has been sent yet', `Not everything has been sent yet: ${describeCount(unsent)}. Submit will happen automatically once they're sent.`, 'Sync and submit');
+      if (!go) return stopHere();
+      if (!(await syncFirst(draftId, payload, goHome, olderCopy))) return;
+    }
+
     // No signal at all -- don't bother attempting uploads that would just
     // hang/time out. Save the finished inspection for the sync queue to pick
     // up the moment connectivity returns (foreground-triggered; see
@@ -271,6 +353,7 @@ export function ReportSummaryScreen({ navigation, route }: AppScreenProps<'Repor
     if (!isOnline) {
       reportStep('submit queued: phone reports no connection', { inspectionId: payload.id, jobNo: payload.jobNo, sections: payload.sections.length });
       await enqueueSubmission(payload);
+      await recordExit('submit');
       draft.finishCurrent();
       setSubmitting(false);
       Alert.alert(
@@ -287,6 +370,7 @@ export function ReportSummaryScreen({ navigation, route }: AppScreenProps<'Repor
       const res = await runSubmission(payload);
       reportStep('submit finished', { inspectionId: payload.id, jobNo: payload.jobNo, sections: res.receipt?.sections, photos: res.receipt?.photos, skipped: res.skippedPhotos ?? 0 });
       const ok = receiptMatches(payload, res);
+      await recordExit('submit');
       Alert.alert(
         ok ? 'Sent ✓' : 'Sent — please check',
         ok
@@ -306,6 +390,7 @@ export function ReportSummaryScreen({ navigation, route }: AppScreenProps<'Repor
       // same way an offline submit would be and let the sync queue retry.
       reportProblem('submit', err, { inspectionId: payload.id, jobNo: payload.jobNo, sections: payload.sections.length, photos: payload.expected?.photos });
       await enqueueSubmission(payload);
+      await recordExit('submit');
       draft.finishCurrent();
       const e = err as { response?: { data?: { error?: { message?: string } } }; message?: string };
       Alert.alert(
