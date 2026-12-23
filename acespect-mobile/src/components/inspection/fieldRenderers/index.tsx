@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, typography } from '../../../theme';
 import { Button, ProgressBar } from '../../ui';
 import type { TemplateField, TemplateFieldType, TemplateLayout } from '../../../services/templateApi';
-import { AnswerChange, AnswerTree, AnswerValue, FieldRendererProps, applyChange, isAutoYes, isGateSatisfied, isRepeatRequirementMet, withGroupLeads, withoutHiddenAnswers } from './types';
+import { AnswerChange, AnswerTree, AnswerValue, FieldRendererProps, applyChange, autoYesReason, isAutoYes, isGateSatisfied, isRepeatRequirementMet, withGroupLeads, withoutHiddenAnswers } from './types';
 import { useInspectionDraft } from '../../../context/InspectionDraftContext';
 import { photoFilesIn, screenStep } from '../../../utils/answerPath';
 import { computeCategoryGroups, defaultInstanceLabel, instancesOf } from '../../../utils/missingAnswers';
@@ -86,6 +86,7 @@ export function FieldListRenderer({
               scope={shown}
               missing={is([...path, field.key])}
               locked={isAutoYes(field, shown)}
+              lockedReason={autoYesReason(field, visible, shown)}
             />
             {isDefectOpen(field, scope) && (
               <View style={styles.defectCard}>

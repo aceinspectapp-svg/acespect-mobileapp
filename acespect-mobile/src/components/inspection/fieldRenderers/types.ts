@@ -1,4 +1,4 @@
-import type { TemplateField } from '../../../services/templateApi';
+import type { AutoYesRule, TemplateField } from '../../../services/templateApi';
 
 /**
  * A single nested JSON tree of answers, not typed per-section state --
@@ -44,6 +44,8 @@ export interface FieldRendererProps {
   missing?: boolean;
   /** The answer is set by another question and cannot be changed here (isAutoYes). */
   locked?: boolean;
+  /** Why it is locked, said under it (autoYesReason). */
+  lockedReason?: string;
 }
 
 /**
@@ -106,10 +108,49 @@ export function withGroupLeads(fields: TemplateField[], scope: AnswerTree): Temp
   });
 }
 
-/** True while `field` is set to Yes and locked by its sibling (`autoYesWhen`). `scope`: this level's answers, without those of hidden questions. */
-export function isAutoYes(field: TemplateField, scope: AnswerTree): boolean {
+const answers = (value: unknown, equals: string[]): string[] =>
+  (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === 'string' && equals.includes(v));
+
+/**
+ * What sets `field` to Yes and locks it, or null: its sibling's answer (`autoYesWhen`, the condition Average or Poor), or another answer on
+ * the item that means a defect (`autoYesWhenAny`). `scope`: this level's answers, without those of hidden questions. The same rule as the
+ * website's (acespect-web defectQuestion.ts).
+ */
+export function autoYesCause(field: TemplateField, scope: AnswerTree): { fieldKey: string; equals?: string[]; rows?: AutoYesRule['rows']; reason?: string } | null {
+  if (field.type !== 'yesno' || !isGateSatisfied(field, scope)) return null;
   const auto = field.autoYesWhen;
-  return !!auto && isGateSatisfied(field, scope) && auto.equals.includes(scope[auto.fieldKey] as string);
+  if (auto && auto.equals.includes(scope[auto.fieldKey] as string)) return auto;
+  for (const rule of field.autoYesWhenAny ?? []) {
+    const value = scope[rule.fieldKey];
+    if (rule.rows) {
+      const { when, anyOf } = rule.rows;
+      const rows = Array.isArray(value) ? (value as unknown[]) : [];
+      const hit = rows.some((row) => {
+        if (!row || typeof row !== 'object' || Array.isArray(row)) return false;
+        const r = row as AnswerTree;
+        return (!when || answers(r[when.fieldKey], when.equals).length > 0) && anyOf.some((c) => answers(r[c.fieldKey], c.equals).length > 0);
+      });
+      if (hit) return rule;
+    } else if (rule.equals && answers(value, rule.equals).length > 0) return rule;
+  }
+  return null;
+}
+
+/** True while `field` is set to Yes and locked (autoYesCause). `scope`: this level's answers, without those of hidden questions. */
+export function isAutoYes(field: TemplateField, scope: AnswerTree): boolean {
+  return autoYesCause(field, scope) !== null;
+}
+
+/** Why the answer is locked, said under it: "the condition is Average or Poor" / "of the answer “Leaning” (Condition details)". */
+export function autoYesReason(field: TemplateField, fields: TemplateField[], scope: AnswerTree): string {
+  const cause = autoYesCause(field, scope);
+  if (!cause) return '';
+  if (cause === field.autoYesWhen) return 'the condition is Average or Poor';
+  if (cause.reason) return cause.reason;
+  const asked = fields.find((f) => f.key === cause.fieldKey);
+  const said = answers(scope[cause.fieldKey], cause.equals ?? []).map((v) => `“${asked?.options?.find((o) => o.value === v)?.label ?? v}”`);
+  const label = asked?.label?.replace(/\s*\*$/, '');
+  return `of the answer ${said.join(', ')}${label ? ` (${label})` : ''}`;
 }
 
 /**

@@ -59731,7 +59731,7 @@
     "propertyType": "apartment",
     "sectionKey": "custom_structure",
     "name": "Additional Structure / Room",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "description",
@@ -59891,7 +59891,8 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes"
+            "notes",
+            "photos"
           ]
         },
         "itemFields": [
@@ -61020,7 +61021,7 @@
     "propertyType": "apartment",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 15,
+    "version": 16,
     "fields": [
       {
         "key": "present",
@@ -61201,7 +61202,8 @@
             ]
           },
           "requiredInEach": [
-            "notes"
+            "notes",
+            "photos"
           ]
         },
         "itemFields": [
@@ -61550,7 +61552,7 @@
     "propertyType": "apartment",
     "sectionKey": "elevations",
     "name": "Main structure (Elevations)",
-    "version": 16,
+    "version": 17,
     "fields": [
       {
         "key": "sides",
@@ -61756,7 +61758,18 @@
                 "average",
                 "poor"
               ]
-            }
+            },
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "alsoNoted",
+                "equals": [
+                  "paint_is_peeling_from_weatherboards",
+                  "downpipe_is_not_connected_to_the_stormwater_system",
+                  "eaves_have_water_stains",
+                  "eaves_have_mould"
+                ]
+              }
+            ]
           },
           {
             "key": "damages",
@@ -61777,7 +61790,8 @@
                 ]
               },
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -62127,7 +62141,7 @@
     "propertyType": "apartment",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 15,
+    "version": 16,
     "fields": [
       {
         "key": "items",
@@ -62318,7 +62332,8 @@
                 ]
               },
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -62666,7 +62681,7 @@
     "propertyType": "apartment",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Loading Bay / Shed",
-    "version": 14,
+    "version": 15,
     "fields": [
       {
         "key": "structures",
@@ -62916,7 +62931,8 @@
                 ]
               },
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -63285,7 +63301,7 @@
     "propertyType": "apartment",
     "sectionKey": "internal_areas",
     "name": "Internal",
-    "version": 15,
+    "version": 16,
     "fields": [
       {
         "key": "rooms",
@@ -63508,7 +63524,8 @@
                 ]
               },
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -64073,7 +64090,7 @@
     "propertyType": "apartment",
     "sectionKey": "paving_paths",
     "name": "Paving / Parking areas / Basement car parks",
-    "version": 15,
+    "version": 16,
     "fields": [
       {
         "key": "areas",
@@ -64252,7 +64269,8 @@
                 ]
               },
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -64604,7 +64622,7 @@
     "propertyType": "apartment",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 12,
+    "version": 13,
     "fields": [
       {
         "key": "items",
@@ -64848,7 +64866,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -65303,7 +65322,7 @@
     "propertyType": "apartment",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 13,
+    "version": 14,
     "fields": [
       {
         "key": "present",
@@ -65535,7 +65554,17 @@
                 "average",
                 "poor"
               ]
-            }
+            },
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "details",
+                "equals": [
+                  "there_is_some_decay",
+                  "the_wall_is_bowed",
+                  "the_wall_is_leaning"
+                ]
+              }
+            ]
           },
           {
             "key": "damages",
@@ -65552,7 +65581,8 @@
                 ]
               },
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -65898,7 +65928,7 @@
     "propertyType": "apartment",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering and Chimney",
-    "version": 14,
+    "version": 15,
     "fields": [
       {
         "key": "status",
@@ -66041,7 +66071,39 @@
             "average",
             "poor"
           ]
-        }
+        },
+        "autoYesWhenAny": [
+          {
+            "fieldKey": "with",
+            "equals": [
+              "some_surface_rust",
+              "cracked_tiles",
+              "gaps_at_flashings",
+              "loose_sheets"
+            ]
+          },
+          {
+            "fieldKey": "lowerCondition",
+            "equals": [
+              "average",
+              "poor"
+            ]
+          },
+          {
+            "fieldKey": "chimneyCondition",
+            "equals": [
+              "average",
+              "poor"
+            ]
+          },
+          {
+            "fieldKey": "chimneyWith",
+            "equals": [
+              "gaps_and_cracking_to_the_brickwork",
+              "loose_flashings"
+            ]
+          }
+        ]
       },
       {
         "key": "damages",
@@ -66058,7 +66120,8 @@
             ]
           },
           "requiredInEach": [
-            "notes"
+            "notes",
+            "photos"
           ]
         },
         "itemFields": [
@@ -66563,7 +66626,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "custom_structure",
     "name": "Additional Structure / Room",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "description",
@@ -66694,7 +66757,8 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes"
+            "notes",
+            "photos"
           ]
         },
         "itemFields": [
@@ -67896,7 +67960,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 12,
+    "version": 13,
     "fields": [
       {
         "key": "present",
@@ -68090,7 +68154,8 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes"
+            "notes",
+            "photos"
           ]
         },
         "itemFields": [
@@ -68562,7 +68627,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 19,
+    "version": 20,
     "fields": [
       {
         "key": "sides",
@@ -68850,7 +68915,42 @@
                 "average",
                 "poor"
               ]
-            }
+            },
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "damageSummary",
+                "equals": [
+                  "several_minor_gaps_and_cracks",
+                  "multiple_items_of_damage_throughout"
+                ]
+              },
+              {
+                "fieldKey": "cladding",
+                "equals": [
+                  "paint_is_flaking_from_sections",
+                  "timber_is_cracked",
+                  "decay_to_some_boards"
+                ]
+              },
+              {
+                "fieldKey": "windowsDoors",
+                "equals": [
+                  "paint_flaking_from_timber",
+                  "gaps_at_windows_cladding",
+                  "broken_glazing",
+                  "decay_to_some_frames_or_sashes",
+                  "door_delaminating"
+                ]
+              },
+              {
+                "fieldKey": "downpipesGutters",
+                "equals": [
+                  "rusted",
+                  "sagging_or_loose",
+                  "not_connected_to_stormwater_system"
+                ]
+              }
+            ]
           },
           {
             "key": "damages",
@@ -68868,7 +68968,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -69523,7 +69624,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 16,
+    "version": 17,
     "fields": [
       {
         "key": "items",
@@ -69708,7 +69809,17 @@
                 "average",
                 "poor"
               ]
-            }
+            },
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "conditionDetails",
+                "equals": [
+                  "decayed",
+                  "loose_or_missing_palings",
+                  "leaning"
+                ]
+              }
+            ]
           },
           {
             "key": "damages",
@@ -69730,7 +69841,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -70239,7 +70351,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage & Other Structures",
-    "version": 16,
+    "version": 17,
     "fields": [
       {
         "key": "structures",
@@ -70512,7 +70624,35 @@
                 "average",
                 "poor"
               ]
-            }
+            },
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "cladding",
+                "equals": [
+                  "paint_is_flaking_from_sections",
+                  "timber_is_cracked",
+                  "decay_to_some_boards"
+                ]
+              },
+              {
+                "fieldKey": "windowsDoors",
+                "equals": [
+                  "paint_flaking_from_timber",
+                  "gaps_at_windows_cladding",
+                  "broken_glazing",
+                  "decay_to_some_frames_or_sashes",
+                  "door_delaminating"
+                ]
+              },
+              {
+                "fieldKey": "downpipesGutters",
+                "equals": [
+                  "rusted",
+                  "sagging_or_loose",
+                  "not_connected_to_stormwater_system"
+                ]
+              }
+            ]
           },
           {
             "key": "damages",
@@ -70534,7 +70674,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -71190,7 +71331,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "internal_areas",
     "name": "Warehouse & Production",
-    "version": 14,
+    "version": 15,
     "fields": [
       {
         "key": "gen_renovationsInProgress",
@@ -71528,7 +71669,16 @@
             "poor"
           ]
         },
-        "sectionLetter": "Warehouse Area"
+        "sectionLetter": "Warehouse Area",
+        "autoYesWhenAny": [
+          {
+            "fieldKey": "wh_damageSummary",
+            "equals": [
+              "several_minor_gaps_and_cracks",
+              "multiple_items_of_damage_throughout"
+            ]
+          }
+        ]
       },
       {
         "key": "wh_damages",
@@ -71546,7 +71696,8 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes"
+            "notes",
+            "photos"
           ]
         },
         "itemFields": [
@@ -72134,7 +72285,16 @@
             "poor"
           ]
         },
-        "sectionLetter": "Production Area"
+        "sectionLetter": "Production Area",
+        "autoYesWhenAny": [
+          {
+            "fieldKey": "prod_damageSummary",
+            "equals": [
+              "several_minor_gaps_and_cracks",
+              "multiple_items_of_damage_throughout"
+            ]
+          }
+        ]
       },
       {
         "key": "prod_damages",
@@ -72152,7 +72312,8 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes"
+            "notes",
+            "photos"
           ]
         },
         "itemFields": [
@@ -72740,7 +72901,16 @@
             "poor"
           ]
         },
-        "sectionLetter": "Warehouse Floors"
+        "sectionLetter": "Warehouse Floors",
+        "autoYesWhenAny": [
+          {
+            "fieldKey": "hard_damageSummary",
+            "equals": [
+              "several_minor_gaps_and_cracks",
+              "multiple_items_of_damage_throughout"
+            ]
+          }
+        ]
       },
       {
         "key": "hard_damages",
@@ -72758,7 +72928,8 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes"
+            "notes",
+            "photos"
           ]
         },
         "itemFields": [
@@ -73370,7 +73541,16 @@
             "poor"
           ]
         },
-        "sectionLetter": "Production Area Floors"
+        "sectionLetter": "Production Area Floors",
+        "autoYesWhenAny": [
+          {
+            "fieldKey": "pfl_damageSummary",
+            "equals": [
+              "several_minor_gaps_and_cracks",
+              "multiple_items_of_damage_throughout"
+            ]
+          }
+        ]
       },
       {
         "key": "pfl_damages",
@@ -73388,7 +73568,8 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes"
+            "notes",
+            "photos"
           ]
         },
         "itemFields": [
@@ -74040,7 +74221,17 @@
             "poor"
           ]
         },
-        "sectionLetter": "Roof Underside & Frame"
+        "sectionLetter": "Roof Underside & Frame",
+        "autoYesWhenAny": [
+          {
+            "fieldKey": "roofin_damageSummary",
+            "equals": [
+              "water_stains",
+              "cracks_and_gaps",
+              "items_of_damage_throughout"
+            ]
+          }
+        ]
       },
       {
         "key": "roofin_damages",
@@ -74058,7 +74249,8 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes"
+            "notes",
+            "photos"
           ]
         },
         "itemFields": [
@@ -74627,7 +74819,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "notes",
     "name": "Notes / Post Project / Defects",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "postProject",
@@ -74750,7 +74942,8 @@
             ]
           },
           "requiredInEach": [
-            "notes"
+            "notes",
+            "photos"
           ]
         },
         "itemFields": [
@@ -75176,7 +75369,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "paving_paths",
     "name": "Paving / Car Park",
-    "version": 15,
+    "version": 16,
     "fields": [
       {
         "key": "areas",
@@ -75359,7 +75552,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -75792,7 +75986,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "pool_spa",
     "name": "Offices & Staff Facilities",
-    "version": 14,
+    "version": 15,
     "fields": [
       {
         "key": "areas",
@@ -75979,7 +76173,16 @@
                 "average",
                 "poor"
               ]
-            }
+            },
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "damageSummary",
+                "equals": [
+                  "several_minor_cracks_and_gaps",
+                  "items_of_damage_throughout"
+                ]
+              }
+            ]
           },
           {
             "key": "damages",
@@ -76001,7 +76204,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -76454,7 +76658,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 16,
+    "version": 17,
     "fields": [
       {
         "key": "present",
@@ -76624,7 +76828,16 @@
                 "average",
                 "poor"
               ]
-            }
+            },
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "conditionDetails",
+                "equals": [
+                  "decayed",
+                  "leaning"
+                ]
+              }
+            ]
           },
           {
             "key": "damages",
@@ -76642,7 +76855,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -77093,7 +77307,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "roof_chimneys",
     "name": "Roof & Chimneys",
-    "version": 11,
+    "version": 12,
     "fields": [
       {
         "key": "inspectionStatus",
@@ -77213,7 +77427,18 @@
             "average",
             "poor"
           ]
-        }
+        },
+        "autoYesWhenAny": [
+          {
+            "fieldKey": "generalObservations",
+            "equals": [
+              "some_surface_rust",
+              "gaps_at_flashings",
+              "gaps_cracking_to_chimney_brickwork",
+              "chimney_appears_unstable"
+            ]
+          }
+        ]
       },
       {
         "key": "damages",
@@ -77231,7 +77456,8 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes"
+            "notes",
+            "photos"
           ]
         },
         "itemFields": [
@@ -77649,7 +77875,7 @@
     "propertyType": "public_assets",
     "sectionKey": "custom_structure",
     "name": "Additional Structure / Room",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "description",
@@ -77780,7 +78006,8 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes"
+            "notes",
+            "photos"
           ]
         },
         "itemFields": [
@@ -78470,7 +78697,7 @@
     "propertyType": "public_assets",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "items",
@@ -78615,7 +78842,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -79072,7 +79300,7 @@
     "propertyType": "public_assets",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 18,
+    "version": 19,
     "fields": [
       {
         "key": "parts",
@@ -79387,7 +79615,45 @@
                 "poor"
               ]
             },
-            "sectionLetter": "Footpaths & Crossovers"
+            "sectionLetter": "Footpaths & Crossovers",
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "footpaths_assets",
+                "rows": {
+                  "when": {
+                    "fieldKey": "count",
+                    "equals": [
+                      "item1",
+                      "item2",
+                      "item3"
+                    ]
+                  },
+                  "anyOf": [
+                    {
+                      "fieldKey": "defectKind",
+                      "equals": [
+                        "crack",
+                        "subsidence",
+                        "gap",
+                        "chipping",
+                        "leaning",
+                        "damage",
+                        "rust",
+                        "graffiti"
+                      ]
+                    },
+                    {
+                      "fieldKey": "condition",
+                      "equals": [
+                        "average",
+                        "poor"
+                      ]
+                    }
+                  ]
+                },
+                "reason": "a street asset is damaged or in Average or Poor condition"
+              }
+            ]
           },
           {
             "key": "footpaths_damages",
@@ -79409,7 +79675,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -80250,7 +80517,45 @@
                 "poor"
               ]
             },
-            "sectionLetter": "Nature Strip, Light Posts, Signage, Trees"
+            "sectionLetter": "Nature Strip, Light Posts, Signage, Trees",
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "naturestrip_assets",
+                "rows": {
+                  "when": {
+                    "fieldKey": "count",
+                    "equals": [
+                      "item1",
+                      "item2",
+                      "item3"
+                    ]
+                  },
+                  "anyOf": [
+                    {
+                      "fieldKey": "defectKind",
+                      "equals": [
+                        "crack",
+                        "subsidence",
+                        "gap",
+                        "chipping",
+                        "leaning",
+                        "damage",
+                        "rust",
+                        "graffiti"
+                      ]
+                    },
+                    {
+                      "fieldKey": "condition",
+                      "equals": [
+                        "average",
+                        "poor"
+                      ]
+                    }
+                  ]
+                },
+                "reason": "a street asset is damaged or in Average or Poor condition"
+              }
+            ]
           },
           {
             "key": "naturestrip_damages",
@@ -80272,7 +80577,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -81101,7 +81407,45 @@
                 "poor"
               ]
             },
-            "sectionLetter": "Kerbs & Channel"
+            "sectionLetter": "Kerbs & Channel",
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "kerbs_assets",
+                "rows": {
+                  "when": {
+                    "fieldKey": "count",
+                    "equals": [
+                      "item1",
+                      "item2",
+                      "item3"
+                    ]
+                  },
+                  "anyOf": [
+                    {
+                      "fieldKey": "defectKind",
+                      "equals": [
+                        "crack",
+                        "subsidence",
+                        "gap",
+                        "chipping",
+                        "leaning",
+                        "damage",
+                        "rust",
+                        "graffiti"
+                      ]
+                    },
+                    {
+                      "fieldKey": "condition",
+                      "equals": [
+                        "average",
+                        "poor"
+                      ]
+                    }
+                  ]
+                },
+                "reason": "a street asset is damaged or in Average or Poor condition"
+              }
+            ]
           },
           {
             "key": "kerbs_damages",
@@ -81123,7 +81467,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -81960,7 +82305,45 @@
                 "poor"
               ]
             },
-            "sectionLetter": "Road Surface & Parking Bays"
+            "sectionLetter": "Road Surface & Parking Bays",
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "roadsurface_assets",
+                "rows": {
+                  "when": {
+                    "fieldKey": "count",
+                    "equals": [
+                      "item1",
+                      "item2",
+                      "item3"
+                    ]
+                  },
+                  "anyOf": [
+                    {
+                      "fieldKey": "defectKind",
+                      "equals": [
+                        "crack",
+                        "subsidence",
+                        "gap",
+                        "chipping",
+                        "leaning",
+                        "damage",
+                        "rust",
+                        "graffiti"
+                      ]
+                    },
+                    {
+                      "fieldKey": "condition",
+                      "equals": [
+                        "average",
+                        "poor"
+                      ]
+                    }
+                  ]
+                },
+                "reason": "a street asset is damaged or in Average or Poor condition"
+              }
+            ]
           },
           {
             "key": "roadsurface_damages",
@@ -81982,7 +82365,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -84220,7 +84604,45 @@
                 "poor"
               ]
             },
-            "sectionLetter": "Left Side Fences & Walls of Laneway"
+            "sectionLetter": "Left Side Fences & Walls of Laneway",
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "fenceleft_assets",
+                "rows": {
+                  "when": {
+                    "fieldKey": "count",
+                    "equals": [
+                      "item1",
+                      "item2",
+                      "item3"
+                    ]
+                  },
+                  "anyOf": [
+                    {
+                      "fieldKey": "defectKind",
+                      "equals": [
+                        "crack",
+                        "subsidence",
+                        "gap",
+                        "chipping",
+                        "leaning",
+                        "damage",
+                        "rust",
+                        "graffiti"
+                      ]
+                    },
+                    {
+                      "fieldKey": "condition",
+                      "equals": [
+                        "average",
+                        "poor"
+                      ]
+                    }
+                  ]
+                },
+                "reason": "a street asset is damaged or in Average or Poor condition"
+              }
+            ]
           },
           {
             "key": "fenceleft_damages",
@@ -84242,7 +84664,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -85083,7 +85506,45 @@
                 "poor"
               ]
             },
-            "sectionLetter": "Right Side Fences & Walls of Laneway"
+            "sectionLetter": "Right Side Fences & Walls of Laneway",
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "fenceright_assets",
+                "rows": {
+                  "when": {
+                    "fieldKey": "count",
+                    "equals": [
+                      "item1",
+                      "item2",
+                      "item3"
+                    ]
+                  },
+                  "anyOf": [
+                    {
+                      "fieldKey": "defectKind",
+                      "equals": [
+                        "crack",
+                        "subsidence",
+                        "gap",
+                        "chipping",
+                        "leaning",
+                        "damage",
+                        "rust",
+                        "graffiti"
+                      ]
+                    },
+                    {
+                      "fieldKey": "condition",
+                      "equals": [
+                        "average",
+                        "poor"
+                      ]
+                    }
+                  ]
+                },
+                "reason": "a street asset is damaged or in Average or Poor condition"
+              }
+            ]
           },
           {
             "key": "fenceright_damages",
@@ -85105,7 +85566,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -85946,7 +86408,45 @@
                 "poor"
               ]
             },
-            "sectionLetter": "Laneway Surface"
+            "sectionLetter": "Laneway Surface",
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "lanesurface_assets",
+                "rows": {
+                  "when": {
+                    "fieldKey": "count",
+                    "equals": [
+                      "item1",
+                      "item2",
+                      "item3"
+                    ]
+                  },
+                  "anyOf": [
+                    {
+                      "fieldKey": "defectKind",
+                      "equals": [
+                        "crack",
+                        "subsidence",
+                        "gap",
+                        "chipping",
+                        "leaning",
+                        "damage",
+                        "rust",
+                        "graffiti"
+                      ]
+                    },
+                    {
+                      "fieldKey": "condition",
+                      "equals": [
+                        "average",
+                        "poor"
+                      ]
+                    }
+                  ]
+                },
+                "reason": "a street asset is damaged or in Average or Poor condition"
+              }
+            ]
           },
           {
             "key": "lanesurface_damages",
@@ -85968,7 +86468,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -86732,7 +87233,7 @@
     "propertyType": "public_assets",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "items",
@@ -86903,7 +87404,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -87339,7 +87841,7 @@
     "propertyType": "public_assets",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 11,
+    "version": 12,
     "fields": [
       {
         "key": "structures",
@@ -87607,7 +88109,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -88062,7 +88565,7 @@
     "propertyType": "public_assets",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 12,
+    "version": 13,
     "fields": [
       {
         "key": "rooms",
@@ -88231,7 +88734,16 @@
                 "average",
                 "poor"
               ]
-            }
+            },
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "moistureObservations",
+                "equals": [
+                  "staining",
+                  "musty_odour"
+                ]
+              }
+            ]
           },
           {
             "key": "damages",
@@ -88249,7 +88761,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -88844,7 +89357,7 @@
     "propertyType": "public_assets",
     "sectionKey": "paving_paths",
     "name": "Paving & Paths",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "areas",
@@ -88949,7 +89462,16 @@
                 "average",
                 "poor"
               ]
-            }
+            },
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "defects",
+                "equals": [
+                  "trip_hazard",
+                  "settlement"
+                ]
+              }
+            ]
           },
           {
             "key": "cracks",
@@ -88967,7 +89489,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -89439,7 +89962,7 @@
     "propertyType": "public_assets",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 11,
+    "version": 12,
     "fields": [
       {
         "key": "items",
@@ -89683,7 +90206,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -90127,7 +90651,7 @@
     "propertyType": "public_assets",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "items",
@@ -90294,7 +90818,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -90917,7 +91442,7 @@
     "propertyType": "residential_house",
     "sectionKey": "custom_structure",
     "name": "Additional Structure / Room",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "description",
@@ -91048,7 +91573,8 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes"
+            "notes",
+            "photos"
           ]
         },
         "itemFields": [
@@ -92144,7 +92670,7 @@
     "propertyType": "residential_house",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 12,
+    "version": 13,
     "fields": [
       {
         "key": "present",
@@ -92338,7 +92864,8 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes"
+            "notes",
+            "photos"
           ]
         },
         "itemFields": [
@@ -92795,7 +93322,7 @@
     "propertyType": "residential_house",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 18,
+    "version": 19,
     "fields": [
       {
         "key": "sides",
@@ -93042,7 +93569,52 @@
                 "average",
                 "poor"
               ]
-            }
+            },
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "damageSummary",
+                "equals": [
+                  "several_minor_gaps_and_cracks",
+                  "multiple_items_of_damage_throughout"
+                ]
+              },
+              {
+                "fieldKey": "cladding",
+                "equals": [
+                  "paint_is_flaking_from_sections",
+                  "timber_is_cracked",
+                  "decay_to_some_boards"
+                ]
+              },
+              {
+                "fieldKey": "windowsDoors",
+                "equals": [
+                  "paint_flaking_from_timber",
+                  "gaps_at_windows_cladding",
+                  "broken_glazing",
+                  "decay_to_some_frames_or_sashes",
+                  "door_delaminating"
+                ]
+              },
+              {
+                "fieldKey": "eaves",
+                "equals": [
+                  "water_stains",
+                  "dark_mould",
+                  "gaps_at_sheet_joins",
+                  "gaps_at_quads",
+                  "cracked"
+                ]
+              },
+              {
+                "fieldKey": "downpipesGutters",
+                "equals": [
+                  "rusted",
+                  "sagging_or_loose",
+                  "not_connected_to_stormwater_system"
+                ]
+              }
+            ]
           },
           {
             "key": "damages",
@@ -93060,7 +93632,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -93763,7 +94336,7 @@
     "propertyType": "residential_house",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 16,
+    "version": 17,
     "fields": [
       {
         "key": "items",
@@ -93938,7 +94511,17 @@
                 "average",
                 "poor"
               ]
-            }
+            },
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "conditionDetails",
+                "equals": [
+                  "decayed",
+                  "loose_or_missing_palings",
+                  "leaning"
+                ]
+              }
+            ]
           },
           {
             "key": "damages",
@@ -93960,7 +94543,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -94450,7 +95034,7 @@
     "propertyType": "residential_house",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 17,
+    "version": 18,
     "fields": [
       {
         "key": "structures",
@@ -94744,7 +95328,45 @@
                 "average",
                 "poor"
               ]
-            }
+            },
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "cladding",
+                "equals": [
+                  "paint_is_flaking_from_sections",
+                  "timber_is_cracked",
+                  "there_is_decay_to_some_boards"
+                ]
+              },
+              {
+                "fieldKey": "windowsDoors",
+                "equals": [
+                  "paint_flaking_from_timber",
+                  "gaps_at_windows_cladding",
+                  "broken_glazing",
+                  "decay_to_some_frames_or_sashes",
+                  "door_delaminating"
+                ]
+              },
+              {
+                "fieldKey": "eaves",
+                "equals": [
+                  "water_stains",
+                  "dark_mould",
+                  "gaps_at_sheet_joins",
+                  "gaps_at_quads",
+                  "broken_or_cracked_eave_linings"
+                ]
+              },
+              {
+                "fieldKey": "downpipesGutters",
+                "equals": [
+                  "sagging_or_loose",
+                  "not_connected_to_stormwater_system",
+                  "rust"
+                ]
+              }
+            ]
           },
           {
             "key": "damages",
@@ -94766,7 +95388,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -95470,7 +96093,7 @@
     "propertyType": "residential_house",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 20,
+    "version": 21,
     "fields": [
       {
         "key": "rooms",
@@ -95687,7 +96310,16 @@
                 "average",
                 "poor"
               ]
-            }
+            },
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "damageSummary",
+                "equals": [
+                  "several_minor_gaps_and_cracks",
+                  "multiple_items_of_damage_throughout"
+                ]
+              }
+            ]
           },
           {
             "key": "damages",
@@ -95709,7 +96341,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -96629,7 +97262,7 @@
     "propertyType": "residential_house",
     "sectionKey": "notes",
     "name": "Notes / Post Project / Defects",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "movement",
@@ -96749,7 +97382,8 @@
             ]
           },
           "requiredInEach": [
-            "notes"
+            "notes",
+            "photos"
           ]
         },
         "itemFields": [
@@ -97164,7 +97798,7 @@
     "propertyType": "residential_house",
     "sectionKey": "paving_paths",
     "name": "Paving & Paths",
-    "version": 15,
+    "version": 16,
     "fields": [
       {
         "key": "areas",
@@ -97353,7 +97987,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -97775,7 +98410,7 @@
     "propertyType": "residential_house",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 14,
+    "version": 15,
     "fields": [
       {
         "key": "present",
@@ -97960,7 +98595,23 @@
             "average",
             "poor"
           ]
-        }
+        },
+        "autoYesWhenAny": [
+          {
+            "fieldKey": "pavingCondition",
+            "equals": [
+              "average",
+              "poor"
+            ]
+          },
+          {
+            "fieldKey": "fenceCondition",
+            "equals": [
+              "average",
+              "poor"
+            ]
+          }
+        ]
       },
       {
         "key": "damages",
@@ -97978,7 +98629,8 @@
           "presentation": "strip",
           "addButtonLabel": "Add damage/defect",
           "requiredInEach": [
-            "notes"
+            "notes",
+            "photos"
           ]
         },
         "itemFields": [
@@ -98615,7 +99267,7 @@
     "propertyType": "residential_house",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 14,
+    "version": 15,
     "fields": [
       {
         "key": "present",
@@ -98783,7 +99435,17 @@
                 "average",
                 "poor"
               ]
-            }
+            },
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "conditionDetails",
+                "equals": [
+                  "decayed",
+                  "loose_or_missing_palings",
+                  "leaning"
+                ]
+              }
+            ]
           },
           {
             "key": "damages",
@@ -98805,7 +99467,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [
@@ -99243,7 +99906,7 @@
     "propertyType": "residential_house",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering & Chimneys",
-    "version": 15,
+    "version": 16,
     "fields": [
       {
         "key": "sections",
@@ -99436,7 +100099,26 @@
                 "average",
                 "poor"
               ]
-            }
+            },
+            "autoYesWhenAny": [
+              {
+                "fieldKey": "generalCondition",
+                "equals": [
+                  "some_surface_rust",
+                  "cracked_tiles",
+                  "gaps_at_flashings",
+                  "gaps_cracking_to_chimney_brickwork",
+                  "chimney_appears_unstable"
+                ]
+              },
+              {
+                "fieldKey": "chimneyCondition",
+                "equals": [
+                  "average",
+                  "poor"
+                ]
+              }
+            ]
           },
           {
             "key": "damages",
@@ -99454,7 +100136,8 @@
               "presentation": "strip",
               "addButtonLabel": "Add damage/defect",
               "requiredInEach": [
-                "notes"
+                "notes",
+                "photos"
               ]
             },
             "itemFields": [

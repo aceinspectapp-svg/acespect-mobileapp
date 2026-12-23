@@ -32,10 +32,12 @@ for (const propertyType of PROPERTY_TYPES) {
       assert.equal(alignSection(propertyType, r.sectionKey, fields), false, `${r.sectionKey}: second run`);
       for (const f of all(fields)) {
         const where = `${r.sectionKey} ${f.key}`;
-        // 1. no photo required, a defect still needs its description
+        // 1. no photo required, a defect still needs its description -- and, under "Any damage / defects? Yes", a photo again (Dec 22 2026,
+        // align-dilap-feedback-dec22-2026.ts), which this script leaves as it is
         if (f.type === 'photos') assert.ok(!f.required, `${where}: photo optional`);
         const each = f.repeat?.requiredInEach as string[] | undefined;
-        if (each) assert.deepEqual(each, ['notes'], `${where}: a defect needs its description only`);
+        const underDefectQuestion = /(^|_)hasDefects$/.test(String((f.repeat?.requireWhen as { fieldKey?: string } | undefined)?.fieldKey ?? ''));
+        if (each) assert.deepEqual(each, underDefectQuestion ? ['notes', 'photos'] : ['notes'], `${where}: a defect needs its description${underDefectQuestion ? ' and a photo' : ' only'}`);
         // 3. every specify box is multi-line (that is where "Write with AI" is)
         if (/specify|define/i.test(f.label) && ['text', 'textarea'].includes(f.type)) assert.equal(f.type, 'textarea', where);
       }

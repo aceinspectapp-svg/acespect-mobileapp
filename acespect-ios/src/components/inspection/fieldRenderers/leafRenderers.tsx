@@ -92,7 +92,7 @@ export function TextareaFieldRenderer({ field, value, onChange, missing }: Field
   );
 }
 
-export function YesNoFieldRenderer({ field, value, onChange, missing, locked }: FieldRendererProps) {
+export function YesNoFieldRenderer({ field, value, onChange, missing, locked, lockedReason }: FieldRendererProps) {
   const options = (field.options?.length ? field.options : [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]).map(
     (o) => ({ value: o.value, label: o.label }),
   );
@@ -100,7 +100,7 @@ export function YesNoFieldRenderer({ field, value, onChange, missing, locked }: 
     <View style={blockStyle(missing)}>
       <FieldLabel required={field.required}>{field.label}</FieldLabel>
       <SegmentedToggle options={options} value={(value as string) ?? null} onChange={onChange} disabled={locked} />
-      {locked && <Text style={styles.lockedNote}>Set to Yes because the condition is Average or Poor.</Text>}
+      {locked && <Text style={styles.lockedNote}>Set to Yes because {lockedReason || 'the condition is Average or Poor'}.</Text>}
     </View>
   );
 }

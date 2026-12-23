@@ -243,7 +243,7 @@ describe('"No defects were observed." is never printed, beside an answer that de
     assert.deepEqual(found, Object.fromEntries(Object.entries(COUNTS).map(([k, v]) => [k, v.split(" ").sort().join(" ")])));
   });
 
-  it("is left out of the report for each of them, and nothing else changes", () => {
+  it("is left out of the report for each of them; an answer that now sets Yes prints the defects, and nothing else changes", () => {
     let checked = 0;
     for (const [id, values] of Object.entries(COUNTS)) {
       const [propertyType, key, field] = id.split(" ");
@@ -256,8 +256,11 @@ describe('"No defects were observed." is never printed, beside an answer that de
         const answers = wrap(no(x, { [field]: f.type === "chip-multiselect" ? [v] : v === "(typed)" ? "Leaning panels at the gate" : v }));
         const report = text(x, answers).reportText;
         assert.ok(!report.includes(NONE), `${id} ${v}: ${report}`);
-        // The same answers with the question answered Yes and nothing recorded: the same words.
-        const yes = JSON.parse(JSON.stringify(answers).replaceAll(`"${x.q.key}":"no"`, `"${x.q.key}":"yes"`), (k, value) => (k === x.list.key ? [] : value));
+        // An answer that means a defect (Dec 22 2026, `autoYesWhenAny`) sets the question to Yes: the report is the Yes one, defects and all.
+        const setsYes = (x.q.autoYesWhenAny ?? []).some((r) => r.fieldKey === field && r.equals?.includes(v));
+        // Otherwise the same answers with the question answered Yes and nothing recorded: the same words.
+        const asYes = JSON.stringify(answers).replaceAll(`"${x.q.key}":"no"`, `"${x.q.key}":"yes"`);
+        const yes = setsYes ? JSON.parse(asYes) : JSON.parse(asYes, (k, value) => (k === x.list.key ? [] : value));
         if (worded(x) && x.propertyType !== "public_assets") assert.equal(report, text(x, yes).reportText, `${id} ${v}`);
         checked += 1;
       }
@@ -338,14 +341,16 @@ describe("the website editor", () => {
   // A level with several lists (a warehouse's) has a question for each: the others are answered No.
   const others = (x) => Object.fromEntries(x.level.filter((f) => f.label === ASK && f.key !== x.q.key).map((f) => [f.key, "no"]));
   const missing = (x, answers) => web.listMissingItems(x.level, answers).filter((m) => m === ASK || (/defect/i.test(m) && m !== "Defects")); // "Defects": a question of its own on Public Assets paths
-  it("shows the list on Yes only, locks the answer on Average / Poor, and asks every defect for a description (its photo is optional)", () => {
+  it("shows the list on Yes only, locks the answer on Average / Poor, and asks every defect for a description and a photo (Dec 22 2026)", () => {
     for (const x of LEVELS) {
       const a = (condition, extra) => item(x, condition, { ...others(x), [x.list.key]: [], ...extra });
       const add = `+ ${x.list.repeat.addButtonLabel}`;
       assert.deepEqual(missing(x, a("fair", {})), [ASK], name(x));
       assert.deepEqual(missing(x, a("fair", { [x.q.key]: "no" })), [], name(x));
       assert.deepEqual(missing(x, a("fair", { [x.q.key]: "yes" })), ["record at least one defect"], name(x));
-      assert.deepEqual(missing(x, { ...a("fair", { [x.q.key]: "yes" }), [x.list.key]: [{ notes: "x" }, {}] }).length, 1, name(x)); // the blank one's description; no photo needed
+      const photos = x.list.itemFields.find((f) => f.key === "photos").label;
+      assert.deepEqual(missing(x, { ...a("fair", { [x.q.key]: "yes" }), [x.list.key]: [{ notes: "x", photos: ["p.jpg"] }, {}] }), [`Defect 2: Description`, `Defect 2: ${photos}`], name(x));
+      assert.deepEqual(missing(x, { ...a("fair", { [x.q.key]: "yes" }), [x.list.key]: [{ notes: "x" }] }), [`Defect 1: ${photos}`], `${name(x)}: a photo in each defect`);
       assert.ok(!html(x, a("fair", { [x.q.key]: "no" })).includes(add), name(x));
       assert.ok(html(x, a("fair", { [x.q.key]: "yes" })).includes(add), name(x));
       if (!x.q.autoYesWhen) continue;

@@ -131,7 +131,8 @@ function alignList(fields: Field[], list: Field, where: string, out: SectionResu
   }
   const defectPhotos = inner.find((f) => f.key === 'photos' && f.type === 'photos');
   if (defectPhotos?.required) set(defectPhotos, 'required', false, out, `~ ${where}${list.key}.photos: optional`);
-  set(repeat, 'requiredInEach', ['notes'], out, `~ ${where}${list.key}: every defect needs its description`);
+  // A photo in each defect came back on Dec 22 2026 (align-dilap-feedback-dec22-2026.ts): kept when there.
+  set(repeat, 'requiredInEach', (repeat.requiredInEach ?? []).includes('photos') ? ['notes', 'photos'] : ['notes'], out, `~ ${where}${list.key}: every defect needs its description`);
 
   // 5. The overview only on Yes.
   for (const suffix of OVERVIEWS) {

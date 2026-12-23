@@ -60,6 +60,18 @@ const fieldGateSchema = z.object({
   message: 'gate needs either equals or equalsAny',
 });
 
+const answerMatchSchema = z.object({ fieldKey: z.string().min(1).max(120), equals: z.array(z.string().max(200)).min(1).max(200) });
+/** One answer that means an item has a defect (`autoYesWhenAny`). */
+const autoYesRuleSchema = z
+  .object({
+    fieldKey: z.string().min(1).max(120),
+    equals: z.array(z.string().max(200)).min(1).max(200).optional(),
+    rows: z.object({ when: answerMatchSchema.optional(), anyOf: z.array(answerMatchSchema).min(1).max(20) }).optional(),
+    reason: z.string().max(200).optional(),
+  })
+  .refine((r) => !!r.equals !== !!r.rows, { message: 'an autoYesWhenAny rule has either equals or rows' });
+export type AutoYesRule = z.infer<typeof autoYesRuleSchema>;
+
 const repeatConfigSchema = z.object({
   presentation: z.enum(['strip', 'fixed-tabs', 'nested', 'checklist']),
   fixedInstances: z
@@ -119,6 +131,10 @@ const baseFieldShape = {
   // yesno only: while the named sibling's answer is one of `equals`, this answer is set to Yes and locked ("Any damage / defects?" when
   // the condition is Average or Poor). Apps that predate it ask the question as any other.
   autoYesWhen: z.object({ fieldKey: z.string().min(1).max(120), equals: z.array(z.string().max(200)).min(1) }).optional(),
+  // yesno only: more answers on the same item that set it to Yes and lock it (Dec 2026: "Leaning", "Cracked tiles", a damaged street
+  // asset). Each is a sibling's answer in `equals`, or a list of rows where one counting row (`rows.when`) has one of `rows.anyOf`.
+  // Apps that predate it keep the `autoYesWhen` rule.
+  autoYesWhenAny: z.array(autoYesRuleSchema).max(40).optional(),
   readOnly: z.boolean().optional(),
   placeholder: z.string().max(200).optional(),
   maxLength: z.number().int().positive().optional(),
@@ -199,6 +215,7 @@ export interface TemplateField {
   requiredGroup?: string;
   requiredInGroup?: boolean;
   autoYesWhen?: { fieldKey: string; equals: string[] };
+  autoYesWhenAny?: AutoYesRule[];
   readOnly?: boolean;
   placeholder?: string;
   maxLength?: number;

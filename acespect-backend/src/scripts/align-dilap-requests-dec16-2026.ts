@@ -1,7 +1,8 @@
 // Dilapidation, every property type, Dec 16 2026 (inspector requests):
 //
 //   1. Taking photos is never compulsory: every photo question is optional, and a recorded defect needs its description but no
-//      longer a photo ("photos" leaves `repeat.requiredInEach`).
+//      longer a photo ("photos" leaves `repeat.requiredInEach`). Since Dec 22 2026 a defect recorded under "Any damage / defects? Yes"
+//      needs a photo again (align-dilap-feedback-dec22-2026.ts): those lists are left as they are, so running this again keeps it.
 //   2. One "please specify" box per "Other", not two. A question that has its own "If Other — please specify" box (a companion
 //      question gated on "other") also showed the app's built-in box (`allowOther`). The built-in box goes and a plain "Other"
 //      option takes its place (as fix-parts-other-gating.ts did for Public Assets' road parts), so the "Other" button stays and its
@@ -62,7 +63,7 @@ export const ON_YES: Record<string, Record<string, Record<string, string>>> = {
 const asksOther = (g: Gate | undefined, key: string): boolean =>
   !!g && g.fieldKey === key && (g.equals === 'other' || (Array.isArray(g.equalsAny) && g.equalsAny.includes('other')));
 
-/** 1. Every photo question optional, and no photo needed per defect. True when something changed. */
+/** 1. Every photo question optional, and no photo needed per defect -- except under "Any damage / defects?" (Dec 22 2026). True when something changed. */
 export function photosOptional(fields: Field[]): boolean {
   let changed = false;
   for (const f of fields) {
@@ -71,7 +72,8 @@ export function photosOptional(fields: Field[]): boolean {
       changed = true;
     }
     const each = f.repeat?.requiredInEach;
-    if (Array.isArray(each) && each.includes('photos')) {
+    const underDefectQuestion = /(^|_)hasDefects$/.test(String((f.repeat?.requireWhen as { fieldKey?: string } | undefined)?.fieldKey ?? ''));
+    if (Array.isArray(each) && each.includes('photos') && !underDefectQuestion) {
       const rest = each.filter((k) => k !== 'photos');
       if (rest.length) f.repeat!.requiredInEach = rest;
       else delete f.repeat!.requiredInEach;

@@ -56,6 +56,18 @@ export interface RepeatConfig {
   requiredInEach?: string[];
 }
 
+/**
+ * One answer that means the item has a defect (`autoYesWhenAny`): the named sibling's answer (or one of its ticked answers) is one of
+ * `equals`; or, for a list of rows (Public Assets' street assets), one row that counts (`rows.when`) has one of `rows.anyOf`.
+ * `reason` is said under the locked answer when the answer itself does not say it ("a street asset is damaged").
+ */
+export interface AutoYesRule {
+  fieldKey: string;
+  equals?: string[];
+  rows?: { when?: { fieldKey: string; equals: string[] }; anyOf: { fieldKey: string; equals: string[] }[] };
+  reason?: string;
+}
+
 export interface TemplateField {
   key: string;
   label: string;
@@ -70,6 +82,11 @@ export interface TemplateField {
   requiredInGroup?: boolean;
   /** yesno only: while the named sibling's answer is one of `equals`, this answer is Yes and locked ("Any damage / defects?" when the condition is Average or Poor). */
   autoYesWhen?: { fieldKey: string; equals: string[] };
+  /**
+   * yesno only: more answers on the same item that set this answer to Yes and lock it (Dec 2026: "Leaning", "Cracked tiles", a pool fence
+   * in Poor condition, a damaged street asset). Builds from before it read only `autoYesWhen`.
+   */
+  autoYesWhenAny?: AutoYesRule[];
   readOnly?: boolean;
   placeholder?: string;
   maxLength?: number;

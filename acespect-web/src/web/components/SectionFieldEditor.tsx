@@ -16,7 +16,7 @@ import {
 import { api, resolveMediaUrl } from "../api";
 import { DEFECT_DETAIL_FIELDS, defectKey, defectScope, isDefectAnswer } from "../construction/defectDetail";
 import { showRetired } from "../retiredFields";
-import { asLevel, isAutoYes, withAutoAnswers } from "../defectQuestion";
+import { asLevel, autoYesReason, isAutoYes, withAutoAnswers } from "../defectQuestion";
 import type { PhotoSource } from "../photoGallery";
 import { PhotoLightbox } from "./PhotoLightbox";
 import { InspectionPhotoPicker } from "./InspectionPhotoPicker";
@@ -120,7 +120,7 @@ export function SectionFieldEditor({
                 showMissing={showMissing}
                 disablePhotoEditing={disablePhotoEditing}
               />
-              {locked && <p style={{ fontSize: "12px", color: "#64748b", margin: "6px 0 0" }}>Set to Yes because the condition is {humanizeList(field.autoYesWhen!.equals)}.</p>}
+              {locked && <p style={{ fontSize: "12px", color: "#64748b", margin: "6px 0 0" }}>Set to Yes because {autoYesReason(field, visible, shown)}.</p>}
               {/* A row answered "Defect" carries its own details and photos (the same form the iOS app opens under the row), printed as that row's defect. */}
               {isDefectAnswer(field, scope[field.key]) && (
                 <DefectDetail

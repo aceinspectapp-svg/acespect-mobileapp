@@ -150,6 +150,8 @@ function unprintedFields(w) {
         // the year prints for an established property; the stage prints instead of it on "Is the property under construction?" Yes
         if (f.key === "constructedYear" && "underConstruction" in a) a.underConstruction = "no";
         setAt(a, trail, f.key, v, null);
+        // "Any damage / defects?" is locked to Yes by an answer that means a defect (Dec 22 2026): those answers are cleared to see it print.
+        for (const rule of f.autoYesWhenAny ?? []) setAt(a, trail, rule.fieldKey, undefined, null);
         try { outs.add(render(fields, a, t.sectionKey, profile)); } catch (e) { outs.add("ERR" + v); }
       }
       if (outs.size <= 1 && variants.length > 1) unprinted.push(`${t.sectionKey}: ${[...trail, f.key].join(".")}  "${(f.label || "").slice(0, 60)}"`);
