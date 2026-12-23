@@ -70,7 +70,7 @@ async function reportDetails(id: string, inspection: { jobNo: string | null; cli
     kind,
     fileName: reportFileNameFor(inspection.jobNo || id, kind, format),
     meta: {
-      clientName: inspection.client ?? '',
+      clientName: await inspectionsService.reportClientName(id, inspection.client),
       jobNo,
       title: `${reportKindTitle(kind)} Report ${jobNo}`.trim(),
       inspectionDate: footerDate(inspection.date),
@@ -412,7 +412,7 @@ export const inspectionsController = {
     assertReviewerMayOpen(req.user, inspection);
     const kind = reportKind(inspection.inspectionType, inspection.propertyType, inspection.baselineReportId);
     const pdf = await generateInspectionReportPdf(id, token, {
-      clientName: inspection.client ?? '',
+      clientName: await inspectionsService.reportClientName(id, inspection.client),
       jobNo: await inspectionsService.reportJobNo(id, inspection.jobNo),
       inspectionDate: footerDate(inspection.date),
     });
@@ -437,7 +437,7 @@ export const inspectionsController = {
     const kind = reportKind(inspection.inspectionType, inspection.propertyType, inspection.baselineReportId);
     const reportJobNo = await inspectionsService.reportJobNo(id, inspection.jobNo);
     const docx = await generateInspectionReportDocx(id, token, {
-      clientName: inspection.client ?? '',
+      clientName: await inspectionsService.reportClientName(id, inspection.client),
       jobNo: reportJobNo,
       title: `${reportKindTitle(kind)} Report ${reportJobNo}`.trim(),
       inspectionDate: footerDate(inspection.date),

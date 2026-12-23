@@ -1,3 +1,4 @@
+import { syncClientFromJobInfo } from '../inspections/jobInfoClient';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { ApiError } from '../../utils/ApiError';
@@ -254,6 +255,8 @@ async function updateSectionCore(id: string, input: SectionUpdateInput) {
       },
       include: { damages: { orderBy: { order: 'asc' } } },
     });
+    // A reviewer's edit of the Job Information client name is the inspection's client too (lists, search; jobInfoClient.ts).
+    if (row.key?.startsWith('job-info') && (input.fields !== undefined || input.answers !== undefined)) await syncClientFromJobInfo(tx, row.inspectionId);
 
     if (input.damages === undefined) return serializeSection(row);
 
