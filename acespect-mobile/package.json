@@ -69,5 +69,11 @@
         "listUnknownPackages": false
       }
     }
+  },
+  "overrides": {
+    "plist": "^5.2.2",
+    "react-native-svg": {
+      "css-select": "^7.0.0"
+    }
   }
 }
