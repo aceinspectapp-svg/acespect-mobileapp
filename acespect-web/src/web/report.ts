@@ -311,6 +311,29 @@ export function buildReportHeader(inspection: Inspection, inspector?: Pick<User,
  * which photos are in the report. A photo the reviewer removed from the
  * inspector's answers in Field Data (removedPhotos.ts) is left out the same way.
  */
+/**
+ * "No defects were observed." is no longer printed in any report (Dec 2026 client feedback). The wording no longer writes it, and a section
+ * whose report text was saved before that still holds it: it is taken out here, when the report page (and so the PDF and Word file made
+ * from it) is printed. Only that exact sentence goes; the text around it is joined up again.
+ */
+export const RETIRED_NO_DEFECTS_SENTENCE = "No defects were observed.";
+export function withoutNoDefectsSentence(text: string): string {
+  if (!text.includes(RETIRED_NO_DEFECTS_SENTENCE)) return text;
+  return text
+    .split("\n")
+    .map((line) => line.replace(/(^|[ \t]+)No defects were observed\.(?=[ \t]|$)/g, "").replace(/^[ \t]+/, ""))
+    .join("\n")
+    // a paragraph that held only the sentence leaves no gap
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/^\n+|\n+$/g, "");
+}
+
+/** The inspection as its report prints it: every section's saved report text without the retired sentence (above). */
+export function withoutRetiredSentences<T extends { sections: { reportText: string }[] }>(inspection: T): T {
+  if (!inspection.sections.some((s) => s.reportText?.includes(RETIRED_NO_DEFECTS_SENTENCE))) return inspection;
+  return { ...inspection, sections: inspection.sections.map((s) => (s.reportText?.includes(RETIRED_NO_DEFECTS_SENTENCE) ? { ...s, reportText: withoutNoDefectsSentence(s.reportText) } : s)) };
+}
+
 export function withExcludedPhotosRemoved(section: FormSection): FormSection {
   // Matched by the photo's address without its signed-link query, so a re-signed link is still recognised.
   const key = (url: string) => url.split("?")[0]!;

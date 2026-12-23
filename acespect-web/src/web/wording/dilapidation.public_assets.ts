@@ -12,7 +12,7 @@ import { asString, buildDefectNote, isGateSatisfied, otherAnswerText, withPeriod
 import { gradeOf } from "../conditionGrades";
 import type { Composer } from "./shared";
 import { LOCATION_STARTS_WITH_PREPOSITION_RE, article, capitalize, conditionOf, defectOffsets, joinList, lower, many, observedSentence, one, scopeAndSafetyParagraphs, stripKeepMarks, typedCase, withThe } from "./shared";
-import { noDefectsSentence, residentialHouseComposers as house } from "./dilapidation.residential_house";
+import { residentialHouseComposers as house } from "./dilapidation.residential_house";
 import { templateDamageSentences } from "./templateDamage";
 import type { ReportWording } from "./types";
 
@@ -304,7 +304,6 @@ const surveyPart: Composer = (inst, itemFields, label) => {
     if (summarySentence || anyDefects) blocks.push([summarySentence, anyDefects ? "The most significant items are:" : ""].filter(Boolean).join(" "));
     const defectText = defects(defectKey);
     if (defectText) blocks.push(defectText);
-    else blocks.push(noDefectsSentence(itemFields, inst, defectKey));
 
     // Street assets found along this category.
     const assetsField = itemFields.find((f) => f.key === `${p}_assets`);

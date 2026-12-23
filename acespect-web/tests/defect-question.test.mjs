@@ -23,6 +23,7 @@ const read = (p) => JSON.parse(readFileSync(resolve(webRoot, p), "utf8"));
 const snap = read("../acespect-backend/prisma/templates-snapshot.json");
 const PRE = read("tests/fixtures/dilap-forms-pre-defect-question.json").sections;
 
+// No longer printed in any report (Dec 2026 client feedback, point 2): every check below is that it never appears.
 const NONE = "No defects were observed.";
 const ASK = "Any damage / defects?";
 const REPLACED = ["noDefects", "hasDamage", "notableDamage", "notableCracking"];
@@ -141,7 +142,7 @@ describe("old inspections (no answer to the question)", () => {
 
 describe("the report", () => {
   for (const x of LEVELS) {
-    it(`${name(x)}: No says "${NONE}" once and nothing that was recorded; Yes prints the defects; the question never prints`, () => {
+    it(`${name(x)}: No prints nothing that was recorded and no "${NONE}"; Yes prints the defects; the question never prints`, () => {
       const overviews = x.level.filter((f) => f.gate?.fieldKey === x.q.key && f.type !== "damage-list" && !ON_YES_ITEM.test(f.key));
       const shown = Object.fromEntries(overviews.map((f) => [f.key, f.options[1].value]));
       // House retaining walls ask for defects from Fair down, as before.
@@ -150,7 +151,7 @@ describe("the report", () => {
       const before = clone(noAnswers);
       const no = text(x, noAnswers);
       assert.deepEqual(noAnswers, before, "the recorded defects stay in the answers");
-      assert.equal(no.reportText.split(NONE).length - 1, x.key === "notes" ? 0 : 1, no.reportText);
+      assert.ok(!no.reportText.includes(NONE), no.reportText);
       assert.equal(no.damages.length, 0);
       assert.doesNotMatch(no.reportText, /Seen near the tap|DEFECT::|Any damage|Notable|Damage Present|notable damage|minor|most significant/i);
 
@@ -177,7 +178,7 @@ describe("the report", () => {
   });
 });
 
-describe('"No defects were observed." beside an answer that already describes damage', () => {
+describe('"No defects were observed." is never printed, beside an answer that describes damage or not', () => {
   // Every answer that counts, as "form section question: answers" -- the whole list, checked against the real forms below.
   const CLADDING = "paint_is_weathered paint_is_flaking_from_sections timber_is_cracked";
   const DOORS = "paint_flaking_from_timber gaps_at_windows_cladding decay_to_some_frames_or_sashes broken_glazing door_delaminating";
@@ -264,7 +265,7 @@ describe('"No defects were observed." beside an answer that already describes da
     assert.ok(checked > 50, String(checked)); // 61 since the House / Commercial elevation and garage items moved behind Yes (Dec 15)
   });
 
-  it("still prints for no damage, not applicable, ordinary weathering, forklift scuffs and worn line markings", () => {
+  it("is not printed for no damage, not applicable, ordinary weathering, forklift scuffs and worn line markings either", () => {
     const find = (id) => LEVELS.find((l) => name(l) === id);
     for (const [id, extra] of [
       ["residential_house fences damages", { conditionDetails: ["typical_weathering_and_some_gaps"] }],
@@ -273,7 +274,7 @@ describe('"No defects were observed." beside an answer that already describes da
       ["commercial_properties fences damages", { worstItem: "N/A" }],
       ["commercial_properties internal_areas hard_damages", { hard_scuffMarks: "yes", hard_lineMarkings: "worn" }],
       ["apartment custom_structure damages", { significantDamage: "no" }],
-    ]) assert.ok(!without(find(id), no(find(id), extra)), `${id} ${JSON.stringify(extra)}`);
+    ]) assert.ok(without(find(id), no(find(id), extra)), `${id} ${JSON.stringify(extra)}`);
   });
 
   it("House and Commercial elevations and garages answered No: Cladding, Windows / Doors, Eaves and Downpipes are not asked, and an answer left from before prints nothing", () => {
@@ -286,7 +287,7 @@ describe('"No defects were observed." beside an answer that already describes da
       const answers = x.wrap({ ...item(x, "fair", { [x.q.key]: "no" }), ...leftover });
       const plain = x.wrap(item(x, "fair", { [x.q.key]: "no" }));
       assert.equal(text(x, answers).reportText, text(x, plain).reportText, id);
-      assert.equal(text(x, answers).reportText.split(NONE).length - 1, 1, id);
+      assert.ok(!text(x, answers).reportText.includes(NONE), id);
     }
   });
 
@@ -296,34 +297,36 @@ describe('"No defects were observed." beside an answer that already describes da
     assert.equal(describesDamage(x.level, { inScope: "no", hasDefects: "no", cladding: ["timber_is_cracked"] }), false);
   });
 
-  it("is judged item by item: the next side, area or category keeps its own sentence", () => {
+  it("is not printed for any side, area or category", () => {
     const x = LEVELS.find((l) => name(l) === "residential_house fences damages");
     const side = (extra) => no(x, extra);
     const sides = { items: { front: side({ conditionDetails: ["leaning"] }), rear: side({ conditionDetails: ["typical_weathering_and_some_gaps"] }) } };
-    assert.equal(text(x, sides).reportText.split(NONE).length - 1, 1);
+    assert.ok(!text(x, sides).reportText.includes(NONE));
     const roofin = LEVELS.find((l) => name(l) === "commercial_properties internal_areas roofin_damages");
     const areas = no(roofin, { roofin_damageSummary: ["water_stains"], wh_hasDefects: "no", wh_generalCondition: "fair" });
-    assert.equal(text(roofin, areas).reportText.split(NONE).length - 1, 1);
+    assert.ok(!text(roofin, areas).reportText.includes(NONE));
   });
 
-  it("Public Assets: a damaged street asset, or a recorded guard rail, retaining wall or bridge defect, under the same heading", () => {
+  it("Public Assets: not printed for a good or a damaged street asset, nor beside a guard rail, retaining wall or bridge defect", () => {
     const x = LEVELS.find((l) => name(l) === "public_assets elevations naturestrip_damages");
     const asset = (extra) => no(x, { naturestrip_assets: [{ assetType: "item2", count: "item1", condition: "satisfactory_with_typical_wear_and_tear", defectKind: "ok", ...extra }] });
-    assert.ok(!without(x, asset({})));
+    assert.ok(without(x, asset({})));
     for (const defectKind of ["crack", "subsidence", "gap", "chipping", "leaning", "damage", "rust", "graffiti"]) assert.ok(without(x, asset({ defectKind })), defectKind);
     for (const condition of ["average", "poor"]) assert.ok(without(x, asset({ condition })), condition);
-    assert.ok(!without(x, asset({ defectKind: "leaning", count: "item0" })), "Nil: the asset does not print");
+    assert.ok(without(x, asset({ defectKind: "leaning", count: "item0" })), "Nil: the asset does not print");
     const road = LEVELS.find((l) => name(l) === "public_assets elevations roadsurface_damages");
     for (const [flag, list] of [["guardRails", "guardRailsDamages"], ["retainingWalls", "retainingWallsDamages"], ["bridges", "bridgesDamages"]]) {
       const d = [{ location: "the bend", damageType: "impact_damage" }];
       assert.ok(without(road, no(road, { [list]: d, [flag]: "yes" })), list);
-      assert.ok(!without(road, no(road, { [list]: d, [flag]: "no" })), `${list}: not there`);
+      assert.ok(without(road, no(road, { [list]: d, [flag]: "no" })), `${list}: not there`);
     }
   });
 
-  it('leaves the Apartment "Is there visible significant damage?" sentence as it was', () => {
+  it('leaves the Apartment "Is there visible significant damage?" sentence as it was, with nothing after it', () => {
     const x = LEVELS.find((l) => name(l) === "apartment custom_structure damages");
-    assert.match(text(x, no(x, { significantDamage: "no" })).reportText, /There is no visible significant damage\.\n\nNo defects were observed\./);
+    const nothing = text(x, no(x, { significantDamage: "no" })).reportText;
+    assert.match(nothing, /There is no visible significant damage\./);
+    assert.ok(!nothing.includes(NONE), nothing);
     const yes = text(x, no(x, { significantDamage: "yes" })).reportText;
     assert.match(yes, /There is visible significant damage\./);
     assert.ok(!yes.includes(NONE));

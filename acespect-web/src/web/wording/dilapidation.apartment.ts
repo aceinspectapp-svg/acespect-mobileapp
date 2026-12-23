@@ -39,7 +39,7 @@ import { asString, asStringArray, buildDefectNote, isGateSatisfied, otherAnswerT
 import { gradeOf } from "../conditionGrades";
 import type { Composer } from "./shared";
 import { article, capitalize, conditionOf, defectOffsets, handedSide, isNotPresent, joinList, lower, many, obstructionsSentence, one, typedCase, withThe } from "./shared";
-import { houseDamageSentences as recordedDefects, noDefectsSentence, type DefectStyle, MULTI_LEVEL, NOV2026, NOV2026_FENCE, NOV2026_INTERNAL, repairState, typically, wallsOf } from "./dilapidation.residential_house";
+import { houseDamageSentences as recordedDefects, type DefectStyle, MULTI_LEVEL, NOV2026, NOV2026_FENCE, NOV2026_INTERNAL, repairState, typically, wallsOf } from "./dilapidation.residential_house";
 import type { ReportWording } from "./types";
 
 const clean = (v: unknown): string =>
@@ -63,7 +63,7 @@ const FENCE: DefectStyle = { ...NOV2026_FENCE, ...MULTI_LEVEL };
  */
 const houseDamageSentences: typeof recordedDefects = (inst, itemFields, options = {}) => {
   const described = itemFields.some((f) => f.key === "hasDefects") && inst.hasDefects === "yes";
-  return recordedDefects(inst, itemFields, described ? { ...options, style: { ...options.style, noNotes: false } } : options) || noDefectsSentence(itemFields, inst, options.key);
+  return recordedDefects(inst, itemFields, described ? { ...options, style: { ...options.style, noNotes: false } } : options);
 };
 
 /** The template's grade under an item's heading: "Satisfactory condition with typical wear and tear." -- another grade: "It is in fair condition." */

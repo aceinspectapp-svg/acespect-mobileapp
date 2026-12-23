@@ -133,7 +133,7 @@ export function withoutDeniedDefects(fields: TemplateField[], answers: AnswerTre
   return out;
 }
 
-// ---- "No defects were observed." is not said of an item whose other answers describe damage --------------------------------------------
+// ---- Answers on an item that describe damage ("No defects were observed." is no longer printed, Dec 2026) --------------------------------------------
 
 /** Tick-lists of what is wrong. Anything ticked or typed counts, except the answers that say there is nothing or only ordinary weathering. */
 const DAMAGE_LISTS = new Set([
@@ -171,7 +171,7 @@ function assetIsDamaged(field: TemplateField, asset: AnswerTree): boolean {
 }
 
 /**
- * True when another answer on the item describes damage, so the report must not add that no defects were observed. `prefix`: the area of
+ * True when another answer on the item describes damage. `prefix`: the area of
  * a form that holds several ("wh_", "footpaths_"); only that area's answers are its own. Free notes are not read.
  */
 export function describesDamage(fields: TemplateField[], answers: AnswerTree, prefix = ""): boolean {
@@ -189,15 +189,4 @@ export function describesDamage(fields: TemplateField[], answers: AnswerTree, pr
     if (key === "assets" && Array.isArray(value)) return (value as AnswerTree[]).some((asset) => assetIsDamaged(f, asset));
     return !!DAMAGE_ANSWERS[key]?.includes(value as string);
   });
-}
-
-/**
- * True when the report says no defects were observed: the item (or, with `listKey`, the area whose defects that list holds) was answered
- * "Any damage / defects? No" and none of its other answers describes damage.
- */
-export function saidNoDefects(fields: TemplateField[], inst: AnswerTree, listKey?: string): boolean {
-  const list = fields.find((f) => f.type === "damage-list" && (listKey ? f.key === listKey : f.key === "damages" || f.key === "cracks"));
-  const q = list && fields.find((f) => isDefectQuestion(f) && opens(f, list));
-  // An app from before the lock could send No for an Average or Poor item: the report does not say it.
-  return !!q && inst[q.key] === "no" && !isAutoYes(q, inst) && !describesDamage(fields, inst, q.key.slice(0, -DEFECT_QUESTION.length));
 }

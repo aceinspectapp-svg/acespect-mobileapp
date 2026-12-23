@@ -1,9 +1,9 @@
 import { API_BASE, fetchWithRefresh, getToken } from "./api";
-import { NO_DEFECTS_SENTENCE, atLocation, damageSentences, isNotPresent, stripKeepMarks } from "./wording/shared";
+import { atLocation, damageSentences, isNotPresent, stripKeepMarks } from "./wording/shared";
 import { toSlug, type ReportProfile } from "./wording/profile";
 import { withRetiredFields } from "./retiredFields";
 import { withConstructionAge } from "./constructionAge";
-import { asLevel, hasDefectQuestion, saidNoDefects, withAutoAnswers, withoutDeniedDefects } from "./defectQuestion";
+import { asLevel, hasDefectQuestion, withAutoAnswers, withoutDeniedDefects } from "./defectQuestion";
 import { inReportOrder } from "./reportFieldOrder";
 import { withItemPhotoMarks } from "./reportParts";
 import { wordingFor } from "./wording/registry";
@@ -897,12 +897,10 @@ function walk(
       if (own !== undefined) return own;
       return field.options?.find((o) => o.value === raw)?.label ?? raw;
     };
-    // "Any damage / defects?" never prints as its own line. A section with no wording of its own says the No here; the Notes say nothing,
-    // because the defects of the rest of the report are not the Notes' to deny.
+    // "Any damage / defects?" never prints as its own line, and its No says nothing ("No defects were observed." is no longer printed:
+    // Dec 2026 client feedback).
     if (field.type === "yesno" && hasDefectQuestion([field])) {
       fields[field.key] = toLabel(String(value));
-      const list = templateFields.find((f) => f.type === "damage-list" && f.gate?.fieldKey === field.key);
-      if (list && !isFlatComposedSection && !sectionKey?.startsWith("notes") && saidNoDefects(templateFields, scope, list.key)) textParts.push(NO_DEFECTS_SENTENCE);
       continue;
     }
     const strValue = Array.isArray(value)
