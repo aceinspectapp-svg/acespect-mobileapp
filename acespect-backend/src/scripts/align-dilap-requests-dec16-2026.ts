@@ -18,6 +18,7 @@
 //   npx tsx src/scripts/align-dilap-requests-dec16-2026.ts              # dry run against the database
 //   npx tsx src/scripts/align-dilap-requests-dec16-2026.ts --apply      # publish new template versions
 //   node dist/scripts/align-dilap-requests-dec16-2026.js [--apply]      # the same, on the server
+import { PUBLIC_ASSET_LISTS } from './align-crack-photos-dec24-2026';
 import { runAlignment, type Field } from './lib/align-helpers';
 
 export const PROPERTY_TYPES = ['residential_house', 'commercial_properties', 'apartment', 'public_assets'] as const;
@@ -63,7 +64,10 @@ export const ON_YES: Record<string, Record<string, Record<string, string>>> = {
 const asksOther = (g: Gate | undefined, key: string): boolean =>
   !!g && g.fieldKey === key && (g.equals === 'other' || (Array.isArray(g.equalsAny) && g.equalsAny.includes('other')));
 
-/** 1. Every photo question optional, and no photo needed per defect -- except under "Any damage / defects?" (Dec 22 2026). True when something changed. */
+/**
+ * 1. Every photo question optional, and no photo needed per defect -- except under "Any damage / defects?" (Dec 22 2026) and in the Public
+ * Assets street lists (guard rails, retaining walls, bridges: Dec 24 2026, align-crack-photos-dec24-2026.ts). True when something changed.
+ */
 export function photosOptional(fields: Field[]): boolean {
   let changed = false;
   for (const f of fields) {
@@ -73,7 +77,7 @@ export function photosOptional(fields: Field[]): boolean {
     }
     const each = f.repeat?.requiredInEach;
     const underDefectQuestion = /(^|_)hasDefects$/.test(String((f.repeat?.requireWhen as { fieldKey?: string } | undefined)?.fieldKey ?? ''));
-    if (Array.isArray(each) && each.includes('photos') && !underDefectQuestion) {
+    if (Array.isArray(each) && each.includes('photos') && !underDefectQuestion && !PUBLIC_ASSET_LISTS.includes(f.key)) {
       const rest = each.filter((k) => k !== 'photos');
       if (rest.length) f.repeat!.requiredInEach = rest;
       else delete f.repeat!.requiredInEach;

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { alignSection, COLORBOND_AT, ON_YES, PROPERTY_TYPES, SECTIONS } from './align-dilap-requests-dec16-2026';
+import { PUBLIC_ASSET_LISTS } from './align-crack-photos-dec24-2026';
 import type { Field } from './lib/align-helpers';
 
 type Row = { inspectionType: string; propertyType: string; sectionKey: string; fields: Field[] };
@@ -37,7 +38,9 @@ for (const propertyType of PROPERTY_TYPES) {
         if (f.type === 'photos') assert.ok(!f.required, `${where}: photo optional`);
         const each = f.repeat?.requiredInEach as string[] | undefined;
         const underDefectQuestion = /(^|_)hasDefects$/.test(String((f.repeat?.requireWhen as { fieldKey?: string } | undefined)?.fieldKey ?? ''));
-        if (each) assert.deepEqual(each, underDefectQuestion ? ['notes', 'photos'] : ['notes'], `${where}: a defect needs its description${underDefectQuestion ? ' and a photo' : ' only'}`);
+        // The Public Assets street lists need a photo in each defect since Dec 24 2026 (align-crack-photos-dec24-2026.ts), their description optional.
+        if (each && PUBLIC_ASSET_LISTS.includes(f.key)) assert.deepEqual(each, ['photos'], `${where}: a defect needs a photo`);
+        else if (each) assert.deepEqual(each, underDefectQuestion ? ['notes', 'photos'] : ['notes'], `${where}: a defect needs its description${underDefectQuestion ? ' and a photo' : ' only'}`);
         // 3. every specify box is multi-line (that is where "Write with AI" is)
         if (/specify|define/i.test(f.label) && ['text', 'textarea'].includes(f.type)) assert.equal(f.type, 'textarea', where);
       }

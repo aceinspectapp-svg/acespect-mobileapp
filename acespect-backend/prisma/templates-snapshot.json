@@ -50929,7 +50929,7 @@
     "propertyType": "residential_house",
     "sectionKey": "pci_typical_defects",
     "name": "Part 2: Identified Defects",
-    "version": 1,
+    "version": 2,
     "fields": [
       {
         "key": "typicalExternal",
@@ -50991,7 +50991,8 @@
         "type": "photos",
         "label": "Pics — Roof tiles cracked / chipped",
         "order": 1,
-        "sectionLetter": "External"
+        "sectionLetter": "External",
+        "required": true
       },
       {
         "key": "gutter_debris_pics",
@@ -79327,7 +79328,7 @@
     "propertyType": "public_assets",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 19,
+    "version": 20,
     "fields": [
       {
         "key": "parts",
@@ -83146,7 +83147,10 @@
             "repeat": {
               "addable": true,
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -83601,7 +83605,10 @@
             "repeat": {
               "addable": true,
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -84056,7 +84063,10 @@
             "repeat": {
               "addable": true,
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -100726,7 +100736,7 @@
     "propertyType": "apartment",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "items",
@@ -100850,7 +100860,10 @@
                 "fieldKey": "condition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -101281,7 +101294,7 @@
     "propertyType": "apartment",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "sides",
@@ -101425,7 +101438,10 @@
                 "fieldKey": "condition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -101865,10 +101881,23 @@
             }
           },
           {
+            "key": "renderCrackingPhotos",
+            "type": "photos",
+            "label": "Render cracking photos",
+            "order": 8,
+            "required": true,
+            "gate": {
+              "fieldKey": "claddingObs",
+              "equalsAny": [
+                "render_cracking"
+              ]
+            }
+          },
+          {
             "key": "windowDoorObs",
             "type": "chip-multiselect",
             "label": "Windows/Doors Observations",
-            "order": 8,
+            "order": 9,
             "options": [
               {
                 "label": "Sticking",
@@ -101890,7 +101919,7 @@
             "key": "notes",
             "type": "textarea",
             "label": "Notes",
-            "order": 9,
+            "order": 10,
             "required": false,
             "maxLength": 500,
             "gate": {
@@ -101907,7 +101936,7 @@
     "propertyType": "apartment",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "items",
@@ -102046,14 +102075,16 @@
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "notableCracking",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -102518,7 +102549,7 @@
     "propertyType": "apartment",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "structures",
@@ -102756,7 +102787,10 @@
                 "fieldKey": "condition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -103228,7 +103262,7 @@
     "propertyType": "apartment",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "rooms",
@@ -103389,7 +103423,10 @@
                 "fieldKey": "generalCondition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -103986,7 +104023,7 @@
     "propertyType": "apartment",
     "sectionKey": "notes",
     "name": "Notes / Post Project / Defects",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "movement",
@@ -104130,7 +104167,10 @@
         "repeat": {
           "addable": true,
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -104541,7 +104581,7 @@
     "propertyType": "apartment",
     "sectionKey": "paving_paths",
     "name": "Paving & Paths",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "areas",
@@ -104636,14 +104676,16 @@
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "notableCracking",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -105089,7 +105131,7 @@
     "propertyType": "apartment",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "items",
@@ -105304,7 +105346,10 @@
                 "fieldKey": "condition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -105764,7 +105809,7 @@
     "propertyType": "apartment",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "items",
@@ -105903,14 +105948,16 @@
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "notableCracking",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -106571,7 +106618,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "items",
@@ -106695,7 +106742,10 @@
                 "fieldKey": "condition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -107126,7 +107176,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "sides",
@@ -107270,7 +107320,10 @@
                 "fieldKey": "condition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -107710,10 +107763,23 @@
             }
           },
           {
+            "key": "renderCrackingPhotos",
+            "type": "photos",
+            "label": "Render cracking photos",
+            "order": 8,
+            "required": true,
+            "gate": {
+              "fieldKey": "claddingObs",
+              "equalsAny": [
+                "render_cracking"
+              ]
+            }
+          },
+          {
             "key": "windowDoorObs",
             "type": "chip-multiselect",
             "label": "Windows/Doors Observations",
-            "order": 8,
+            "order": 9,
             "options": [
               {
                 "label": "Sticking",
@@ -107735,7 +107801,7 @@
             "key": "notes",
             "type": "textarea",
             "label": "Notes",
-            "order": 9,
+            "order": 10,
             "required": false,
             "maxLength": 500,
             "gate": {
@@ -107752,7 +107818,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "items",
@@ -107891,14 +107957,16 @@
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "notableCracking",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -108363,7 +108431,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "structures",
@@ -108601,7 +108669,10 @@
                 "fieldKey": "condition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -109073,7 +109144,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "rooms",
@@ -109234,7 +109305,10 @@
                 "fieldKey": "generalCondition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -109831,7 +109905,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "notes",
     "name": "Notes / Post Project / Defects",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "movement",
@@ -109975,7 +110049,10 @@
         "repeat": {
           "addable": true,
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -110386,7 +110463,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "paving_paths",
     "name": "Paving & Paths",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "areas",
@@ -110481,14 +110558,16 @@
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "notableCracking",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -110934,7 +111013,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "items",
@@ -111149,7 +111228,10 @@
                 "fieldKey": "condition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -111609,7 +111691,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "items",
@@ -111748,14 +111830,16 @@
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "notableCracking",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -112416,7 +112500,7 @@
     "propertyType": "residential_house",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "items",
@@ -112540,7 +112624,10 @@
                 "fieldKey": "condition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -112971,7 +113058,7 @@
     "propertyType": "residential_house",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "sides",
@@ -113115,7 +113202,10 @@
                 "fieldKey": "condition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -113555,10 +113645,23 @@
             }
           },
           {
+            "key": "renderCrackingPhotos",
+            "type": "photos",
+            "label": "Render cracking photos",
+            "order": 8,
+            "required": true,
+            "gate": {
+              "fieldKey": "claddingObs",
+              "equalsAny": [
+                "render_cracking"
+              ]
+            }
+          },
+          {
             "key": "windowDoorObs",
             "type": "chip-multiselect",
             "label": "Windows/Doors Observations",
-            "order": 8,
+            "order": 9,
             "options": [
               {
                 "label": "Sticking",
@@ -113580,7 +113683,7 @@
             "key": "notes",
             "type": "textarea",
             "label": "Notes",
-            "order": 9,
+            "order": 10,
             "required": false,
             "maxLength": 500,
             "gate": {
@@ -113597,7 +113700,7 @@
     "propertyType": "residential_house",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "items",
@@ -113736,14 +113839,16 @@
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "notableCracking",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -114208,7 +114313,7 @@
     "propertyType": "residential_house",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "structures",
@@ -114446,7 +114551,10 @@
                 "fieldKey": "condition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -114918,7 +115026,7 @@
     "propertyType": "residential_house",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "rooms",
@@ -115079,7 +115187,10 @@
                 "fieldKey": "generalCondition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -115676,7 +115787,7 @@
     "propertyType": "residential_house",
     "sectionKey": "notes",
     "name": "Notes / Post Project / Defects",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "movement",
@@ -115820,7 +115931,10 @@
         "repeat": {
           "addable": true,
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -116231,7 +116345,7 @@
     "propertyType": "residential_house",
     "sectionKey": "paving_paths",
     "name": "Paving & Paths",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "areas",
@@ -116326,14 +116440,16 @@
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "notableCracking",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -116779,7 +116895,7 @@
     "propertyType": "residential_house",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "items",
@@ -116994,7 +117110,10 @@
                 "fieldKey": "condition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -117454,7 +117573,7 @@
     "propertyType": "residential_house",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 6,
+    "version": 7,
     "fields": [
       {
         "key": "items",
@@ -117593,14 +117712,16 @@
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "notableCracking",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -118261,7 +118382,7 @@
     "propertyType": "apartment",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "items",
@@ -118378,7 +118499,10 @@
                 "fieldKey": "condition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -118816,7 +118940,7 @@
     "propertyType": "apartment",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "sides",
@@ -118949,7 +119073,10 @@
                 "fieldKey": "condition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -119368,10 +119495,23 @@
             }
           },
           {
+            "key": "renderCrackingPhotos",
+            "type": "photos",
+            "label": "Render cracking photos",
+            "order": 6,
+            "required": true,
+            "gate": {
+              "fieldKey": "claddingObs",
+              "equalsAny": [
+                "render_cracking"
+              ]
+            }
+          },
+          {
             "key": "windowDoorObs",
             "type": "chip-multiselect",
             "label": "Windows/Doors Observations",
-            "order": 6,
+            "order": 7,
             "options": [
               {
                 "label": "Sticking",
@@ -119393,7 +119533,7 @@
             "key": "hasDamage",
             "type": "yesno",
             "label": "Damage Present?",
-            "order": 7,
+            "order": 8,
             "options": [
               {
                 "label": "Yes",
@@ -119414,7 +119554,7 @@
             "key": "notes",
             "type": "textarea",
             "label": "Notes",
-            "order": 8,
+            "order": 9,
             "required": false,
             "maxLength": 500,
             "gate": {
@@ -119426,7 +119566,7 @@
             "key": "photos",
             "type": "photos",
             "label": "Photos",
-            "order": 9,
+            "order": 10,
             "required": false,
             "gate": {
               "fieldKey": "available",
@@ -119506,7 +119646,10 @@
             "fieldKey": "extwalls_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -120152,7 +120295,10 @@
             "fieldKey": "cladding_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -120782,7 +120928,10 @@
             "fieldKey": "windowsext_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -121379,7 +121528,10 @@
             "fieldKey": "frontdoor_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -121953,7 +122105,10 @@
             "fieldKey": "otherdoors_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -122510,7 +122665,10 @@
             "fieldKey": "balconies_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -123067,7 +123225,7 @@
     "propertyType": "apartment",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "items",
@@ -123199,14 +123357,16 @@
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "notableCracking",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -123678,7 +123838,7 @@
     "propertyType": "apartment",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "carspace_type",
@@ -123747,7 +123907,10 @@
             "fieldKey": "carspace_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -124216,7 +124379,7 @@
     "propertyType": "apartment",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "rooms",
@@ -124404,7 +124567,10 @@
                 "fieldKey": "generalCondition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -124823,7 +124989,10 @@
                 "fieldKey": "generalCondition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -125512,7 +125681,10 @@
             "fieldKey": "ceilings_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -126038,7 +126210,10 @@
             "fieldKey": "intwalls_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -126690,7 +126865,10 @@
             "fieldKey": "intstairs_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -127221,7 +127399,10 @@
             "fieldKey": "intwindows_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -127707,7 +127888,10 @@
             "fieldKey": "intwindows_flywireCondition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -128211,7 +128395,10 @@
             "fieldKey": "intdoors_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -128688,7 +128875,10 @@
             "fieldKey": "cabinets_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -129962,7 +130152,7 @@
     "propertyType": "apartment",
     "sectionKey": "notes",
     "name": "Notes / Post Project / Defects",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "structural_structurallySound",
@@ -130230,7 +130420,10 @@
         "repeat": {
           "addable": true,
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -130712,7 +130905,7 @@
     "propertyType": "apartment",
     "sectionKey": "paving_paths",
     "name": "Paving & Paths",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "areas",
@@ -130800,14 +130993,16 @@
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "notableCracking",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -131260,7 +131455,7 @@
     "propertyType": "apartment",
     "sectionKey": "pool_spa",
     "name": "Pool / Spa",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "items",
@@ -131464,7 +131659,10 @@
                 "fieldKey": "condition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -131935,7 +132133,7 @@
     "propertyType": "apartment",
     "sectionKey": "retaining_walls",
     "name": "Retaining Walls",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "items",
@@ -132067,14 +132265,16 @@
             "repeat": {
               "addable": true,
               "requireWhen": {
+                "fieldKey": "notableCracking",
                 "equals": [
-                  "average",
-                  "poor"
-                ],
-                "fieldKey": "condition"
+                  "yes"
+                ]
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -132508,7 +132708,7 @@
     "propertyType": "apartment",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering & Chimneys",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "roofcov_applicability",
@@ -132678,7 +132878,10 @@
             "fieldKey": "eaves_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -133220,7 +133423,10 @@
             "fieldKey": "fascia_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -133785,7 +133991,10 @@
             "fieldKey": "gutters_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -134335,7 +134544,10 @@
             "fieldKey": "downpipes_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -134936,7 +135148,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "sides",
@@ -135069,7 +135281,10 @@
                 "fieldKey": "condition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -135488,10 +135703,23 @@
             }
           },
           {
+            "key": "renderCrackingPhotos",
+            "type": "photos",
+            "label": "Render cracking photos",
+            "order": 6,
+            "required": true,
+            "gate": {
+              "fieldKey": "claddingObs",
+              "equalsAny": [
+                "render_cracking"
+              ]
+            }
+          },
+          {
             "key": "windowDoorObs",
             "type": "chip-multiselect",
             "label": "Windows/Doors Observations",
-            "order": 6,
+            "order": 7,
             "options": [
               {
                 "label": "Sticking",
@@ -135513,7 +135741,7 @@
             "key": "hasDamage",
             "type": "yesno",
             "label": "Damage Present?",
-            "order": 7,
+            "order": 8,
             "options": [
               {
                 "label": "Yes",
@@ -135534,7 +135762,7 @@
             "key": "notes",
             "type": "textarea",
             "label": "Notes",
-            "order": 8,
+            "order": 9,
             "required": false,
             "maxLength": 500,
             "gate": {
@@ -135546,7 +135774,7 @@
             "key": "photos",
             "type": "photos",
             "label": "Photos",
-            "order": 9,
+            "order": 10,
             "required": false,
             "gate": {
               "fieldKey": "available",
@@ -135626,7 +135854,10 @@
             "fieldKey": "extwalls_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -136272,7 +136503,10 @@
             "fieldKey": "cladding_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -137013,7 +137247,10 @@
             "fieldKey": "lintels_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -137559,7 +137796,10 @@
             "fieldKey": "windowsext_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -138156,7 +138396,10 @@
             "fieldKey": "frontdoor_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -138730,7 +138973,10 @@
             "fieldKey": "otherdoors_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -139291,7 +139537,10 @@
             "fieldKey": "extstairs_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -139889,7 +140138,10 @@
             "fieldKey": "balconies_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -140533,7 +140785,10 @@
             "fieldKey": "verandah_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -141279,7 +141534,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "pp_fences_applicability",
@@ -141383,7 +141638,10 @@
             "fieldKey": "pp_fences_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -141877,7 +142135,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "garage_carport_sheds",
     "name": "Garage / Carport / Sheds",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "sheds_applicability",
@@ -141984,7 +142242,10 @@
             "fieldKey": "sheds_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -142586,7 +142847,10 @@
             "fieldKey": "garage_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -143223,7 +143487,10 @@
             "fieldKey": "carport_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -143760,7 +144027,10 @@
             "fieldKey": "studio_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -144306,7 +144576,10 @@
             "fieldKey": "grannyflat_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -144756,7 +145029,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 9,
+    "version": 10,
     "fields": [
       {
         "key": "rooms",
@@ -144924,7 +145197,10 @@
                 "fieldKey": "generalCondition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -145343,7 +145619,10 @@
                 "fieldKey": "generalCondition"
               },
               "presentation": "strip",
-              "addButtonLabel": "Add damage/defect"
+              "addButtonLabel": "Add damage/defect",
+              "requiredInEach": [
+                "photos"
+              ]
             },
             "itemFields": [
               {
@@ -146028,7 +146307,10 @@
             "fieldKey": "ceilings_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -146566,7 +146848,10 @@
             "fieldKey": "walls_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -147230,7 +147515,10 @@
             "fieldKey": "intstairs_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -147761,7 +148049,10 @@
             "fieldKey": "intwindows_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -148247,7 +148538,10 @@
             "fieldKey": "intwindows_flywireCondition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -148751,7 +149045,10 @@
             "fieldKey": "intdoors_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -149228,7 +149525,10 @@
             "fieldKey": "cabinets_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -150533,7 +150833,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "notes",
     "name": "Notes / Post Project / Defects",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "structural_structurallySound",
@@ -150801,7 +151101,10 @@
         "repeat": {
           "addable": true,
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -151705,7 +152008,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering & Chimneys",
-    "version": 5,
+    "version": 6,
     "fields": [
       {
         "key": "roofcov_roofShape",
@@ -151802,7 +152105,10 @@
             "fieldKey": "roofcov_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -152363,7 +152669,10 @@
             "fieldKey": "eaves_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -152959,7 +153268,10 @@
             "fieldKey": "fascia_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -153530,7 +153842,10 @@
             "fieldKey": "gables_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -154102,7 +154417,10 @@
             "fieldKey": "flashings_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -154666,7 +154984,10 @@
             "fieldKey": "guttersvalleys_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -155173,7 +155494,10 @@
             "fieldKey": "guttersvalleys_valleysCondition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -155697,7 +156021,10 @@
             "fieldKey": "downpipes_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -156258,7 +156585,10 @@
             "fieldKey": "chimneys_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -156799,7 +157129,10 @@
             "fieldKey": "roofcavity_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {

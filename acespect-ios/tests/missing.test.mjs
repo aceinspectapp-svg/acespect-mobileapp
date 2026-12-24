@@ -9,7 +9,7 @@ const TEMPLATES = JSON.parse(readFileSync(new URL('../../acespect-backend/prisma
 const template = (property, key) => ({ version: 1, ...TEMPLATES.find((t) => t.inspectionType === 'dilapidation' && t.propertyType === property && t.sectionKey === key) });
 /** The Dilapidation forms from before "Any damage / defects?" (align-dilap-defects-dec2026.ts): what a draft started on them still holds. */
 const EARLIER = JSON.parse(readFileSync(new URL('../../acespect-web/tests/fixtures/dilap-forms-pre-defect-question.json', import.meta.url))).sections;
-const { missingAnswers, stop } = await startApp();
+const { missingAnswers, withAutoAnswers, stop } = await startApp();
 await stop();
 
 /** The question at `steps`. Defect details (`x__defect`) have their own form, kept in the app. */
@@ -181,7 +181,8 @@ test('"Any damage / defects?" in all four Dilapidation forms: what it asks for, 
     for (const t of TEMPLATES.filter((x) => x.inspectionType === 'dilapidation' && x.propertyType === property)) {
       const levels = [t.fields, ...t.fields.filter((f) => f.type === 'repeating-group').map((f) => f.itemFields)];
       for (const level of levels) {
-        for (const list of level.filter((f) => f.type === 'damage-list' && f.repeat.requiredInEach)) {
+        // (Lists of their own question: the Public Assets street lists need a photo in each defect too since Dec 24 2026, with no question.)
+        for (const list of level.filter((f) => f.type === 'damage-list' && f.repeat.requiredInEach && f.repeat.requireWhen?.fieldKey === f.gate?.fieldKey)) {
           lists += 1;
           const q = level.find((f) => f.key === list.gate.fieldKey);
           const open = { ...q, gate: undefined };
@@ -395,4 +396,60 @@ test('a defect\'s Location: chosen from the sections and areas, starting at the 
   assert.equal(ui.answers().sides.front.damages[1].location, 'front elevation');
   assert.equal(ui.answers().sides.front.damages[0].location, 'near the garden tap');
   await ui.stop();
+});
+
+// ───── A crack needs a photo (Dec 24 2026, align-crack-photos-dec24-2026.ts) ─────
+
+const formOf = (inspection, property, key) => TEMPLATES.find((t) => t.inspectionType === inspection && t.propertyType === property && t.sectionKey === key).fields;
+/** The level (the section's own questions, or a repeated item's) holding the field `ok` accepts, as a form of its own. */
+const levelWith = (fields, ok) => (fields.some(ok) ? fields : fields.map((f) => f.itemFields && levelWith(f.itemFields, ok)).find(Boolean));
+const asForm = (fields) => ({ version: 1, fields });
+
+test('Investigations: "Notable Cracking?" Yes needs at least one crack, with a photo, and the alert says so', async () => {
+  const fields = levelWith(formOf('investigations', 'residential_house', 'fences'), (f) => f.key === 'cracks');
+  const answers = finish(fields, { condition: 'fair', notableCracking: 'yes' }, 'cracks');
+  const photo = fields.find((f) => f.key === 'cracks').itemFields.find((f) => f.key === 'photos').label;
+  assert.ok(missingAnswers(fields, { ...answers, cracks: [{}] }).some((m) => m.label === photo), 'a crack needs its photo');
+  assert.deepEqual(missingAnswers(fields, { ...answers, cracks: [{ photos: ['file:///docs/p.jpg'] }] }), []);
+  assert.deepEqual(missingAnswers(fields, { ...answers, notableCracking: 'no', condition: 'poor' }), [], 'Poor alone no longer asks for a crack');
+  const ui = await openSection(asForm(fields), { key: 'fences', inspection: 'investigations', answers });
+  try {
+    assert.ok(ui.text().includes('Add at least one defect, with a photo.'));
+    await ui.tap('Complete Section');
+    assert.equal(ui.native.lastAlert().title, 'Defect details required');
+    assert.match(ui.native.lastAlert().message, /^"Notable Cracking\?" is Yes, so at least one defect must be recorded/);
+    await ui.answer('OK');
+  } finally {
+    await ui.stop();
+  }
+});
+
+test('Investigations: a condition\'s defect list keeps its reason, needs a photo in each defect, and answers nothing on its own', async () => {
+  const isList = (f) => f.type === 'damage-list' && f.repeat?.requireWhen?.fieldKey === 'condition';
+  const fields = levelWith(formOf('investigations', 'residential_house', 'driveway'), isList);
+  const list = fields.find(isList);
+  assert.deepEqual(list.repeat.requiredInEach, ['photos']);
+  const answers = finish(fields, { condition: 'poor', [list.gate.fieldKey]: 'yes' }, list.key);
+  const photo = list.itemFields.find((f) => f.key === 'photos').label;
+  assert.ok(missingAnswers(fields, { ...answers, [list.key]: [{}] }).some((m) => m.label === photo));
+  // A defect recorded while its question is unanswered does not answer it (that is "Any damage / defects?" only).
+  const recorded = { [list.key]: [{}] };
+  assert.equal(withAutoAnswers(fields, recorded), recorded);
+  const ui = await openSection(asForm(fields), { key: 'driveway', inspection: 'investigations', answers });
+  try {
+    assert.match(ui.text(), /Add at least one defect — required because condition is/);
+    await ui.tap('Complete Section');
+    assert.equal(ui.native.lastAlert().title, 'Defect details required');
+    assert.match(ui.native.lastAlert().message, /^The condition here is Average or Poor, so at least one defect must be recorded/);
+    await ui.answer('OK');
+  } finally {
+    await ui.stop();
+  }
+});
+
+test('Pre-Purchase Apartment: "Render cracking" asks for its own photos; other observations do not', () => {
+  const sides = levelWith(formOf('pre_purchase', 'apartment', 'elevations'), (f) => f.key === 'renderCrackingPhotos');
+  const asked = (obs) => missingAnswers(sides, finish(sides, { available: 'yes', claddingObs: obs }, 'renderCrackingPhotos')).map((m) => m.label);
+  assert.deepEqual(asked(['render_cracking']), ['Render cracking photos']);
+  assert.deepEqual(asked(['paint_flaking']), []);
 });

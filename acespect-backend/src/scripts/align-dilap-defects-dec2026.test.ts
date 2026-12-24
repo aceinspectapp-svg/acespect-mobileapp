@@ -9,6 +9,7 @@ import { alignSection as alignElevationItems } from './align-dilap-elevation-ite
 import { alignSection as alignDec16 } from './align-dilap-requests-dec16-2026';
 import { alignSection as alignPartlyNa } from './align-partial-inspection-na-dec2026';
 import { alignFeedback } from './align-dilap-feedback-dec22-2026';
+import { alignCrackPhotos } from './align-crack-photos-dec24-2026';
 
 type Row = { inspectionType: string; propertyType: string; sectionKey: string; version: number; fields: Field[] };
 const root = join(__dirname, '..', '..', '..');
@@ -37,12 +38,18 @@ const feedback = (id: string, fields: Field[]): boolean => {
   return alignFeedback(pt, section, fields).changes.length > 0;
 };
 
+/** Then Dec 24 2026: a photo in each defect of the Public Assets street lists. True when it changed the section. */
+const crackPhotos = (id: string, fields: Field[]): boolean => {
+  const [it, pt, section] = id.split('|') as [string, string, string];
+  return alignCrackPhotos({ inspectionType: it, propertyType: pt }, section, fields).changes.length > 0;
+};
+
 test('each section: the old form becomes the snapshot\'s, twice is the same as once, and the template editor keeps the new settings', () => {
   assert.equal(before.length, 41);
   for (const [id, old] of before) {
     const fields = copy(old.fields);
     assert.ok(alignDefects(fields).changes.length, id);
-    const steps = (later(id, fields) ? 2 : 1) + (partlyNa(id, fields) ? 1 : 0) + (feedback(id, fields) ? 1 : 0);
+    const steps = (later(id, fields) ? 2 : 1) + (partlyNa(id, fields) ? 1 : 0) + (feedback(id, fields) ? 1 : 0) + (crackPhotos(id, fields) ? 1 : 0);
     assert.deepEqual(fields, now(id).fields, id);
     // At least one version per step; later steps (Dec 16: no photo required) may have published one more.
     assert.ok(now(id).version >= old.version + steps && now(id).version <= old.version + steps + 1, `${id}: v${now(id).version}`);
@@ -67,7 +74,12 @@ test('no question is lost but the four it replaces, and the three Public Assets 
     const after = new Set(keys(now(id).fields));
     for (const k of keys(old.fields)) if (!after.has(k)) assert.ok(REPLACED.includes(k.split('.').pop()!), `${id} ${k}`);
     // (Their Location is chosen from the sections and areas since Dec 22 2026, align-dilap-feedback-dec22-2026.ts: left out here.)
-    const unpicked = (f: Field): Field => ({ ...f, itemFields: f.itemFields?.map(({ areaPicker: _a, ...x }) => x as Field) });
+    // (... and they need a photo in each defect since Dec 24 2026, align-crack-photos-dec24-2026.ts: left out here too.)
+    const unpicked = (f: Field): Field => {
+      const { requiredInEach, ...repeat } = (f.repeat ?? {}) as { requiredInEach?: string[] };
+      const each = requiredInEach?.filter((k) => k !== 'photos');
+      return { ...f, ...(f.repeat ? { repeat: { ...repeat, ...(each?.length ? { requiredInEach: each } : {}) } } : {}), itemFields: f.itemFields?.map(({ areaPicker: _a, ...x }) => x as Field) };
+    };
     const details = (fields: Field[]) =>
       fields.flatMap((f) => f.itemFields ?? []).filter((f) => LEFT_ALONE.includes(f.key)).map((f) => ({ ...unpicked(f), order: 0 }));
     assert.deepEqual(details(now(id).fields), details(old.fields), id);
