@@ -453,3 +453,16 @@ test('Pre-Purchase Apartment: "Render cracking" asks for its own photos; other o
   assert.deepEqual(asked(['render_cracking']), ['Render cracking photos']);
   assert.deepEqual(asked(['paint_flaking']), []);
 });
+
+test('PPI House: the driveway\'s, fences\' and paving\'s cracking answers ask for "Cracking photos"; a defect needs a photo', () => {
+  for (const section of ['driveway', 'fences', 'paving_paths']) {
+    const fields = formOf('pre_purchase', 'residential_house', section);
+    const crack = fields.find((f) => f.key === 'checks').options.find((o) => /crack/i.test(o.label)).value;
+    const asked = (extra) => missingAnswers(fields, finish(fields, { present: 'yes', ...extra }, 'crackingPhotos')).map((m) => m.label);
+    assert.deepEqual(asked({ checks: [crack] }), ['Cracking photos'], section);
+    assert.ok(!missingAnswers(fields, { present: 'no', checks: [crack] }).some((m) => m.label === 'Cracking photos'), `${section}: none there, not asked`);
+    const list = fields.find((f) => f.type === 'damage-list');
+    const photo = list.itemFields.find((f) => f.key === 'photos').label;
+    assert.ok(missingAnswers(fields, { ...finish(fields, { present: 'yes', checks: [crack], crackingPhotos: ['file:///docs/p.jpg'] }), [list.key]: [{}] }).some((m) => m.label === photo), section);
+  }
+});

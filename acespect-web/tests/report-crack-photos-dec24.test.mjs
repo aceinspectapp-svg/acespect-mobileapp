@@ -114,3 +114,31 @@ describe("the Public Assets street lists", () => {
     }
   });
 });
+
+describe("PPI House (its own commit): the driveway's, fences' and paving's cracking answers", () => {
+  const CRACKS = { driveway: ["minor_cracking", "major_cracking_or_subsidence_that_may_cause_a_tripping_hazar"], fences: ["brickwork_fences_cracking"], paving_paths: ["minor_cracking", "significant_cracking_or_subsidence_that_may_cause_a_tripping"] };
+  for (const [section, cracks] of Object.entries(CRACKS)) {
+    it(`${section}: each asks for "Cracking photos"; other answers, or no ${section.replace("_", " ")}, do not`, () => {
+      const fields = form(`pre_purchase|residential_house|${section}`);
+      const checks = fields.find((f) => f.key === "checks");
+      const other = checks.options.find((o) => !/crack/i.test(o.label)).value;
+      const asks = (a) => web.listMissingItems(fields, a).includes("Cracking photos");
+      for (const c of cracks) assert.ok(asks({ present: "yes", checks: [c] }), c);
+      assert.ok(!asks({ present: "yes", checks: [cracks[0]], crackingPhotos: ["p.jpg"] }));
+      assert.ok(!asks({ present: "yes", checks: [other] }));
+      assert.ok(!asks({ present: "no", checks: [cracks[0]] }), "no driveway / fence / paving: not asked");
+    });
+  }
+  it("each of its 37 defect lists needs a photo in every defect", () => {
+    let n = 0;
+    for (const [id, t] of latest) {
+      if (!id.startsWith("pre_purchase|residential_house|")) continue;
+      const lists = (fields) => fields.flatMap((f) => (f.type === "damage-list" ? [f] : f.itemFields ? lists(f.itemFields) : []));
+      for (const l of lists(t.fields)) {
+        assert.deepEqual(l.repeat.requiredInEach, ["photos"], `${id} ${l.key}`);
+        n += 1;
+      }
+    }
+    assert.equal(n, 37);
+  });
+});

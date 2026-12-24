@@ -158296,7 +158296,7 @@
     "propertyType": "residential_house",
     "sectionKey": "driveway",
     "name": "Driveway",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "present",
@@ -158385,7 +158385,10 @@
             "fieldKey": "condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -158812,10 +158815,24 @@
         "allowOther": true
       },
       {
+        "key": "crackingPhotos",
+        "type": "photos",
+        "label": "Cracking photos",
+        "order": 6,
+        "required": true,
+        "gate": {
+          "fieldKey": "checks",
+          "equalsAny": [
+            "minor_cracking",
+            "major_cracking_or_subsidence_that_may_cause_a_tripping_hazar"
+          ]
+        }
+      },
+      {
         "key": "comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 6,
+        "order": 7,
         "required": true
       }
     ]
@@ -158825,7 +158842,7 @@
     "propertyType": "residential_house",
     "sectionKey": "elevations",
     "name": "External — Building",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "walls_construction",
@@ -158896,7 +158913,10 @@
             "fieldKey": "walls_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -159509,7 +159529,10 @@
             "fieldKey": "cladding_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -160116,7 +160139,10 @@
             "fieldKey": "subfloor_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -160655,7 +160681,10 @@
             "fieldKey": "lintels_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -161200,7 +161229,10 @@
             "fieldKey": "windows_ext_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -161795,7 +161827,10 @@
             "fieldKey": "front_door_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -162348,7 +162383,10 @@
             "fieldKey": "other_doors_ext_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -162943,7 +162981,10 @@
             "fieldKey": "ext_stairs_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -163542,7 +163583,10 @@
             "fieldKey": "balconies_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -164023,7 +164067,10 @@
             "fieldKey": "balconies_handRailCondition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -164594,7 +164641,10 @@
             "fieldKey": "verandah_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -165075,7 +165125,10 @@
             "fieldKey": "verandah_handRailCondition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -165755,7 +165808,7 @@
     "propertyType": "residential_house",
     "sectionKey": "fences",
     "name": "Fences",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "present",
@@ -165880,7 +165933,10 @@
             "fieldKey": "condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -166345,10 +166401,23 @@
         "allowOther": true
       },
       {
+        "key": "crackingPhotos",
+        "type": "photos",
+        "label": "Cracking photos",
+        "order": 8,
+        "required": true,
+        "gate": {
+          "fieldKey": "checks",
+          "equalsAny": [
+            "brickwork_fences_cracking"
+          ]
+        }
+      },
+      {
         "key": "comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 8,
+        "order": 9,
         "required": true
       }
     ]
@@ -166358,7 +166427,7 @@
     "propertyType": "residential_house",
     "sectionKey": "garage_carport_sheds",
     "name": "Outbuildings",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "garage_applicable",
@@ -166602,7 +166671,10 @@
             "fieldKey": "garage_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -167291,7 +167363,10 @@
             "fieldKey": "carport_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -167862,7 +167937,10 @@
             "fieldKey": "sheds_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -168373,7 +168451,10 @@
             "fieldKey": "studio_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -168908,7 +168989,10 @@
             "fieldKey": "granny_flat_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -169331,7 +169415,7 @@
     "propertyType": "residential_house",
     "sectionKey": "internal_areas",
     "name": "Internal",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "roof_cavity_applicable",
@@ -169448,7 +169532,10 @@
             "fieldKey": "roof_cavity_undersideCondition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -170477,7 +170564,10 @@
             "fieldKey": "ceilings_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -171004,7 +171094,10 @@
             "fieldKey": "int_walls_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -171702,7 +171795,10 @@
             "fieldKey": "int_stairs_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -172222,7 +172318,10 @@
             "fieldKey": "int_windows_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -172698,7 +172797,10 @@
             "fieldKey": "int_windows_flywireCondition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -173206,7 +173308,10 @@
             "fieldKey": "int_doors_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -173695,7 +173800,10 @@
             "fieldKey": "cabinets_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -175083,7 +175191,7 @@
     "propertyType": "residential_house",
     "sectionKey": "paving_paths",
     "name": "External Paving",
-    "version": 8,
+    "version": 9,
     "fields": [
       {
         "key": "present",
@@ -175172,7 +175280,10 @@
             "fieldKey": "condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -175603,6 +175714,20 @@
         "allowOther": true
       },
       {
+        "key": "crackingPhotos",
+        "type": "photos",
+        "label": "Cracking photos",
+        "order": 6,
+        "required": true,
+        "gate": {
+          "fieldKey": "checks",
+          "equalsAny": [
+            "minor_cracking",
+            "significant_cracking_or_subsidence_that_may_cause_a_tripping"
+          ]
+        }
+      },
+      {
         "key": "settlementWhere",
         "gate": {
           "equals": "yes",
@@ -175610,14 +175735,14 @@
         },
         "type": "text",
         "label": "If settlement, where?",
-        "order": 6,
+        "order": 7,
         "required": true
       },
       {
         "key": "comments",
         "type": "textarea",
         "label": "Comments",
-        "order": 7,
+        "order": 8,
         "required": true
       }
     ]
@@ -176033,7 +176158,7 @@
     "propertyType": "residential_house",
     "sectionKey": "roof_chimneys",
     "name": "Roof",
-    "version": 7,
+    "version": 8,
     "fields": [
       {
         "key": "roof_covering_applicable",
@@ -176212,7 +176337,10 @@
             "fieldKey": "roof_covering_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -176825,7 +176953,10 @@
             "fieldKey": "eaves_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -177429,7 +177560,10 @@
             "fieldKey": "fascia_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -177979,7 +178113,10 @@
             "fieldKey": "gables_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -178544,7 +178681,10 @@
             "fieldKey": "flashings_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -179122,7 +179262,10 @@
             "fieldKey": "gutters_gutterCondition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -179685,7 +179828,10 @@
             "fieldKey": "gutters_valleyCondition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -180218,7 +180364,10 @@
             "fieldKey": "downpipes_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {
@@ -180803,7 +180952,10 @@
             "fieldKey": "chimneys_condition"
           },
           "presentation": "strip",
-          "addButtonLabel": "Add damage/defect"
+          "addButtonLabel": "Add damage/defect",
+          "requiredInEach": [
+            "photos"
+          ]
         },
         "itemFields": [
           {

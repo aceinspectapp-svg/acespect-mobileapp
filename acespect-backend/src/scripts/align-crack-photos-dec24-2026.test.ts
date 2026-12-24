@@ -32,7 +32,7 @@ const all = (fields: Field[], out: { f: Field; level: Field[] }[] = []): { f: Fi
   return out;
 };
 const get = (id: string) => latest.get(id)!;
-const NEW_PHOTOS = new Set(['renderCrackingPhotos']);
+const NEW_PHOTOS = new Set(['renderCrackingPhotos', 'crackingPhotos']);
 
 /** The form as it was before this script: what each rule changed, put back. */
 function before(row: Row): Field[] {
@@ -77,10 +77,10 @@ test('from the form before it: each change is made once, and twice is the same a
     if (once.changes.length) changed += 1;
     assert.deepEqual(alignCrackPhotos(row, row.sectionKey, fields).changes, []);
   }
-  assert.equal(changed, 45, 'the sections the snapshot run changed');
+  assert.equal(changed, 52, 'the sections the snapshot run changed (45, and 7 of PPI House)');
 });
 
-test('1. a photo in every defect: Investigations x3, PPI Apartment and Commercial, and the Public Assets street lists that had none', () => {
+test('1. a photo in every defect: Investigations x3, PPI House, Apartment and Commercial, and the Public Assets street lists that had none', () => {
   const count: Record<string, number> = {};
   for (const row of ours) {
     for (const l of lists(row.fields)) {
@@ -102,6 +102,7 @@ test('1. a photo in every defect: Investigations x3, PPI Apartment and Commercia
     'investigations|commercial_properties': 9,
     'pre_purchase|apartment': 27,
     'pre_purchase|commercial_properties': 36,
+    'pre_purchase|residential_house': 37,
     'dilapidation|public_assets': 3,
   });
 });
@@ -142,11 +143,35 @@ test('3. Construction: "Roof tiles cracked / chipped" photos are required; the o
   assert.ok(pics.length > 20);
 });
 
-test('PPI House and every other report type are not touched', () => {
+test('3. PPI House: the driveway\'s, fences\' and paving\'s cracking answers open a required "Cracking photos" straight after them', () => {
+  const want = {
+    driveway: ['minor_cracking', 'major_cracking_or_subsidence_that_may_cause_a_tripping_hazar'],
+    fences: ['brickwork_fences_cracking'],
+    paving_paths: ['minor_cracking', 'significant_cracking_or_subsidence_that_may_cause_a_tripping'],
+  };
+  for (const [section, cracks] of Object.entries(want)) {
+    const fields = get(`pre_purchase|residential_house|${section}`).fields;
+    const checks = fields.find((f) => f.key === 'checks')!;
+    const photos = fields.find((f) => f.key === 'crackingPhotos')!;
+    assert.deepEqual({ ...photos, order: 0 }, { key: 'crackingPhotos', type: 'photos', label: 'Cracking photos', order: 0, required: true, gate: { fieldKey: 'checks', equalsAny: cracks } }, section);
+    assert.equal(photos.order, checks.order + 1, section);
+    assert.equal(new Set(fields.map((f) => f.order)).size, fields.length, section);
+    // Every other question of the section is as it was.
+    const old = before(get(`pre_purchase|residential_house|${section}`));
+    assert.deepEqual(fields.filter((f) => f !== photos).map((f) => f.key), old.map((f) => f.key), section);
+  }
+  // Nothing else changes on PPI House but the photo in every defect.
+  const house = ours.filter((r) => ofType(r) === 'pre_purchase|residential_house');
+  assert.equal(house.length, 12);
+  for (const r of house) {
+    const strip = (fields: Field[]) => JSON.stringify(fields.filter((f) => f.key !== 'crackingPhotos').map((f) => ({ ...f, order: 0 })), (k, v) => (k === 'requiredInEach' ? undefined : v));
+    assert.equal(strip(r.fields), strip(before(r)), r.sectionKey);
+  }
+});
+
+test('every other report type is not touched', () => {
   const others = [...latest.values()].filter((r) => !RULES[ofType(r)]);
-  assert.ok(others.some((r) => ofType(r) === 'pre_purchase|residential_house'));
   for (const r of others) assert.deepEqual(alignCrackPhotos(r, r.sectionKey, copy(r.fields)), { changes: [], skipped: [] });
-  assert.throws(() => assertProfile({ inspectionType: 'pre_purchase', propertyType: 'residential_house' }));
   assert.throws(() => assertProfile({ inspectionType: 'dilapidation', propertyType: 'residential_house' }));
   assert.doesNotThrow(() => assertProfile({ inspectionType: 'investigations', propertyType: 'apartment' }));
 });

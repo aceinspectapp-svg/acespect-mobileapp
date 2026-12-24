@@ -3,13 +3,15 @@
 // Dilapidation templates still need it.
 //
 //   1. A photo in every defect record (`repeat.requiredInEach` gains "photos"), as the Dilapidation lists have since Dec 22:
-//      every defect list of Investigations House, Apartment and Commercial and of PPI Apartment and Commercial, and the Public Assets
-//      street lists that had none: guard rails, retaining walls and bridges.
+//      every defect list of Investigations House, Apartment and Commercial and of PPI House, Apartment and Commercial, and the Public
+//      Assets street lists that had none: guard rails, retaining walls and bridges.
 //   2. "Notable Cracking?" = Yes needs at least one crack recorded (the Cracks list's `repeat.requireWhen` becomes that answer; it was the
 //      condition being Average or Poor, which only applied once Yes had opened the list anyway). With 1, each crack needs a photo.
 //   3. A crack answer whose photo was optional opens a photo question of its own, which must be answered:
 //        - "Render cracking" (Cladding observations) on each elevation: Investigations House, Apartment and Commercial, PPI Apartment and
 //          Commercial -- "Render cracking photos";
+//        - PPI House: the driveway's "Minor cracking" / "Major cracking or subsidence ...", the fences' "Brickwork fences cracking" and the
+//          paving's "Minor cracking" / "Significant cracking or subsidence ..." -- "Cracking photos";
 //        - Construction's Typical defects "Roof tiles cracked / chipped": its photos, already asked, become required.
 //
 // Production templates may have been changed in the template editor since the snapshot, so every field is found by its key and every
@@ -42,6 +44,8 @@ type Rules = {
 };
 
 const RENDER_CRACKING = { elevations: [{ key: 'claddingObs', photoKey: 'renderCrackingPhotos', label: 'Render cracking photos' }] };
+/** PPI House: the driveway's, fences' and paving's cracking answers (their "checks"). */
+const PPI_HOUSE_CRACKING = Object.fromEntries(['driveway', 'fences', 'paving_paths'].map((s) => [s, [{ key: 'checks', photoKey: 'crackingPhotos', label: 'Cracking photos' }]]));
 /** The Public Assets street lists with no "Any damage / defects?" of their own, so Dec 22 left them out. */
 export const PUBLIC_ASSET_LISTS = ['guardRailsDamages', 'retainingWallsDamages', 'bridgesDamages'];
 
@@ -51,6 +55,8 @@ export const RULES: Record<string, Rules> = {
   'investigations|commercial_properties': { everyDefectPhoto: true, notableCracking: true, crackPhotos: RENDER_CRACKING },
   'pre_purchase|apartment': { everyDefectPhoto: true, notableCracking: true, crackPhotos: RENDER_CRACKING },
   'pre_purchase|commercial_properties': { everyDefectPhoto: true, notableCracking: true, crackPhotos: RENDER_CRACKING },
+  // Confirmed separately by the manager (PPI House is otherwise left as it is): its form only -- the report prints as before.
+  'pre_purchase|residential_house': { everyDefectPhoto: true, crackPhotos: PPI_HOUSE_CRACKING },
   'dilapidation|public_assets': { everyDefectPhoto: PUBLIC_ASSET_LISTS },
   'construction_stage|residential_house': { crackPhotosRequired: true },
   'construction_stage|apartment': { crackPhotosRequired: true },
