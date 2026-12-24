@@ -49,13 +49,15 @@ const HANDLES: { edge: Edge; cursor: string; at: CSSProperties }[] = [
  */
 export function ResizableSheet({ storageKey, initial, children }: { storageKey: string; initial: ScreenShare; children: ReactNode }) {
   const [share, setShare] = useState<ScreenShare>(() => kept(storageKey, initial, isShare));
-  const drag = useRef<{ x: number; y: number; from: ScreenShare; edge: Edge } | null>(null);
+  /** The drag going on: where it began, and the size it has reached (`to`: the page may draw it a moment later than the mouse moves). */
+  const drag = useRef<{ x: number; y: number; from: ScreenShare; edge: Edge; to: ScreenShare } | null>(null);
   const [dragging, setDragging] = useState(false);
   const end = () => {
-    if (!drag.current) return;
+    const done = drag.current;
+    if (!done) return;
     drag.current = null;
     setDragging(false);
-    keep(storageKey, share);
+    keep(storageKey, done.to);
   };
   return (
     <div data-resizable="" style={{ ...sheet, width: `${share.w * 100}vw`, height: `${share.h * 100}vh`, userSelect: dragging ? "none" : undefined }}>
@@ -70,12 +72,14 @@ export function ResizableSheet({ storageKey, initial, children }: { storageKey: 
             if (e.button !== 0) return;
             e.preventDefault();
             e.currentTarget.setPointerCapture(e.pointerId);
-            drag.current = { x: e.clientX, y: e.clientY, from: share, edge };
+            drag.current = { x: e.clientX, y: e.clientY, from: share, edge, to: share };
             setDragging(true);
           }}
           onPointerMove={(e) => {
             const d = drag.current;
-            if (d) setShare(draggedShare(d.from, d.edge, e.clientX - d.x, e.clientY - d.y, { w: window.innerWidth, h: window.innerHeight }));
+            if (!d) return;
+            d.to = draggedShare(d.from, d.edge, e.clientX - d.x, e.clientY - d.y, { w: window.innerWidth, h: window.innerHeight });
+            setShare(d.to);
           }}
           onPointerUp={end}
           onLostPointerCapture={end}

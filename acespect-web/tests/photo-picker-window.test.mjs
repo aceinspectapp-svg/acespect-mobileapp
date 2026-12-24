@@ -64,6 +64,25 @@ describe("the window", () => {
       assert.match(sheet(), /width:92vw;height:88vh/, bad);
     }
   });
+  it("keeps the size of the last mouse move, also when the page has not drawn it yet as the button is let go", () => {
+    keepIn({});
+    Object.assign(globalThis.window, { innerWidth: SCREEN.w, innerHeight: SCREEN.h });
+    let tree;
+    const Seen = (props) => (tree = ResizableSheet(props)); // nothing is drawn again after this: every handler still has the first size
+    renderToStaticMarkup(createElement(Seen, { storageKey: "k", initial: { w: 0.5, h: 0.5 } }));
+    const corner = tree.props.children.flat().find((c) => c?.props?.["data-resize"] === "se").props;
+    const at = (clientX, clientY) => ({ button: 0, pointerId: 1, clientX, clientY, preventDefault() {}, currentTarget: { setPointerCapture() {} } });
+    corner.onPointerDown(at(100, 100));
+    corner.onPointerMove(at(140, 125));
+    corner.onPointerMove(at(180, 150));
+    corner.onPointerUp(at(180, 150));
+    near(JSON.parse(window.localStorage.getItem("k")), { w: 0.6, h: 0.6 });
+    corner.onPointerMove(at(900, 900)); // let go: moving on changes nothing
+    corner.onLostPointerCapture(at(900, 900));
+    near(JSON.parse(window.localStorage.getItem("k")), { w: 0.6, h: 0.6 });
+    corner.onDoubleClick();
+    assert.equal(window.localStorage.getItem("k"), null);
+  });
   it("the photos are sized to the screen too, or as the slider was left", () => {
     keepIn({});
     assert.match(picker(), /max\(90px, 11vw\)/);
