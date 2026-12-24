@@ -88,7 +88,7 @@ export function PrePurchaseSummary({ sections, lead }: { sections: SummarySectio
     <div data-summary="" id="summary">
       <KeepTogether>
         {lead}
-        <p style={{ margin: "0 0 12px" }}>The condition of each item inspected, by section. Select an item to go to its detail.</p>
+        <p style={{ margin: "0 0 12px" }}>Refer table for condition status and remarks by section</p>
         <Totals sections={shown} />
       </KeepTogether>
       {shown.map((s) => {
