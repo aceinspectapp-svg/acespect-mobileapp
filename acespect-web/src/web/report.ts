@@ -16,10 +16,7 @@ export interface ReportHeader {
    *  report's own cover, which shows both. Same generation-date semantics
    *  as the PDF footer's own "Date:" line (see reportPdf.ts). */
   reportDate: string;
-  /**
-   * Said before the date at the top of the first page: "Report Date" (manager feedback 24 Dec 2026, part 3, point 15), on every report
-   * the generic cover draws except Pre-Purchase / House, which is left as it was until that is confirmed separately.
-   */
+  /** Said before the date at the top of the first page: "Report Date" (manager feedback 24 Dec 2026, part 3, point 15), on every report the generic cover draws. */
   reportDateLabel?: string;
   clientName: string;
   clientEmail?: string;
@@ -287,7 +284,7 @@ export function buildReportHeader(inspection: Inspection, inspector?: Pick<User,
     reportTitle,
     reportType,
     reportDate: formatLongDate(new Date().toISOString()),
-    reportDateLabel: profile.inspectionType === "pre_purchase" && profile.propertyType === "residential_house" ? undefined : "Report Date",
+    reportDateLabel: "Report Date",
     clientName: str(f.clientName, inspection.client),
     clientEmail: str(f.clientEmail) || undefined,
     attention: attentionContacts(f),
