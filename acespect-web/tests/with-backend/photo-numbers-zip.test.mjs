@@ -21,7 +21,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { Readable } from "node:stream";
-import { createServer } from "vite";
+import { createTestServer } from "../fixtures/vite-test-server.mjs";
 import { renderOtherReports } from "../fixtures/render-other-reports.mjs";
 import { reportPageRenderer, walkingAnswers } from "../fixtures/render-report-page.mjs";
 
@@ -37,7 +37,7 @@ const requireBe = createRequire(`${be}/package.json`);
 const puppeteer = requireBe("puppeteer");
 const sharp = requireBe("sharp");
 const JSZip = requireBe("jszip");
-const server = await createServer({ root: webRoot, server: { middlewareMode: true }, logLevel: "error" });
+const server = await createTestServer({ root: webRoot });
 const { READ_CELLS, numbersFromCells } = await server.ssrLoadModule(`${be}/src/lib/reportPhotoNumbers.ts`);
 const { makeOriginalPhotosZip } = await server.ssrLoadModule(`${be}/src/modules/inspections/photosZip.ts`);
 const reports = await renderOtherReports(webRoot, server);

@@ -7,10 +7,10 @@ import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { createTestServer } from "./fixtures/vite-test-server.mjs";
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const server = await createServer({ root: webRoot, server: { middlewareMode: true }, logLevel: "error" });
+const server = await createTestServer({ root: webRoot });
 after(() => server.close());
 const { AGREEMENT_BLOCKS, AGREEMENT_TITLE, GRADE_MEANINGS_NOV2026, POOL_SPA_DISCLAIMER_NOV2026, DILAPIDATION_METHOD_NOV2026, dilapidationMethodFor, printsAgreement } =
   await server.ssrLoadModule("/src/web/reportAgreement.ts");

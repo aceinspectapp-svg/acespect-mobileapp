@@ -11,11 +11,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { createTestServer } from "./fixtures/vite-test-server.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const webRoot = resolve(here, "..");
-const server = await createServer({ root: webRoot, server: { middlewareMode: true }, logLevel: "error" });
+const server = await createTestServer({ root: webRoot });
 after(() => server.close());
 
 const { flattenSectionToDraft } = await server.ssrLoadModule("/src/web/templateFields.ts");

@@ -6,10 +6,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { createTestServer } from "./fixtures/vite-test-server.mjs";
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const server = await createServer({ root: webRoot, server: { middlewareMode: true, fs: { strict: false } }, esbuild: { tsconfigRaw: '{"compilerOptions":{}}' }, logLevel: "error" });
+const server = await createTestServer({ root: webRoot, server: { fs: { strict: false } }, esbuild: { tsconfigRaw: '{"compilerOptions":{}}' } });
 after(() => server.close());
 const { buildReportHeader } = await server.ssrLoadModule("/src/web/report.ts");
 const { reportClientNameFrom } = await server.ssrLoadModule(resolve(webRoot, "../acespect-backend/src/modules/inspections/jobInfoClient.ts").replaceAll("\\", "/"));

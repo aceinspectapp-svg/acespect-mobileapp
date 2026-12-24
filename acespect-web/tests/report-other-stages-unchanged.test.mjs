@@ -12,11 +12,11 @@ import { createHash } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
-import { createServer } from "vite";
+import { createTestServer } from "./fixtures/vite-test-server.mjs";
 import { renderOtherReports } from "./fixtures/render-other-reports.mjs";
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const server = await createServer({ root: webRoot, server: { middlewareMode: true }, logLevel: "error" });
+const server = await createTestServer({ root: webRoot });
 after(() => server.close());
 const { hashes } = JSON.parse(readFileSync(resolve(webRoot, "tests/fixtures/other-stages-report-hashes.json"), "utf8"));
 const out = await renderOtherReports(webRoot, server);

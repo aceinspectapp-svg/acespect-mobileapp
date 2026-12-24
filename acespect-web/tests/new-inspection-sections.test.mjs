@@ -7,18 +7,17 @@ import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { createTestServer } from "./fixtures/vite-test-server.mjs";
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // Vite's /@fs/ form wants forward slashes and a leading "/" before a Windows drive letter ("/@fs/C:/...")
 const mobile = resolve(webRoot, "../acespect-mobile/src/constants").replaceAll("\\", "/").replace(/^(?!\/)/, "/");
 // The mobile files are plain TypeScript; a fixed tsconfig stops vite looking up the mobile app's own (it extends "expo/tsconfig.base", which only exists
 // where the mobile app's node_modules are installed -- not in CI, which installs the web app alone).
-const server = await createServer({
+const server = await createTestServer({
   root: webRoot,
-  server: { middlewareMode: true, fs: { strict: false } },
+  server: { fs: { strict: false } },
   esbuild: { tsconfigRaw: '{"compilerOptions":{}}' },
-  logLevel: "error",
 });
 after(() => server.close());
 const web = await server.ssrLoadModule("/src/web/constants/sectionLayout.ts");

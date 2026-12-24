@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { createTestServer } from "./vite-test-server.mjs";
 
 const TITLES = { dilapidation: "Dilapidation", investigations: "Investigations", pre_purchase: "Pre-Purchase" };
 const PROPS = { residential_house: "Residential House", apartment: "Apartment", commercial_properties: "Commercial Properties", public_assets: "Public Assets" };
@@ -34,7 +35,7 @@ export async function reportPageRenderer(webRoot) {
       }
     },
   };
-  const server = await createServer({ root: webRoot, plugins: [stub], server: { middlewareMode: true }, logLevel: "error" });
+  const server = await createTestServer({ root: webRoot, plugins: [stub] }, createServer);
   const { flattenSectionToDraft } = await server.ssrLoadModule("/src/web/templateFields.ts");
   const { page, renderToStaticMarkup } = await server.ssrLoadModule("virtual:report-page");
 
