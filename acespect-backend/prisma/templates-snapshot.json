@@ -63307,7 +63307,7 @@
     "propertyType": "apartment",
     "sectionKey": "internal_areas",
     "name": "Internal",
-    "version": 16,
+    "version": 17,
     "fields": [
       {
         "key": "rooms",
@@ -63886,6 +63886,10 @@
               {
                 "label": "Pallets",
                 "value": "pallets"
+              },
+              {
+                "label": "Appliances",
+                "value": "appliances"
               }
             ],
             "order": 7
@@ -71347,7 +71351,7 @@
     "propertyType": "commercial_properties",
     "sectionKey": "internal_areas",
     "name": "Warehouse & Production",
-    "version": 15,
+    "version": 16,
     "fields": [
       {
         "key": "gen_renovationsInProgress",
@@ -72185,6 +72189,10 @@
             "value": "stored_goods"
           },
           {
+            "label": "Appliances",
+            "value": "appliances"
+          },
+          {
             "value": "other",
             "label": "Other"
           }
@@ -72802,6 +72810,10 @@
             "value": "stored_goods"
           },
           {
+            "label": "Appliances",
+            "value": "appliances"
+          },
+          {
             "value": "other",
             "label": "Other"
           }
@@ -73417,6 +73429,10 @@
           {
             "label": "Stored goods",
             "value": "stored_goods"
+          },
+          {
+            "label": "Appliances",
+            "value": "appliances"
           },
           {
             "value": "other",
@@ -74058,6 +74074,10 @@
           {
             "label": "Stored goods",
             "value": "stored_goods"
+          },
+          {
+            "label": "Appliances",
+            "value": "appliances"
           },
           {
             "value": "other",
@@ -96151,7 +96171,7 @@
     "propertyType": "residential_house",
     "sectionKey": "internal_areas",
     "name": "Internal Areas",
-    "version": 21,
+    "version": 22,
     "fields": [
       {
         "key": "rooms",
@@ -96845,6 +96865,10 @@
               {
                 "label": "Stored goods",
                 "value": "stored_goods"
+              },
+              {
+                "label": "Appliances",
+                "value": "appliances"
               },
               {
                 "value": "other",

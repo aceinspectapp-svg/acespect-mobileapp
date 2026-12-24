@@ -4,6 +4,11 @@
 //   9. Dilapidation / Residential House, Roof Covering & Chimneys (upper and lower roof): a new multi-select "Comments are based on",
 //      after "Inspection status / limitations", with exactly three choices. Not required; asked when that part of the roof was inspected.
 //      The report prints one sentence from it (wording/dilapidation.residential_house.ts).
+//  16. "Appliances" in the internal areas' obscured lists of every Dilapidation report type that has them: House and Apartment (each
+//      room's "Sections obscured by"), Commercial (its warehouse / production / hardstand / first-floor lists). Before "Other" where the
+//      list has one, else last. It prints like the list's other answers ("Sections obscured by furniture and appliances."). PPI House has
+//      no obscured list (nothing changes there), nor do Investigations and PPI Apartment / Commercial, whose "Obstructions" are not
+//      touched.
 //
 // Production templates may have been changed in the template editor since the snapshot, so every field is found by its key. Anything not
 // there is skipped -- never guessed at. Only the report types below are read or written. Idempotent: run it twice and the second run
@@ -37,10 +42,19 @@ export const COMMENTS_BASED_ON: Field = {
   gate: { fieldKey: 'inScope', equals: 'yes' },
 };
 
-type Rule = { roofCommentsBasedOn?: boolean };
+/** 16. The option. */
+export const APPLIANCES = { label: 'Appliances', value: 'appliances' };
+
+type Rule = {
+  roofCommentsBasedOn?: boolean;
+  /** 16: the obscured lists (by key, at any level) that gain "Appliances". */
+  obscuredAppliances?: string[];
+};
 /** By report type, then section. */
 export const RULES: Record<string, Record<string, Rule>> = {
-  'dilapidation|residential_house': { roof_chimneys: { roofCommentsBasedOn: true } },
+  'dilapidation|residential_house': { roof_chimneys: { roofCommentsBasedOn: true }, internal_areas: { obscuredAppliances: ['obscuredBy'] } },
+  'dilapidation|apartment': { internal_areas: { obscuredAppliances: ['obscuredBy'] } },
+  'dilapidation|commercial_properties': { internal_areas: { obscuredAppliances: ['wh_obscuredBy', 'prod_obscuredBy', 'hard_obscuredBy', 'pfl_obscuredBy'] } },
 };
 export const PROFILES: Profile[] = Object.keys(RULES).map((k) => {
   const [inspectionType, propertyType] = k.split('|') as [string, string];
@@ -77,6 +91,27 @@ export function alignManagerDec24Part3(profile: Profile, sectionKey: string, fie
       } else if (have.type !== COMMENTS_BASED_ON.type) out.skipped.push(`sections.${have.key}: is ${have.type}, not ${COMMENTS_BASED_ON.type}`);
     }
   }
+  for (const key of rule.obscuredAppliances ?? []) {
+    const found = levels(fields).flatMap(({ fields: level, where }) => level.filter((f) => f.key === key).map((f) => ({ f, where })));
+    if (!found.length) out.skipped.push(`${key}: not on this form`);
+    for (const { f, where } of found) {
+      if (f.type !== 'chip-multiselect' || !f.options) {
+        out.skipped.push(`${where}${key}: is ${f.type}, not a multi-select`);
+        continue;
+      }
+      if (f.options.some((o) => o.label.toLowerCase() === APPLIANCES.label.toLowerCase() || o.value === APPLIANCES.value)) continue;
+      const other = f.options.findIndex((o) => /^other$/i.test(o.label));
+      f.options.splice(other >= 0 ? other : f.options.length, 0, { ...APPLIANCES });
+      out.changes.push(`${where}${key}: "${APPLIANCES.label}" added${other >= 0 ? ' before "Other"' : ' last'}`);
+    }
+  }
+  return out;
+}
+
+/** Every level of a form: the section's own fields and each repeated item's. */
+function levels(fields: Field[], where = '', out: { fields: Field[]; where: string }[] = []): { fields: Field[]; where: string }[] {
+  out.push({ fields, where });
+  for (const f of fields) if (f.itemFields) levels(f.itemFields, `${where}${f.key}.`, out);
   return out;
 }
 
