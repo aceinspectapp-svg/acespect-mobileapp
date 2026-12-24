@@ -1,5 +1,5 @@
 // Manager feedback of 24 December 2026, part 2, point B:
-//   B. The Pool and Spa Safety Disclaimer prints only when the inspection records a pool or spa. PPI House is frozen and still prints it.
+//   B. The Pool and Spa Safety Disclaimer prints only when the inspection records a pool or spa -- PPI House too (approved Dec 24 2026).
 //
 // Run with: npm test
 import { after, describe, it } from "node:test";
@@ -18,12 +18,10 @@ const { recordsPoolOrSpa, printsPoolSpaDisclaimer } = await server.ssrLoadModule
 describe("B. The Pool and Spa Safety Disclaimer prints only when a pool or spa is recorded", () => {
   const P = (inspectionType, propertyType) => ({ inspectionType, propertyType });
   it("each report type's setting", () => {
-    // Recorded pools only: Dilapidation House and Public Assets, Investigations House, Apartment and Commercial.
-    for (const p of [P("dilapidation", "residential_house"), P("dilapidation", "public_assets"), P("investigations", "residential_house"), P("investigations", "apartment"), P("investigations", "commercial_properties")]) {
+    // Recorded pools only: Dilapidation House and Public Assets, Investigations House, Apartment and Commercial, PPI House.
+    for (const p of [P("dilapidation", "residential_house"), P("dilapidation", "public_assets"), P("investigations", "residential_house"), P("investigations", "apartment"), P("investigations", "commercial_properties"), P("pre_purchase", "residential_house")]) {
       assert.equal(wordingFor(p).poolSpaDisclaimer, undefined, `${p.inspectionType}/${p.propertyType}`);
     }
-    // PPI House: frozen, printed after its Pool / Spa section whatever was answered, as before.
-    assert.equal(wordingFor(P("pre_purchase", "residential_house")).poolSpaDisclaimer, "always");
     // No disclaimer in their template.
     for (const p of [P("dilapidation", "apartment"), P("dilapidation", "commercial_properties"), P("pre_purchase", "commercial_properties")]) assert.equal(wordingFor(p).poolSpaDisclaimer, false);
   });
@@ -48,9 +46,8 @@ describe("B. The Pool and Spa Safety Disclaimer prints only when a pool or spa i
     assert.equal(recordsPoolOrSpa(null), true);
     assert.equal(recordsPoolOrSpa(undefined), true);
   });
-  it("the report's rule: false never, always always, otherwise a recorded pool or spa", () => {
+  it("the report's rule: false never, otherwise a recorded pool or spa", () => {
     assert.equal(printsPoolSpaDisclaimer(false, { present: "yes" }), false);
-    assert.equal(printsPoolSpaDisclaimer("always", { present: "no" }), true);
     assert.equal(printsPoolSpaDisclaimer(undefined, { present: "no" }), false);
     assert.equal(printsPoolSpaDisclaimer(undefined, { present: "yes" }), true);
   });

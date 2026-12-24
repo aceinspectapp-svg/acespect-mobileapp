@@ -11,7 +11,4 @@ const provisional = provisionalWording({ inspectionType: "pre_purchase", propert
 export const prePurchaseResidentialHouse = {
   ...provisional,
   composers: { ...provisional.composers, pool_spa: ppiHousePool(provisional.composers.pool_spa!) },
-  // Its report is frozen: the disclaimer still prints after the Pool / Spa section whatever was answered (Dec 24 2026, until the manager
-  // says it should follow the other report types and print only when a pool or spa is recorded).
-  poolSpaDisclaimer: "always" as const,
 };

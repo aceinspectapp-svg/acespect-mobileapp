@@ -52,13 +52,7 @@ export function recordsPoolOrSpa(answers: Record<string, unknown> | null | undef
   return askedAndNo ? false : answered(answers);
 }
 
-/**
- * Whether the disclaimer prints after this Pool / Spa section: never for a report type without one (`false`), after every pool section
- * for one that prints it whatever was answered (`"always"`, PPI House -- frozen until the manager says otherwise), and otherwise only
- * when the section records a pool or spa.
- */
-export function printsPoolSpaDisclaimer(setting: boolean | "always" | undefined, answers: Record<string, unknown> | null | undefined): boolean {
-  if (setting === false) return false;
-  if (setting === "always") return true;
-  return recordsPoolOrSpa(answers);
+/** Whether the disclaimer prints after this Pool / Spa section: never for a report type without one (`false`), otherwise only when the section records a pool or spa. */
+export function printsPoolSpaDisclaimer(setting: boolean | undefined, answers: Record<string, unknown> | null | undefined): boolean {
+  return setting !== false && recordsPoolOrSpa(answers);
 }

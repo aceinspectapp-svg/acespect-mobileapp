@@ -57,9 +57,9 @@ export interface ReportWording {
   descriptionLead?(paragraph: string, jobInfo: Record<string, unknown>): string;
   /**
    * False for a report type whose template has no Pool and Spa Safety Disclaimer (Apartment). Default: printed after the pool section
-   * when it records a pool or spa (poolSpaPresence.ts). "always": printed after the pool section whatever was answered (PPI House).
+   * when it records a pool or spa (poolSpaPresence.ts).
    */
-  poolSpaDisclaimer?: boolean | "always";
+  poolSpaDisclaimer?: boolean;
   /** The template's own placeholder for the front-of-property photo when none was taken, and how wide that photo prints ("page": to fit the page, centred). */
   frontPhoto?: { placeholder: string; fit: "page" };
   /**
