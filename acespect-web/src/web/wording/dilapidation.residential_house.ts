@@ -728,6 +728,20 @@ export function roofStatusSentence(status: string): string {
   return `${capitalize(status)}.`;
 }
 
+/**
+ * The roof's "Comments are based on" (manager feedback 24 Dec 2026, part 3): one sentence from the choices, in the form's order --
+ * "Comments are based on limited observations from ground level using camera zoom and monopod and aerial photographs captured using a
+ * drone." Nothing when none is chosen. When it is answered it is the roof's only "Comments are based on" sentence: the one worked out from
+ * "Inspection status / limitations" (camera zoom, ladder, balcony, upstairs windows) is left out.
+ */
+export function roofCommentsBasedOn(itemFields: TemplateField[], inst: AnswerTree): string {
+  const chosen = many(itemFields, inst, ["commentsBasedOn"]);
+  if (!chosen.length) return "";
+  const order = (itemFields.find((f) => f.key === "commentsBasedOn")?.options ?? []).map((o) => o.label);
+  const rank = (l: string) => (order.indexOf(l) < 0 ? order.length : order.indexOf(l));
+  return `Comments are based on ${joinList([...chosen].sort((x, y) => rank(x) - rank(y)))}.`;
+}
+
 const make_roofChimneys = (nov: boolean): Composer => (inst, itemFields, label) => {
   if (isNotPresent(inst)) return "";
   const status = many(itemFields, inst, ["inspectionStatus"]);
@@ -754,7 +768,9 @@ const make_roofChimneys = (nov: boolean): Composer => (inst, itemFields, label) 
     : covering.length
       ? `${subject} is constructed of ${joinList(covering)}.`
       : "";
-  const text = [main, ...status.map(roofStatusSentence), observed.length ? `${capitalize(joinList(observed))} noted.` : "", ...chimney].filter(Boolean).join(" ");
+  const basedOn = roofCommentsBasedOn(itemFields, inst);
+  const statusSentences = status.map((x) => (basedOn && /limited observations from ground level using camera zoom/i.test(x) ? "" : roofStatusSentence(x)));
+  const text = [main, basedOn, ...statusSentences, observed.length ? `${capitalize(joinList(observed))} noted.` : "", ...chimney].filter(Boolean).join(" ");
   if (text) parts.push(text);
   const notes = asString(inst.notes);
   const damages = houseDamageSentences(inst, itemFields, { style: nov ? NOV2026 : undefined });
@@ -814,7 +830,7 @@ function novRoof(inst: AnswerTree, itemFields: TemplateField[], status: string[]
         ? `${capitalize(joinList(roofNoted))} noted.`
         : "";
   const viewpoints = status.map((x) => roofViewpoint(x, lowerRoof)).filter(Boolean);
-  const comments = viewpoints.length ? `Comments are based on limited observations ${joinList(viewpoints)}.` : "";
+  const comments = roofCommentsBasedOn(itemFields, inst) || (viewpoints.length ? `Comments are based on limited observations ${joinList(viewpoints)}.` : "");
   const otherStatus = status
     .filter((x) => !roofViewpoint(x, lowerRoof))
     .map((x) => (/^not applicable/i.test(x) ? "" : roofStatusSentence(x)))

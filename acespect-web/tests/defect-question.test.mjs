@@ -59,6 +59,8 @@ function item({ level, list, q }, condition, extra = {}) {
   const a = {};
   for (const f of level) {
     if (ONLY_DAMAGE.includes(f.key)) continue;
+    // Added after the older forms (Dec 24 2026 part 3: the roof's "Comments are based on"): an old inspection has no answer to it.
+    if (f.key === "commentsBasedOn") continue;
     if (f.type === "pill-select" || f.type === "color-select" || f.type === "select-tiles") a[f.key] = f.options[0].value;
     else if (f.type === "chip-multiselect") a[f.key] = [(f.options.find((o) => CLEAN.includes(o.value)) ?? f.options[0]).value];
     else if (f.type === "text" || f.type === "textarea") a[f.key] = "sample";

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import type { Inspection } from "../mockData";
-import { clientNoteLines, formatLongDate, registrationLabel, type ReportHeader } from "../report";
+import { clientNoteLines, registrationLabel, reportDateToday, type ReportHeader } from "../report";
 import { fetchActiveTemplate, type AnswerTree, type TemplateField } from "../templateFields";
 import { reportProfileOf } from "../wording/profile";
 import { PhotoGrid, PhotoNumberProvider, usePhotoNumbering } from "../components/reportKit";
@@ -520,7 +520,7 @@ export function ConstructionReportBody({ inspection, model, header }: { inspecti
 
   return (
     <div style={page}>
-      <Cover r={{ ...header, reportDate: formatLongDate(new Date().toISOString()) }} model={model} inspection={inspection} />
+      <Cover r={{ ...header, reportDate: reportDateToday() }} model={model} inspection={inspection} />
       <PhotoNumberProvider>
         <div className="report-page-break">
           <Heading>General Description</Heading>
