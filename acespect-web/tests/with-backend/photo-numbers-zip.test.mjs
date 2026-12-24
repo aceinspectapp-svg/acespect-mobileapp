@@ -23,6 +23,7 @@ import { tmpdir } from "node:os";
 import { Readable } from "node:stream";
 import { createServer } from "vite";
 import { renderOtherReports } from "../fixtures/render-other-reports.mjs";
+import { reportPageRenderer, walkingAnswers } from "../fixtures/render-report-page.mjs";
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const be = resolve(webRoot, "../acespect-backend");
@@ -62,7 +63,7 @@ function withPhotoIds(html) {
     if (!ids.has(name)) ids.set(name, newPhoto());
     return MEDIA + ids.get(name);
   });
-  return { html: `<!doctype html><html><body style="margin:0"><div class="report-page" style="width:718px">${out}</div></body></html>`, ids: [...ids.values()] };
+  return { html: `<!doctype html><html><body style="margin:0"><div class="report-page" style="width:718px">${out}</div></body></html>`, ids: [...ids.values()], idOf: (name) => ids.get(name) };
 }
 
 /** What the report shows: each "Photo N" caption with the photograph just before it (read from the HTML itself, not the page). */
@@ -191,5 +192,76 @@ describe("the zip's photo numbers are the report's", () => {
       assert.equal(notIn.length, 2);
       assert.deepEqual(new Set(await Promise.all(notIn.map(async (f) => colourIn(await files[f].async("nodebuffer"))))), new Set(leftOut));
     } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it('PPI House with "Cracking photos" answered (Dec 24 2026): the server reads their numbers, and the zip names each by it', async () => {
+    const page = await reportPageRenderer(webRoot);
+    let raw, forms;
+    const P = { inspectionType: "pre_purchase", propertyType: "residential_house" };
+    const cracking = {};
+    try {
+      forms = page.formsOf(P.inspectionType, P.propertyType);
+      const answers = Object.fromEntries([...forms].map(([k, t]) => [k, walkingAnswers(t.fields, 0, new Set(["crackingPhotos"]))]));
+      const CRACKS = { driveway: "minor_cracking", fences: "brickwork_fences_cracking", paving_paths: "significant_cracking_or_subsidence_that_may_cause_a_tripping" };
+      for (const [key, crack] of Object.entries(CRACKS)) {
+        cracking[key] = [`/api/v1/media/crack-${key}-1`, `/api/v1/media/crack-${key}-2`];
+        answers[key] = { ...answers[key], present: "yes", checks: [crack], photos: [`/api/v1/media/own-${key}`], crackingPhotos: cracking[key] };
+      }
+      const photos = Object.fromEntries(Object.entries(answers).map(([k, a]) => [k, [...new Set(JSON.stringify(a).match(/\/api\/v1\/media\/[^"]+/g) ?? [])]]));
+      raw = page.render(P, answers, photos);
+    } finally { await page.close(); }
+    colours.clear();
+    png.clear();
+    const { html, idOf } = withPhotoIds(raw);
+    const shown = captionsIn(html);
+    const tab = await open(html);
+    let numbers;
+    try {
+      const cells = await tab.evaluate(READ_CELLS);
+      assert.deepEqual(cells.filter((c) => c.caption).map((c) => ({ n: Number(c.caption.trim().slice(6)), id: /\/media\/([0-9a-f-]{36})/.exec(c.src ?? "")?.[1] ?? null })), shown);
+      numbers = numbersFromCells(cells);
+    } finally { await tab.close(); }
+    // Each cracking photo has the number printed under it, in the numbers the server keeps for the zip.
+    const numberOf = new Map(shown.map((s) => [s.id, s.n]));
+    for (const [key, list] of Object.entries(cracking)) {
+      for (const c of list) {
+        const id = idOf(c.split("/media/")[1]);
+        assert.ok(numberOf.has(id), `${key}: ${c} is printed with a number`);
+        assert.equal(numbers.printed[numberOf.get(id) - 1], id, `${key}: Photo ${numberOf.get(id)} is ${c}`);
+      }
+    }
+    // The zip: each cracking photo is "Photo NNN - <its section>", NNN its printed number.
+    const sections = Object.keys(cracking).map((key) => ({ name: forms.get(key).name, photoIds: [idOf(`own-${key}`), ...cracking[key].map((c) => idOf(c.split("/media/")[1]))] }));
+    const zip = makeOriginalPhotosZip({
+      requireAuth: (req, _res, next) => { req.user = { id: "u", role: "ADMIN" }; next(); },
+      assertCanViewInspection: async () => undefined,
+      getInspectionPhotos: async () => ({ jobNo: "V1", sections }),
+      fetchOriginalPhoto: async (id) => {
+        const r = await fetch(MEDIA + id);
+        return r.ok ? { body: Readable.from([Buffer.from(await r.arrayBuffer())]), fileName: `${id}.png`, original: true } : null;
+      },
+      getReportPhotoNumbers: async () => numbers,
+      audit: async () => undefined,
+      logSecurityEvent: async () => undefined,
+    });
+    const app = requireBe("express")();
+    app.get("/:id/original-photos.zip", zip.access, zip.download);
+    const zipServer = await new Promise((ok) => { const z = app.listen(0, "127.0.0.1", () => ok(z)); });
+    let body;
+    try {
+      const r = await fetch(`http://127.0.0.1:${zipServer.address().port}/i/original-photos.zip`, { headers: { authorization: "Bearer x" } });
+      assert.equal(r.status, 200);
+      body = Buffer.from(await r.arrayBuffer());
+    } finally { zipServer.close(); }
+    const files = (await JSZip.loadAsync(body)).files;
+    const width = Math.max(3, String(numbers.printed.length).length);
+    for (const s of sections) {
+      for (const id of s.photoIds) {
+        const name = `Photo ${String(numberOf.get(id)).padStart(width, "0")} - `;
+        const file = Object.keys(files).find((f) => f.startsWith(name));
+        assert.ok(file && file.includes(s.name), `${s.name}: ${name}... is in the zip (${Object.keys(files).filter((f) => f.includes(s.name)).join(", ")})`);
+        assert.deepEqual(await files[file].async("nodebuffer"), Buffer.from(await (await fetch(MEDIA + id)).arrayBuffer()), `${file} holds that photograph`);
+      }
+    }
   });
 });
