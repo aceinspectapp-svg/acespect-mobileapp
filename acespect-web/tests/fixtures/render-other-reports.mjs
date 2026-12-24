@@ -45,7 +45,8 @@ async function printAll(webRoot, server) {
 
   // PPI House's "Cracking photos" (Dec 24 2026, align-crack-photos-dec24-2026.ts) is left unanswered: every other answer is picked by
   // position, so they stay as they were, and the report must print exactly as before for them.
-  const ADDED = new Set(["crackingPhotos"]);
+  // The same for Dilapidation / House's roof "Comments are based on" (Dec 24 2026 part 3, align-manager-dec24-3-2026.ts).
+  const ADDED = new Set(["crackingPhotos", "commentsBasedOn"]);
   function answersFor(fields, v, depth = 0) {
     const a = {};
     (fields ?? []).filter((f) => !ADDED.has(f.key)).forEach((f, i) => {

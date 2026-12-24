@@ -12,6 +12,7 @@ import { alignSection as alignDec16 } from './align-dilap-requests-dec16-2026';
 import { alignFeedback } from './align-dilap-feedback-dec22-2026';
 import { alignSection as alignPartlyNa } from './align-partial-inspection-na-dec2026';
 import { alignCrackPhotos } from './align-crack-photos-dec24-2026';
+import { alignManagerDec24Part3 } from './align-manager-dec24-3-2026';
 
 type Row = { inspectionType: string; propertyType: string; sectionKey: string; fields: Field[] };
 const snapshot: Row[] = JSON.parse(readFileSync(join(__dirname, '..', '..', 'prisma', 'templates-snapshot.json'), 'utf-8'));
@@ -49,6 +50,8 @@ test('run on the forms as they were, it makes exactly the snapshot', () => {
     if (it === 'dilapidation' && (DEFECT_TYPES as readonly string[]).includes(pt)) alignFeedback(pt, section, f);
     // ... and Dec 24: a crack needs a photo (Investigations, PPI Apartment / Commercial, the Public Assets street lists, Construction).
     alignCrackPhotos({ inspectionType: it, propertyType: pt }, section, f);
+    // ... and Dec 24 part 3: the roof's "Comments are based on" (House), "Appliances" in the rooms' obscured lists.
+    alignManagerDec24Part3({ inspectionType: it, propertyType: pt }, section, f);
     assert.equal(JSON.stringify(f), JSON.stringify(row(`${it}/${pt}`, section).fields), k);
   }
   assert.deepEqual(floorChanged.sort(), ['commercial_properties internal_areas', 'commercial_properties pool_spa', 'public_assets internal_areas', 'residential_house internal_areas']);

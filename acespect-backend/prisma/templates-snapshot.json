@@ -99969,7 +99969,7 @@
     "propertyType": "residential_house",
     "sectionKey": "roof_chimneys",
     "name": "Roof Covering & Chimneys",
-    "version": 16,
+    "version": 17,
     "fields": [
       {
         "key": "sections",
@@ -100055,10 +100055,35 @@
             }
           },
           {
+            "key": "commentsBasedOn",
+            "type": "chip-multiselect",
+            "label": "Comments are based on",
+            "order": 2,
+            "required": false,
+            "options": [
+              {
+                "label": "limited observations from ground level using camera zoom and monopod",
+                "value": "ground_level_camera_zoom_and_monopod"
+              },
+              {
+                "label": "observations to sections that are visible through safe access via a ladder",
+                "value": "safe_access_via_a_ladder"
+              },
+              {
+                "label": "aerial photographs captured using a drone",
+                "value": "aerial_photographs_drone"
+              }
+            ],
+            "gate": {
+              "fieldKey": "inScope",
+              "equals": "yes"
+            }
+          },
+          {
             "key": "coveringType",
             "type": "chip-multiselect",
             "label": "Roof covering",
-            "order": 2,
+            "order": 3,
             "options": [
               {
                 "label": "Tile",
@@ -100096,7 +100121,7 @@
             "key": "photos",
             "type": "photos",
             "label": "Pics",
-            "order": 3,
+            "order": 4,
             "required": false,
             "gate": {
               "fieldKey": "inScope",
@@ -100107,7 +100132,7 @@
             "key": "condition",
             "type": "color-select",
             "label": "Condition",
-            "order": 4,
+            "order": 5,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -100140,7 +100165,7 @@
             "key": "hasDefects",
             "type": "yesno",
             "label": "Any damage / defects?",
-            "order": 5,
+            "order": 6,
             "required": true,
             "options": [
               {
@@ -100187,7 +100212,7 @@
             "key": "damages",
             "type": "damage-list",
             "label": "Damages",
-            "order": 6,
+            "order": 7,
             "repeat": {
               "addable": true,
               "requireWhen": {
@@ -100568,7 +100593,7 @@
             "key": "generalCondition",
             "type": "chip-multiselect",
             "label": "General condition - what was noted",
-            "order": 7,
+            "order": 8,
             "required": false,
             "options": [
               {
@@ -100626,7 +100651,7 @@
                 "value": "metal_flue"
               }
             ],
-            "order": 8,
+            "order": 9,
             "gate": {
               "fieldKey": "inScope",
               "equals": "yes"
@@ -100659,7 +100684,7 @@
                 "value": "new"
               }
             ],
-            "order": 9,
+            "order": 10,
             "gate": {
               "fieldKey": "inScope",
               "equals": "yes"
@@ -100669,7 +100694,7 @@
             "key": "notes",
             "type": "textarea",
             "label": "Notes",
-            "order": 10,
+            "order": 11,
             "required": false,
             "gate": {
               "fieldKey": "inScope",
