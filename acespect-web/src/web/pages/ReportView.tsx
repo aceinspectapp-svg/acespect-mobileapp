@@ -23,6 +23,7 @@ import { printsAgreement } from "../reportAgreement";
 import { ReportSection } from "../components/ReportSection";
 import { ReportConditionSummary, type ConditionSummaryCategory } from "../components/ReportConditionSummary";
 import { ReportPoolSpaDisclaimer } from "../components/ReportPoolSpaDisclaimer";
+import { printsPoolSpaDisclaimer } from "../poolSpaPresence";
 import { reportProfileOf } from "../wording/profile";
 import { wordingFor } from "../wording/registry";
 import type { AnswerTree, ConditionSummaryRow } from "../templateFields";
@@ -525,7 +526,7 @@ export function ReportView() {
                   : null
               }
             />
-            {slug(s).startsWith("pool") && reportWording.poolSpaDisclaimer !== false && <ReportPoolSpaDisclaimer nov2026={printsAgreement(reportProfileOf(inspection?.type ?? "", inspection?.propertyType ?? ""))} />}
+            {slug(s).startsWith("pool") && printsPoolSpaDisclaimer(reportWording.poolSpaDisclaimer, s.answers) && <ReportPoolSpaDisclaimer nov2026={printsAgreement(reportProfileOf(inspection?.type ?? "", inspection?.propertyType ?? ""))} />}
           </>
         )}
       </div>
