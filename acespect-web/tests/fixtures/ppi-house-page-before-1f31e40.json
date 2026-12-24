@@ -1,6 +1,6 @@
 {
- "base": "f4c589a",
- "note": "The PPI House report page (tests/fixtures/render-report-page.mjs) at f4c589a, the commit before 1f31e40, for the pool cases of tests/ppi-house-page-dec24.test.mjs: each case's text hash and where its disclaimer started (-1: none).",
+ "base": "f4c589a + #127 (633d4fb, e9fa27a)",
+ "note": "The PPI House report page (tests/fixtures/render-report-page.mjs) at f4c589a, the commit before 1f31e40, with #127 applied (633d4fb, e9fa27a: the Condition Summary sub-heading now in main), for the pool cases of tests/ppi-house-page-dec24.test.mjs: each case's text hash and where its disclaimer started (-1: none).",
  "disclaimer": [
   "Pool and Spa Safety Disclaimer",
   "The Houspect building inspector's comments are observations only, and any comments offered about the pool area are of a general nature and should not be relied upon.",
@@ -38,27 +38,27 @@
   },
   "v1|walked": {
    "present": "yes",
-   "sha256": "4d0717472cc057f92d78a42b10163583c39fa78eab4e892629f666fcc84f93d8",
+   "sha256": "c69fe0a23112c35d0c5db8cecbe7b8bbbf769bbce2b1f6574e17e7072e817815",
    "disclaimerAt": 232
   },
   "v1|yes": {
    "present": "yes",
-   "sha256": "4d0717472cc057f92d78a42b10163583c39fa78eab4e892629f666fcc84f93d8",
+   "sha256": "c69fe0a23112c35d0c5db8cecbe7b8bbbf769bbce2b1f6574e17e7072e817815",
    "disclaimerAt": 232
   },
   "v1|no": {
    "present": "no",
-   "sha256": "21e416aab58b4ba2feb8265f54a4d92f1fb4eafd12ea9e34727cba6f84963cc7",
+   "sha256": "030c6ddb685145aaf4797f194c3760556a7d755ca34997b75d38c08b3575b142",
    "disclaimerAt": 229
   },
   "v1|not_applicable_scope": {
    "present": "not_applicable_scope",
-   "sha256": "4aefaed8939925c8fdd5df6205a07c1016bee1441f31eae00d219781ff0b22fd",
+   "sha256": "696898ffbf6e4b71b8066bb8d2aa5cac0e1d79d0104a31b1824d5a6509984957",
    "disclaimerAt": -1
   },
   "v1|empty": {
    "present": null,
-   "sha256": "fdb067410839b542330755d3ca7c80d606a7192ae4bb9f3185abeb83b2845816",
+   "sha256": "381af1e46757a2f0ef665c4ccadadf4232cd5a2d4af2b0897e091fd8b9e9865f",
    "disclaimerAt": 229
   },
   "v2|walked": {
