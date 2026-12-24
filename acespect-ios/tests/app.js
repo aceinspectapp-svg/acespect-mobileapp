@@ -9,6 +9,7 @@ export { InspectionSectionsScreen } from '../src/screens/inspection/InspectionSe
 export { PhotoAnnotator } from '../src/components/inspection/PhotoAnnotator';
 export { meetsAllRequireWhen, meetsAllRequiredFields } from '../src/utils/flattenSectionToDraft';
 export { missingAnswers, missingList, missingText } from '../src/utils/missingAnswers';
+export { withAutoAnswers } from '../src/components/inspection/fieldRenderers/types';
 export { getPhotoNumber } from '../src/services/photoNumbers';
 export { listDrafts, loadDraft } from '../src/services/drafts';
 export { PostDilapSectionScreen } from '../src/screens/inspection/PostDilapSectionScreen';

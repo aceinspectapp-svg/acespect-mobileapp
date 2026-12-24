@@ -164,7 +164,8 @@ export function withAutoAnswers(fields: TemplateField[], answers: AnswerTree): A
   for (const f of fields) {
     if (f.type === 'yesno' && out[f.key] !== 'yes' && isGateSatisfied(f, shown)) {
       const recorded = !out[f.key] && fields.some((l) => {
-        const list = l.gate?.fieldKey === f.key && l.repeat?.requiredInEach ? out[l.key] : undefined;
+        // Only a list of this question's own (Yes needs a defect), not one a photo in each defect alone marks (Dec 24 2026).
+        const list = l.gate?.fieldKey === f.key && l.repeat?.requiredInEach && l.repeat.requireWhen?.fieldKey === f.key ? out[l.key] : undefined;
         return Array.isArray(list) && list.length > 0;
       });
       if (isAutoYes(f, shown) || recorded) out = { ...out, [f.key]: 'yes' };
