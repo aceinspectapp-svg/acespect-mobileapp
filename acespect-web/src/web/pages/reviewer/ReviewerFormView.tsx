@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   ArrowLeft, CheckCircle, RotateCcw, Send, ChevronRight, ChevronDown,
   Image as ImageIcon, FileText, AlertTriangle, Layers, Save, Plus, X,
@@ -904,6 +904,8 @@ function ResizeHandle({ width, onChange, min, max, grows, initial }: { width: nu
 
 export function ReviewerFormView() {
   const navigate = useNavigate();
+  // The inspections list it was opened from, with its status and filters; opened any other way, the dashboard.
+  const listBefore = (useLocation().state as { back?: string } | null)?.back;
   const { id } = useParams<{ id: string }>();
   const { currentUser, loading, getUser, patchSection, patchDamage, patchInspection, reloadInspection, refresh } = useAppData();
   const [takeError, setTakeError] = useState<string | null>(null);
@@ -1536,7 +1538,7 @@ export function ReviewerFormView() {
         padding: "0 24px",
       }}>
         <button
-          onClick={() => navigate("/reviewer/dashboard")}
+          onClick={() => navigate(listBefore ?? "/reviewer/dashboard")}
           style={{
             height: "32px",
             padding: "0 12px",
@@ -1555,7 +1557,7 @@ export function ReviewerFormView() {
           }}
           onMouseEnter={e => (e.currentTarget.style.background = "#f8fafc")}
           onMouseLeave={e => (e.currentTarget.style.background = "white")}
-          title="Back to dashboard"
+          title={listBefore ? "Back to the list" : "Back to dashboard"}
         >
           <ArrowLeft size={15} color="#374151" />
           Back

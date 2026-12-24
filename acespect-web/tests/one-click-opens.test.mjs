@@ -44,7 +44,7 @@ describe("website: the inspector opens a job", () => {
 describe("website: the reviewer dashboard", () => {
   const row = src("src/web/pages/reviewer/ReviewerDashboard.tsx").split("function InspectionRow(")[1];
   it("the whole row opens the inspection, approved ones included", () => assert.match(row, /<tr\s[^<]*onClick=\{onReview\}/));
-  it("its buttons and lists do not also open it", () => assert.match(row, /<td [^\n]*onClick=\{e => e\.stopPropagation\(\)\}>\s*\{!isApproved/));
+  it("its buttons and lists do not also open it", () => assert.match(row, /<td [^\n]*onClick=\{e => e\.stopPropagation\(\)\}>\s*<button\s+onClick=\{onReview\}/));
 });
 
 /** Each <ScrollView>, <FlatList> or <SectionList> opening tag in a file, with its line. */

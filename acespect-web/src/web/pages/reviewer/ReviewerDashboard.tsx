@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
-import { ClipboardList, Clock, CheckCircle, AlertCircle, Eye, Users, Lock } from "lucide-react";
-import { STATUS_CONFIG, statusConfigOf, type Inspection } from "../../mockData";
+import { Link, useNavigate } from "react-router";
+import { ClipboardList, Clock, CheckCircle, AlertCircle, Eye, Users, Lock, RotateCcw } from "lucide-react";
+import { RETURNED_STATUS, statusConfigOf, type Inspection } from "../../mockData";
+import { countStatus, statusListPath, type StatusFilter } from "../../inspectionStatus";
+import { clearListFilters } from "../../components/StatusTabs";
 import { useAppData } from "../../data";
 import { api } from "../../api";
 import { splitReviewerQueue } from "../../reviewerQueue";
@@ -31,12 +33,8 @@ export function ReviewerDashboard() {
   const reviewerName = (id: string | null): string =>
     !id ? "Unassigned" : id === currentUser?.id ? "You" : overview?.reviewers.find((r) => r.id === id)?.name ?? getUser(id)?.name ?? "Another reviewer";
 
-  const assignedCount   = inspections.length;
-  const inReviewCount   = inspections.filter(i => i.status === "in-review").length;
-  const approvedCount   = inspections.filter(i => i.status === "approved").length;
-  const revisionCount   = inspections.filter(i =>
-    i.sections.some(s => s.reviewStatus === "revision-requested")
-  ).length;
+  // Each count opens the reviewer's Inspections page showing just those (inspectionStatus.ts).
+  const counted = (key: StatusFilter) => ({ value: countStatus(inspections, key), to: statusListPath("reviewer", key), onOpen: () => clearListFilters("reviewer") });
 
   /** Runs one assignment action, then refreshes the list and the counts so the page matches the server. */
   async function act(key: string, fn: () => Promise<unknown>, okText: string) {
@@ -67,31 +65,38 @@ export function ReviewerDashboard() {
       )}
 
       {/* Stats row */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "16px", marginBottom: "28px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "16px", marginBottom: "28px" }}>
         <StatCard
           label="Assigned to Review"
-          value={assignedCount}
+          {...counted("all")}
           sub="Total assigned"
           color="#2563eb"
           icon={<ClipboardList size={18} />}
         />
         <StatCard
           label="In Review"
-          value={inReviewCount}
+          {...counted("in-review")}
           sub="Currently reviewing"
           color="#f59e0b"
           icon={<Clock size={18} />}
         />
         <StatCard
           label="Approved"
-          value={approvedCount}
+          {...counted("approved")}
           sub="Completed reviews"
           color="#16a34a"
           icon={<CheckCircle size={18} />}
         />
         <StatCard
+          label="Returned"
+          {...counted("returned")}
+          sub="Back with the inspector"
+          color={RETURNED_STATUS.color}
+          icon={<RotateCcw size={18} />}
+        />
+        <StatCard
           label="Needs Revision"
-          value={revisionCount}
+          {...counted("revision")}
           sub="Awaiting correction"
           color="#e63329"
           icon={<AlertCircle size={18} />}
@@ -108,11 +113,14 @@ export function ReviewerDashboard() {
             <p style={{ margin: 0, fontSize: "11px", color: "#94a3b8" }}>{r.open} still open</p>
           </div>
         ))}
-        <div style={{ background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "10px", padding: "12px 14px" }}>
+        <Link to={statusListPath("reviewer", "unassigned")} onClick={() => clearListFilters("reviewer")} data-stat-link="Unassigned" title="Show the unassigned inspections" style={{ display: "block", textDecoration: "none", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "10px", padding: "12px 14px" }}>
           <p style={{ margin: 0, fontSize: "12px", color: "#92400e", fontWeight: 600 }}>Unassigned</p>
           <p style={{ margin: "4px 0 0", fontSize: "22px", fontWeight: 700, color: "#92400e" }}>{overview?.unassigned ?? unassigned.length}</p>
-          <p style={{ margin: 0, fontSize: "11px", color: "#b45309" }}>waiting for a reviewer</p>
-        </div>
+          <p style={{ margin: 0, display: "flex", justifyContent: "space-between", gap: "8px", fontSize: "11px", color: "#b45309" }}>
+            <span>waiting for a reviewer</span>
+            <span style={{ fontWeight: 600, whiteSpace: "nowrap" }}>View →</span>
+          </p>
+        </Link>
       </div>
       {overviewError && <p style={{ fontSize: "12px", color: "#b91c1c", margin: "8px 0 0" }}>{overviewError}</p>}
 
@@ -163,7 +171,7 @@ export function ReviewerDashboard() {
               inspectorName={getInspectorName(ins.inspectorId)}
               onReview={() => navigate(`/reviewer/review/${ins.id}`)}
               handOver={
-                otherReviewers.length > 0 && ins.status !== "approved" ? (
+                otherReviewers.length > 0 ? (
                   <select
                     aria-label="Hand over to another reviewer"
                     value=""
@@ -361,7 +369,6 @@ function InspectionRow({
 
       {/* Action */}
       <td style={{ padding: "13px 16px", fontSize: "13px", textAlign: "center" }} onClick={e => e.stopPropagation()}>
-        {!isApproved && (
           <button
             onClick={onReview}
             style={{
@@ -376,9 +383,8 @@ function InspectionRow({
             onMouseLeave={e => (e.currentTarget.style.background = "#1a2a4a")}
           >
             <Eye size={13} />
-            {reviewLabel}
+            {isApproved ? "View" : reviewLabel}
           </button>
-        )}
         {handOver}
       </td>
     </tr>

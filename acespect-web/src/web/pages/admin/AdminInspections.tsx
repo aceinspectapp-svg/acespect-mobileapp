@@ -1,27 +1,22 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { Search, Eye } from "lucide-react";
-import { STATUS_CONFIG, statusConfigOf } from "../../mockData";
-import type { InspectionStatus } from "../../mockData";
+import { RETURNED_STATUS, STATUS_CONFIG, statusConfigOf } from "../../mockData";
+import { ADMIN_TABS, countStatus, LIST_TABLE_KEY, matchesStatus, type StatusFilter } from "../../inspectionStatus";
+import { StatusTabs, useStatusTab } from "../../components/StatusTabs";
 import { useAppData } from "../../data";
 import { useAssignments } from "../../useAssignments";
 import { AssignPicker } from "../../components/AssignPicker";
 import { ChangedCount } from "../../components/ReviewRound";
 import { changedToReview } from "../../reviewRound";
-import { PageShell, StatusBadge, TableCard, StatCard } from "../../components/WebLayout";
+import { PageShell, StatusBadge, TableCard } from "../../components/WebLayout";
 import { headerControls, TableQuerySummary, useTableQuery } from "../../components/TableHeaderControls";
 import { adminInspectionColumns } from "../../inspectionColumns";
 import { applyTableQuery } from "../../tableQuery";
 
-type TabFilter = "all" | InspectionStatus;
-
-const TABS: { key: TabFilter; label: string }[] = [
-  { key: "all",       label: "All" },
-  { key: "draft",     label: "Draft" },
-  { key: "submitted", label: "Submitted" },
-  { key: "in-review", label: "In Review" },
-  { key: "approved",  label: "Approved" },
-];
+/** The colours of the counts above the list. */
+const chipColors = (key: StatusFilter): { color: string; bg: string } =>
+  key === "all" || key === "revision" || key === "unassigned" ? { color: "#1a2a4a", bg: "#f1f5f9" } : key === "returned" ? RETURNED_STATUS : STATUS_CONFIG[key];
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-AU", {
@@ -33,12 +28,16 @@ function formatDate(iso: string): string {
 
 export function AdminInspections() {
   const navigate = useNavigate();
+  const here = useLocation();
+  // Opened from this list: the review page's Back returns to it as it is now.
+  const open = (id: string) => navigate(`/admin/inspections/${id}`, { state: { back: here.pathname + here.search } });
   const { inspections: INSPECTIONS, users, refresh } = useAppData();
   const { overview, reload: reloadOverview } = useAssignments();
   const [search, setSearch] = useState("");
-  const [activeTab, setActiveTab] = useState<TabFilter>("all");
+  // The status shown is in the address, so a dashboard count opens its own list (inspectionStatus.ts).
+  const [activeTab, setActiveTab] = useStatusTab(ADMIN_TABS);
   // Click a header to sort by it; the funnel beside it filters by that column (kept while you open inspections and come back).
-  const table = useTableQuery("acespect.table.admin-inspections");
+  const table = useTableQuery(LIST_TABLE_KEY.admin);
 
   const resolveUserName = (id: string | null): string => {
     if (!id) return "Unassigned";
@@ -51,14 +50,8 @@ export function AdminInspections() {
     return name.split(" ").map((n) => n[0]).join("").slice(0, 2);
   };
 
-  // Stats
-  const totalCount    = INSPECTIONS.length;
-  const draftCount    = INSPECTIONS.filter((i) => i.status === "draft").length;
-  const inReviewCount = INSPECTIONS.filter((i) => i.status === "in-review").length;
-  const approvedCount = INSPECTIONS.filter((i) => i.status === "approved").length;
-
   const searched = INSPECTIONS.filter((i) => {
-    const matchesTab = activeTab === "all" || i.status === activeTab;
+    const matchesTab = matchesStatus(i, activeTab);
     const q = search.toLowerCase();
     const matchesSearch =
       !q ||
@@ -72,12 +65,7 @@ export function AdminInspections() {
   });
   const filtered = applyTableQuery(searched, columns, table.query);
 
-  const miniChips: { label: string; count: number; color: string; bg: string }[] = [
-    { label: "Total",     count: totalCount,    color: "#1a2a4a", bg: "#f1f5f9" },
-    { label: "Draft",     count: draftCount,    color: STATUS_CONFIG.draft.color,      bg: STATUS_CONFIG.draft.bg },
-    { label: "In Review", count: inReviewCount, color: STATUS_CONFIG["in-review"].color, bg: STATUS_CONFIG["in-review"].bg },
-    { label: "Approved",  count: approvedCount, color: STATUS_CONFIG.approved.color,   bg: STATUS_CONFIG.approved.bg },
-  ];
+  const miniChips = ADMIN_TABS.map((tab) => ({ ...chipColors(tab.key), label: tab.key === "all" ? "Total" : tab.label, count: countStatus(INSPECTIONS, tab.key) }));
 
   return (
     <PageShell title="Inspections" subtitle="All inspections across all inspectors">
@@ -157,49 +145,7 @@ export function AdminInspections() {
 
         {/* Filter pills */}
         <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-          {TABS.map((tab) => {
-            const count =
-              tab.key === "all"
-                ? INSPECTIONS.length
-                : INSPECTIONS.filter((i) => i.status === tab.key).length;
-            const isActive = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                style={{
-                  padding: "7px 14px",
-                  fontSize: "13px",
-                  fontWeight: isActive ? 700 : 500,
-                  color: isActive ? "#fff" : "#64748b",
-                  background: isActive ? "#1a2a4a" : "#fff",
-                  border: isActive ? "1px solid #1a2a4a" : "1px solid #e5e7eb",
-                  borderRadius: "20px",
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  transition: "all 0.15s",
-                }}
-              >
-                {tab.label}
-                {count > 0 && (
-                  <span
-                    style={{
-                      fontSize: "11px",
-                      fontWeight: 700,
-                      padding: "1px 7px",
-                      borderRadius: "10px",
-                      background: isActive ? "rgba(255,255,255,0.2)" : "#f1f5f9",
-                      color: isActive ? "#fff" : "#64748b",
-                    }}
-                  >
-                    {count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+          <StatusTabs tabs={ADMIN_TABS} active={activeTab} onSelect={setActiveTab} count={(key) => countStatus(INSPECTIONS, key)} />
         </div>
       </div>
 
@@ -239,7 +185,7 @@ export function AdminInspections() {
                   borderBottom: isLast ? "none" : "1px solid #f1f5f9",
                   cursor: "pointer",
                 }}
-                onClick={() => navigate(`/admin/inspections/${ins.id}`)}
+                onClick={() => open(ins.id)}
                 onMouseEnter={(e) =>
                   (e.currentTarget.style.background = "#f8fafc")
                 }
@@ -415,7 +361,7 @@ export function AdminInspections() {
                   <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                     {/* View button */}
                     <button
-                      onClick={() => navigate(`/admin/inspections/${ins.id}`)}
+                      onClick={() => open(ins.id)}
                       title="View"
                       style={{
                         display: "inline-flex",
@@ -446,7 +392,7 @@ export function AdminInspections() {
                     </button>
 
                     {/* Assign / reassign (the server emails the new reviewer) */}
-                    {ins.status !== "draft" && ins.status !== "approved" && (
+                    {ins.status !== "draft" && (
                       <AssignPicker
                         inspectionId={ins.id}
                         currentReviewerId={ins.reviewerId}

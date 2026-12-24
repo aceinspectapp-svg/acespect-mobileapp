@@ -14,7 +14,6 @@ interface AppData {
   /** Ids whose full inspection could not be fetched (not found / not allowed), so a page can stop waiting. */
   detailFailed: ReadonlySet<string>;
   getInspectionsByInspector: (inspectorId: string) => Inspection[];
-  getInspectionsForReviewer: (reviewerId: string) => Inspection[];
   getUser: (id: string) => User | undefined;
   /** Admin-only: edit another user's profile (name/phone/region/license). Refreshes `users` on success. */
   /** Fetch the user list again (after Admin -> Users changes someone). */
@@ -429,8 +428,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     detailFailed,
     // Their own, and the ones passed to them with "Send to…" (inspectorId stays the inspector who did it).
     getInspectionsByInspector: (inspectorId) => inspections.filter((i) => i.inspectorId === inspectorId || i.withInspectorId === inspectorId),
-    getInspectionsForReviewer: (reviewerId) =>
-      inspections.filter((i) => i.reviewerId === reviewerId && i.status !== "draft"),
     getUser: (id) => users.find((u) => u.id === id),
     patchUser,
     removeUser,

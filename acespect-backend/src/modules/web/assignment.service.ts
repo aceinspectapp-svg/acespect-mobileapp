@@ -4,6 +4,7 @@ import { audit } from '../../lib/auditTrail';
 import { sendMail } from '../../lib/mailer';
 import { env } from '../../config/env';
 import { Actor, assignDenial, canRespondToTransfer, isAdmin, transferRequestDenial } from './assignment.rules';
+import { SHOWN_APPROVED } from './shownStatus';
 
 const INSPECTION_BRIEF = { id: true, jobNo: true, address: true, suburb: true, status: true, reviewerId: true } as const;
 
@@ -146,13 +147,15 @@ async function cancelTransfer(requestId: string, actor: Actor) {
 }
 
 /**
- * The reviewer dashboard's numbers: inspections assigned to each reviewer, how many of those are still open, how many are unassigned,
- * and the pending hand-over requests the viewer is part of (admins: all). Counts are not sensitive, so every reviewer sees everyone's.
+ * The reviewer dashboard's numbers: inspections assigned to each reviewer, how many of those are still open (not every section approved
+ * yet), how many are unassigned, and the pending hand-over requests the viewer is part of (admins: all). Counts are not sensitive, so
+ * every reviewer sees everyone's.
  */
 async function overview(actor: Actor) {
-  const [reviewers, grouped, unassigned, requests] = await Promise.all([
+  const [reviewers, grouped, approved, unassigned, requests] = await Promise.all([
     prisma.user.findMany({ where: { role: 'REVIEWER', isActive: true }, select: { id: true, name: true, email: true }, orderBy: { createdAt: 'asc' } }),
     prisma.inspection.groupBy({ by: ['reviewerId', 'status'], where: { status: { not: 'DRAFT' }, reviewerId: { not: null } }, _count: { _all: true } }),
+    prisma.inspection.groupBy({ by: ['reviewerId'], where: { AND: [SHOWN_APPROVED, { reviewerId: { not: null } }] }, _count: { _all: true } }),
     prisma.inspection.count({ where: { status: { not: 'DRAFT' }, reviewerId: null } }),
     prisma.inspectionTransferRequest.findMany({
       where: { status: 'PENDING', ...(isAdmin(actor) ? {} : { OR: [{ fromReviewerId: actor.id }, { toReviewerId: actor.id }] }) },
@@ -160,13 +163,16 @@ async function overview(actor: Actor) {
       include: { inspection: { select: { id: true, jobNo: true, address: true } } },
     }),
   ]);
-  const OPEN = new Set(['SUBMITTED', 'IN_REVIEW']);
   const byId = new Map<string, { total: number; open: number }>();
   for (const g of grouped) {
     const cur = byId.get(g.reviewerId!) ?? { total: 0, open: 0 };
     cur.total += g._count._all;
-    if (OPEN.has(g.status)) cur.open += g._count._all;
+    if (g.status !== 'REJECTED') cur.open += g._count._all;
     byId.set(g.reviewerId!, cur);
+  }
+  for (const a of approved) {
+    const cur = byId.get(a.reviewerId!); // separate counts: an inspection assigned between them may be in only one
+    if (cur) cur.open = Math.max(0, cur.open - a._count._all);
   }
   return {
     reviewers: reviewers.map((r) => ({ id: r.id, name: r.name ?? r.email, assigned: byId.get(r.id)?.total ?? 0, open: byId.get(r.id)?.open ?? 0 })),
