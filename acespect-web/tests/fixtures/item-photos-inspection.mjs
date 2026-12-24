@@ -34,10 +34,14 @@ export function sectionsOf(profile) {
 const AVOID = /not_applicable|^n\/?a$|^no$|^none|not_inspected|not_present|no_access|^nil$|^not_obscured$/i;
 const usable = (opts) => (opts ?? []).filter((o) => !AVOID.test(String(o.value)) && !AVOID.test(String(o.label)));
 
+/** Questions added after the "before" fixture ("Render cracking photos", Dec 24 2026), left unanswered so every photo keeps its number. */
+const ADDED = new Set(["renderCrackingPhotos"]);
+
 /** Answers for one section's fields. `next()` hands out photo addresses, each new. */
 export function answersFor(fields, next, depth = 0) {
   const out = {};
   for (const f of fields) {
+    if (ADDED.has(f.key)) continue;
     const opts = usable(f.options);
     switch (f.type) {
       case "pill-select":

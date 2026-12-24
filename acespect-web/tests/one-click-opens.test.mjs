@@ -11,11 +11,11 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { createTestServer } from "./fixtures/vite-test-server.mjs";
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const src = (p) => readFileSync(resolve(webRoot, p), "utf8");
-const server = await createServer({ root: webRoot, server: { middlewareMode: true }, logLevel: "error" });
+const server = await createTestServer({ root: webRoot });
 after(() => server.close());
 const { openingSectionKey } = await server.ssrLoadModule("/src/web/pages/inspector/InspectorFormEditor.tsx");
 

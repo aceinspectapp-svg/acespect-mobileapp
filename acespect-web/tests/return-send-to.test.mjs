@@ -8,13 +8,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { createTestServer } from "./fixtures/vite-test-server.mjs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repo = resolve(webRoot, "..");
-const server = await createServer({ root: webRoot, server: { middlewareMode: true, fs: { strict: false } }, logLevel: "error" });
+const server = await createTestServer({ root: webRoot, server: { fs: { strict: false } } });
 after(() => server.close());
 const round = await server.ssrLoadModule("/src/web/reviewRound.ts");
 const dialog = await server.ssrLoadModule("/src/web/components/SendToDialog.tsx");

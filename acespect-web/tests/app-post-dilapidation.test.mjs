@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { createTestServer } from "./fixtures/vite-test-server.mjs";
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const fsPath = (p) => resolve(webRoot, p).replaceAll("\\", "/").replace(/^(?!\/)/, "/");
@@ -25,7 +25,7 @@ const stubs = {
   resolveId: (id, from) => (id in STUBS && /src\/services\/postDilap\.ts/.test(from ?? "") ? `\0pd:${id}` : undefined),
   load: (id) => (id.startsWith("\0pd:") ? STUBS[id.slice(4)] : undefined),
 };
-const server = await createServer({ root: webRoot, plugins: [stubs], ssr: { noExternal: ["react-native"] }, server: { middlewareMode: true, fs: { strict: false } }, esbuild: { tsconfigRaw: '{"compilerOptions":{}}' }, optimizeDeps: { noDiscovery: true, entries: [] }, logLevel: "error" });
+const server = await createTestServer({ root: webRoot, plugins: [stubs], ssr: { noExternal: ["react-native"] }, server: { fs: { strict: false } }, esbuild: { tsconfigRaw: '{"compilerOptions":{}}' } });
 after(() => server.close());
 
 const APPS = ["acespect-mobile", "acespect-ios"];

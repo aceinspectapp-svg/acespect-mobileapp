@@ -79,16 +79,28 @@ export interface DynamicSectionScreenProps {
 }
 
 /**
- * The question a defect list depends on ("Any damage / defects?", "Any defects identified at this stage?"), at any depth: its label, or ''
- * for a list that asks for a defect without one. Undefined when the form has no such list.
+ * Why the section needs a defect, for the leave-section alert: '"Any damage / defects?" is Yes' where every list that needs one belongs to
+ * its own yes / no question ("Any damage / defects?", "Any defects identified at this stage?", "Notable Cracking?"); 'The condition here is
+ * Average or Poor' where none does; where a section has both (Investigations: the condition's list and "Notable Cracking?"), neither --
+ * the list of what is missing follows.
  */
-function defectQuestion(fields: TemplateField[]): string | undefined {
-  for (const f of fields) {
-    if (f.repeat?.requiredInEach) return fields.find((q) => q.key === f.gate?.fieldKey)?.label.replace(/\s*\*$/, '') ?? 'Any damage / defects?';
-    const inside = defectQuestion(f.itemFields ?? []);
-    if (inside !== undefined) return inside;
-  }
-  return undefined;
+function defectReason(fields: TemplateField[]): string {
+  const lists: TemplateField[] = [];
+  const walk = (level: TemplateField[]) => {
+    for (const f of level) {
+      if (f.repeat?.requireWhen) lists.push(f);
+      walk(f.itemFields ?? []);
+    }
+  };
+  walk(fields);
+  const own = (f: TemplateField) => !!f.gate?.fieldKey && f.repeat?.requireWhen?.fieldKey === f.gate.fieldKey;
+  const first = lists.find(own);
+  if (!first) return 'The condition here is Average or Poor, so at least one defect';
+  if (!lists.every(own)) return 'At least one defect';
+  const levelOf = (level: TemplateField[]): TemplateField[] | undefined =>
+    level.includes(first) ? level : level.map((f) => levelOf(f.itemFields ?? [])).find(Boolean);
+  const label = levelOf(fields)?.find((q) => q.key === first.gate?.fieldKey)?.label.replace(/\s*\*$/, '') ?? 'Any damage / defects?';
+  return `"${label}" is Yes, so at least one defect`;
 }
 
 /**
@@ -357,7 +369,7 @@ export function DynamicSectionScreen({
       Alert.alert(
         'Defect details required',
         // A form with "Any damage / defects?" asks for a defect on Yes, whatever the condition.
-        `${defectQuestion(template.fields) !== undefined ? `"${defectQuestion(template.fields)}" is Yes` : 'The condition here is Average or Poor'}, so at least one defect must be recorded before you can leave this section.\n\n${missingList(defects)}`,
+        `${defectReason(template.fields)} must be recorded before you can leave this section.\n\n${missingList(defects)}`,
         [{ text: 'OK', onPress: () => marks.jumpTo(defects[0]) }],
       );
       return;

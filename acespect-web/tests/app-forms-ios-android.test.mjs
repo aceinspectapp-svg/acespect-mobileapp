@@ -14,13 +14,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { createTestServer } from "./fixtures/vite-test-server.mjs";
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const fsPath = (p) => resolve(webRoot, p).replaceAll("\\", "/").replace(/^(?!\/)/, "/");
 // The app files are plain TypeScript; a fixed tsconfig stops vite looking up the apps' own (it extends "expo/tsconfig.base", which only exists
 // where an app's node_modules are installed -- not in CI).
-const server = await createServer({ root: webRoot, server: { middlewareMode: true, fs: { strict: false } }, esbuild: { tsconfigRaw: '{"compilerOptions":{}}' }, logLevel: "error" });
+const server = await createTestServer({ root: webRoot, server: { fs: { strict: false } }, esbuild: { tsconfigRaw: '{"compilerOptions":{}}' } });
 after(() => server.close());
 const web = await server.ssrLoadModule("/src/web/templateFields.ts");
 

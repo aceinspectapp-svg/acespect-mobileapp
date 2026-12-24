@@ -8,10 +8,10 @@ import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createServer } from "vite";
+import { createTestServer } from "./fixtures/vite-test-server.mjs";
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const server = await createServer({ root: webRoot, server: { middlewareMode: true }, logLevel: "error" });
+const server = await createTestServer({ root: webRoot });
 after(() => server.close());
 const { OriginalPhotosPending, useOriginalPhotosLink } = await server.ssrLoadModule("/src/web/components/OriginalPhotosLink.tsx");
 const { ReportDescription } = await server.ssrLoadModule("/src/web/components/ReportDescription.tsx");

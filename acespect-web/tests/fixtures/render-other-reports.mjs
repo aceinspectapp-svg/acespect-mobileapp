@@ -43,9 +43,12 @@ async function printAll(webRoot, server) {
     if (!latest.has(k) || latest.get(k).version < t.version) latest.set(k, t);
   }
 
+  // PPI House's "Cracking photos" (Dec 24 2026, align-crack-photos-dec24-2026.ts) is left unanswered: every other answer is picked by
+  // position, so they stay as they were, and the report must print exactly as before for them.
+  const ADDED = new Set(["crackingPhotos"]);
   function answersFor(fields, v, depth = 0) {
     const a = {};
-    (fields ?? []).forEach((f, i) => {
+    (fields ?? []).filter((f) => !ADDED.has(f.key)).forEach((f, i) => {
       // "Not obscured" / "Not applicable" (Dec 2026) say there is nothing to write: skipped, so the answers walk the same choices as before.
       const opts = (f.options ?? []).map((o) => o.value).filter((v) => v !== "not_obscured" && v !== "not_applicable_item");
       switch (f.type) {

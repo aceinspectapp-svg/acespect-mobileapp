@@ -395,7 +395,8 @@ const needsInEach = (each: string[]): string => {
 function requirementText(field: TemplateField): string {
   const when = field.repeat?.requireWhen;
   const each = field.repeat?.requiredInEach;
-  if (each) return needsInEach(each) ? `Add at least one defect, with ${needsInEach(each)}.` : 'Add at least one defect.';
+  // A list of its own question needs no reason; a condition's list keeps it (Dec 24 2026: a photo in each defect of these too).
+  if (each && (!when || when.fieldKey === field.gate?.fieldKey)) return needsInEach(each) ? `Add at least one defect, with ${needsInEach(each)}.` : 'Add at least one defect.';
   return when ? `Add at least one defect — required because ${when.fieldKey} is ${humanizeList(when.equals)}.` : '';
 }
 

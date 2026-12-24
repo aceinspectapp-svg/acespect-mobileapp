@@ -1,0 +1,90 @@
+{
+ "base": "f4c589a + #127 (633d4fb, e9fa27a)",
+ "note": "The PPI House report page (tests/fixtures/render-report-page.mjs) at f4c589a, the commit before 1f31e40, with #127 applied (633d4fb, e9fa27a: the Condition Summary sub-heading now in main), for the pool cases of tests/ppi-house-page-dec24.test.mjs: each case's text hash and where its disclaimer started (-1: none).",
+ "disclaimer": [
+  "Pool and Spa Safety Disclaimer",
+  "The Houspect building inspector's comments are observations only, and any comments offered about the pool area are of a general nature and should not be relied upon.",
+  "All pools and spas in Victoria must be registered with local council and certified for a pool safety barrier by a building surveyor or registered pool inspector (licensed by the VBA).",
+  "Houspect does not inspect pool pumps, filters, solar panels, pool cleaning equipment, play equipment, etc.",
+  "It is recommended that all electrical circuits and equipment to the pool area be checked by a licensed electrician or pool specialist for function and performance.",
+  "Pool Safety",
+  "Pool safety is important and requirements vary. Please seek advice from your local council."
+ ],
+ "cases": {
+  "v0|walked": {
+   "present": "no",
+   "sha256": "c5568252163b9e7d9f3f3014067565b2d1c171d299f82b243d38033c0a1df78b",
+   "disclaimerAt": 389
+  },
+  "v0|yes": {
+   "present": "yes",
+   "sha256": "fee77d95fa5dda29c9f9d31eee50cb4c5785f50268d306a9c99571a5bf796d47",
+   "disclaimerAt": 394
+  },
+  "v0|no": {
+   "present": "no",
+   "sha256": "c5568252163b9e7d9f3f3014067565b2d1c171d299f82b243d38033c0a1df78b",
+   "disclaimerAt": 389
+  },
+  "v0|not_applicable_scope": {
+   "present": "not_applicable_scope",
+   "sha256": "8be98a1429f6369f49b9753f61c85c632904a21d36eb1f937a61f43d6a5f0859",
+   "disclaimerAt": -1
+  },
+  "v0|empty": {
+   "present": null,
+   "sha256": "c4c0cf7eea19d2cfd5576908db3e07ce52047b6c0ae476825b38788ec3cb2fe0",
+   "disclaimerAt": 387
+  },
+  "v1|walked": {
+   "present": "yes",
+   "sha256": "c69fe0a23112c35d0c5db8cecbe7b8bbbf769bbce2b1f6574e17e7072e817815",
+   "disclaimerAt": 232
+  },
+  "v1|yes": {
+   "present": "yes",
+   "sha256": "c69fe0a23112c35d0c5db8cecbe7b8bbbf769bbce2b1f6574e17e7072e817815",
+   "disclaimerAt": 232
+  },
+  "v1|no": {
+   "present": "no",
+   "sha256": "030c6ddb685145aaf4797f194c3760556a7d755ca34997b75d38c08b3575b142",
+   "disclaimerAt": 229
+  },
+  "v1|not_applicable_scope": {
+   "present": "not_applicable_scope",
+   "sha256": "696898ffbf6e4b71b8066bb8d2aa5cac0e1d79d0104a31b1824d5a6509984957",
+   "disclaimerAt": -1
+  },
+  "v1|empty": {
+   "present": null,
+   "sha256": "381af1e46757a2f0ef665c4ccadadf4232cd5a2d4af2b0897e091fd8b9e9865f",
+   "disclaimerAt": 229
+  },
+  "v2|walked": {
+   "present": "no",
+   "sha256": "ddc0e0ec7bfbd53b7534f57fab5f9f9a2726d6104d6f14b6a7c4dbdf929564e4",
+   "disclaimerAt": 389
+  },
+  "v2|yes": {
+   "present": "yes",
+   "sha256": "c250a11bc7f56662ee5d7f25e03a548b9b492a507d24f2d3c54681e9d44cfdb9",
+   "disclaimerAt": 394
+  },
+  "v2|no": {
+   "present": "no",
+   "sha256": "ddc0e0ec7bfbd53b7534f57fab5f9f9a2726d6104d6f14b6a7c4dbdf929564e4",
+   "disclaimerAt": 389
+  },
+  "v2|not_applicable_scope": {
+   "present": "not_applicable_scope",
+   "sha256": "1939f08f2aef9518c92fc7cdd8cd4b4e771d551c057cba231cfd83200cb1f50b",
+   "disclaimerAt": -1
+  },
+  "v2|empty": {
+   "present": null,
+   "sha256": "5b52314d5e5c0313f898a73c5ad2f940815f2fe1c9527a4a66ec91ee15d3cef8",
+   "disclaimerAt": 387
+  }
+ }
+}

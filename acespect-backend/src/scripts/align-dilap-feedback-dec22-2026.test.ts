@@ -51,7 +51,8 @@ test('from the form before it: each change is made once, and twice is the same a
     for (const { q } of questions(before)) delete q.autoYesWhenAny;
     for (const l of lists(before)) {
       const repeat = l.repeat as { requiredInEach?: string[] } | undefined;
-      if (repeat?.requiredInEach) repeat.requiredInEach = repeat.requiredInEach.filter((k) => k !== 'photos');
+      // (The Public Assets street lists' photo is Dec 24's, align-crack-photos-dec24-2026.ts: kept.)
+      if (repeat?.requiredInEach && (l.repeat as { requireWhen?: unknown }).requireWhen) repeat.requiredInEach = repeat.requiredInEach.filter((k) => k !== 'photos');
       const location = l.itemFields?.find((f) => f.key === 'location');
       if (location) delete location.areaPicker;
     }

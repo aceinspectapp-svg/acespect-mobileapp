@@ -76,7 +76,9 @@ function walk(templateFields: TemplateField[], scope: AnswerTree, ancestorLabels
 
     if (field.type === 'damage-list') {
       // "Is there a driveway? No" hides "Any damage / defects?", whose earlier Yes must not bring the list's defects along.
-      if (field.repeat?.requiredInEach && !isGateSatisfied(field, withoutHiddenAnswers(templateFields, scope))) continue;
+      // (Lists of their own question only: not one a photo in each defect alone marks, Dec 24 2026.)
+      const ownQuestion = !!field.gate?.fieldKey && field.repeat?.requireWhen?.fieldKey === field.gate.fieldKey;
+      if (field.repeat?.requiredInEach && ownQuestion && !isGateSatisfied(field, withoutHiddenAnswers(templateFields, scope))) continue;
       // `damageType` and, where the entry has one, its gated sub-type field
       // (e.g. "Cracking" -> sub_cracking = "Fine (<=1.0mm ...)") both carry
       // proper display labels on the template itself -- resolved generically

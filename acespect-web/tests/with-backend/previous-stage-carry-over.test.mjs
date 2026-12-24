@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { createServer } from "vite";
+import { createTestServer } from "../fixtures/vite-test-server.mjs";
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const be = resolve(webRoot, "../acespect-backend");
@@ -24,7 +24,7 @@ if (!existsSync(resolve(be, "node_modules/jszip")) || !existsSync(resolve(be, "n
 process.env.DATABASE_URL ||= "postgresql://x:x@localhost:5432/x";
 process.env.JWT_ACCESS_SECRET ||= "x".repeat(32);
 process.env.JWT_REFRESH_SECRET ||= "y".repeat(32);
-const server = await createServer({ root: webRoot, server: { middlewareMode: true }, logLevel: "error" });
+const server = await createTestServer({ root: webRoot });
 const { createElement } = await import(pathToFileURL(resolve(webRoot, "node_modules/react/index.js")).href);
 const { renderToStaticMarkup } = await import(pathToFileURL(resolve(webRoot, "node_modules/react-dom/server.node.js")).href);
 const { buildConstructionReport } = await server.ssrLoadModule("/src/web/construction/reportModel.ts");
