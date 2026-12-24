@@ -164,7 +164,7 @@ export function ReportConditionSummary({
     <div style={reportTextStyle(compact)}>
       <PageTitle compact={compact}>Condition Summary</PageTitle>
       <p style={{ textAlign: "left", color: reportTokens.inkMuted, fontSize: "0.85em", margin: "0 0 20px" }}>
-        Condition summary — grade and any defect noted, by category
+        Refer table for condition status and remarks by section
       </p>
       <div
         style={{
