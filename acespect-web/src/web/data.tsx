@@ -50,7 +50,9 @@ interface AppData {
   editSectionPhoto: (inspectionId: string, sectionId: string, url: string, edit: PhotoEditSpec) => Promise<string>;
   revertSectionPhoto: (inspectionId: string, sectionId: string, url: string) => Promise<string>;
   replaceSectionPhoto: (inspectionId: string, sectionId: string, url: string, withUrl: string) => Promise<string>;
-  deleteSectionPhoto: (inspectionId: string, sectionId: string, url: string) => Promise<void>;
+  /** Deletes photos from the whole inspection, and puts deleted ones back (deletedPhotos.ts); `inspection` is as it is after that. */
+  deletePhotos: (inspectionId: string, urls: string[]) => Promise<Awaited<ReturnType<typeof api.deletePhotos>>>;
+  restorePhotos: (inspectionId: string, ids: string[]) => Promise<Awaited<ReturnType<typeof api.restorePhotos>> & { inspection: Inspection }>;
   /** Same idea as patchSection, one level down -- a damage record's own photo-exclusion list. */
   patchDamage: (
     inspectionId: string,
@@ -59,7 +61,7 @@ interface AppData {
   ) => Promise<void>;
   patchInspection: (id: string, patch: { status?: Inspection["status"]; notes?: string }) => Promise<void>;
   /** Fetches one inspection again (in full) without changing it -- after an action that changed it on the server. */
-  reloadInspection: (id: string) => Promise<void>;
+  reloadInspection: (id: string) => Promise<unknown>;
   /** Inspector's own draft save -- replaces the section set. Refreshes the inspection on success. */
   saveInspectionDraft: (id: string, patch: Parameters<typeof api.updateInspectionDraft>[1]) => Promise<void>;
   /** Sends a draft for review -- one-way. Refreshes the inspection on success. */
@@ -288,9 +290,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     return run;
   }, [fetchInspectionDetail]);
 
-  const replaceInspection = useCallback(async (id: string) => {
+  const replaceInspection = useCallback(async (id: string): Promise<Inspection> => {
     const fresh = await fetchInspectionDetail(id);
     setInspections((prev) => prev.map((i) => (i.id === id ? fresh : i)));
+    return fresh;
   }, [fetchInspectionDetail]);
 
   // Photo links in an inspection are signed and last about 15 minutes. An inspection that has been open longer than 10 is fetched again when
@@ -353,10 +356,18 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     },
     [replaceInspection],
   );
-  const deleteSectionPhoto = useCallback<AppData["deleteSectionPhoto"]>(
-    async (inspectionId, sectionId, url) => {
-      await api.deleteSectionPhoto(sectionId, url);
+  const deletePhotos = useCallback<AppData["deletePhotos"]>(
+    async (inspectionId, urls) => {
+      const done = await api.deletePhotos(inspectionId, urls);
       await replaceInspection(inspectionId);
+      return done;
+    },
+    [replaceInspection],
+  );
+  const restorePhotos = useCallback<AppData["restorePhotos"]>(
+    async (inspectionId, ids) => {
+      const done = await api.restorePhotos(inspectionId, ids);
+      return { ...done, inspection: await replaceInspection(inspectionId) };
     },
     [replaceInspection],
   );
@@ -440,7 +451,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     editSectionPhoto,
     revertSectionPhoto,
     replaceSectionPhoto,
-    deleteSectionPhoto,
+    deletePhotos,
+    restorePhotos,
     patchDamage,
     patchInspection,
     reloadInspection: replaceInspection,

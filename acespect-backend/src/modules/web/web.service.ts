@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { audit, diffFields } from '../../lib/auditTrail';
+import { lockInspection, withoutDeletedPhotos } from '../../lib/deletedPhotos';
 import {
   restrictSerialized,
   serializeInspection,
@@ -220,11 +221,14 @@ async function updateSection(id: string, input: SectionUpdateInput, actor: Actor
   return result;
 }
 
-async function updateSectionCore(id: string, input: SectionUpdateInput) {
-  const exists = await prisma.section.findUnique({ where: { id }, select: { id: true, fields: true } });
+async function updateSectionCore(id: string, sent: SectionUpdateInput) {
+  const exists = await prisma.section.findUnique({ where: { id }, select: { inspectionId: true } });
   if (!exists) throw ApiError.notFound('Section not found');
 
   return prisma.$transaction(async (tx) => {
+    await lockInspection(tx, exists.inspectionId);
+    const current = await tx.section.findUniqueOrThrow({ where: { id }, select: { fields: true } });
+    const input = await withoutDeletedPhotos(tx, sent); // a page opened before a photo was deleted still has it
     const row = await tx.section.update({
       where: { id },
       data: {
@@ -236,7 +240,7 @@ async function updateSectionCore(id: string, input: SectionUpdateInput) {
         ...(input.fields
           ? {
               fields: {
-                ...(exists.fields as Prisma.InputJsonObject),
+                ...(current.fields as Prisma.InputJsonObject),
                 ...(input.fields as Prisma.InputJsonObject),
               },
             }
@@ -329,7 +333,8 @@ async function updateSectionCore(id: string, input: SectionUpdateInput) {
 }
 
 /** Reviewer picks which of one damage record's own photos make the report. */
-async function updateDamage(id: string, input: DamageUpdateInput, actor: Actor) {
+async function updateDamage(id: string, sent: DamageUpdateInput, actor: Actor) {
+  const input = await withoutDeletedPhotos(prisma, sent);
   const owner = await prisma.damage.findUnique({ where: { id }, select: { section: { select: { inspectionId: true } } } });
   if (!owner) throw ApiError.notFound('Damage not found');
   await requireCanEdit(owner.section.inspectionId, actor);

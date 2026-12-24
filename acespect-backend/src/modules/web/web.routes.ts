@@ -4,7 +4,7 @@ import { webController } from './web.controller';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import { assignSchema, changeRoleSchema, createUserSchema, deactivateUserSchema, damageUpdateSchema, photoEditSchema, photoInfoSchema, photoOptimizeSchema, photoUrlSchema,
-  photoReplaceSchema, transferRespondSchema, inspectionUpdateSchema, sectionUpdateSchema, userUpdateSchema, houspectAccessSchema } from './web.schemas';
+  photoReplaceSchema, photosDeleteSchema, photosRestoreSchema, transferRespondSchema, inspectionUpdateSchema, sectionUpdateSchema, userUpdateSchema, houspectAccessSchema } from './web.schemas';
 import { stripSignedMediaLinks } from '../../middleware/stripMediaSignatures';
 
 const router = Router();
@@ -56,6 +56,9 @@ router.patch(
   webController.updateSection,
 );
 router.post('/inspections/:id/photos/optimize', requireAuth, reviewers, validate(photoOptimizeSchema), webController.optimizePhotos);
+router.post('/inspections/:id/photos/delete', requireAuth, reviewers, validate(photosDeleteSchema), webController.deletePhotos);
+router.get('/inspections/:id/photos/deleted', requireAuth, reviewers, webController.deletedPhotos);
+router.post('/inspections/:id/photos/restore', requireAuth, reviewers, validate(photosRestoreSchema), webController.restorePhotos);
 router.post('/photos/info', requireAuth, reviewers, validate(photoInfoSchema), webController.photoInfo);
 router.post('/sections/:id/photos/edit', requireAuth, reviewers, validate(photoEditSchema), webController.editPhoto);
 router.post('/sections/:id/photos/revert', requireAuth, reviewers, validate(photoUrlSchema), webController.revertPhoto);

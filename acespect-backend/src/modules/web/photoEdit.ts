@@ -7,11 +7,20 @@ import sharp from 'sharp';
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const MEDIA_RE = new RegExp(`/media/(${UUID})`, 'i');
+const EVERY_MEDIA_RE = new RegExp(`/media/(${UUID})`, 'gi');
 
 /** The photo id in a `/api/v1/media/<id>` link (any prefix, signed or not), or null when the text is not a photo link. */
 export function mediaIdOf(url: string): string | null {
   const m = MEDIA_RE.exec(url);
   return m ? m[1]!.toLowerCase() : null;
+}
+
+/** The id of every photo `value` links to -- in lists, answers, composed report text, anywhere -- in order, once each. */
+export function photoIdsIn(value: unknown, out: Set<string> = new Set()): Set<string> {
+  if (typeof value === 'string') for (const m of value.matchAll(EVERY_MEDIA_RE)) out.add(m[1]!.toLowerCase());
+  else if (Array.isArray(value)) value.forEach((v) => photoIdsIn(v, out));
+  else if (value && typeof value === 'object') Object.values(value).forEach((v) => photoIdsIn(v, out));
+  return out;
 }
 
 /**
@@ -30,13 +39,15 @@ export function swapMediaId<T>(value: T, fromId: string, toId: string): T {
 }
 
 /**
- * `value` with photo `id` taken out: dropped from every photo list, and from the `PHOTOS::a,b,c` markers inside composed report text
- * (so no stray comma or empty marker is left behind).
+ * `value` with photo `id` taken out: dropped from every photo list (its link, or a record of it: `{ url, ... }`), and from the
+ * `PHOTOS::a,b,c` markers inside composed report text (so no stray comma or empty marker is left behind).
  */
 export function removeMediaId<T>(value: T, id: string): T {
   // A link: an optional http(s) host, then a path (no colon, so a "PHOTOS::" marker in front of it is not taken for part of it), then its query.
   const link = new RegExp(`(?:https?://[^\\s,"]*?)?[^\\s,":]*/media/${id}[^\\s,"]*`, 'gi');
   const has = (s: string) => new RegExp(`/media/${id}`, 'i').test(s);
+  const isLink = (x: unknown) => typeof x === 'string' && has(x) && mediaIdOf(x) === id;
+  const isPhoto = (x: unknown) => isLink(x) || (!!x && typeof x === 'object' && isLink((x as { url?: unknown }).url));
   const walk = (v: unknown): unknown => {
     if (typeof v === 'string') {
       if (!has(v)) return v;
@@ -48,12 +59,23 @@ export function removeMediaId<T>(value: T, id: string): T {
         .replace(/^PHOTOS::(\r?\n|$)/gm, '$1')
         .replace(/\n{3,}/g, '\n\n');
     }
-    if (Array.isArray(v)) return v.filter((x) => !(typeof x === 'string' && has(x) && mediaIdOf(x) === id)).map(walk);
+    if (Array.isArray(v)) return v.filter((x) => !isPhoto(x)).map(walk);
     if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, walk(x)]));
     return v;
   };
   return walk(value) as T;
 }
+
+/** `value` with every one of these photos taken out (see removeMediaId). */
+export function removeMediaIds<T>(value: T, ids: Iterable<string>): T {
+  const here = photoIdsIn(value);
+  let out = value;
+  for (const id of ids) if (here.has(id)) out = removeMediaId(out, id);
+  return out;
+}
+
+/** True for a photo the reviewer swapped in for another (its `editedFromId` is the photo it replaced, so Revert undoes the swap). */
+export const isReplacement = (edit: unknown): boolean => !!edit && typeof edit === 'object' && (edit as { replace?: unknown }).replace === true;
 
 export interface PhotoEdit {
   /** Clockwise turns, in degrees. */

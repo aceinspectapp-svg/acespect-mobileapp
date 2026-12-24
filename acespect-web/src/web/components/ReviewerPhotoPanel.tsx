@@ -28,10 +28,11 @@ import {
 import { PhotoEditorModal } from "./PhotoEditorModal";
 import { PhotoLightbox, type LightboxItem } from "./PhotoLightbox";
 import { InspectionPhotoPicker } from "./InspectionPhotoPicker";
+import { PhotoConfirm, PhotoDialog } from "./PhotoDialog";
 import type { PhotoSource } from "../photoGallery";
+import { deleteQuestion, mediaId, sectionsWith } from "../deletedPhotos";
 
 type Info = PhotoInfo & { originalUrl?: string | null };
-const mediaId = (url: string): string => /\/media\/([0-9a-f-]{36})/i.exec(url)?.[1]?.toLowerCase() ?? "";
 const itemId = (g: ToolGroup, url: string) => `${g.id}|${photoKey(url)}`;
 const NO_INFO: Info = { editedFromId: null, edit: null, addedByReviewer: false };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -77,6 +78,8 @@ export function ReviewerPhotoPanel({
   gallery,
   removed,
   restoring,
+  onDelete,
+  onRestore,
 }: {
   inspection: Inspection;
   section: FormSection;
@@ -98,8 +101,11 @@ export function ReviewerPhotoPanel({
   removed?: string[];
   /** Removed photos restored in Field Data, not saved yet: still left out until Save Changes, but shown as in the report already. */
   restoring?: string[];
+  /** Deletes photos from the whole inspection, and puts deleted ones back (deletedPhotos.ts). */
+  onDelete: (urls: string[]) => Promise<{ photos: string[] }>;
+  onRestore: (ids: string[]) => Promise<unknown>;
 }) {
-  const { patchSection, patchInspection, editSectionPhoto, revertSectionPhoto, replaceSectionPhoto, deleteSectionPhoto } = useAppData();
+  const { patchSection, patchInspection, editSectionPhoto, revertSectionPhoto, replaceSectionPhoto } = useAppData();
   const sectionKey = section.key ?? section.id;
   const removedKey = (removed ?? []).map(photoKey).sort().join("\n");
   const groups = useMemo(() => {
@@ -416,23 +422,15 @@ export function ReviewerPhotoPanel({
     }, "Swapped a photo", [url]);
   }
 
-  /** Deletes photos a reviewer added (the inspector's own can only be left out). */
+  /** Deletes photos from the whole inspection; they wait under "Deleted photos" (InspectionPhotosWindow.tsx). */
   async function remove(urls: string[]) {
-    const mine = urls.filter((u) => infoOf(u).addedByReviewer);
-    if (!mine.length) return;
-    const skipped = urls.length - mine.length;
-    const yes = await ask(
-      `Delete ${mine.length === 1 ? "this photo" : `these ${mine.length} photos`}? ${mine.length === 1 ? "It was" : "They were"} added by a reviewer, so ${mine.length === 1 ? "it is" : "they are"} removed from the section completely. You can undo this straight after.${skipped ? ` (${plural(skipped, "inspector's photo")} in the selection can only be left out, not deleted, so ${skipped === 1 ? "it is" : "they are"} kept.)` : ""}`,
-      mine.length === 1 ? "Delete photo" : `Delete ${mine.length} photos`,
-      true,
-    );
-    if (!yes) return;
+    const question = `${deleteQuestion(urls.length, sectionsWith(gallery ?? [], urls))} To keep ${urls.length === 1 ? "it" : "them"} but not print ${urls.length === 1 ? "it" : "them"}, use “Leave out” instead.`;
+    if (!(await ask(question, `Delete ${plural(urls.length, "photo")}`, true))) return;
     await run(async () => {
-      const snap = snapshot();
-      for (const u of mine) await deleteSectionPhoto(inspection.id, section.id, u);
+      const done = await onDelete(urls);
       setSelected([]);
-      return undoTo(snap);
-    }, `Deleted ${plural(mine.length, "photo")}`, mine);
+      return async () => { await onRestore(done.photos); };
+    }, `Deleted ${plural(urls.length, "photo")}`, urls);
   }
 
   /** Every photo of this section to 1024 x 768 and under 200 KB, as copies (the originals are kept). */
@@ -543,7 +541,6 @@ export function ReviewerPhotoPanel({
   };
 
   const editingInfo = editing ? infoOf(editing) : NO_INFO;
-  const anyAddedSelected = selectedUrls.some((u) => infoOf(u).addedByReviewer);
   const frontSelected = selectedItems.filter((s) => isFrontGroup(s.from)).map((s) => s.url);
 
   // ---- layout -------------------------------------------------------------------------------------------------------------------
@@ -626,7 +623,7 @@ export function ReviewerPhotoPanel({
           <button type="button" data-action="bulk-large" disabled={busy} onClick={() => void setSizes(selectedUrls, "large")} style={barBtn}>⤢ Large</button>
           <button type="button" data-action="bulk-standard" disabled={busy} onClick={() => void setSizes(selectedUrls, "standard")} style={barBtn}>▭ Standard</button>
           <button type="button" data-action="bulk-move" disabled={busy} onClick={() => void moveTo(selectedItems)} style={barBtn}>↪ Move to…</button>
-          {anyAddedSelected && <button type="button" data-action="bulk-delete" disabled={busy} onClick={() => void remove(selectedUrls)} style={{ ...barBtn, background: "#b91c1c", borderColor: "#fca5a5" }}>🗑 Delete</button>}
+          <button type="button" data-action="bulk-delete" disabled={busy} onClick={() => void remove(selectedUrls)} style={{ ...barBtn, background: "#b91c1c", borderColor: "#fca5a5" }}>🗑 Delete</button>
           {/* The Description prints only its front photo, so choosing there is starring; anywhere else it is leaving the others out. */}
           {isDescriptionSection(section) ? (
             frontSelected.length > 0 && (
@@ -791,18 +788,10 @@ export function ReviewerPhotoPanel({
         </div>
       )}
 
-      {asking && (
-        <Dialog title="Please confirm" onClose={() => { asking.resolve(false); setAsking(null); }}>
-          <p data-confirm-message="" style={{ margin: "0 0 16px", fontSize: "13px", lineHeight: 1.6, color: "#334155" }}>{asking.message}</p>
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
-            <button type="button" data-action="confirm-cancel" onClick={() => { asking.resolve(false); setAsking(null); }} style={chip}>Cancel</button>
-            <button type="button" data-action="confirm-ok" autoFocus onClick={() => { asking.resolve(true); setAsking(null); }} style={{ ...chip, color: "white", fontWeight: 700, background: asking.danger ? "#dc2626" : "#2563eb", borderColor: asking.danger ? "#dc2626" : "#2563eb" }}>{asking.ok}</button>
-          </div>
-        </Dialog>
-      )}
+      {asking && <PhotoConfirm message={asking.message} ok={asking.ok} danger={asking.danger} onAnswer={(yes) => { asking.resolve(yes); setAsking(null); }} />}
 
       {moveAsk && (
-        <Dialog title={`Move ${plural(moveAsk.urls.length, "photo")} to…`} onClose={() => { moveAsk.resolve(null); setMoveAsk(null); }}>
+        <PhotoDialog title={`Move ${plural(moveAsk.urls.length, "photo")} to…`} onClose={() => { moveAsk.resolve(null); setMoveAsk(null); }}>
           <div data-move-picker="" style={{ display: "flex", flexDirection: "column", gap: "4px", maxHeight: "55vh", overflow: "auto" }}>
             {groups.map((g) => {
               const here = moveAsk.urls.every((u) => u.from.id === g.id);
@@ -819,7 +808,7 @@ export function ReviewerPhotoPanel({
               );
             })}
           </div>
-        </Dialog>
+        </PhotoDialog>
       )}
     </>
   );
@@ -1038,7 +1027,7 @@ function Tile({
             <ToolIcon label={size === "large" ? "▭" : "⤢"} title={size === "large" ? "Print at the standard size" : "Print large, on its own row"} action="size" onClick={onSize} disabled={busy} active={size === "large"} />
             <ToolIcon label="↪" title="Move to another group…" action="move" onClick={onMove} disabled={busy} />
             <ToolIcon label="⇄" title="Replace with another file (Undo puts this one back)" action="swap" onClick={() => pick.current?.click()} disabled={busy} />
-            {info.addedByReviewer && <ToolIcon label="🗑" title="Delete this photo you added" action="delete" onClick={onDelete} disabled={busy} danger />}
+            <ToolIcon label="🗑" title="Delete from the inspection (it can be restored)" action="delete" onClick={onDelete} disabled={busy} danger />
           </div>
         )}
       </div>
@@ -1077,22 +1066,6 @@ function AddFiles({ disabled, onFiles }: { disabled: boolean; onFiles: (files: F
       + Add
       <input type="file" accept="image/*" multiple disabled={disabled} style={{ display: "none" }} onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; if (files.length) onFiles(files); }} />
     </label>
-  );
-}
-
-function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose]);
-  return (
-    <div role="dialog" aria-modal="true" aria-label={title} data-photo-dialog="" style={{ position: "fixed", inset: 0, zIndex: 1300, background: "rgba(15,23,42,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: "16px" }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div style={{ background: "white", borderRadius: "12px", padding: "18px 20px", width: "min(460px, 100%)", boxShadow: "0 20px 50px rgba(0,0,0,0.3)" }}>
-        <h3 style={{ margin: "0 0 10px", fontSize: "15px", color: "#0f172a" }}>{title}</h3>
-        {children}
-      </div>
-    </div>
   );
 }
 

@@ -1,4 +1,5 @@
 import type { Page } from 'puppeteer';
+import { deletedAmong } from './deletedPhotos';
 import { prisma } from './prisma';
 
 /**
@@ -16,6 +17,8 @@ export interface PrintedPhotoNumbers {
   printed: string[];
   /** Photographs shown without a number (the front photo of some reports, comparison photos from a previous report). */
   unnumbered: string[];
+  /** Photographs of `printed` deleted from the inspection since: not in the download, and not listed as missing from it. */
+  deleted?: string[];
 }
 
 /** One photograph on the page: its link (or image address) and the caption printed under it, if any. */
@@ -105,5 +108,7 @@ export async function latestPrintedPhotoNumbers(inspectionId: string): Promise<P
   if (!row) return null;
   const strings = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => (typeof x === 'string' ? x : '')) : []);
   const printed = strings(row.printed);
-  return printed.some(Boolean) ? { printed, unnumbered: strings(row.unnumbered).filter(Boolean) } : null;
+  if (!printed.some(Boolean)) return null;
+  const deleted = await deletedAmong(prisma, printed.filter(Boolean));
+  return { printed, unnumbered: strings(row.unnumbered).filter(Boolean), ...(deleted.length ? { deleted } : {}) };
 }

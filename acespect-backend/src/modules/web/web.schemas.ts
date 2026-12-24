@@ -78,6 +78,9 @@ export const photoInfoSchema = z.object({ ids: z.array(z.string().uuid()).max(20
 export const photoOptimizeSchema = z.object({ sectionId: z.string().uuid().optional() });
 export const photoUrlSchema = z.object({ url: z.string().min(1).max(2000) });
 
+export const photosDeleteSchema = z.object({ urls: z.array(z.string().min(1).max(2000)).min(1).max(1000) });
+export const photosRestoreSchema = z.object({ ids: z.array(z.string().uuid()).min(1).max(1000) });
+
 export const photoReplaceSchema = z.object({ url: z.string().min(1).max(2000), with: z.string().min(1).max(2000) });
 
 export const inspectionUpdateSchema = z.object({

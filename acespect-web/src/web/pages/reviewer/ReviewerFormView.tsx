@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   ArrowLeft, CheckCircle, RotateCcw, Send, ChevronRight, ChevronDown,
-  Image as ImageIcon, FileText, AlertTriangle, Layers, Save, Plus, X,
+  Image as ImageIcon, Images, FileText, AlertTriangle, Layers, Save, Plus, X,
 } from "lucide-react";
 import {
   statusConfigOf,
@@ -43,6 +43,8 @@ import { Cover as ConstructionCover, ConstructionSectionPreview, useConstruction
 import { constructionPhotoGroups, withPhotoAdded, type PhotoGroup } from "../../construction/photoGroups";
 import { ConstructionPhotoPicker } from "../../components/ConstructionPhotoPicker";
 import { ReviewerPhotoPanel } from "../../components/ReviewerPhotoPanel";
+import { InspectionPhotosWindow } from "../../components/InspectionPhotosWindow";
+import { withoutPhotos, withPhotosBack } from "../../deletedPhotos";
 import { PhotoLightbox } from "../../components/PhotoLightbox";
 import { inspectionPhotoSources, photosAfterAnswers } from "../../photoGallery";
 import { toolGroups, withPhotoAdded as withPhotoPutBack } from "../../photoToolGroups";
@@ -911,7 +913,9 @@ export function ReviewerFormView() {
   // The inspections list it was opened from, with its status and filters; opened any other way, the dashboard.
   const listBefore = (useLocation().state as { back?: string } | null)?.back;
   const { id } = useParams<{ id: string }>();
-  const { currentUser, loading, getUser, patchSection, patchDamage, patchInspection, reloadInspection, refresh } = useAppData();
+  const { currentUser, loading, getUser, patchSection, patchDamage, patchInspection, reloadInspection, refresh, deletePhotos, restorePhotos } = useAppData();
+  // "Photos" at the top of the page: every photo of the inspection, and the deleted ones.
+  const [photosOpen, setPhotosOpen] = useState(false);
   const [takeError, setTakeError] = useState<string | null>(null);
   const [returning, setReturning] = useState(false);
   const [movingToReview, setMovingToReview] = useState(false);
@@ -1236,6 +1240,27 @@ export function ReviewerFormView() {
     });
   }
 
+  /** Deletes photos from the whole inspection; Field Data edits not saved yet lose them too. */
+  async function removePhotos(urls: string[]) {
+    const done = await deletePhotos(inspection!.id, urls);
+    const gone = new Set(done.versions);
+    setAnswerEdits((prev) => withoutPhotos(prev, gone));
+    setRestoreEdits((prev) => withoutPhotos(prev, gone));
+    return done;
+  }
+
+  /** Puts deleted photos back, into Field Data edits not saved yet as well: saving those would take them out again. */
+  async function putPhotosBack(ids: string[]) {
+    const done = await restorePhotos(inspection!.id, ids);
+    const back = new Set(done.versions);
+    setAnswerEdits((prev) => Object.fromEntries(Object.entries(prev).map(([sectionId, edits]) => {
+      const section = done.inspection.sections.find((s) => s.id === sectionId);
+      const template = section && templates[section.key ?? section.id];
+      return [sectionId, template ? withPhotosBack(template.fields, edits, section, back) : edits];
+    })));
+    return done;
+  }
+
   /** Removed photos restored in Field Data, not saved yet: Save Changes puts them back into the report (removedPhotos.ts). */
   function restoredPhotosNow(section: FormSection): string[] {
     const staged = answerEdits[section.id] ?? ((section.answers as AnswerTree | null | undefined) ?? {});
@@ -1391,6 +1416,8 @@ export function ReviewerFormView() {
             gallery={inspectionPhotoSources(inspection!.sections, selectedSection.id)}
             removed={removedPhotosNow(selectedSection).map((p) => p.url)}
             restoring={restoredPhotosNow(selectedSection)}
+            onDelete={removePhotos}
+            onRestore={putPhotosBack}
           />
         </div>
       </div>
@@ -1576,7 +1603,7 @@ export function ReviewerFormView() {
             <span style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.06em" }}>
               Review
             </span>
-            <h1 style={{ fontSize: "16px", fontWeight: 700, color: "#1a2a4a", margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            <h1 title={`${inspection.address}, ${inspection.suburb}`} style={{ fontSize: "16px", fontWeight: 700, color: "#1a2a4a", margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {inspection.address}, {inspection.suburb}
             </h1>
             <span style={{ fontSize: "12px", color: "#94a3b8", flexShrink: 0 }}>
@@ -1586,6 +1613,15 @@ export function ReviewerFormView() {
         </div>
 
         <StatusBadge label={sc.label} color={sc.color} bg={sc.bg} />
+
+        <button
+          data-photos-open=""
+          onClick={() => setPhotosOpen(true)}
+          title={canEdit ? "See every photo of this inspection, delete photos and restore deleted ones" : "See every photo of this inspection"}
+          style={{ height: "32px", padding: "0 12px", borderRadius: "8px", background: "white", border: "1px solid #e5e7eb", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", color: "#374151", fontSize: "12px", fontWeight: 600, flexShrink: 0 }}
+        >
+          <Images size={14} /> Photos
+        </button>
 
         <AuditHistoryButton inspectionId={inspection.id} jobNo={inspection.jobNo} />
 
@@ -1644,11 +1680,14 @@ export function ReviewerFormView() {
           Report
         </button>
 
-        <div style={{ fontSize: "12px", color: "#94a3b8", flexShrink: 0 }}>
-          Inspector: <strong style={{ color: "#374151" }}>
-            {inspectorName}
-          </strong>
-        </div>
+        {/* the line under this bar names the inspector and the reviewer once it has loaded */}
+        {!history?.people && (
+          <div style={{ fontSize: "12px", color: "#94a3b8", flexShrink: 0 }}>
+            Inspector: <strong style={{ color: "#374151" }}>
+              {inspectorName}
+            </strong>
+          </div>
+        )}
       </div>
 
       {/* The photos' Egnyte folder needs the office's attention (job number not recognised, batch inconsistent, or Egnyte unreachable). */}
@@ -1696,6 +1735,18 @@ export function ReviewerFormView() {
       {!returned && resubmission && <ResubmittedBanner resubmission={resubmission} />}
       {returnNotice && !returned && (
         <div role="alert" style={{ flexShrink: 0, background: "#fef2f2", borderBottom: "1px solid #fecaca", padding: "8px 24px", fontSize: "12px", color: "#991b1b" }}>{returnNotice}</div>
+      )}
+
+      {photosOpen && (
+        <InspectionPhotosWindow
+          inspectionId={inspection.id}
+          sections={sections}
+          firstId={selectedSection?.id}
+          canEdit={canEdit}
+          onDelete={removePhotos}
+          onRestore={putPhotosBack}
+          onClose={() => setPhotosOpen(false)}
+        />
       )}
 
       {sending && (
@@ -2401,6 +2452,8 @@ export function ReviewerFormView() {
                               gallery={inspectionPhotoSources(inspection!.sections, selectedSection.id)}
                               removed={removedPhotosNow(selectedSection).map((p) => p.url)}
                               restoring={restoredPhotosNow(selectedSection)}
+                              onDelete={removePhotos}
+                              onRestore={putPhotosBack}
                             />
                           </div>
                         </>

@@ -5,6 +5,7 @@ import { prisma } from '../../lib/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { audit, diffFields, firstWithin } from '../../lib/auditTrail';
 import { enqueueReview } from '../../lib/queue';
+import { deletedAmong } from '../../lib/deletedPhotos';
 import { signMediaLinks } from '../../lib/mediaLinks';
 import { noteResubmitted, storedRevisions } from '../web/returnToInspector.service';
 import { SubmitInspectionInput, SyncSectionInput, UpdateInspectionInput } from './inspections.schemas';
@@ -146,11 +147,15 @@ export async function missingPhotoIds(ids: string[]): Promise<string[]> {
 /** Saves of one section folded into the next audit entry (the phone saves a section every few seconds while it is being edited). */
 const syncFolded = new Map<string, number>();
 
-/** What was actually stored for an inspection: its sections (other than Job Information) and the distinct uploaded photos they reference. */
-export async function receiptFor(inspectionId: string): Promise<{ sections: number; photos: number }> {
+/**
+ * What was actually stored for an inspection: its sections (other than Job Information) and the distinct uploaded photos they reference.
+ * Of the photos just `sent`, those the office has deleted count too: they arrived, and are left out on purpose (lib/deletedPhotos.ts).
+ */
+export async function receiptFor(inspectionId: string, sent: string[] = []): Promise<{ sections: number; photos: number }> {
   const secs = await prisma.section.findMany({ where: { inspectionId }, select: { key: true, answers: true, photos: true, damages: { select: { photos: true } } } });
   const ids = new Set<string>();
   for (const s of secs) for (const m of JSON.stringify([s.answers, s.photos, s.damages]).matchAll(/\/api\/v1\/media\/([0-9a-f-]{36})/gi)) ids.add(m[1]!.toLowerCase());
+  for (const id of await deletedAmong(prisma, sent)) ids.add(id);
   const found = ids.size ? await prisma.photo.count({ where: { id: { in: [...ids] } } }) : 0;
   return { sections: secs.filter((s) => s.key !== 'job-info').length, photos: found };
 }

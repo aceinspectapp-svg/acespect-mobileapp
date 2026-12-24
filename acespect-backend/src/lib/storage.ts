@@ -334,11 +334,15 @@ export function blobJobFolder(jobNo: string | null | undefined): string | undefi
   return job ? safeSegment(job) : undefined;
 }
 
-/** Moves one photo and its full-quality original under `folder`. The index is repointed before the old copies go, so the photo is never unreachable. */
-async function moveBlobPhoto(photo: { id: string; storageKey: string }, oldPrefix: string, folder: string): Promise<void> {
-  let target = `${folder}/${photo.storageKey.slice(oldPrefix.length)}`;
-  // Two inspections of one job share its folder: the same section and number in both must not overwrite each other.
-  if (await prisma.photo.findFirst({ where: { storageKey: target, id: { not: photo.id } }, select: { id: true } })) target = target.replace(/\.jpg$/, `-${photo.id.slice(0, 8)}.jpg`);
+/** `wanted`, or the same name with the photo's id when another photo has it: two inspections of one job share its folder, and must not overwrite each other. */
+async function freeKey(photoId: string, wanted: string): Promise<string> {
+  const taken = await prisma.photo.findFirst({ where: { storageKey: wanted, id: { not: photoId } }, select: { id: true } });
+  return taken ? wanted.replace(/\.jpg$/, `-${photoId.slice(0, 8)}.jpg`) : wanted;
+}
+
+/** Moves one photo and its full-quality original to `wanted`. The index is repointed before the old copies go, so the photo is never unreachable. */
+async function moveBlobPhoto(photo: { id: string; storageKey: string }, wanted: string): Promise<void> {
+  const target = await freeKey(photo.id, wanted);
   const oldBase = photo.storageKey.replace(/\.jpg$/, '');
   const newBase = target.replace(/\.jpg$/, '');
   const originals = await listBlobNames(`${oldBase}-original.`);
@@ -366,7 +370,7 @@ async function settleBlobFolder(inspectionId: string, jobNo: string | null | und
     groups.push({ prefix, rows: await prisma.photo.findMany({ where: { id: { in: ownPhotoIds }, storageKey: { startsWith: prefix } }, select }) });
   }
   for (const { prefix, rows } of groups) {
-    for (const row of rows) if (row.storageKey) await moveBlobPhoto({ id: row.id, storageKey: row.storageKey }, prefix, folder);
+    for (const row of rows) if (row.storageKey) await moveBlobPhoto({ id: row.id, storageKey: row.storageKey }, `${folder}/${row.storageKey.slice(prefix.length)}`);
   }
   return { status: 'ok', path: folder, jobFolder: folder };
 }
@@ -396,6 +400,73 @@ export async function settleInspectionFolder(inspectionId: string, jobNo: string
   // An inspection that never had photos still gets its folder, so the office finds it.
   await egnyteFs.createFolder(resolution.path);
   return resolution;
+}
+
+// ───────────────────────── Deleted photos (modules/web/deletedPhotos.service.ts) ─────────────────────────
+
+/** Where the files of deleted photos are kept: beside the job folders, never inside one, so no job folder and no download has them. */
+export const DELETED_FOLDER = '_Deleted';
+
+/** On Egnyte a file moves in one call, into a folder that has to exist. */
+async function moveEgnytePhoto(photo: { id: string; storageKey: string }, wanted: string): Promise<void> {
+  const target = await freeKey(photo.id, wanted);
+  const slash = photo.storageKey.lastIndexOf('/');
+  const from = photo.storageKey.slice(0, slash);
+  const file = photo.storageKey.slice(slash + 1);
+  const files = (await egnyteFs.list(from))?.files ?? [];
+  if (!files.includes(file)) return; // nothing there to move; the index keeps pointing where it did
+  const root = egnyteRoot();
+  const folders = target.slice(root.length + 1).split('/').slice(0, -1);
+  for (let i = 1; i <= folders.length; i++) await egnyteFs.createFolder([root, ...folders.slice(0, i)].join('/'));
+  await egnyteFs.move(photo.storageKey, target);
+  await prisma.photo.update({ where: { id: photo.id }, data: { storageKey: target } });
+  const [base, newBase] = [file, target].map((k) => k.replace(/\.jpg$/, '')) as [string, string];
+  for (const f of files.filter((n) => n.startsWith(`${base}-original.`))) await egnyteFs.move(`${from}/${f}`, `${newBase}${f.slice(base.length)}`);
+}
+
+const photoMoves = new Map<string, Promise<void>>();
+/** One move of a photo at a time: a deletion undone at once must not overtake itself. */
+async function inTurn(id: string, move: () => Promise<void>): Promise<void> {
+  const turn = (photoMoves.get(id) ?? Promise.resolve()).catch(() => undefined).then(move);
+  photoMoves.set(id, turn);
+  try {
+    await turn;
+  } finally {
+    if (photoMoves.get(id) === turn) photoMoves.delete(id);
+  }
+}
+
+/**
+ * Puts the files of these photos where they belong: a deleted photo's (its report copy and its full-quality original) under
+ * _Deleted/{the path it had}, a restored one's back where they were -- in `folder.to` when its job's folder was `folder.from` and has been
+ * renamed since. The photo is out of reach (or back) whether or not this succeeds. Safe to repeat. Returns how many are still to be moved.
+ */
+export async function settleDeletedFiles(ids: string[], folder?: { from: string; to: string }): Promise<number> {
+  ids.forEach(forgetPhoto);
+  if (!isStorageEnabled()) return 0;
+  const root = usesEgnyte() ? `${egnyteRoot()}/` : '';
+  const apart = `${root}${DELETED_FOLDER}/`;
+  let waiting = 0;
+  const settle = async (id: string): Promise<void> => {
+    const row = await prisma.photo.findUnique({ where: { id }, select: { storageKey: true, deletionId: true } });
+    if (!row?.storageKey || !!row.deletionId === row.storageKey.startsWith(apart)) return;
+    const photo = { id, storageKey: row.storageKey };
+    let wanted = row.deletionId ? apart + (usesEgnyte() ? row.storageKey.slice(root.length) : row.storageKey.replace(/^\/+/, '')) : root + row.storageKey.slice(apart.length);
+    if (!row.deletionId && folder && wanted.startsWith(`${folder.from}/`)) wanted = folder.to + wanted.slice(folder.from.length);
+    await (usesEgnyte() ? moveEgnytePhoto(photo, wanted) : moveBlobPhoto(photo, wanted));
+  };
+  const queue = [...ids];
+  await Promise.all(Array.from({ length: Math.min(6, ids.length) }, async () => {
+    for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
+      const photo = id;
+      await inTurn(photo, () => settle(photo)).catch((err: unknown) => {
+        waiting++;
+        // eslint-disable-next-line no-console
+        console.error(`⚠️  The files of photo ${photo} could not be moved yet.`, err);
+      });
+    }
+  }));
+  return waiting;
 }
 
 /** Writes one file to the active provider under the given key. */
@@ -598,7 +669,10 @@ type FetchedPhoto =
   | { kind: 'stream'; body: ReadableStream; contentType: string }
   | { kind: 'none' };
 
-const photoCache = new Map<string, { bytes: Buffer; contentType: string }>(); // oldest first
+/** A photograph can be deleted through another server, so each server asks about the ones it keeps again after this long. */
+const PHOTO_CACHE_CHECK_MS = 60_000;
+
+const photoCache = new Map<string, { bytes: Buffer; contentType: string; checkedAt: number }>(); // oldest first
 let photoCacheBytes = 0;
 const photoInFlight = new Map<string, Promise<FetchedPhoto>>();
 
@@ -608,8 +682,13 @@ export function clearPhotoCache(): void {
   photoCacheBytes = 0;
 }
 
+function forgetPhoto(id: string): void {
+  photoCacheBytes -= photoCache.get(id)?.bytes.length ?? 0;
+  photoCache.delete(id);
+}
+
 function keepPhoto(id: string, bytes: Buffer, contentType: string): void {
-  photoCache.set(id, { bytes, contentType });
+  photoCache.set(id, { bytes, contentType, checkedAt: Date.now() });
   photoCacheBytes += bytes.length;
   for (const [oldId, old] of photoCache) {
     if (photoCacheBytes <= PHOTO_CACHE_MAX_BYTES) break;
@@ -618,8 +697,9 @@ function keepPhoto(id: string, bytes: Buffer, contentType: string): void {
   }
 }
 
-async function loadPhotoFromAzure(id: string): Promise<FetchedPhoto> {
+async function loadPhotoFromAzure(id: string, deleted: boolean): Promise<FetchedPhoto> {
   const indexed = await prisma.photo.findUnique({ where: { id } });
+  if (!!indexed?.deletionId !== deleted) return { kind: 'none' };
   const blob = await getBlob(indexed?.storageKey ?? photoPath(id, undefined, undefined, '.jpg'));
   if (!blob) return { kind: 'none' };
   const contentType = indexed?.contentType ?? blob.contentType ?? 'image/jpeg';
@@ -629,15 +709,16 @@ async function loadPhotoFromAzure(id: string): Promise<FetchedPhoto> {
   const chunks: Buffer[] = [];
   for await (const chunk of blob.stream) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
   const bytes = Buffer.concat(chunks);
-  if (bytes.length <= PHOTO_CACHE_MAX_ITEM_BYTES) keepPhoto(id, bytes, contentType);
+  if (bytes.length <= PHOTO_CACHE_MAX_ITEM_BYTES && !deleted) keepPhoto(id, bytes, contentType);
   return { kind: 'bytes', bytes, contentType };
 }
 
-async function loadPhotoFromEgnyte(id: string): Promise<FetchedPhoto> {
-  if (!usesEgnyte()) return loadPhotoFromAzure(id);
+async function loadPhotoFromEgnyte(id: string, deleted = false): Promise<FetchedPhoto> {
+  if (!usesEgnyte()) return loadPhotoFromAzure(id, deleted);
   // Look up the real Egnyte path from the index; fall back to the old flat
   // guess for photos uploaded before this index existed.
   const indexed = await prisma.photo.findUnique({ where: { id } });
+  if (!!indexed?.deletionId !== deleted) return { kind: 'none' };
   const path = indexed?.storageKey ?? photoPath(id, undefined, undefined, '.jpg');
 
   const res = await withRetry(() => egnyteFetch(`${egnyteBase()}/pubapi/v1/fs-content${encodeEgnytePath(path)}`, { headers: authHeaders() }));
@@ -650,23 +731,35 @@ async function loadPhotoFromEgnyte(id: string): Promise<FetchedPhoto> {
   const length = Number(res.headers.get('content-length'));
   if (Number.isFinite(length) && length > PHOTO_CACHE_MAX_ITEM_BYTES) return { kind: 'stream', body: res.body, contentType };
   const bytes = Buffer.from(await res.arrayBuffer());
-  if (bytes.length <= PHOTO_CACHE_MAX_ITEM_BYTES) keepPhoto(id, bytes, contentType);
+  if (bytes.length <= PHOTO_CACHE_MAX_ITEM_BYTES && !deleted) keepPhoto(id, bytes, contentType);
   return { kind: 'bytes', bytes, contentType };
 }
 
-/** Streams the resized report copy for a given photo id straight from the storage provider. Used by the media proxy route. */
+/**
+ * Streams the resized report copy for a given photo id straight from the storage provider. Used by the media proxy route. A deleted photo is
+ * not found -- except by the "Deleted photos" list, which asks for deleted ones (`deleted`) and finds no others.
+ */
 export async function fetchPhotoStream(
   id: string,
+  { deleted = false }: { deleted?: boolean } = {},
 ): Promise<{ body: ReadableStream; contentType: string } | null> {
   if (useDbStorage()) {
     const row = await prisma.photo.findUnique({ where: { id } });
-    if (!row?.data) return null;
+    if (!row?.data || !!row.deletionId !== deleted) return null;
     const bytes = Buffer.from(row.data);
     return { body: new Response(bytes).body as unknown as ReadableStream, contentType: row.contentType };
   }
   if (!isStorageEnabled()) return null;
+  if (deleted) return opened(await loadPhotoFromEgnyte(id, true));
 
   const cached = photoCache.get(id);
+  if (cached && Date.now() - cached.checkedAt > PHOTO_CACHE_CHECK_MS) {
+    if ((await prisma.photo.findUnique({ where: { id }, select: { deletionId: true } }))?.deletionId) {
+      forgetPhoto(id);
+      return null;
+    }
+    cached.checkedAt = Date.now();
+  }
   if (cached) {
     photoCache.delete(id); // most recently used goes last
     photoCache.set(id, cached);
@@ -682,6 +775,10 @@ export async function fetchPhotoStream(
   let photo = await pending;
   // A streamed (large) file can be read only once, by whoever asked first; anyone else who was waiting fetches their own.
   if (!owner && photo.kind === 'stream') photo = await loadPhotoFromEgnyte(id);
+  return opened(photo);
+}
+
+function opened(photo: FetchedPhoto): { body: ReadableStream; contentType: string } | null {
   if (photo.kind === 'none') return null;
   if (photo.kind === 'stream') return { body: photo.body, contentType: photo.contentType };
   return { body: new Response(photo.bytes).body as unknown as ReadableStream, contentType: photo.contentType };
@@ -693,10 +790,11 @@ export async function fetchPhotoStream(
  *
  * When there is no original to give -- photos kept in the database (local development), the Egnyte provider (whose originals are not
  * listed here), or an upload whose original failed to save -- the report copy is given instead, marked `original: false`, so the
- * download is still complete. Null only when the photo itself is missing.
+ * download is still complete. Null only when the photo itself is missing, or deleted.
  */
 export async function fetchOriginalPhoto(id: string): Promise<{ body: Readable; fileName: string; original: boolean } | null> {
-  const indexed = await prisma.photo.findUnique({ where: { id }, select: { storageKey: true } });
+  const indexed = await prisma.photo.findUnique({ where: { id }, select: { storageKey: true, deletionId: true } });
+  if (indexed?.deletionId) return null;
   const key = indexed?.storageKey ?? '';
   const base = key.replace(/\.jpg$/i, '');
   const shortName = (base.split('/').pop() || id).replace(/[^a-zA-Z0-9_-]/g, '_');

@@ -6,6 +6,7 @@ import { webService } from './web.service';
 import { postDilapidationService } from '../postDilapidation/postDilapidation.service';
 import { signMediaLinks } from '../../lib/mediaLinks';
 import { photoToolsService } from './photoTools.service';
+import { deletedPhotosService } from './deletedPhotos.service';
 import { audit, firstWithin } from '../../lib/auditTrail';
 import { usersService } from './users.service';
 
@@ -107,6 +108,20 @@ export const webController = {
     const { id } = req.params;
     if (!id) throw ApiError.badRequest('Inspection id is required');
     res.status(200).json(await photoToolsService.optimizePhotos(id, req.body, req.user));
+  }),
+
+  deletePhotos: asyncHandler(async (req: Request, res: Response) => {
+    res.status(200).json(await deletedPhotosService.remove(String(req.params.id), req.body.urls, actorOf(req)));
+  }),
+
+  deletedPhotos: asyncHandler(async (req: Request, res: Response) => {
+    const photos = await deletedPhotosService.list(String(req.params.id), actorOf(req));
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.status(200).json({ photos });
+  }),
+
+  restorePhotos: asyncHandler(async (req: Request, res: Response) => {
+    res.status(200).json(await deletedPhotosService.restore(String(req.params.id), req.body.ids, actorOf(req)));
   }),
 
   photoInfo: asyncHandler(async (req: Request, res: Response) => {

@@ -1,5 +1,6 @@
 import { createHash } from 'crypto';
 import { Prisma } from '@prisma/client';
+import { withoutDeletedPhotos } from '../../lib/deletedPhotos';
 import { SubmitSectionInput } from './inspections.schemas';
 import { sectionCreateData } from './sectionCreateData';
 
@@ -206,10 +207,11 @@ const STORED_SELECT = {
 } as const;
 
 /**
- * Write `incoming` into the inspection's sections inside `tx`, keeping the review where nothing changed. The caller holds the inspection
+ * Write the sections `sent` into the inspection inside `tx`, keeping the review where nothing changed. The caller holds the inspection
  * row lock (SELECT ... FOR UPDATE), so two saves of the same inspection take turns.
  */
-export async function mergeSections(tx: Prisma.TransactionClient, inspectionId: string, incoming: SubmitSectionInput[], opts: { full: boolean; actorId: string }): Promise<MergeResult> {
+export async function mergeSections(tx: Prisma.TransactionClient, inspectionId: string, sent: SubmitSectionInput[], opts: { full: boolean; actorId: string }): Promise<MergeResult> {
+  const incoming = await withoutDeletedPhotos(tx, sent);
   const insp = await tx.inspection.findUniqueOrThrow({ where: { id: inspectionId }, select: { returnCount: true } });
   const round = insp.returnCount ?? 0;
   const stored = (await tx.section.findMany({ where: { inspectionId }, select: STORED_SELECT })) as unknown as StoredSection[];

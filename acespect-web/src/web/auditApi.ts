@@ -130,6 +130,8 @@ const LABELS: Record<string, string> = {
   "damage.edit": "Defect record edited",
   "photos.upload": "Photos uploaded",
   "photos.download": "Photos downloaded",
+  "photo.delete": "Photos deleted",
+  "photo.restore": "Photos restored",
   "report.download": "Report downloaded",
   "egnyte.recheck": "Egnyte folder re-checked",
   "review.decision": "Review decision recorded",

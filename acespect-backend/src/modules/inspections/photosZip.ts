@@ -126,8 +126,10 @@ export function planByReportNumbers(numbers: PrintedPhotoNumbers, sections: { na
   const entries: Entry[] = [];
   const unreadNumbers: number[] = [];
   const printed = new Set<string>();
+  const deleted = new Set(numbers.deleted);
   numbers.printed.forEach((id, i) => {
     if (!id) { unreadNumbers.push(i + 1); return; }
+    if (deleted.has(id)) return; // the other photos keep the numbers that report printed
     printed.add(id);
     const section = zipName(sectionOf.get(id) ?? '', '');
     entries.push({ id, folder: null, name: `Photo ${String(i + 1).padStart(width, '0')}${section ? ` - ${section}` : ''}` });

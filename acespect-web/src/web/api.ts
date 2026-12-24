@@ -469,9 +469,14 @@ export const api = {
   /** Swap a photo for one just uploaded (`withUrl`), everywhere it is used; "Revert" undoes it. */
   replaceSectionPhoto: (sectionId: string, url: string, withUrl: string) =>
     req<{ url: string }>(`/web/sections/${sectionId}/photos/replace`, { method: "POST", body: JSON.stringify({ url, with: withUrl }) }),
-  /** Delete a photo a reviewer added (an inspector's own photo can only be left out of the report). */
-  deleteSectionPhoto: (sectionId: string, url: string) =>
-    req<unknown>(`/web/sections/${sectionId}/photos/delete`, { method: "POST", body: JSON.stringify({ url }) }),
+  /** Deletes photos from the whole inspection. `photos`: the photographs, for undoing it; `versions`: those and every rotated or cropped copy of them. */
+  deletePhotos: (inspectionId: string, urls: string[]) =>
+    req<{ photos: string[]; versions: string[]; sections: string[] }>(`/web/inspections/${inspectionId}/photos/delete`, { method: "POST", body: JSON.stringify({ urls }) }),
+  /** The deleted photos this person may restore, the latest first. */
+  deletedPhotos: (inspectionId: string) => req<{ photos: import("./deletedPhotos").DeletedPhoto[] }>(`/web/inspections/${inspectionId}/photos/deleted`).then((d) => d.photos),
+  /** Puts deleted photos back where they were -- or, in the sections of `atEnd` (changed since), among the section's own photos. */
+  restorePhotos: (inspectionId: string, ids: string[]) =>
+    req<{ photos: string[]; versions: string[]; sections: string[]; atEnd: string[] }>(`/web/inspections/${inspectionId}/photos/restore`, { method: "POST", body: JSON.stringify({ ids }) }),
   /** Bring the photos of an inspection (or one section) to 1024 x 768 and under 200 KB, as new copies; the originals are kept. */
   optimizePhotos: (inspectionId: string, sectionId?: string) =>
     req<PhotoOptimizeResult>(`/web/inspections/${inspectionId}/photos/optimize`, { method: "POST", body: JSON.stringify(sectionId ? { sectionId } : {}) }),
