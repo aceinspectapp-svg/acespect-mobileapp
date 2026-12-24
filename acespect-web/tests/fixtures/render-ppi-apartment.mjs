@@ -17,10 +17,15 @@ export async function renderPpiApartment(webRoot, server) {
   // The sections the Apartment form walks through, in its order.
   const KEYS = ["job-info", "description", "elevations", "roof_chimneys", "internal_areas", "paving_paths", "notes"];
 
-  /** Answers that walk through every option (3 sets), with typed words that end with and without a full stop. */
+  /**
+   * Answers that walk through every option (3 sets), with typed words that end with and without a full stop. The questions added later
+   * ("Render cracking photos", Dec 24 2026: align-crack-photos-dec24-2026.ts) are left out, so every other answer stays as it was (they
+   * are picked by position); their photos print under the item, as any item photo does (report-crack-photos-dec24.test.mjs).
+   */
+  const ADDED = new Set(["renderCrackingPhotos"]);
   function answersFor(fields, v, depth = 0) {
     const a = {};
-    (fields ?? []).forEach((f, i) => {
+    (fields ?? []).filter((f) => !ADDED.has(f.key)).forEach((f, i) => {
       const opts = (f.options ?? []).map((o) => o.value);
       switch (f.type) {
         case "pill-select": case "color-select": case "select-tiles":

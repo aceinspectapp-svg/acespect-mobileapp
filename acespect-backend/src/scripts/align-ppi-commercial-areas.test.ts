@@ -80,6 +80,8 @@ describe('align-ppi-commercial-areas', () => {
       for (const f of g.itemFields!) {
         if (f.key === 'available') assert.equal(f.gate, undefined);
         else if (f.key === 'damages') assert.deepEqual(f.gate, { equals: 'yes', fieldKey: 'hasDamage' });
+        // Asked on "Render cracking" since Dec 24 2026 (align-crack-photos-dec24-2026.ts).
+        else if (f.key === 'renderCrackingPhotos') assert.deepEqual(f.gate, { fieldKey: 'claddingObs', equalsAny: ['render_cracking'] });
         else assert.deepEqual(f.gate, { fieldKey: 'available', equals: 'yes' }, f.key);
       }
     }

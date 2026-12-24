@@ -10,11 +10,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { createTestServer } from "./fixtures/vite-test-server.mjs";
 import { inspectionFor, PROFILES } from "./fixtures/item-photos-inspection.mjs";
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const server = await createServer({ root: webRoot, server: { middlewareMode: true }, logLevel: "error" });
+const server = await createTestServer({ root: webRoot });
 after(() => server.close());
 const { flattenSectionToDraft } = await server.ssrLoadModule("/src/web/templateFields.ts");
 const snapshot = JSON.parse(readFileSync(resolve(webRoot, "../acespect-backend/prisma/templates-snapshot.json"), "utf8"));
@@ -103,18 +103,21 @@ describe("Internal Areas: the four movement questions", () => {
 
 describe('"No visible significant damage" on the element questions', () => {
   const NV = "no_visible_significant_damage";
-  it("Dilapidation House garage: cladding, windows / doors, eaves, downpipes / gutters", () => {
+  it("Dilapidation House garage: cladding, windows / doors, eaves, downpipes / gutters -- one sentence for all four (Dec 24 2026)", () => {
     const t = text(HOUSE, "garage_carport_sheds", { structures: { garage: { present: "yes", walls: ["brick"], cladding: [NV], windowsDoors: [NV], eaves: [NV], downpipesGutters: [NV] } } });
-    for (const s of ["cladding", "windows and doors", "eaves", "downpipes and gutters"]) assert.match(t, new RegExp(`There is no visible significant damage to the ${s}\\.`));
+    assert.match(t, /There are no visible significant damages or gaps to cladding, windows\/doors, eaves, downpipes and gutters\./);
+    assert.doesNotMatch(t, /There is no visible significant damage to the/);
   });
   it("Dilapidation House elevations: downpipes / gutters", () => {
     const t = text(HOUSE, "elevations", { sides: { front: { inScope: "yes", downpipesGutters: [NV] } } });
     assert.match(t, /There is no visible significant damage to the downpipes and gutters\./);
   });
-  it("Dilapidation Commercial elevations and garage: cladding, windows / doors, downpipes / gutters", () => {
+  it("Dilapidation Commercial elevations and garage: cladding, windows / doors, downpipes / gutters (the garage as one sentence)", () => {
     const e = text(COMMERCIAL, "elevations", { sides: { front: { inScope: "yes", cladding: [NV], windowsDoors: [NV], downpipesGutters: [NV] } } });
     const g = text(COMMERCIAL, "garage_carport_sheds", { structures: { garage: { present: "yes", walls: ["brick"], cladding: [NV], windowsDoors: [NV], downpipesGutters: [NV] } } });
-    for (const t of [e, g]) for (const s of ["cladding", "windows and doors", "downpipes and gutters"]) assert.match(t, new RegExp(`There is no visible significant damage to the ${s}\\.`));
+    for (const s of ["cladding", "windows and doors", "downpipes and gutters"]) assert.match(e, new RegExp(`There is no visible significant damage to the ${s}\\.`));
+    // The garage's three, all with no damage: one sentence (Dec 24 2026).
+    assert.match(g, /There are no visible significant damages or gaps to cladding, windows\/doors, downpipes and gutters\./);
   });
   it("is the first answer, and exclusive, wherever it was added", () => {
     const where = [[HOUSE, "garage_carport_sheds", "structures", ["cladding", "windowsDoors", "eaves", "downpipesGutters"]], [HOUSE, "elevations", "sides", ["downpipesGutters"]],

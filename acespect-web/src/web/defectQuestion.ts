@@ -16,6 +16,12 @@ const blank = (v: AnswerValue): boolean => v === undefined || v === null || v ==
 
 const isDefectQuestion = (f: TemplateField): boolean => f.type === "yesno" && (f.key === DEFECT_QUESTION || f.key.endsWith(`_${DEFECT_QUESTION}`));
 const opens = (q: TemplateField, f: TemplateField): boolean => f.gate?.fieldKey === q.key;
+/**
+ * A defect list of its own yes / no question ("Any damage / defects?", "Notable Cracking?"): shown on it, and Yes needs a defect. Not a
+ * list that a photo in each defect alone marks (Dec 24 2026: Investigations, Pre-Purchase, the Public Assets street lists), whose defect
+ * comes from the condition or from nothing.
+ */
+export const ownsQuestion = (l: TemplateField): boolean => !!l.gate?.fieldKey && l.repeat?.requireWhen?.fieldKey === l.gate.fieldKey;
 export const hasDefectQuestion = (fields: TemplateField[]): boolean => fields.some(isDefectQuestion);
 
 /** The earlier questions the new one replaced: they say nothing once it is answered. */
@@ -134,7 +140,7 @@ export function withAutoAnswers(allFields: TemplateField[], answers: AnswerTree)
   const shown = withoutHiddenAnswers(fields, answers);
   for (const f of fields) {
     if (f.type === "yesno" && out[f.key] !== "yes" && isGateSatisfied(f, shown)) {
-      const recorded = blank(out[f.key]) && fields.some((l) => opens(f, l) && l.repeat?.requiredInEach && Array.isArray(out[l.key]) && (out[l.key] as unknown[]).length > 0);
+      const recorded = blank(out[f.key]) && fields.some((l) => opens(f, l) && l.repeat?.requiredInEach && ownsQuestion(l) && Array.isArray(out[l.key]) && (out[l.key] as unknown[]).length > 0);
       if (isAutoYes(f, shown) || recorded) set(f.key, "yes");
     }
     const value = out[f.key];

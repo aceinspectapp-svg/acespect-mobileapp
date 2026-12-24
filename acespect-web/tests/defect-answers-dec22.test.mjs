@@ -8,10 +8,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { createTestServer } from "./fixtures/vite-test-server.mjs";
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const server = await createServer({ root: webRoot, server: { middlewareMode: true, fs: { strict: false } }, logLevel: "error" });
+const server = await createTestServer({ root: webRoot, server: { fs: { strict: false } } });
 after(() => server.close());
 const { createElement } = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
@@ -20,7 +20,7 @@ const { autoYesCause, autoYesReason, withAutoAnswers } = await server.ssrLoadMod
 const { SectionFieldEditor } = await server.ssrLoadModule("/src/web/components/SectionFieldEditor.tsx");
 // The phone files load without their app's tsconfig (it extends expo's, which only the mobile job installs), as the app-*.test.mjs checks do:
 // the same source, so the check is unchanged.
-const phoneServer = await createServer({ root: webRoot, server: { middlewareMode: true, fs: { strict: false } }, esbuild: { tsconfigRaw: '{"compilerOptions":{}}' }, optimizeDeps: { noDiscovery: true, entries: [] }, logLevel: "error" });
+const phoneServer = await createTestServer({ root: webRoot, server: { fs: { strict: false } }, esbuild: { tsconfigRaw: '{"compilerOptions":{}}' } });
 after(() => phoneServer.close());
 const phone = (app) => phoneServer.ssrLoadModule(resolve(webRoot, `../${app}/src/components/inspection/fieldRenderers/types.ts`).replaceAll("\\", "/"));
 const android = await phone("acespect-mobile");

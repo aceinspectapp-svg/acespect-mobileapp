@@ -7,10 +7,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { createTestServer } from "./fixtures/vite-test-server.mjs";
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const server = await createServer({ root: webRoot, server: { middlewareMode: true }, logLevel: "error" });
+const server = await createTestServer({ root: webRoot });
 after(() => server.close());
 const { createElement } = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
@@ -46,7 +46,8 @@ const LEVELS = FORMS.flatMap((form) => {
     levels.push({ fields: g.itemFields, wrap: (a) => ({ present: "yes", [g.key]: asList ? [a] : { [fixed]: a } }) });
   }
   return levels.flatMap(({ fields, wrap }) =>
-    fields.filter((f) => f.type === "damage-list" && f.repeat.requiredInEach).map((list) => ({ ...form, level: fields, list, q: fields.find((f) => f.key === list.gate.fieldKey), wrap })),
+    // (A list of its own question: since Dec 24 2026 the Public Assets street lists need a photo in each defect too, with no question.)
+    fields.filter((f) => f.type === "damage-list" && f.repeat.requiredInEach && f.repeat.requireWhen?.fieldKey === f.gate?.fieldKey).map((list) => ({ ...form, level: fields, list, q: fields.find((f) => f.key === list.gate.fieldKey), wrap })),
   );
 });
 
@@ -106,11 +107,15 @@ describe("the forms", () => {
     const pa = FORMS.find((f) => f.id === "dilapidation|public_assets|elevations");
     for (const key of ["guardRailsDamages", "retainingWallsDamages", "bridgesDamages"]) {
       // (Their Location is chosen from the sections and areas since Dec 22 2026: defect-location-dec22.test.mjs.)
-      const strip = ({ order, ...f }) => ({ ...f, itemFields: f.itemFields.map(({ areaPicker, ...x }) => x) });
+      // (... and each defect needs a photo since Dec 24 2026: align-crack-photos-dec24-2026.ts.)
+      assert.deepEqual(part(pa.now).find((f) => f.key === key).repeat.requiredInEach, ["photos"], key);
+      const strip = ({ order, ...f }) => ({ ...f, repeat: { ...f.repeat, requiredInEach: undefined }, itemFields: f.itemFields.map(({ areaPicker, ...x }) => x) });
       assert.deepEqual(strip(part(pa.now).find((f) => f.key === key)), strip(part(pa.old).find((f) => f.key === key)));
     }
     for (const t of snap.filter((t) => !isConstructionDefects(t) && !FORMS.some((f) => f.id === `${t.inspectionType}|${t.propertyType}|${t.sectionKey}`))) {
-      assert.ok(!/hasDefects|autoYesWhen|requiredInEach/.test(JSON.stringify(t.fields)), `${t.inspectionType} ${t.propertyType} ${t.sectionKey}`);
+      assert.ok(!/hasDefects|autoYesWhen/.test(JSON.stringify(t.fields)), `${t.inspectionType} ${t.propertyType} ${t.sectionKey}`);
+      // A photo in each defect (Dec 24 2026: Investigations, Pre-Purchase Apartment / Commercial) is all they ask of a defect.
+      for (const each of JSON.stringify(t.fields).match(/"requiredInEach":\[[^\]]*\]/g) ?? []) assert.equal(each, '"requiredInEach":["photos"]', `${t.inspectionType} ${t.propertyType} ${t.sectionKey}`);
     }
   });
 });

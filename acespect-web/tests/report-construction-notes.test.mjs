@@ -14,12 +14,12 @@ import assert from "node:assert/strict";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
-import { createServer } from "vite";
+import { createTestServer } from "./fixtures/vite-test-server.mjs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const server = await createServer({ root: webRoot, server: { middlewareMode: true }, logLevel: "error" });
+const server = await createTestServer({ root: webRoot });
 after(() => server.close());
 const { composeConstructionSection, TAGS, GROUND_FALLS } = await server.ssrLoadModule("/src/web/construction/compose.ts");
 const { buildConstructionReport, uniqueNotes } = await server.ssrLoadModule("/src/web/construction/reportModel.ts");

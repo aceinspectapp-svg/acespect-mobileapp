@@ -7,7 +7,7 @@ import { after, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { createTestServer } from "./fixtures/vite-test-server.mjs";
 
 // ---- a pretend browser: storage, location, tabs taking turns, and a server we script -------------------------------------------------
 const store = new Map();
@@ -27,7 +27,7 @@ const json = (status, body) => new Response(JSON.stringify(body), { status, head
 const refreshCalls = () => calls.filter((c) => c.url.endsWith("/auth/refresh")).length;
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const vite = await createServer({ root: webRoot, server: { middlewareMode: true }, logLevel: "error" });
+const vite = await createTestServer({ root: webRoot });
 after(() => vite.close());
 const api = await vite.ssrLoadModule("/src/web/api.ts");
 const fields = await vite.ssrLoadModule("/src/web/templateFields.ts");
