@@ -8,13 +8,13 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createServer } from "vite";
+import { createTestServer } from "./fixtures/vite-test-server.mjs";
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const src = (p) => readFileSync(resolve(webRoot, p), "utf8").replace(/\r\n/g, "\n");
 // The router the pages themselves use: importing it here directly would be a second copy, which the pages' links and address know nothing of.
 const pagesRouter = { name: "pages-router", resolveId: (id) => (id === "virtual:pages-router" ? id : null), load: (id) => (id === "virtual:pages-router" ? 'export { MemoryRouter } from "react-router";' : null) };
-const server = await createServer({ root: webRoot, server: { middlewareMode: true }, logLevel: "error", plugins: [pagesRouter] });
+const server = await createTestServer({ root: webRoot, plugins: [pagesRouter] });
 after(() => server.close());
 const status = await server.ssrLoadModule("/src/web/inspectionStatus.ts");
 const { matchesStatus, withStatus, countStatus, statusListPath, statusFromAddress, ADMIN_TABS, REVIEWER_TABS, INSPECTOR_TABS } = status;

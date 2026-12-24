@@ -6,12 +6,12 @@ import { after, afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { createTestServer } from "./fixtures/vite-test-server.mjs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const server = await createServer({ root: webRoot, server: { middlewareMode: true }, logLevel: "error" });
+const server = await createTestServer({ root: webRoot });
 after(() => server.close());
 const { draggedShare, ResizableSheet } = await server.ssrLoadModule("/src/web/components/ResizableSheet.tsx");
 const { InspectionPhotoPicker } = await server.ssrLoadModule("/src/web/components/InspectionPhotoPicker.tsx");
