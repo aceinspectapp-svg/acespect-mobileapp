@@ -103,9 +103,10 @@ describe("Internal Areas: the four movement questions", () => {
 
 describe('"No visible significant damage" on the element questions', () => {
   const NV = "no_visible_significant_damage";
-  it("Dilapidation House garage: cladding, windows / doors, eaves, downpipes / gutters", () => {
+  it("Dilapidation House garage: cladding, windows / doors, eaves, downpipes / gutters -- one sentence for all four (Dec 24 2026)", () => {
     const t = text(HOUSE, "garage_carport_sheds", { structures: { garage: { present: "yes", walls: ["brick"], cladding: [NV], windowsDoors: [NV], eaves: [NV], downpipesGutters: [NV] } } });
-    for (const s of ["cladding", "windows and doors", "eaves", "downpipes and gutters"]) assert.match(t, new RegExp(`There is no visible significant damage to the ${s}\\.`));
+    assert.match(t, /There are no visible significant damages or gaps to cladding, windows\/doors, eaves, downpipes and gutters\./);
+    assert.doesNotMatch(t, /There is no visible significant damage to the/);
   });
   it("Dilapidation House elevations: downpipes / gutters", () => {
     const t = text(HOUSE, "elevations", { sides: { front: { inScope: "yes", downpipesGutters: [NV] } } });
