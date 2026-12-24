@@ -92,9 +92,9 @@ export interface RoundChanges {
 
 /**
  * What the inspector changed in this round (sections marked with it, and the ones removed and not added back), written as the round's
- * RESUBMITTED history entry. Returns the changes.
+ * RESUBMITTED history entry. Returns the changes. `fromInspectorId`: an admin sent it for review in this inspector's place (moveToReview).
  */
-export async function recordResubmission(tx: Prisma.TransactionClient, inspectionId: string, round: number, actorId: string): Promise<RoundChanges> {
+export async function recordResubmission(tx: Prisma.TransactionClient, inspectionId: string, round: number, actorId: string, fromInspectorId?: string): Promise<RoundChanges> {
   const marked = await tx.section.findMany({ where: { inspectionId, changedInRound: round }, orderBy: { order: 'asc' }, select: { key: true, name: true, previousReview: true } });
   const present = new Set((await tx.section.findMany({ where: { inspectionId }, select: { key: true } })).map((s) => s.key));
   // The first add/remove of each key in this round says whether the section was there when the round began.
@@ -111,7 +111,7 @@ export async function recordResubmission(tx: Prisma.TransactionClient, inspectio
     else changes.changed.push({ key: s.key, name: s.name, previous: prev });
   }
   for (const [key, f] of first) if (f.kind === 'SECTION_REMOVED' && !present.has(key)) changes.removed.push({ key, name: f.name, reviewStatus: f.reviewStatus });
-  await tx.inspectionHistory.create({ data: { inspectionId, round, kind: 'RESUBMITTED', actorId, changes: changes as unknown as Prisma.InputJsonValue } });
+  await tx.inspectionHistory.create({ data: { inspectionId, round, kind: 'RESUBMITTED', actorId, changes: { ...changes, ...(fromInspectorId ? { fromInspectorId } : {}) } as unknown as Prisma.InputJsonValue } });
   return changes;
 }
 
@@ -320,6 +320,34 @@ async function update(id: string, inspectorId: string, input: UpdateInspectionIn
   return updated;
 }
 
+/** What sending for review writes. One that was returned loses its "returned" marks (the history keeps them) and is a new version. */
+export const sentForReview = (returned: boolean) => ({
+  status: 'SUBMITTED' as const, submittedAt: new Date(), withInspectorId: null,
+  // A resubmission is a new version: its review job is keyed by inspection + version, so the same version again was refused (409).
+  ...(returned ? { returnedAt: null, returnedById: null, returnReason: null, returnRevisions: Prisma.DbNull, version: { increment: 1 } } : {}),
+});
+
+/** Queues the automatic review of an inspection that was just sent for review. */
+export async function queueReview(inspection: { id: string; version: number }) {
+  const reviewJob = await prisma.reviewJob.create({
+    data: { inspectionId: inspection.id, version: inspection.version },
+  });
+
+  // The inspection is already submitted and in the reviewers' list. The automatic review is a bonus, so a queue that is down
+  // must never fail the submission (the phone would retry a submission the server already holds). The job stays QUEUED and
+  // the `reviews.requeue` job picks it up again once the queue is back.
+  try {
+    // De-duplicated by inspection + version, so a duplicate enqueue is a no-op.
+    await enqueueReview({ reviewJobId: reviewJob.id, inspectionId: inspection.id, version: inspection.version });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    // eslint-disable-next-line no-console
+    console.error(`[queue:FAILED] could not queue the review of ${inspection.id}: ${message}`);
+    await prisma.reviewJob.update({ where: { id: reviewJob.id }, data: { error: `Not queued: ${message}`.slice(0, 500) } }).catch(() => undefined);
+  }
+  return reviewJob;
+}
+
 /**
  * Finalize a draft: mark it SUBMITTED (unassigned -- any reviewer can take it) and enqueue the async
  * multi-agent review. This is the point of no return for the inspector -- after
@@ -343,34 +371,14 @@ async function finalize(id: string, inspectorId: string) {
   // changes still has that reviewer, so it goes straight back to them; the "returned" marks are cleared (the trail keeps them).
   const before = await prisma.inspection.findUniqueOrThrow({ where: { id }, select: { returnedAt: true } });
   const inspection = await prisma.$transaction(async (tx) => {
-    const sent = await tx.inspection.update({
-      where: { id },
-      // A resubmission is a new version: its review job is keyed by inspection + version, so the same version again was refused (409).
-      data: { status: 'SUBMITTED', submittedAt: new Date(), withInspectorId: null, ...(before.returnedAt ? { returnedAt: null, returnedById: null, returnReason: null, returnRevisions: Prisma.DbNull, version: { increment: 1 } } : {}) },
-    });
+    const sent = await tx.inspection.update({ where: { id }, data: sentForReview(!!before.returnedAt) });
     // Sent back after a return: close the round with what changed in it, for the reviewer's banner and the history.
     if (before.returnedAt) await recordResubmission(tx, id, sent.returnCount ?? 0, inspectorId);
     return sent;
   });
   if (before.returnedAt) await noteResubmitted(id).catch(() => undefined);
 
-  const reviewJob = await prisma.reviewJob.create({
-    data: { inspectionId: inspection.id, version: inspection.version },
-  });
-
-  // The inspection is already submitted and in the reviewers' list. The automatic review is a bonus, so a queue that is down
-  // must never fail the submission (the phone would retry a submission the server already holds). The job stays QUEUED and
-  // the `reviews.requeue` job picks it up again once the queue is back.
-  try {
-    // De-duplicated by inspection + version, so a duplicate enqueue is a no-op.
-    await enqueueReview({ reviewJobId: reviewJob.id, inspectionId: inspection.id, version: inspection.version });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    // eslint-disable-next-line no-console
-    console.error(`[queue:FAILED] could not queue the review of ${inspection.id}: ${message}`);
-    await prisma.reviewJob.update({ where: { id: reviewJob.id }, data: { error: `Not queued: ${message}`.slice(0, 500) } }).catch(() => undefined);
-  }
-
+  const reviewJob = await queueReview(inspection);
   return { inspection, reviewJob };
 }
 

@@ -7,14 +7,17 @@ import {
 import {
   statusConfigOf,
   isReturned,
+  sentFromPhoneAt,
   REVIEW_STATUS_CONFIG,
   type FormSection,
   type Inspection,
   type SectionReviewStatus,
   type User,
 } from "../../mockData";
-import { canEditInspection, canReturnToInspector } from "../../reviewerQueue";
+import { canEditInspection, canMoveToReview, canReturnToInspector } from "../../reviewerQueue";
 import { ReturnToInspectorDialog } from "../../components/ReturnToInspectorDialog";
+import { MoveToReviewDialog } from "../../components/MoveToReviewDialog";
+import { MoveToReviewButton, SentFromPhoneBanner } from "../../components/SentFromPhone";
 import { getReportLock } from "../../finalReports";
 import { useAppData, useInspectionDetail } from "../../data";
 import { PostDilapPreview, PostDilapReviewPanel, isPostDilapKey, useInspectionOriginal } from "../../postdilap/PostDilapReport";
@@ -56,6 +59,7 @@ import { inspectionIdFromTitle, propertyIdFromTitle } from "../../constants/insp
 import { reportProfileOf } from "../../wording/profile";
 import { api, resolveMediaUrl } from "../../api";
 import { openReportPage, reportPagePath, requestReport } from "../../reportPage";
+import { whenInMelbourne } from "../../when";
 import { ReportNotReviewedDialog, type NotReviewed } from "../../components/ReportNotReviewed";
 import { ChangedBadge, ChangedSectionCompare, ResubmittedBanner } from "../../components/ReviewRound";
 import { SendToDialog } from "../../components/SendToDialog";
@@ -910,6 +914,7 @@ export function ReviewerFormView() {
   const { currentUser, loading, getUser, patchSection, patchDamage, patchInspection, reloadInspection, refresh } = useAppData();
   const [takeError, setTakeError] = useState<string | null>(null);
   const [returning, setReturning] = useState(false);
+  const [movingToReview, setMovingToReview] = useState(false);
   const [sending, setSending] = useState(false);
   // The Report button on an inspection that is not reviewed yet (with the inspector, or sections not approved): the "can't be generated yet" dialog.
   const [notReviewed, setNotReviewed] = useState<NotReviewed | null>(null);
@@ -1030,6 +1035,7 @@ export function ReviewerFormView() {
   const sc = statusConfigOf(inspection);
   // Returned to the inspector: they are correcting it, so it is read-only here until they send it for review again.
   const returned = isReturned(inspection);
+  const sentFromPhone = sentFromPhoneAt(inspection);
   const canEdit = canEditInspection(currentUser, inspection) && !returned;
   const canReturn = reportLocked === false && canReturnToInspector(currentUser, inspection, reportLocked);
   const revisionNotes = inspection.sections.filter((s) => s.reviewStatus === "revision-requested").map((s) => ({ name: s.name, comment: s.reviewComment ?? "" }));
@@ -1675,12 +1681,17 @@ export function ReviewerFormView() {
           <RotateCcw size={14} style={{ marginTop: "1px", flexShrink: 0 }} />
           <span style={{ flex: 1 }}>
             <strong>{inspection.withInspectorId ? `Sent to ${getUser(inspection.withInspectorId)?.name ?? "another inspector"}` : `Returned to ${inspectorName}`}</strong>
-            {` on ${new Date(inspection.returned.at).toLocaleString("en-AU", { timeZone: "Australia/Melbourne", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}`}
+            {` on ${whenInMelbourne(inspection.returned.at)}`}
             {inspection.returned.byId ? ` by ${inspection.returned.byId === currentUser?.id ? "you" : getUser(inspection.returned.byId)?.name ?? "a reviewer"}` : ""}.
             {" "}Read only until they send it for review again{inspection.reviewerId ? "; it then comes back to its reviewer" : ""}.
+            {sentFromPhone && <><br />They sent it in from the phone on {whenInMelbourne(sentFromPhone)}, but have not sent it for review from the website yet.</>}
             {inspection.returned.reason ? <><br /><b>Reason:</b> {inspection.returned.reason}</> : null}
           </span>
+          {canMoveToReview(currentUser, inspection) && <MoveToReviewButton onClick={() => setMovingToReview(true)} />}
         </div>
+      )}
+      {!returned && sentFromPhone && (
+        <SentFromPhoneBanner at={sentFromPhone} inspectorName={inspectorName} onMove={canMoveToReview(currentUser, inspection) ? () => setMovingToReview(true) : null} />
       )}
       {!returned && resubmission && <ResubmittedBanner resubmission={resubmission} />}
       {returnNotice && !returned && (
@@ -1705,6 +1716,20 @@ export function ReviewerFormView() {
       )}
 
       {notReviewed && <ReportNotReviewedDialog review={notReviewed} onClose={() => setNotReviewed(null)} />}
+
+      {movingToReview && (
+        <MoveToReviewDialog
+          inspection={inspection}
+          inspectorName={inspection.withInspectorId ? getUser(inspection.withInspectorId)?.name ?? "The inspector" : inspectorName}
+          reviewerName={inspection.reviewerId ? getUser(inspection.reviewerId)?.name ?? "its reviewer" : null}
+          onClose={() => setMovingToReview(false)}
+          onConfirm={async () => {
+            await api.moveToReview(inspection.id);
+            setMovingToReview(false);
+            await Promise.all([refresh(), reloadInspection(inspection.id)]);
+          }}
+        />
+      )}
 
       {returning && (
         <ReturnToInspectorDialog

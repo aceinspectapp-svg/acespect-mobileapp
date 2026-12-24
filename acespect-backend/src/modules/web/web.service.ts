@@ -111,7 +111,9 @@ async function getHistory(id: string, user: { id: string; role: string }) {
   if (!row) throw ApiError.notFound('Inspection not found');
   if (user.role === 'REVIEWER' && !canViewDetail(user, row)) throw new ApiError(403, 'This inspection is assigned to another reviewer.', 'ASSIGNED_TO_OTHER');
   const rows = await prisma.inspectionHistory.findMany({ where: { inspectionId: id, kind: { in: ['RETURNED', 'RESUBMITTED', 'SENT_TO_INSPECTOR', 'SENT_TO_REVIEWER', 'HANDED_BACK'] } }, orderBy: { createdAt: 'asc' } });
-  const ids = [...new Set([...rows.flatMap((r) => [r.actorId, r.toUserId]), row.inspectorId, row.withInspectorId, row.reviewerId, row.originalReviewerId].filter((x): x is string => !!x))];
+  // An admin moved it to review (or it was handed back): the inspector who had it, and so made the round's changes, is in the entry.
+  const fromId = (r: { changes: unknown }) => (r.changes as { fromInspectorId?: string } | null)?.fromInspectorId ?? null;
+  const ids = [...new Set([...rows.flatMap((r) => [r.actorId, r.toUserId, fromId(r)]), row.inspectorId, row.withInspectorId, row.reviewerId, row.originalReviewerId].filter((x): x is string => !!x))];
   const users = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true, role: true } }) : [];
   const who = (uid: string | null) => {
     const u = uid ? users.find((x) => x.id === uid) : undefined;
@@ -120,7 +122,7 @@ async function getHistory(id: string, user: { id: string; role: string }) {
   // Who did what: each round's sending back, by whom, with the sections they changed (inspectors other than the original included).
   const editors = rows.filter((r) => r.kind === 'RESUBMITTED').map((r) => {
     const c = (r.changes ?? {}) as { changed?: { name: string }[]; added?: { name: string }[]; removed?: { name: string }[] };
-    return { round: r.round, by: who(r.actorId), changed: (c.changed ?? []).map((x) => x.name), added: (c.added ?? []).map((x) => x.name), removed: (c.removed ?? []).map((x) => x.name), at: r.createdAt.toISOString() };
+    return { round: r.round, by: who(fromId(r) ?? r.actorId), changed: (c.changed ?? []).map((x) => x.name), added: (c.added ?? []).map((x) => x.name), removed: (c.removed ?? []).map((x) => x.name), at: r.createdAt.toISOString() };
   });
   return {
     round: row.returnCount ?? 0,
@@ -132,7 +134,7 @@ async function getHistory(id: string, user: { id: string; role: string }) {
       currentReviewer: who(row.reviewerId),
       editors,
     },
-    events: rows.map((r) => ({ id: r.id, round: r.round, kind: r.kind, by: who(r.actorId), to: who(r.toUserId), reason: r.reason ?? '', changes: r.changes ?? {}, at: r.createdAt.toISOString() })),
+    events: rows.map((r) => ({ id: r.id, round: r.round, kind: r.kind, by: who(r.actorId), to: who(r.toUserId), from: who(fromId(r)), reason: r.reason ?? '', changes: r.changes ?? {}, at: r.createdAt.toISOString() })),
   };
 }
 

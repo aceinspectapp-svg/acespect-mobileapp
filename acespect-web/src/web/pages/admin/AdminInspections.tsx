@@ -4,6 +4,7 @@ import { Search, Eye } from "lucide-react";
 import { RETURNED_STATUS, STATUS_CONFIG, statusConfigOf } from "../../mockData";
 import { ADMIN_TABS, countStatus, LIST_TABLE_KEY, matchesStatus, type StatusFilter } from "../../inspectionStatus";
 import { StatusTabs, useStatusTab } from "../../components/StatusTabs";
+import { SentFromPhone } from "../../components/SentFromPhone";
 import { useAppData } from "../../data";
 import { useAssignments } from "../../useAssignments";
 import { AssignPicker } from "../../components/AssignPicker";
@@ -351,6 +352,7 @@ export function AdminInspections() {
                 <td style={{ padding: "13px 16px" }}>
                   <StatusBadge label={sc.label} color={sc.color} bg={sc.bg} />
                   <ChangedCount count={changedToReview(ins)} />
+                  <SentFromPhone inspection={ins} />
                 </td>
 
                 {/* Actions */}

@@ -15,6 +15,7 @@ function actorOf(req: Request) {
 }
 import { assignmentService } from './assignment.service';
 import { returnToInspector } from './returnToInspector.service';
+import { moveToReview } from './moveToReview.service';
 import { sendTargets, sendTo } from './sendTo.service';
 
 export const webController = {
@@ -185,6 +186,13 @@ export const webController = {
     const reason = typeof (req.body as { reason?: unknown })?.reason === 'string' ? (req.body as { reason: string }).reason : '';
     const result = await returnToInspector(id, actorOf(req), reason);
     res.status(200).json({ ...result, inspection: await webService.getInspection(id, actorOf(req)) });
+  }),
+
+  moveToReview: asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    if (!id) throw ApiError.badRequest('Inspection id is required');
+    await moveToReview(id, actorOf(req));
+    res.status(200).json({ inspection: await webService.getInspection(id, actorOf(req)) });
   }),
 
   approveAll: asyncHandler(async (req: Request, res: Response) => {

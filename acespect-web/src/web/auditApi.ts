@@ -113,6 +113,7 @@ const LABELS: Record<string, string> = {
   "inspection.submit.repeat": "Submit repeated (already received)",
   "inspection.submit.refused": "Submit refused by the server",
   "inspection.finalize": "Sent for review",
+  "inspection.move_to_review": "Moved to review by an admin",
   "inspection.edit": "Inspection details edited",
   "inspection.view": "Inspection opened",
   "inspection.job_number_set": "Job number set",

@@ -5,6 +5,7 @@ import { statusConfigOf } from "../../mockData";
 import { countStatus, LIST_TABLE_KEY, matchesStatus, REVIEWER_TABS, type StatusFilter } from "../../inspectionStatus";
 import { splitReviewerQueue } from "../../reviewerQueue";
 import { StatusTabs, useStatusTab } from "../../components/StatusTabs";
+import { SentFromPhone } from "../../components/SentFromPhone";
 import { useAppData } from "../../data";
 import { ChangedCount } from "../../components/ReviewRound";
 import { changedToReview } from "../../reviewRound";
@@ -272,6 +273,7 @@ export function ReviewerInspections() {
                 <td style={{ padding: "13px 16px" }}>
                   <StatusBadge label={sc.label} color={sc.color} bg={sc.bg} />
                   <ChangedCount count={changedToReview(ins)} />
+                  <SentFromPhone inspection={ins} />
                 </td>
 
                 {/* Action */}

@@ -4,6 +4,7 @@ import { Plus, Pencil, MessageSquare, Eye, X } from "lucide-react";
 import { statusConfigOf } from "../../mockData";
 import { countStatus, INSPECTOR_TABS, withStatus, type StatusFilter } from "../../inspectionStatus";
 import { StatusTabs, useStatusTab } from "../../components/StatusTabs";
+import { SentFromPhone } from "../../components/SentFromPhone";
 import { useAppData } from "../../data";
 import { PageShell, StatusBadge, TableCard, PrimaryBtn } from "../../components/WebLayout";
 import { INSPECTION_TYPES, PROPERTY_TYPES, isValidCombo } from "../../constants/inspectionData";
@@ -181,6 +182,7 @@ export function InspectorDashboard() {
                 {/* Status */}
                 <td style={{ padding: "14px 16px", whiteSpace: "nowrap" }}>
                   <StatusBadge label={cfg.label} color={cfg.color} bg={cfg.bg} />
+                  <SentFromPhone inspection={ins} />
                 </td>
 
                 {/* Actions */}

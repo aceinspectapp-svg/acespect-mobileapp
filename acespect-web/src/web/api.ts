@@ -487,6 +487,8 @@ export const api = {
   /** Sends the inspection back to its inspector to be corrected, with a reason (the assigned reviewer or an admin). */
   returnToInspector: (id: string, reason: string) =>
     req<{ inspection: Inspection; revisions: { key: string; name: string; comment: string }[] }>(`/web/inspections/${id}/return-to-inspector`, { method: "POST", body: JSON.stringify({ reason }) }),
+  /** An admin sends a returned inspection for review in its inspector's place, as the server holds it now. */
+  moveToReview: (id: string) => req<{ inspection: Inspection }>(`/web/inspections/${id}/move-to-review`, { method: "POST" }).then((d) => d.inspection),
   /** "Send to…": who it can be sent to (active inspectors and reviewers), and sending it with a reason. */
   sendTargets: (id: string) => req<{ targets: import("./components/SendToDialog").SendTarget[] }>(`/web/inspections/${id}/send-targets`).then((d) => d.targets),
   sendTo: (id: string, userId: string, reason: string) =>

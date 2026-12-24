@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assignDenial, canEdit, canRespondToTransfer, canViewDetail, isWithInspector, returnDenial, transferRequestDenial } from './assignment.rules';
+import { assignDenial, canEdit, canRespondToTransfer, canViewDetail, isWithInspector, moveToReviewDenial, returnDenial, transferRequestDenial } from './assignment.rules';
 
 const admin = { id: 'a', role: 'ADMIN' };
 const rev1 = { id: 'r1', role: 'REVIEWER' };
@@ -23,6 +23,15 @@ test('edit: only the assignee or an admin; unassigned is read-only until taken',
   assert.equal(canEdit(rev1, unassigned), false);
   assert.equal(canEdit(admin, unassigned), true);
   assert.equal(canEdit(inspector, mine), false);
+});
+
+test('move to review: an admin, for one that was returned and has not come back', () => {
+  const returned = { status: 'DRAFT', returnedAt: new Date() };
+  assert.equal(moveToReviewDenial(admin, returned), null);
+  for (const who of [rev1, inspector]) assert.equal(moveToReviewDenial(who, returned), 'NOT_ADMIN');
+  assert.equal(moveToReviewDenial(admin, { status: 'DRAFT', returnedAt: null, submittedFromPhoneAt: new Date() }), null, 'or one sent in from the phone');
+  assert.equal(moveToReviewDenial(admin, { status: 'DRAFT', returnedAt: null, submittedFromPhoneAt: null }), 'NOT_SENT', 'one still being done is its inspector\'s to send');
+  assert.equal(moveToReviewDenial(admin, { status: 'SUBMITTED', returnedAt: null }), 'NOT_WITH_INSPECTOR');
 });
 
 test('assign: a reviewer takes an unassigned inspection, but not one held by someone else', () => {
