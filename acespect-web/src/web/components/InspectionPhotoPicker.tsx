@@ -3,11 +3,17 @@ import { resolveMediaUrl } from "../api";
 import { photoKey } from "../reportParts";
 import type { PhotoSource } from "../photoGallery";
 import { PhotoLightbox } from "./PhotoLightbox";
+import { keep, kept, ResizableSheet, SHEET_MARGIN } from "./ResizableSheet";
+
+/** Across the screen, in hundredths of its width: a photo at first, and the slider's ends. */
+const PHOTO = { first: 11, smallest: 6, largest: 30 };
+const PHOTO_KEY = "acespect.photoPicker.photoSize";
 
 /**
  * "Photos from this inspection" -- the phone's picker on the review page: every photo already taken in the inspection, a group per section
  * (the one being reviewed first), without those already in the place they are added to. Tick any number, then "Add"; the photos are
- * used again where they are added (not uploaded again). The ⤢ on a photo shows it large first.
+ * used again where they are added (not uploaded again). The ⤢ on a photo shows it large first. The window fills most of the screen it is
+ * opened on and can be dragged to another size; the slider makes the photos bigger or smaller. Both are kept in this browser.
  */
 export function InspectionPhotoPicker({ sources, exclude = [], title = "Photos from this inspection", onAdd, onClose }: {
   sources: PhotoSource[];
@@ -23,6 +29,7 @@ export function InspectionPhotoPicker({ sources, exclude = [], title = "Photos f
   }, [sources, exclude]);
   const [chosen, setChosen] = useState<string[]>([]);
   const [closed, setClosed] = useState<string[]>([]);
+  const [photoSize, setPhotoSize] = useState<number>(() => kept(PHOTO_KEY, PHOTO.first, (v) => typeof v === "number" && v >= PHOTO.smallest && v <= PHOTO.largest));
   const [viewing, setViewing] = useState<{ group: number; index: number } | null>(null);
   const isChosen = (url: string) => chosen.some((u) => photoKey(u) === photoKey(url));
   const toggle = (url: string) => setChosen((c) => (c.some((u) => photoKey(u) === photoKey(url)) ? c.filter((u) => photoKey(u) !== photoKey(url)) : [...c, url]));
@@ -39,13 +46,28 @@ export function InspectionPhotoPicker({ sources, exclude = [], title = "Photos f
   const shown = viewing ? groups[viewing.group] : undefined;
   return (
     <div role="dialog" aria-modal="true" aria-label={title} data-inspection-photo-picker="" style={backdrop} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div style={sheet}>
+      <ResizableSheet storageKey="acespect.photoPicker.size" initial={{ w: 0.92, h: 0.88 }}>
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "12px", padding: "14px 18px", borderBottom: "1px solid #e5e7eb" }}>
           <div>
             <h3 style={{ margin: 0, fontSize: "15px", color: "#0f172a" }}>{title}</h3>
             <p style={{ margin: "3px 0 0", fontSize: "12px", color: "#64748b" }}>Tick the photos to add. They are used again here, not uploaded again.</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" style={{ ...btn, padding: "4px 10px" }}>✕</button>
+          <div style={{ display: "flex", alignItems: "center", gap: "14px", flexShrink: 0 }}>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: "7px", fontSize: "12px", color: "#64748b" }} title="Make the photos bigger or smaller">
+              Photo size
+              <input
+                data-action="picker-photo-size"
+                type="range"
+                min={PHOTO.smallest}
+                max={PHOTO.largest}
+                value={photoSize}
+                onChange={(e) => { const size = Number(e.target.value); setPhotoSize(size); keep(PHOTO_KEY, size); }}
+                aria-label="Photo size"
+                style={{ width: "130px" }}
+              />
+            </label>
+            <button type="button" onClick={onClose} aria-label="Close" style={{ ...btn, padding: "4px 10px" }}>✕</button>
+          </div>
         </div>
 
         <div style={{ flex: 1, minHeight: 0, overflow: "auto", padding: "10px 18px 16px" }}>
@@ -67,7 +89,7 @@ export function InspectionPhotoPicker({ sources, exclude = [], title = "Photos f
                   <span style={{ fontWeight: 500, color: "#94a3b8" }}>({g.photos.length}{ticked ? `, ${ticked} ticked` : ""})</span>
                 </button>
                 {!isClosed && (
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(104px, 1fr))", gap: "8px", marginTop: "6px" }}>
+                  <div style={{ display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, max(90px, ${photoSize}vw)), 1fr))`, gap: "8px", marginTop: "6px" }}>
                     {g.photos.map((url, i) => {
                       const on = isChosen(url);
                       return (
@@ -102,7 +124,7 @@ export function InspectionPhotoPicker({ sources, exclude = [], title = "Photos f
           })}
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "8px", padding: "12px 18px", borderTop: "1px solid #e5e7eb" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "8px", padding: "12px 28px 12px 18px", borderTop: "1px solid #e5e7eb" }}>
           {chosen.length > 0 && <button type="button" data-action="picker-clear" onClick={() => setChosen([])} style={{ ...btn, marginRight: "auto" }}>Untick all</button>}
           <button type="button" data-action="picker-cancel" onClick={onClose} style={btn}>Cancel</button>
           <button
@@ -115,7 +137,7 @@ export function InspectionPhotoPicker({ sources, exclude = [], title = "Photos f
             {chosen.length === 0 ? "Add" : chosen.length === 1 ? "Add 1 photo" : `Add ${chosen.length} photos`}
           </button>
         </div>
-      </div>
+      </ResizableSheet>
 
       {viewing && shown && (
         <PhotoLightbox
@@ -131,6 +153,5 @@ export function InspectionPhotoPicker({ sources, exclude = [], title = "Photos f
   );
 }
 
-const backdrop: CSSProperties = { position: "fixed", inset: 0, zIndex: 1050, background: "rgba(15,23,42,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: "16px" };
-const sheet: CSSProperties = { background: "white", borderRadius: "12px", width: "min(880px, 100%)", maxHeight: "min(760px, 100%)", display: "flex", flexDirection: "column", boxShadow: "0 20px 50px rgba(0,0,0,0.3)" };
+const backdrop: CSSProperties = { position: "fixed", inset: 0, zIndex: 1050, background: "rgba(15,23,42,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: `${SHEET_MARGIN}px` };
 const btn: CSSProperties = { fontSize: "12px", fontWeight: 600, color: "#1e293b", background: "white", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "6px 12px", cursor: "pointer" };
