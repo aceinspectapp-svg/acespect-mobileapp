@@ -11,10 +11,10 @@ export interface ReportHeader {
   reportType?: string;
   /** The small line above the cover title; the report title when unset ("" prints none: the post-dilapidation cover, whose title says it all). */
   reportKicker?: string;
-  /** The day this report document was generated/issued -- distinct from
+  /** The day this report document was generated/issued, in Melbourne (reportDateToday) -- distinct from
    *  `inspectionDate` (the site-visit date), matching the reference
-   *  report's own cover, which shows both. Same generation-date semantics
-   *  as the PDF footer's own "Date:" line (see reportPdf.ts). */
+   *  report's own cover, which shows both. (The PDF footer's "Date:" line is
+   *  the inspection date, not this one: see reportPdf.ts buildFooterTemplate.) */
   reportDate: string;
   /** Said before the date at the top of the first page: "Report Date" (manager feedback 24 Dec 2026, part 3, point 15), on every report the generic cover draws. */
   reportDateLabel?: string;
@@ -184,6 +184,20 @@ export const POOL_SAFETY_NOTE =
   "Pool safety is important and requirements vary. Please seek advice from your local council.";
 
 /** "2024-06-15" → "Thursday, 18 June 2026" (en-AU style, no comma before the year). */
+/**
+ * Today's date in Melbourne, worded as formatLongDate words a date ("Friday, 25 December 2026"): the report date on every first page.
+ * Worked out in Australia/Melbourne whatever computer draws the report -- the PDF and the Word file are made on a server that keeps
+ * UTC, where until about 11 am Melbourne time it is still the day before.
+ */
+export function reportDateToday(now: Date = new Date()): string {
+  const part = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Australia/Melbourne", weekday: "long", day: "numeric", month: "long", year: "numeric" })
+      .formatToParts(now)
+      .map((p) => [p.type, p.value]),
+  );
+  return `${part.weekday}, ${part.day} ${part.month} ${part.year}`;
+}
+
 export function formatLongDate(value: string): string {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
@@ -283,7 +297,7 @@ export function buildReportHeader(inspection: Inspection, inspector?: Pick<User,
   return {
     reportTitle,
     reportType,
-    reportDate: formatLongDate(new Date().toISOString()),
+    reportDate: reportDateToday(),
     reportDateLabel: "Report Date",
     clientName: str(f.clientName, inspection.client),
     clientEmail: str(f.clientEmail) || undefined,
