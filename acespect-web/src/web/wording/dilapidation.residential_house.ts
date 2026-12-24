@@ -456,12 +456,13 @@ const NO_VISIBLE_DAMAGE = "no visible significant damage";
 /**
  * What was ticked for the four parts (manager, Dec 24 2026). Nothing wrong with any of them -- every part answered is "No visible
  * significant damage" -- is one sentence: "There are no visible significant damages or gaps to cladding, windows/doors, eaves, downpipes
- * and gutters." A part answered "Not applicable", or not answered, is left out of it (as it is left out today). Anything else on any part
- * (a defect, "Paint is weathered", a typed Other) keeps today's sentence for each part, in order.
+ * and gutters." A part answered "Not applicable", or not answered, is left out of it (as it is left out today), and so is a part the form
+ * does not ask (Commercial, which borrows this sentence, has no eaves). Anything else on any part (a defect, "Paint is weathered", a typed
+ * Other) keeps today's sentence for each part, in order.
  */
-export function garagePartsLine(itemFields: TemplateField[], inst: AnswerTree, oneSentence = true): string {
+export function garagePartsLine(itemFields: TemplateField[], inst: AnswerTree): string {
   const said = GARAGE_PARTS.map((p) => ({ ...p, labels: many(itemFields, inst, [p.key]).map((l) => lower(l).replace(/[.\s]+$/, "")) })).filter((p) => p.labels.length);
-  if (oneSentence && said.length && said.every((p) => p.labels.every((l) => l === NO_VISIBLE_DAMAGE))) {
+  if (said.length && said.every((p) => p.labels.every((l) => l === NO_VISIBLE_DAMAGE))) {
     const names = said.map((p) => p.name);
     // The manager's own list: "cladding, windows/doors, eaves, downpipes and gutters" -- the last part already has its "and".
     const list = names.length > 1 && names[names.length - 1] === "downpipes and gutters" ? names.join(", ") : joinList(names);
@@ -470,8 +471,7 @@ export function garagePartsLine(itemFields: TemplateField[], inst: AnswerTree, o
   return said.map((p) => observationLine(itemFields, inst, [p.key], p.heading)).join("");
 }
 
-/** `oneSentence`: the four parts' one sentence when nothing is wrong with them (garagePartsLine). Commercial, which borrows this composer, keeps its sentence for each part. */
-export const make_garageCarportSheds = (nov: boolean, oneSentence = true): Composer => (inst, itemFields, label) => {
+const make_garageCarportSheds = (nov: boolean): Composer => (inst, itemFields, label) => {
   if (isNotPresent(inst)) return "";
   const isFixedSlot = itemFields.some((f) => f.key === "present");
   // The inspector's own name for the structure ("Pergola") wins over the fixed tab's.
@@ -544,7 +544,7 @@ export const make_garageCarportSheds = (nov: boolean, oneSentence = true): Compo
     if (car) obscured = ` A parked car obscured part of the hardstand.${rest.length ? ` Sections of the hardstand were obscured by ${joinList(rest)}.` : ""}`;
   }
   parts.push(
-    `There is ${article(lowerName)} ${lowerName}${where}${constructionText}${cond.word ? `${linker} ${repairState(cond.word)}.` : "."}${obscured}${garagePartsLine(itemFields, inst, oneSentence)}`,
+    `There is ${article(lowerName)} ${lowerName}${where}${constructionText}${cond.word ? `${linker} ${repairState(cond.word)}.` : "."}${obscured}${garagePartsLine(itemFields, inst)}`,
   );
   return houseTail(parts, itemFields, inst, nov ? NOV2026 : undefined);
 };

@@ -112,10 +112,12 @@ describe('"No visible significant damage" on the element questions', () => {
     const t = text(HOUSE, "elevations", { sides: { front: { inScope: "yes", downpipesGutters: [NV] } } });
     assert.match(t, /There is no visible significant damage to the downpipes and gutters\./);
   });
-  it("Dilapidation Commercial elevations and garage: cladding, windows / doors, downpipes / gutters", () => {
+  it("Dilapidation Commercial elevations and garage: cladding, windows / doors, downpipes / gutters (the garage as one sentence)", () => {
     const e = text(COMMERCIAL, "elevations", { sides: { front: { inScope: "yes", cladding: [NV], windowsDoors: [NV], downpipesGutters: [NV] } } });
     const g = text(COMMERCIAL, "garage_carport_sheds", { structures: { garage: { present: "yes", walls: ["brick"], cladding: [NV], windowsDoors: [NV], downpipesGutters: [NV] } } });
-    for (const t of [e, g]) for (const s of ["cladding", "windows and doors", "downpipes and gutters"]) assert.match(t, new RegExp(`There is no visible significant damage to the ${s}\\.`));
+    for (const s of ["cladding", "windows and doors", "downpipes and gutters"]) assert.match(e, new RegExp(`There is no visible significant damage to the ${s}\\.`));
+    // The garage's three, all with no damage: one sentence (Dec 24 2026).
+    assert.match(g, /There are no visible significant damages or gaps to cladding, windows\/doors, downpipes and gutters\./);
   });
   it("is the first answer, and exclusive, wherever it was added", () => {
     const where = [[HOUSE, "garage_carport_sheds", "structures", ["cladding", "windowsDoors", "eaves", "downpipesGutters"]], [HOUSE, "elevations", "sides", ["downpipesGutters"]],

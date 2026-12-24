@@ -25,7 +25,6 @@ import {
   materialWords,
   overviewIfIssue,
   PRESENCE,
-  make_garageCarportSheds,
   residentialHouseComposers as house,
   roofStatusSentence,
   typically,
@@ -310,9 +309,6 @@ export const GARAGE_HEADING = "Garage/Carport/Loading Bay";
 export const SHEDS_HEADING = "Sheds / Loading dock and any other structures";
 
 /** A garage, shed or loading dock: the template's heading for it, then the House sentence for a structure. */
-/** The House sentence for a structure, with a sentence for each of cladding, windows / doors and downpipes / gutters as before (Dec 24 2026: House says them as one when nothing is wrong; Commercial waits on the manager). */
-const houseGarage = make_garageCarportSheds(false, false);
-
 const garageCarportSheds: Composer = (inst, itemFields, label) => {
   if (isNotPresent(inst)) return "";
   // A name of the inspector's own -- not "Garage", "Shed" or "Loading dock" typed again into the required box.
@@ -329,7 +325,7 @@ const garageCarportSheds: Composer = (inst, itemFields, label) => {
   const rawObscured = inst.obscuredBy;
   const obscuredBy = Array.isArray(rawObscured) ? (rawObscured as string[]) : typeof rawObscured === "string" && rawObscured ? [rawObscured] : [];
   const parked = obscuredBy.filter(isParked);
-  let body = houseGarage(
+  let body = house.garage_carport_sheds!(
     { ...inst, structureName: name, roof, walls, obscuredBy: obscuredBy.filter((v) => !isParked(v)), damages: [], notes: "", hasDefects: undefined },
     itemFields,
     label,

@@ -1,6 +1,6 @@
 // Manager feedback of 24 December 2026, part 2, point A:
 //   A. Dilapidation House garage, carport and shed: nothing wrong with cladding, windows / doors, eaves and downpipes / gutters is one
-//      sentence. Anything wrong keeps today's sentence for each part. Commercial (which borrows the House sentence) is unchanged.
+//      sentence. Anything wrong keeps today's sentence for each part. Commercial (which borrows the House sentence) the same, naming its three parts.
 //
 // Run with: npm test
 import { after, describe, it } from "node:test";
@@ -67,9 +67,18 @@ describe("A. Dilapidation House garage: one sentence when nothing is wrong with 
       assert.ok(t.includes(ONE), t);
     }
   });
-  it("Commercial's garage (no eaves question) keeps a sentence for each part", () => {
-    const t = text(COMMERCIAL, "garage_carport_sheds", { structures: { garage: { present: "yes", walls: ["brick"], cladding: [NV], windowsDoors: [NV], downpipesGutters: [NV] } } });
-    assert.ok(t.includes("There is no visible significant damage to the cladding. There is no visible significant damage to the windows and doors. There is no visible significant damage to the downpipes and gutters."), t);
-    assert.ok(!t.includes("no visible significant damages or gaps"));
+  it("Commercial's garage (no eaves question): one sentence naming only its three parts, the same rules otherwise", () => {
+    const g = (parts) => text(COMMERCIAL, "garage_carport_sheds", { structures: { garage: { present: "yes", walls: ["brick"], ...parts } } });
+    const nv = { cladding: [NV], windowsDoors: [NV], downpipesGutters: [NV] };
+    const t = g(nv);
+    assert.ok(t.includes("There are no visible significant damages or gaps to cladding, windows/doors, downpipes and gutters."), t);
+    assert.doesNotMatch(t, /There is no visible significant damage to the|eaves/);
+    // A problem on any part: a sentence for each part, exactly as before.
+    assert.ok(
+      g({ ...nv, downpipesGutters: ["rusted"] }).includes(
+        "There is no visible significant damage to the cladding. There is no visible significant damage to the windows and doors. The downpipes and gutters are rusted.",
+      ),
+    );
+    assert.ok(g({ ...nv, cladding: [NA] }).includes("There are no visible significant damages or gaps to windows/doors, downpipes and gutters."));
   });
 });
