@@ -20,11 +20,14 @@ export function ReportTextEditor({
   generated,
   locked,
   descriptionBlocks,
+  unprinted,
   onSave,
   onClose,
   onReopen,
 }: {
   section: FormSection;
+  /** Fixed lines (a floor heading) kept in the text but not printed in the report (savedText.ts): not shown here either. */
+  unprinted?: Set<string>;
   /** The text the answers write for this section (no reviewer edits); null when it cannot be worked out here. */
   generated: string | null;
   locked: boolean;
@@ -281,7 +284,7 @@ export function ReportTextEditor({
           <button type="button" onClick={() => addParagraph(null)} style={{ ...tb, marginBottom: "8px" }}>＋ Start writing</button>
         )}
         {paras.map((p) => {
-          if (!p.anat.editable) return <FixedLine key={p.id} anat={p.anat} />;
+          if (!p.anat.editable) return unprinted?.has(p.line) ? null : <FixedLine key={p.id} anat={p.anat} />;
           return (
             <div key={p.id} className={`rte-row${changed(p) ? " is-changed" : ""}`}>
               {p.anat.kind === "defect" && <div style={{ fontSize: "10px", fontWeight: 700, color: "#b91c1c", textTransform: "uppercase", letterSpacing: "0.05em" }}>Defect</div>}

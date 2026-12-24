@@ -30,8 +30,10 @@ import { ReportConditions } from "../../components/ReportConditions";
 import { ReportSection } from "../../components/ReportSection";
 import { ReportWordingStyleContext } from "../../components/reportKit";
 import { wordingFor } from "../../wording/registry";
+import { printedHeading } from "../../wording/types";
+import { linesForEditing, printedLines, unprintedFixedLines } from "../../savedText";
 import { isPrePurchaseLayout } from "../../prepurchase/PrePurchaseReport";
-import { attentionContacts, buildReportHeader, defaultPurposeFor, withExcludedPhotosRemoved, type AttentionContact } from "../../report";
+import { attentionContacts, buildReportHeader, defaultPurposeFor, withExcludedPhotosRemoved, withoutNoDefectsSentence, type AttentionContact } from "../../report";
 import { SectionFieldEditor, PhotoUploadContext, AreaContext } from "../../components/SectionFieldEditor";
 import { constructionSectionText, isConstructionKey } from "../../construction/sectionText";
 import { Cover as ConstructionCover, ConstructionSectionPreview, useConstructionReport } from "../../construction/ConstructionReport";
@@ -59,7 +61,7 @@ import { ChangedBadge, ChangedSectionCompare, ResubmittedBanner } from "../../co
 import { SendToDialog } from "../../components/SendToDialog";
 import { InspectionPeople } from "../../components/InspectionPeople";
 import { changeMark, latestResubmission, previousFor, type InspectionHistory } from "../../reviewRound";
-import { anatomy, applyEdits, diffEdits, hasEdits, joinLines, splitLines, type TextEdits } from "../../textEdits";
+import { anatomy, applyEdits, diffEdits, hasEdits, joinLines, type TextEdits } from "../../textEdits";
 import { EditableText, ReportEditContext, type ReportEditApi } from "../../components/EditableText";
 import { ReportTextEditor } from "../../components/ReportTextEditor";
 import { InlineText } from "../../components/InlineText";
@@ -1412,7 +1414,8 @@ export function ReviewerFormView() {
 
   /** Click-to-edit in the preview: one paragraph of the section's text, saved in place (an empty one is removed). */
   async function saveLineOf(section: FormSection, index: number, text: string) {
-    const lines = splitLines(section.reportText);
+    // the sentences as they print today, so one the report no longer prints is not saved back as the reviewer's own (savedText.ts)
+    const lines = linesForEditing(inspection!, section);
     if (index < 0 || index >= lines.length) return;
     const anat = anatomy(lines[index]!);
     if (!anat.editable) return;
@@ -1458,7 +1461,7 @@ export function ReviewerFormView() {
     };
     const editor = (section.key ?? section.id).startsWith("description")
       ? <DescriptionTextEditor inspection={inspection!} {...props} />
-      : <ReportTextEditor {...props} />;
+      : <ReportTextEditor {...props} section={{ ...shown, reportText: joinLines(linesForEditing(inspection!, shown)) }} unprinted={unprintedFixedLines(inspection!, shown)} />;
     // A document window over the review page: a page-wide sheet, like a word processor's page view.
     return (
       <div data-text-window="" style={{ position: "fixed", inset: 0, zIndex: 950, background: "rgba(15,23,42,0.55)", overflow: "auto", padding: "24px 16px" }}>
@@ -2315,7 +2318,12 @@ export function ReviewerFormView() {
                             ? <ConstructionSectionPreview model={constructionModel} sectionKey={selectedKey} />
                             : (
                               <ReportWordingStyleContext.Provider value={photoRefStyle}>
-                                <ReportEditContext.Provider value={editApiFor(selectedSection)}><ReportSection section={withExcludedPhotosRemoved(shownSection)} compact /></ReportEditContext.Provider>
+                                <ReportEditContext.Provider value={editApiFor(selectedSection)}><ReportSection
+                                  section={withExcludedPhotosRemoved(shownSection)}
+                                  heading={printedHeading(wordingFor(profile), shownSection)}
+                                  printLines={(lines) => printedLines(inspection, shownSection, lines).map(withoutNoDefectsSentence)}
+                                  compact
+                                /></ReportEditContext.Provider>
                               </ReportWordingStyleContext.Provider>
                             )}
                           {editTextButton(selectedSection)}

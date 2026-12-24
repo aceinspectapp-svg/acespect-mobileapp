@@ -69,7 +69,9 @@ describe("Internal Areas: the four movement questions", () => {
         for (const [case_, want] of Object.entries(sentences)) {
           const [value, where] = answerOf(case_);
           const t = text(p, "internal_areas", { [`${prefix}${q}`]: value, [`${prefix}${q}Where`]: where });
-          assert.ok(paras(t).includes(want), `${case_}: ${JSON.stringify(t)}`);
+          // Dilapidation House no longer says that nothing was found (Dec 24 2026, tests/house-internal-and-garage-lines.test.mjs).
+          if (p === HOUSE && case_ === "no") assert.ok(!t.includes(want), t);
+          else assert.ok(paras(t).includes(want), `${case_}: ${JSON.stringify(t)}`);
         }
       });
     }
@@ -82,7 +84,7 @@ describe("Internal Areas: the four movement questions", () => {
         [`${prefix}bindingWindows`]: "not_in_scope",
       };
       const t = paras(text(p, "internal_areas", a));
-      const at = t.indexOf("Bouncy floors were observed at the hallway. No sloping floors were observed. The doors could not be checked for binding as there was no access. Checking the windows for binding was not within the scope of this inspection.");
+      const at = t.indexOf(`Bouncy floors were observed at the hallway. ${p === HOUSE ? "" : "No sloping floors were observed. "}The doors could not be checked for binding as there was no access. Checking the windows for binding was not within the scope of this inspection.`);
       assert.ok(at > 0, JSON.stringify(t));
       assert.equal(t[at - 1], "No access granted to the attic.");
       assert.doesNotMatch(t.join("\n"), /Movement was observed/);

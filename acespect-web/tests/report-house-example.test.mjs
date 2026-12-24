@@ -96,7 +96,7 @@ describe("House example report: External", () => {
         granny_flat: { present: "yes", structureName: "Pergola", attachment: "Attached to house", position: "Rear", walls: [OTHER + "timber"], wallsCondition: SAT, roof: [OTHER + "laserlite roof covering"] },
       },
     }));
-    assert.ok(p.includes("There is a garage to the house at the front, constructed of brick with a tiled roof and concrete hardstand, and is generally in satisfactory state of repair. Sections of the walls and hardstand were obscured by shelving and stored goods."));
+    assert.ok(p.includes("There is a garage attached to the house at the front, constructed of brick with a tiled roof and concrete hardstand, and is generally in satisfactory state of repair. Sections of the walls and hardstand were obscured by shelving and stored goods."));
     assert.ok(p.includes("There is a shed located at the rear of the property, constructed of metal with a metal roof and concrete hardstand, and is generally in satisfactory state of repair. Sections of the walls and hardstand were obscured by shelving and stored goods."));
     assert.ok(p.includes("There is a pergola located at the rear of the property, constructed of timber with a laserlite roof covering, which is generally in satisfactory state of repair."));
   });
@@ -355,7 +355,7 @@ describe("House report: the Nov 2026 template's own sentences", () => {
 
   it("words a carport hidden by a parked car as the template does", () => {
     const p = paras(draft("garage_carport_sheds", { structures: { carport: { present: "yes", attachment: "Attached to house", position: "Left", walls: ["Metal"], wallsCondition: SAT, roof: ["Colorbond"], floor: ["Concrete hardstand"], obscuredBy: ["Parked car/s"] } } }));
-    assert.ok(p.includes("There is a carport to the house at the left, constructed of metal with a colorbond roof and concrete hardstand, and is generally in satisfactory state of repair. A parked car obscured part of the hardstand."), p.join("\n"));
+    assert.ok(p.includes("There is a carport attached to the house at the left, constructed of metal with a colorbond roof and concrete hardstand, and is generally in satisfactory state of repair. A parked car obscured part of the hardstand."), p.join("\n"));
   });
 
   it("words the pool, then its fence and surrounds", () => {

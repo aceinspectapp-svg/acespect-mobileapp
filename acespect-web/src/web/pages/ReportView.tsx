@@ -25,6 +25,7 @@ import { ReportConditionSummary, type ConditionSummaryCategory } from "../compon
 import { ReportPoolSpaDisclaimer } from "../components/ReportPoolSpaDisclaimer";
 import { reportProfileOf } from "../wording/profile";
 import { wordingFor } from "../wording/registry";
+import { printedHeading } from "../wording/types";
 import type { AnswerTree, ConditionSummaryRow } from "../templateFields";
 import { DILAPIDATION_BRAND, PhotoNumberProvider, ReportWordingStyleContext, reportTextStyle, reportTokens, SectionBand } from "../components/reportKit";
 import { ConstructionReportBody, useConstructionReport } from "../construction/ConstructionReport";
@@ -511,7 +512,8 @@ export function ReportView() {
             <ReportSection
               // The heading the report type's template uses for this section, where it differs from the form's name (a part of a
               // section laid out as the template is already carries its heading).
-              section={{ ...withExcludedPhotosRemoved(s), name: reportWording.reportParts ? s.name : reportWording.sectionTitle?.(slug(s), s.answers as AnswerTree | undefined) ?? s.name }}
+              section={withExcludedPhotosRemoved(s)}
+              heading={printedHeading(reportWording, s)}
               hideDamageText={slug(s) in reportWording.composers}
               // A part printed under its own heading: the photos and defects it does not mark itself print with the section's last part.
               generalPhotos={piece?.generalPhotos?.filter((url) => withExcludedPhotosRemoved(s).photos.includes(url))}

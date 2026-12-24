@@ -3,6 +3,7 @@ import { getReportSigner } from "./mockData";
 import { reportProfileOf } from "./wording/profile";
 import { propertyTitle } from "./constants/inspectionData";
 import { removedPhotoKeys } from "./removedPhotos";
+import { printedText } from "./savedText";
 
 /** The front-matter of a Dilapidation Report, derived from Job Information. */
 export interface ReportHeader {
@@ -328,10 +329,14 @@ export function withoutNoDefectsSentence(text: string): string {
     .replace(/^\n+|\n+$/g, "");
 }
 
-/** The inspection as its report prints it: every section's saved report text without the retired sentence (above). */
-export function withoutRetiredSentences<T extends { sections: { reportText: string }[] }>(inspection: T): T {
-  if (!inspection.sections.some((s) => s.reportText?.includes(RETIRED_NO_DEFECTS_SENTENCE))) return inspection;
-  return { ...inspection, sections: inspection.sections.map((s) => (s.reportText?.includes(RETIRED_NO_DEFECTS_SENTENCE) ? { ...s, reportText: withoutNoDefectsSentence(s.reportText) } : s)) };
+/**
+ * The inspection as its report prints it: every section's saved report text without the retired sentence (above), and with the wording
+ * its report type has dropped or corrected since it was saved (savedText.ts).
+ */
+export function withoutRetiredSentences<T extends { type?: string; propertyType?: string; sections: { id?: string; key?: string; reportText: string; answers?: unknown }[] }>(inspection: T): T {
+  const texts = inspection.sections.map((s) => (s.reportText ? withoutNoDefectsSentence(printedText(inspection, s)) : s.reportText));
+  if (texts.every((t, i) => t === inspection.sections[i]!.reportText)) return inspection;
+  return { ...inspection, sections: inspection.sections.map((s, i) => (texts[i] === s.reportText ? s : { ...s, reportText: texts[i]! })) };
 }
 
 export function withExcludedPhotosRemoved(section: FormSection): FormSection {
