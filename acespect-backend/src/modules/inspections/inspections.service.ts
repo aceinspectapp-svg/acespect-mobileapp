@@ -1,3 +1,4 @@
+import { sectionHeadingOf, storedHeadings } from '../../lib/sectionHeadings';
 import { savedFrom, takeSaveNumber } from './saveNumber';
 import { Prisma } from '@prisma/client';
 import { reportClientNameFrom, syncClientFromJobInfo } from './jobInfoClient';
@@ -706,12 +707,12 @@ async function uploadPhoto(
  * each image individually.
  */
 async function getSectionPhotos(sectionId: string): Promise<{ name: string; photos: string[] }> {
-  const section = await prisma.section.findUnique({ where: { id: sectionId }, select: { name: true, photos: true } });
+  const section = await prisma.section.findUnique({ where: { id: sectionId }, select: { key: true, name: true, photos: true, inspection: { select: { sectionHeadings: true } } } });
   if (!section) throw ApiError.notFound('Section not found');
-  // A deleted photo is in no download (lib/photoDeletion.ts).
+  // A deleted photo is in no download (lib/photoDeletion.ts). Named by its heading as the reviewer edited it, if they did (item 13).
   const photos = (section.photos as unknown as string[] | null) ?? [];
   const deleted = await deletedAmong(photoIdsIn(photos));
-  return { name: section.name, photos: photos.filter((u) => !deleted.has(photoIdOf(String(u)) ?? '')) };
+  return { name: sectionHeadingOf(storedHeadings(section.inspection.sectionHeadings), section.key, section.name), photos: photos.filter((u) => !deleted.has(photoIdOf(String(u)) ?? '')) };
 }
 
 /** The photo ids a value holds anywhere inside it (photo lists, answers, defect details): every `/api/v1/media/<id>` link, in order. */
@@ -729,17 +730,20 @@ function mediaIdsIn(value: unknown, out: string[]): void {
  * Every photo of one inspection, grouped by section in report order: the section's own photos, then the photos inside its answers
  * (rows, defect details) and its damage records. A photo used in several places is listed once, under the first section it appears in.
  * Photos a reviewer left out of the report are still included -- they are still the inspection's original photos. Deleted photos are
- * not (lib/photoDeletion.ts): they are in no download and in no count.
+ * not (lib/photoDeletion.ts): they are in no download and in no count. A section is named by its heading as the reviewer edited it, if
+ * they did (item 13, lib/sectionHeadings.ts), as in the report.
  */
 async function getInspectionPhotos(inspectionId: string): Promise<{ jobNo: string | null; sections: { name: string; photoIds: string[] }[] }> {
   const inspection = await prisma.inspection.findUnique({
     where: { id: inspectionId },
     select: {
       jobNo: true,
-      sections: { orderBy: { order: 'asc' }, select: { name: true, photos: true, answers: true, damages: { orderBy: { order: 'asc' }, select: { photos: true } } } },
+      sectionHeadings: true,
+      sections: { orderBy: { order: 'asc' }, select: { key: true, name: true, photos: true, answers: true, damages: { orderBy: { order: 'asc' }, select: { photos: true } } } },
     },
   });
   if (!inspection) throw ApiError.notFound('Inspection not found');
+  const headings = storedHeadings(inspection.sectionHeadings);
   const deleted = await deletedAmong(photoIdsIn(inspection.sections));
   const seen = new Set<string>(deleted);
   const sections = inspection.sections
@@ -749,7 +753,7 @@ async function getInspectionPhotos(inspectionId: string): Promise<{ jobNo: strin
       mediaIdsIn(s.answers, ids);
       for (const d of s.damages) mediaIdsIn(d.photos, ids);
       const photoIds = ids.filter((id) => (seen.has(id) ? false : (seen.add(id), true)));
-      return { name: s.name, photoIds };
+      return { name: sectionHeadingOf(headings, s.key, s.name), photoIds };
     })
     .filter((s) => s.photoIds.length > 0);
   return { jobNo: inspection.jobNo, sections };

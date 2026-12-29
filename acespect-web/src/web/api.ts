@@ -523,6 +523,10 @@ export const api = {
   updateInspection: (id: string, patch: { status?: InspectionStatus; notes?: string; reviewerId?: string | null }) =>
     req<{ inspection: Inspection }>(`/web/inspections/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
 
+  /** One of the report's headings for this inspection (item 13): `text` null = back to the template's heading. */
+  setSectionHeading: (id: string, body: { slot: string; template: string; text: string | null }) =>
+    req<{ inspection: Inspection }>(`/web/inspections/${id}/section-headings`, { method: "PATCH", body: JSON.stringify(body) }),
+
   /**
    * The inspector's own draft-editing endpoint (same one the mobile app and
    * acespect-dashboard use) -- `sections`, when given, replaces the stored

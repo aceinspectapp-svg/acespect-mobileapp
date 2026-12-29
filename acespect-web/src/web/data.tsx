@@ -63,6 +63,8 @@ interface AppData {
     patch: { excludedPhotoUrls?: string[]; photos?: string[] },
   ) => Promise<void>;
   patchInspection: (id: string, patch: { status?: Inspection["status"]; notes?: string }) => Promise<void>;
+  /** One of the report's headings for this inspection (item 13): `text` null = back to the template's. */
+  setSectionHeading: (inspectionId: string, slot: string, template: string, text: string | null) => Promise<void>;
   /** Fetches one inspection again (in full) without changing it -- after an action that changed it on the server. */
   reloadInspection: (id: string) => Promise<void>;
   /** Inspector's own draft save -- replaces the section set. Refreshes the inspection on success. */
@@ -334,6 +336,14 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     [replaceInspection],
   );
 
+  const setSectionHeading = useCallback<AppData["setSectionHeading"]>(
+    async (inspectionId, slot, template, text) => {
+      await api.setSectionHeading(inspectionId, { slot, template, text });
+      await replaceInspection(inspectionId);
+    },
+    [replaceInspection],
+  );
+
   const editSectionPhoto = useCallback<AppData["editSectionPhoto"]>(
     async (inspectionId, sectionId, url, edit) => {
       const { url: next } = await api.editSectionPhoto(sectionId, { url, edit });
@@ -467,6 +477,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     restorePhoto,
     patchDamage,
     patchInspection,
+    setSectionHeading,
     reloadInspection: replaceInspection,
     createInspection,
     saveInspectionDraft,

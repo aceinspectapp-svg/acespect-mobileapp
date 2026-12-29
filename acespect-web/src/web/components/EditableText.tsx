@@ -14,6 +14,8 @@ export interface ReportEditApi {
   lockedReason?: string;
   saveLine?: (index: number, text: string) => Promise<void>;
   saveBlock?: (key: string, text: string, standard: string) => Promise<void>;
+  /** Saves one of the report's headings for this inspection (components/SectionHeading.tsx): `text` null = back to the template's. */
+  saveHeading?: (slot: string, template: string, text: string | null) => Promise<void>;
 }
 export const ReportEditContext = createContext<ReportEditApi | null>(null);
 

@@ -1,3 +1,4 @@
+import { sectionHeadingsService } from './sectionHeadings.service';
 import { prisma } from '../../lib/prisma';
 import { Request, Response } from 'express';
 import { asyncHandler } from '../../utils/asyncHandler';
@@ -158,6 +159,13 @@ export const webController = {
     const { id } = req.params;
     if (!id) throw ApiError.badRequest('Section id is required');
     res.status(200).json(await photoToolsService.deletePhoto(id, req.body, req.user));
+  }),
+
+  setSectionHeading: asyncHandler(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    const { id } = req.params;
+    if (!id) throw ApiError.badRequest('Inspection id is required');
+    res.status(200).json({ inspection: await sectionHeadingsService.setHeading(id, req.body, req.user) });
   }),
 
   updateInspection: asyncHandler(async (req: Request, res: Response) => {

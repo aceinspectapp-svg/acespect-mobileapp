@@ -10,6 +10,7 @@ import { openReportFile, prepareReports, reportFileName, signInAgainHref, type R
 import { SignInAgainError } from "../reportJob";
 import { reportBackAction, reviewPagePath } from "../reportPage";
 import { ReportCover } from "../components/ReportCover";
+import { headingText, ReportHeadingsContext } from "../components/SectionHeading";
 import { FinalReportVersions } from "../components/FinalReportVersions";
 import { getReportLock, REPORT_LOCKED_MESSAGE } from "../finalReports";
 import { reportReview } from "../reportReview";
@@ -32,6 +33,9 @@ import { ConstructionReportBody, useConstructionReport } from "../construction/C
 import { orderedPieces, type ReportPiece } from "../reportParts";
 import { PrePurchaseReportBody, usePrePurchaseSections } from "../prepurchase/PrePurchaseReport";
 import { PostDilapReportBody, useInspectionOriginal } from "../postdilap/PostDilapReport";
+
+/** No headings of the inspection's own (item 13): the template's throughout. */
+const NO_HEADINGS: Record<string, string> = {};
 
 /** Slug used to group sections — backend `key`, or `id` for mock data. */
 const slug = (s: Pick<FormSection, "id" | "key">): string => s.key ?? s.id;
@@ -180,7 +184,7 @@ export function ReportView() {
   // needing their own filter here.
   const conditionSummaryCategories: ConditionSummaryCategory[] = bodySections
     .map((s) => ({
-      sectionName: reportWording.sectionTitle?.(slug(s), s.answers as AnswerTree | undefined) || s.name,
+      sectionName: headingText(inspection?.sectionHeadings, s.key, reportWording.sectionTitle?.(slug(s), s.answers as AnswerTree | undefined) || s.name),
       anchorId: sectionAnchorId(s.id),
       rows: (s.fields as unknown as { conditionSummary?: ConditionSummaryRow[] }).conditionSummary ?? [],
     }))
@@ -363,6 +367,8 @@ export function ReportView() {
           ...(construction || prePurchase ? {} : DILAPIDATION_BRAND),
         }}
       >
+        {/* The reviewer's own headings for this inspection (item 13), printed in place of the template's. */}
+        <ReportHeadingsContext.Provider value={inspection.sectionHeadings ?? NO_HEADINGS}>
         {postDilap ? (
           <PostDilapReportBody inspection={inspection} original={postDilap} header={r} />
         ) : construction ? (
@@ -457,6 +463,7 @@ export function ReportView() {
         </PhotoNumberProvider>
           </>
         )}
+        </ReportHeadingsContext.Provider>
       </div>
       )}
     </div>
@@ -521,6 +528,7 @@ export function ReportView() {
               generalPhotos={piece?.generalPhotos?.filter((url) => withExcludedPhotosRemoved(s).photos.includes(url))}
               untaggedDefects={piece?.untaggedDefects ?? true}
               showHeading={piece?.showHeading ?? true}
+              headingSlot={piece?.headingSlot}
               singleStorey={singleStorey}
               archiveUrl={
                 // Only for sections that have photos at all (judged on the unfiltered section, so a section whose

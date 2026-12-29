@@ -233,6 +233,10 @@ model Inspection {
   status          InspectionStatus @default(DRAFT)
   overallProgress Int              @default(0)
   notes           String           @default("")
+  /// The reviewer's own report headings for this inspection (item 13), printed in place of the template's: a section's own heading
+  /// under its section key ("garage_carport_sheds": "Garage and Carport"), one of the template's part headings under "PART::<heading>".
+  /// Null or no entry: the template's heading. Never empty (lib/sectionHeadings.ts).
+  sectionHeadings Json?
   date            DateTime         @default(now())
   version         Int              @default(1)
   payload         Json?
