@@ -50,7 +50,7 @@ async function detailsOf(input: OfficeDetails, typeId: OfficeTypeId, propertyId:
   const client = input.client.trim();
   const address = input.address.replace(/\s+/g, ' ').trim();
   if (!client || !address) throw new ApiError(400, 'Enter the client and the property address.', 'DETAILS_REQUIRED');
-  if (input.date && !isDay(input.date)) throw new ApiError(400, 'That inspection date is not a real date.', 'BAD_DATE');
+  if (input.date && !isDay(input.date)) throw new ApiError(400, 'That inspection date is not right. Check the day, month and year.', 'BAD_DATE');
   return { jobNo: await writtenJobNo(input.jobNo, typeId, propertyId), client, address, date: input.date || null };
 }
 
@@ -88,7 +88,7 @@ export async function createOfficeInspection(input: OfficeInspectionInput, actor
         status: 'DRAFT', inspectorId: inspector.id, preparedById: actor.id,
         saveNumber: 1, lastSavedAt: new Date(), lastSavedById: actor.id,
         // As the phone saves this section: its answers are its fields too.
-        sections: { create: [{ key: 'job-info', name: 'Job Information', icon: '', order: 1, status: 'PARTIAL', reportText: '', fields: answers, answers, photos: [] }] },
+        sections: { create: [{ key: 'job-info', name: 'Job Information', icon: '📋', order: 1, status: 'PARTIAL', reportText: '', fields: answers, answers, photos: [] }] },
       },
       select: { id: true },
     });

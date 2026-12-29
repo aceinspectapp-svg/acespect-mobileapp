@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { api, clearSession, getStoredUser, getToken, type AuthUser, type PhotoEditSpec, type PhotoPrintSize } from "./api";
 import type { Inspection, SectionReviewStatus, User } from "./mockData";
+import type { OfficeDetails, OfficeKind } from "./officeJobs";
 import { postDilapApi } from "./postDilapApi";
 import { preparingLine } from "./preparing";
 import { composePhoneSections, saveComposedSections } from "./recomposeText";
@@ -75,6 +76,10 @@ interface AppData {
   finalizeInspection: (id: string) => Promise<void>;
   /** Inspector starts a brand-new draft from the web. Refreshes `inspections` and returns the new id. */
   createInspection: (input: Parameters<typeof api.createInspection>[0]) => Promise<string>;
+  /** Admins, "New inspection" (officeJobs.ts): make one and send it to its inspector, change it, cancel it. The list follows. */
+  createOfficeJob: (input: OfficeKind & OfficeDetails) => Promise<Inspection>;
+  changeOfficeJob: (id: string, input: OfficeDetails) => Promise<Inspection>;
+  cancelOfficeJob: (id: string) => Promise<void>;
 }
 
 const Ctx = createContext<AppData | null>(null);
@@ -464,6 +469,19 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     [loadData],
   );
 
+  /** An inspection as the server just answered with it: put into the list, or in place of the one it was. */
+  const putInspection = useCallback((fresh: Inspection): Inspection => {
+    detailAt.current.set(fresh.id, Date.now());
+    setInspections((prev) => [...prev.filter((i) => i.id !== fresh.id), fresh].sort(byDateDesc));
+    return fresh;
+  }, []);
+  const createOfficeJob = useCallback<AppData["createOfficeJob"]>(async (input) => putInspection(await api.createOfficeJob(input)), [putInspection]);
+  const changeOfficeJob = useCallback<AppData["changeOfficeJob"]>(async (id, input) => putInspection(await api.changeOfficeJob(id, input)), [putInspection]);
+  const cancelOfficeJob = useCallback<AppData["cancelOfficeJob"]>(async (id) => {
+    await api.cancelOfficeJob(id);
+    setInspections((prev) => prev.filter((i) => i.id !== id));
+  }, []);
+
   const value: AppData = {
     currentUser,
     loading,
@@ -495,6 +513,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     setSectionHeading,
     reloadInspection: replaceInspection,
     createInspection,
+    createOfficeJob,
+    changeOfficeJob,
+    cancelOfficeJob,
     saveInspectionDraft,
     finalizeInspection,
   };

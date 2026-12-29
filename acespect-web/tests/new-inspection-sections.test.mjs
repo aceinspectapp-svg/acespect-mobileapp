@@ -79,7 +79,8 @@ describe("the sections a new web inspection starts with match the mobile app", (
   });
 
   it("a Construction Stage draft records its stage in Job Information, like the mobile app", () => {
-    assert.deepEqual(web.jobInfoAnswersForNewInspection("construction_stage", "lock_up"), { constructionStage: "lock_up" });
-    assert.equal(web.jobInfoAnswersForNewInspection("dilapidation", "lock_up"), undefined);
+    const typed = { jobNo: "V261204", client: "", address: "", suburb: "", date: "", inspector: "" };
+    assert.deepEqual(web.jobInfoAnswersForNewInspection("construction_stage", "lock_up", typed), { jobNumber: "V261204", constructionStage: "lock_up" });
+    assert.deepEqual(web.jobInfoAnswersForNewInspection("dilapidation", "lock_up", typed), { jobNumber: "V261204" });
   });
 });

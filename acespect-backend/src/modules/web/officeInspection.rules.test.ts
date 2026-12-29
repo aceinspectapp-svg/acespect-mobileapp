@@ -39,7 +39,7 @@ test('Job Information starts with what the office filled in, and leaves out what
   assert.deepEqual(jobInfoAnswers({ ...details, date: null }, con, 'slab'), { jobNumber: 'VIC-261204', clientName: 'A Client', inspectionAddress: '1 Test St, Richmond VIC 3121', assignedInspector: 'CTP', constructionStage: 'slab' });
   assert.equal(jobInfoAnswers(details, { name: null, email: 'con@example.test' }).assignedInspector, 'con@example.test');
   assert.equal(initialsOf('test.inspector@example.test'), 'TI');
-  assert.deepEqual(['2026-12-30', '2026-02-29', '2028-02-29', '2026-13-01', '30/12/2026', '2026-1-2', ''].map(isDay), [true, false, true, false, false, false, false]);
+  assert.deepEqual(['2026-12-30', '2026-02-29', '2028-02-29', '2026-13-01', '30/12/2026', '2026-1-2', '0026-12-30', ''].map(isDay), [true, false, true, false, false, false, false, false]);
 });
 
 test('an office job is unopened until its inspector opens it, and untouched until they save something', () => {

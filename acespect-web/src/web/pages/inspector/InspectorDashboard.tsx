@@ -6,6 +6,8 @@ import { countStatus, INSPECTOR_TABS, withStatus, type StatusFilter } from "../.
 import { InspectionType } from "../../components/InspectionType";
 import { StatusTabs, useStatusTab } from "../../components/StatusTabs";
 import { SentFromPhone } from "../../components/SentFromPhone";
+import { NewFromTheOffice } from "../../components/OfficeJobMark";
+import { hasNoDateYet, jobPrefixFor, writtenJobNo } from "../../officeJobs";
 import { useAppData } from "../../data";
 import { PageShell, StatusBadge, TableCard, PrimaryBtn } from "../../components/WebLayout";
 import { INSPECTION_TYPES, PROPERTY_TYPES, isValidCombo } from "../../constants/inspectionData";
@@ -128,7 +130,7 @@ export function InspectorDashboard() {
                 {/* Date */}
                 <td style={{ padding: "14px 16px", whiteSpace: "nowrap" }}>
                   <span style={{ fontSize: "13px", color: "#374151" }}>
-                    {new Date(ins.date).toLocaleDateString("en-AU", {
+                    {hasNoDateYet(ins) ? "Not set" : new Date(ins.date).toLocaleDateString("en-AU", {
                       day: "numeric",
                       month: "short",
                       year: "numeric",
@@ -184,6 +186,7 @@ export function InspectorDashboard() {
                 <td style={{ padding: "14px 16px", whiteSpace: "nowrap" }}>
                   <StatusBadge label={cfg.label} color={cfg.color} bg={cfg.bg} />
                   <SentFromPhone inspection={ins} />
+                  <NewFromTheOffice inspection={ins} />
                 </td>
 
                 {/* Actions */}
@@ -323,7 +326,7 @@ const modalFieldStyle: React.CSSProperties = {
  */
 function NewInspectionModal({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
-  const { createInspection } = useAppData();
+  const { createInspection, currentUser } = useAppData();
   const [inspectionTypeId, setInspectionTypeId] = useState(INSPECTION_TYPES[0].id);
   const [propertyTypeId, setPropertyTypeId] = useState("");
   const [stageId, setStageId] = useState("");
@@ -359,8 +362,11 @@ function NewInspectionModal({ onClose }: { onClose: () => void }) {
     setError(null);
     try {
       const propertyType = PROPERTY_TYPES.find((p) => p.id === propertyTypeId)!;
-      // The sections this report type starts with -- the same list the mobile app shows (for Construction Stage, the chosen stage's).
-      const jobInfoAnswers = jobInfoAnswersForNewInspection(inspectionTypeId, stageId);
+      // The number as the Job Information form writes it, so the lists, the form and the phone show the same one.
+      const number = writtenJobNo(jobNo, await jobPrefixFor(inspectionTypeId, propertyTypeId)) || jobNo.trim();
+      // The sections this report type starts with -- the same list the mobile app shows (for Construction Stage, the chosen stage's). What was
+      // typed here is also what Job Information starts with, so it is not asked for again there, or on the phone.
+      const jobInfoAnswers = jobInfoAnswersForNewInspection(inspectionTypeId, stageId, { jobNo: number, client, address, suburb, date, inspector: currentUser?.name ?? "" });
       const sections = sectionsForNewInspection(inspectionTypeId, propertyTypeId, stageId).map((s, idx) => ({
         key: s.key,
         name: s.name,
@@ -369,14 +375,14 @@ function NewInspectionModal({ onClose }: { onClose: () => void }) {
         status: "pending" as const,
         reportText: "",
         fields: {},
-        ...(s.key === "job-info" && jobInfoAnswers ? { answers: jobInfoAnswers } : {}),
+        ...(s.key === "job-info" ? { answers: jobInfoAnswers, fields: jobInfoAnswers } : {}),
         photos: [],
         damages: [],
       }));
       const id = await createInspection({
         inspectionType: selectedType.title,
         propertyType: propertyType.title,
-        jobNo: jobNo.trim(),
+        jobNo: number,
         address: address.trim(),
         suburb: suburb.trim(),
         client: client.trim(),

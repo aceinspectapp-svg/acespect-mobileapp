@@ -4,6 +4,7 @@ import { RETURNED_STATUS, statusConfigOf } from "../../mockData";
 import { ADMIN_TABS, countStatus, statusColors, statusListPath, withStatus, type StatusFilter } from "../../inspectionStatus";
 import { clearListFilters } from "../../components/StatusTabs";
 import { useAppData } from "../../data";
+import { hasNoDateYet } from "../../officeJobs";
 import { withPreparing } from "../../preparing";
 import { PageShell, StatCard, StatusBadge, Card } from "../../components/WebLayout";
 
@@ -152,7 +153,7 @@ export function AdminDashboard() {
                       marginLeft: "8px",
                     }}
                   >
-                    {new Date(ins.date).toLocaleDateString("en-AU", {
+                    {hasNoDateYet(ins) ? "No date yet" : new Date(ins.date).toLocaleDateString("en-AU", {
                       day: "numeric",
                       month: "short",
                     })}

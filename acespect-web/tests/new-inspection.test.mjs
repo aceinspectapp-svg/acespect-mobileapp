@@ -129,11 +129,12 @@ describe("New inspection", () => {
     for (const other of ["src/web/pages/reviewer/ReviewerInspections.tsx", "src/web/pages/reviewer/ReviewerDashboard.tsx"]) assert.doesNotMatch(src(other), /NewInspectionDialog|preparing/, other);
   });
   it("asks whether there is a prior inspection, and does nothing before that is answered", () => {
-    const window = html(createElement(NewInspectionDialog, { onClose: () => undefined }));
+    const window = html(createElement(NewInspectionDialog, { onClose: () => undefined, onSent: () => undefined }));
     assert.deepEqual([...window.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)/g)].map((m) => m[2]), ["Dilapidation", "Pre-Purchase", "Construction Stage", "Investigations", "Choose…", "Residential House", "Apartment", "Commercial Properties", "Public Assets"]);
     assert.match(window, /Is there a prior inspection of this property\?/);
     assert.deepEqual([...window.matchAll(/data-prior="(\w+)" aria-pressed="(\w+)"/g)].map((m) => m.slice(1, 3)), [["no", "false"], ["yes", "false"]]);
-    assert.match(window, /<button type="button" data-new-inspection-go="" disabled=""/);
+    assert.match(window, /<button type="button" data-new-inspection-go="" disabled=""[^>]*>Continue</);
+    assert.doesNotMatch(window, /data-new-client|data-new-inspector|data-new-stage/, "the rest is asked for once it is known which of the two it is (office-inspection.test.mjs)");
   });
   it("says what is still missing, one thing at a time", () => {
     const file = { name: "V240848 report.PDF", size: 5_000_000 };

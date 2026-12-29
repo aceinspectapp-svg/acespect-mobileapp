@@ -18,6 +18,9 @@ import { canEditInspection, canMoveToReview, canReturnToInspector } from "../../
 import { ReturnToInspectorDialog } from "../../components/ReturnToInspectorDialog";
 import { MoveToReviewDialog } from "../../components/MoveToReviewDialog";
 import { MoveToReviewButton, SentFromPhoneBanner } from "../../components/SentFromPhone";
+import { NotStartedBanner } from "../../components/OfficeJobMark";
+import { ChangeOfficeJobDialog } from "../../components/ChangeOfficeJobDialog";
+import { canChangeOfficeJob, oneLineAddress } from "../../officeJobs";
 import { getReportLock } from "../../finalReports";
 import { useAppData, useInspectionDetail } from "../../data";
 import { PostDilapPreview, PostDilapReviewPanel, isPostDilapKey, useInspectionOriginal } from "../../postdilap/PostDilapReport";
@@ -58,6 +61,7 @@ import { unanswered, withoutOwnRequirements } from "../../previousStage/logic";
 import { ActiveTemplate, AnswerTree, AnswerValue, TemplateFieldOption, flattenSectionToDraft, fetchActiveTemplate, listMissingItems } from "../../templateFields";
 import { startedOnOlderForm, withConstructionAge } from "../../constructionAge";
 import { markOlderForm, withAutoAnswers } from "../../defectQuestion";
+import { missingSections } from "../../missingSections";
 import { inspectionIdFromTitle, propertyIdFromTitle } from "../../constants/inspectionData";
 import { reportProfileOf } from "../../wording/profile";
 import { api, resolveMediaUrl } from "../../api";
@@ -921,6 +925,7 @@ export function ReviewerFormView() {
   const [takeError, setTakeError] = useState<string | null>(null);
   const [returning, setReturning] = useState(false);
   const [movingToReview, setMovingToReview] = useState(false);
+  const [changingJob, setChangingJob] = useState(false);
   const [sending, setSending] = useState(false);
   // The Report button on an inspection that is not reviewed yet (with the inspector, or sections not approved): the "can't be generated yet" dialog.
   const [notReviewed, setNotReviewed] = useState<NotReviewed | null>(null);
@@ -1042,6 +1047,10 @@ export function ReviewerFormView() {
   // Returned to the inspector: they are correcting it, so it is read-only here until they send it for review again.
   const returned = isReturned(inspection);
   const sentFromPhone = sentFromPhoneAt(inspection);
+  // Whole sections this report type should have with nothing in them (missingSections.ts): named above the review until it is approved. Not
+  // while its inspector is still doing it for the first time: those are only not done yet.
+  const beingDone = inspection.status === "draft" && !returned && !sentFromPhone;
+  const notFilledIn = inspection.status === "approved" || beingDone ? [] : missingSections(inspection, postDilapOriginal).map((m) => m.name);
   const canEdit = canEditInspection(currentUser, inspection) && !returned;
   const canReturn = reportLocked === false && canReturnToInspector(currentUser, inspection, reportLocked);
   const revisionNotes = inspection.sections.filter((s) => s.reviewStatus === "revision-requested").map((s) => ({ name: s.name, comment: s.reviewComment ?? "" }));
@@ -1614,8 +1623,8 @@ export function ReviewerFormView() {
             <span style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.06em" }}>
               Review
             </span>
-            <h1 title={`${inspection.address}, ${inspection.suburb}`} style={{ fontSize: "16px", fontWeight: 700, color: "#1a2a4a", margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {inspection.address}, {inspection.suburb}
+            <h1 title={oneLineAddress(inspection)} style={{ fontSize: "16px", fontWeight: 700, color: "#1a2a4a", margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {oneLineAddress(inspection)}
             </h1>
             <span style={{ fontSize: "12px", color: "#94a3b8", flexShrink: 0 }}>
               {inspection.jobNo}
@@ -1743,7 +1752,13 @@ export function ReviewerFormView() {
       {!returned && sentFromPhone && (
         <SentFromPhoneBanner at={sentFromPhone} inspectorName={inspectorName} onMove={canMoveToReview(currentUser, inspection) ? () => setMovingToReview(true) : null} />
       )}
+      {currentUser?.role === "admin" && canChangeOfficeJob(inspection) && <NotStartedBanner inspectorName={inspectorName} onChange={() => setChangingJob(true)} />}
       {!returned && resubmission && <ResubmittedBanner resubmission={resubmission} />}
+      {notFilledIn.length > 0 && (
+        <div data-missing-sections="" role="status" style={{ flexShrink: 0, background: "#fffbeb", borderBottom: "1px solid #fde68a", padding: "8px 24px", fontSize: "12px", color: "#92400e" }}>
+          <strong>Not filled in by the inspector:</strong> {notFilledIn.join(", ")}.
+        </div>
+      )}
       {returnNotice && !returned && (
         <div role="alert" style={{ flexShrink: 0, background: "#fef2f2", borderBottom: "1px solid #fecaca", padding: "8px 24px", fontSize: "12px", color: "#991b1b" }}>{returnNotice}</div>
       )}
@@ -1779,6 +1794,13 @@ export function ReviewerFormView() {
 
       {notReviewed && <ReportNotReviewedDialog review={notReviewed} onClose={() => setNotReviewed(null)} />}
 
+      {changingJob && (
+        <ChangeOfficeJobDialog
+          inspection={inspection}
+          onClose={() => setChangingJob(false)}
+          onDone={(text, cancelled) => { setChangingJob(false); if (cancelled) navigate(listBefore ?? "/admin/inspections", { state: { notice: text } }); }}
+        />
+      )}
       {movingToReview && (
         <MoveToReviewDialog
           inspection={inspection}

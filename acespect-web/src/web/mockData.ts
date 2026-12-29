@@ -133,6 +133,11 @@ export interface Inspection {
   /** Set for a post-dilapidation: the prior report it is compared with, as the lists name it (`id` opens it for an admin; all null when
    *  another reviewer holds the inspection). Null or absent: an inspection of its own. */
   priorReport?: { id: string | null; jobNo: string | null; dateText: string | null } | null;
+  /**
+   * Made by the office for its inspector ("New inspection", officeJobs.ts), until they have saved something in it; null or absent for any
+   * other. `notStarted`: not opened by them yet, so an admin can still change or cancel it. `dateSet` false: `date` is only the day it was made.
+   */
+  officeJob?: { byId: string; notStarted: boolean; dateSet: boolean; stageId: string | null } | null;
   /** Not an inspection yet: a post-dilapidation an admin is preparing, by how far its prior report is (preparing.ts). Never from the server. */
   preparing?: PreparingState;
 }
