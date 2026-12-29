@@ -174,6 +174,11 @@ export function InspectionSectionsScreen({
         onBack={() => navigation.goBack()}
         actions={[
           {
+            icon: 'images-outline',
+            accessibilityLabel: 'Photos',
+            onPress: () => navigation.navigate('PhotoGallery'),
+          },
+          {
             icon: 'home-outline',
             accessibilityLabel: 'Home',
             onPress: () => navigation.popToTop(),

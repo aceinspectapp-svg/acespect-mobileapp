@@ -56,6 +56,8 @@ export type AppStackParamList = {
   // "Add extra structure / room" — inspector names a one-off section not
   // covered by the fixed list (a pergola, granny flat, spare room, etc).
   AddCustomSection: undefined;
+  // Every photo of the open inspection, by section: full screen, zoom, delete (item 12).
+  PhotoGallery: undefined;
   // Renders the shared generic template for one inspector-added custom
   // section. `sectionKey` is that instance's own unique draft key;
   // `sectionName` is what the inspector typed for it.
