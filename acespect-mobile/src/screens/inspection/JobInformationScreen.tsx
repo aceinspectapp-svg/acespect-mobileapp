@@ -18,6 +18,7 @@ import { useInspectionDraft } from '../../context/InspectionDraftContext';
 import { ActiveTemplate, getActiveTemplateCached, TemplateField } from '../../services/templateApi';
 import { missingAnswers, missingText } from '../../utils/missingAnswers';
 import { pinAllSectionTemplates } from '../../utils/pinAllSectionTemplates';
+import { todayIso } from '../../utils/returnedDraft';
 import { FieldListRenderer } from '../../components/inspection/fieldRenderers';
 import { applyChange, isGateSatisfied, type AnswerChange, type AnswerValue } from '../../components/inspection/fieldRenderers/types';
 import { useSectionAnswers } from '../../hooks/useSectionAnswers';
@@ -115,8 +116,6 @@ export function JobInformationScreen({
   // inspector, client and address into every real inspection.)
   useEffect(() => {
     if (!template) return;
-    const d = new Date();
-    const todayIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const inspectorName = user?.name || user?.email || '';
     change((prev) => {
       const next = { ...prev };
@@ -124,7 +123,7 @@ export function JobInformationScreen({
       if (selection.stageId) next.constructionStage = selection.stageId;
       for (const f of template.fields) {
         if (next[f.key] !== undefined) continue;
-        if (f.type === 'date') next[f.key] = todayIso;
+        if (f.type === 'date') next[f.key] = todayIso();
         else if (f.key === 'assignedInspector') next[f.key] = selection.stageId ? initialsOf(inspectorName) : inspectorName;
         else next[f.key] = '';
       }

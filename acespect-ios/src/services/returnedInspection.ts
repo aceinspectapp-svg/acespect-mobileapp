@@ -6,7 +6,7 @@ import { allHeld, keepOlderCopy, setKnownSaveNumber } from './serverCopy';
 import { loadDraft, listDrafts, saveDraft } from './drafts';
 import { forgetDraft, unsentPartOf } from './liveSync';
 import { loadOriginal, prefetchOriginalPhotos } from './postDilap';
-import { photosOf, snapshotFromReturned, withLocalPhotos } from '../utils/returnedDraft';
+import { photosOf, snapshotFromReturned, withLocalPhotos, withStartDate } from '../utils/returnedDraft';
 import { rememberUploadedPhotos } from './syncManager';
 import { recordEvent } from './auditEvents';
 
@@ -107,7 +107,7 @@ async function openServerCopy(inspection: ReturnedInspectionFull, onProgress?: (
   await setKnownSaveNumber(id, inspection.saveNumber);
   if (!inspection.returnedAt) {
     recordEvent('inspection.continued', { inspectionId: id, jobNo: inspection.jobNo ?? undefined, message: 'Unfinished inspection continued on this phone from the server copy', metadata: { photos: photos.size, sections: inspection.sections.length, saveNumber: inspection.saveNumber } });
-    return snapshotFromReturned(withLocalPhotos(inspection, localById));
+    return snapshotFromReturned(withStartDate(withLocalPhotos(inspection, localById)));
   }
   recordEvent('returned.opened', { inspectionId: id, jobNo: inspection.jobNo ?? undefined, message: 'Returned inspection opened on the phone for changes', metadata: { photos: photos.size, sections: inspection.sections.length } });
   return snapshotFromReturned(withLocalPhotos(inspection, localById));

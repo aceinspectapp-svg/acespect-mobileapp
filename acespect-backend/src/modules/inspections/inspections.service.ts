@@ -541,6 +541,8 @@ async function draftForEdit(id: string, inspectorId: string, mode: 'returned' | 
     baselineInspectionId: row.baselineInspectionId,
     // A Post-Dilapidation job from an original report: the phone reads the original through this job's own id.
     baselineReportId: row.baselineReportId,
+    // Made by the office ("New inspection"): discarding it on the phone leaves this copy.
+    fromOffice: !!row.preparedById,
     payload: row.payload ?? null,
     returnedAt: row.returnedAt ? row.returnedAt.toISOString() : null,
     returnedBy: row.returnedById ? names.get(row.returnedById) ?? null : null,
@@ -571,6 +573,12 @@ const heldBy = (inspectorId: string): Prisma.InspectionWhereInput => ({ OR: [{ w
  * "Last saved 10:42" and how much is in each, and the ones the office made for them (`newFromOffice`). An assigned Post-Dilapidation job
  * nobody has started yet is not here (it is under Assigned Jobs).
  */
+/** The construction stage chosen in Job Information ("slab"), or null. */
+function stageIdOf(sections: { key: string; answers: unknown }[]): string | null {
+  const id = (sections.find((s) => s.key === 'job-info')?.answers as { constructionStage?: unknown } | null | undefined)?.constructionStage;
+  return typeof id === 'string' && id ? id : null;
+}
+
 async function listInProgress(inspectorId: string) {
   const rows = await prisma.inspection.findMany({
     where: { status: 'DRAFT', returnedAt: null, submittedAt: null, submittedFromPhoneAt: null, ...heldBy(inspectorId), sections: { some: {} } },
@@ -593,6 +601,8 @@ async function listInProgress(inspectorId: string) {
     saveNumber: r.saveNumber,
     lastSavedAt: (r.lastSavedAt ?? r.updatedAt).toISOString(),
     lastSavedFrom: savedFrom(r.lastSavedDevice),
+    // Two stages of one building job have the same number: the phone names the stage as well.
+    stageId: stageIdOf(r.sections),
     // Made by the office and nothing done in it yet: the phone lists it as "New from the office".
     newFromOffice: isUntouched(r),
     assignmentId: r.baselineInspectionId || r.baselineReportId ? r.id : null,

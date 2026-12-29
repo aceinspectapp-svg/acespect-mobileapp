@@ -194,6 +194,8 @@ export interface ReturnedInspectionFull extends Omit<ReturnedInspection, 'return
   baselineInspectionId: string | null;
   /** A Post-Dilapidation job made from an original report. */
   baselineReportId?: string | null;
+  /** Made by the office ("New inspection" on the website): its copy on the server is never removed from here. */
+  fromOffice?: boolean;
   nextPhotoNumber: number;
   photoCount: number;
   /** Which copy this is (services/serverCopy.ts): this phone's saves are based on it. */
@@ -205,7 +207,7 @@ export interface ReturnedInspectionFull extends Omit<ReturnedInspection, 'return
   sections: ReturnedSection[];
 }
 
-/** One of the inspector's unfinished inspections on the server ("On another device"). */
+/** One of the inspector's unfinished inspections on the server ("New from the office", "On another device"). */
 export interface InProgressInspection {
   id: string;
   inspectionType: string;
@@ -223,6 +225,10 @@ export interface InProgressInspection {
   saveNumber: number;
   lastSavedAt: string;
   lastSavedFrom: 'phone' | 'web' | 'office';
+  /** The construction stage chosen in it ("slab"). Not sent by a server from before Dec 2026. */
+  stageId?: string | null;
+  /** Made by the office for this inspector, and nothing done in it yet. */
+  newFromOffice?: boolean;
   assignmentId: string | null;
   baselineInspectionId: string | null;
   baselineReportId: string | null;

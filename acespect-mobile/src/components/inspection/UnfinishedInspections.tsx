@@ -11,8 +11,10 @@ import { unsentByDraft, type DraftUnsent } from '../../services/unsent';
 import { allHeld, heldText, subscribeHeld, type HeldCopy } from '../../services/serverCopy';
 import { getInProgressInspections, type InProgressInspection } from '../../services/inspectionApi';
 import { continueOnThisPhone, PhotoDownloadFailed } from '../../services/returnedInspection';
+import { acceptProfileTemplateUpdates } from '../../services/templateApi';
 import { pinAllSectionTemplates } from '../../utils/pinAllSectionTemplates';
 import { cancelSubmitAfterSync, retrySubmitAfterSync, subscribeWaitingSubmits, type WaitingSubmit } from '../../services/submitAfterSync';
+import { CONSTRUCTION_STAGE_BY_ID } from '../../constants/constructionStages';
 
 const edited = (iso: string) => {
   const d = new Date(iso);
@@ -30,6 +32,9 @@ const savedAt = (iso: string) => {
  * "Unfinished inspections": every inspection on this phone not yet submitted (services/drafts.ts), newest first. Each can be resumed, or
  * discarded after a confirmation. Starting a new inspection never throws one of these away. Shows the photo space they use, and warns when
  * the phone is low on space or the drafts hold a lot of photos.
+ *
+ * - "New from the office", first: inspections the office made for this inspector ("New inspection" on the website) that nobody has begun.
+ *   Start downloads one, with its Job Information filled in, and opens it. Discarding it later removes only this phone's copy.
  *
  * Continue on another device:
  * - "On another device": the inspector's unfinished inspections on the server that this phone does not hold (started or carried on on
@@ -68,7 +73,7 @@ export function UnfinishedInspections({ onResume }: { onResume: (snapshot: Draft
   useEffect(() => subscribeHeld(() => { allHeld().then(setHeld).catch(() => undefined); }), []);
 
   /** Download the server's copy and open it (asks first when some of its photos have not reached the server yet). */
-  const continueHere = async (id: string, label: string, pendingPhotos: number) => {
+  const continueHere = async (id: string, label: string, pendingPhotos: number, office = false) => {
     if (opening) return;
     if (pendingPhotos > 0) {
       const go = await new Promise<boolean>((done) =>
@@ -87,16 +92,18 @@ export function UnfinishedInspections({ onResume }: { onResume: (snapshot: Draft
     setOpening({ id, done: 0, total: 0 });
     try {
       const snapshot = await continueOnThisPhone(draft, id, (done, total) => setOpening({ id, done, total }));
-      onResume(snapshot);
       const { inspectionTypeId, propertyTypeId, stageId } = snapshot.top;
+      // One nobody has begun starts on the newest Construction Stage forms, as a new inspection on this phone does.
+      if (office && inspectionTypeId === 'construction_stage' && propertyTypeId) await acceptProfileTemplateUpdates('construction_stage', propertyTypeId).catch(() => undefined);
+      onResume(snapshot);
       if (inspectionTypeId && propertyTypeId) pinAllSectionTemplates(draft, inspectionTypeId, propertyTypeId, stageId);
     } catch (e) {
       const status = (e as { response?: { status?: number } }).response?.status;
       Alert.alert(
         'Could not open it',
         e instanceof PhotoDownloadFailed ? e.message
-          : status === 409 ? 'This inspection is no longer unfinished: it was submitted, or passed to another inspector.'
-          : status === 404 ? 'This inspection is no longer on the server.'
+          : status === 409 || status === 403 ? 'This inspection is no longer unfinished: it was submitted, or passed to another inspector.'
+          : status === 404 ? (office ? 'The office has cancelled this inspection.' : 'This inspection is no longer on the server.')
           : 'Check the connection and try again.',
       );
     } finally {
@@ -153,7 +160,9 @@ export function UnfinishedInspections({ onResume }: { onResume: (snapshot: Draft
         ? ' The copy your reviewer sent back stays on the server; you can open it again from "Returned to you".'
         : item.assignmentId
           ? ' The assigned job stays on the server; you can open it again from "Assigned jobs".'
-          : '';
+          : item.fromOffice
+            ? ' The office made this inspection, so it stays on the server; you can open it again from this list.'
+            : '';
     // Work the server never got is lost with it: said first, never dropped silently.
     const lost = held[item.draftId] ? neverSent(held[item.draftId]!, unsent[item.draftId]) : notSent(unsent[item.draftId]);
     const lostNote = lost ? `\n\nNever sent to the server, and lost if you discard: ${lost}.` : '';
@@ -178,8 +187,52 @@ export function UnfinishedInspections({ onResume }: { onResume: (snapshot: Draft
   // On the server and not on this phone (a copy set aside as older does not count: Continue is offered on it as well).
   const here = new Set(items.filter((d) => !held[d.draftId]?.keptAside).flatMap((d) => [d.draftId, d.assignmentId].filter((x): x is string => !!x)));
   const others = elsewhere.filter((e) => !here.has(e.id));
+  const newFromOffice = others.filter((e) => e.newFromOffice);
+  const onOtherDevice = others.filter((e) => !e.newFromOffice);
   if (items.length === 0 && others.length === 0) return null;
   const warn = space && (space.lowStorage || space.manyPhotos);
+
+  /** One that is on the server and not on this phone: to start (new from the office), or to go on with. */
+  const onServer = (e: InProgressInspection) => {
+    const label = e.jobNo || e.address || `${e.inspectionType} (${e.propertyType})`;
+    const office = !!e.newFromOffice;
+    const stage = e.stageId ? CONSTRUCTION_STAGE_BY_ID[e.stageId]?.title : undefined;
+    return (
+      <View key={e.id} testID={`${office ? 'office' : 'elsewhere'}-${e.id}`} style={styles.card}>
+        <View style={styles.main}>
+          <Text style={styles.job} numberOfLines={1}>{e.jobNo || 'No job number yet'}</Text>
+          {!!e.address && <Text style={styles.meta} numberOfLines={1}>{e.address}</Text>}
+          <Text style={styles.meta} numberOfLines={1}>
+            {e.inspectionType} · {stage ?? e.propertyType}{e.assignmentId ? ' · Assigned' : ''}
+          </Text>
+          {office ? (
+            <Text testID={`sent-${e.id}`} style={styles.when} numberOfLines={1}>Sent {savedAt(e.lastSavedAt)}{e.client ? ` · ${e.client}` : ''}</Text>
+          ) : (
+            <Text testID={`last-saved-${e.id}`} style={styles.when}>
+              Last saved {savedAt(e.lastSavedAt)}{e.lastSavedFrom === 'web' ? ' on the web' : ''} · {e.sections} section{e.sections === 1 ? '' : 's'} · {e.photos} photo{e.photos === 1 ? '' : 's'}
+            </Text>
+          )}
+          {e.pendingPhotos > 0 && (
+            <Text style={styles.unsent}>{e.pendingPhotos} photo{e.pendingPhotos === 1 ? '' : 's'} not on the server yet</Text>
+          )}
+          {opening?.id === e.id && opening.total > 0 && (
+            <Text style={styles.meta}>Downloading photos {opening.done} of {opening.total}…</Text>
+          )}
+        </View>
+        <View style={styles.actions}>
+          <Pressable
+            testID={`${office ? 'start' : 'continue'}-${e.id}`}
+            style={styles.resume}
+            onPress={() => void continueHere(e.id, label, e.pendingPhotos, office)}
+            hitSlop={6}
+            accessibilityLabel={`${office ? 'Start' : 'Continue'} ${label}`}
+          >
+            {opening?.id === e.id ? <ActivityIndicator color={colors.accentBlueFg} /> : <Text style={styles.resumeText}>{office ? 'Start' : 'Continue'}</Text>}
+          </Pressable>
+        </View>
+      </View>
+    );
+  };
 
   return (
     <View testID="unfinished-inspections" style={styles.wrap}>
@@ -201,6 +254,13 @@ export function UnfinishedInspections({ onResume }: { onResume: (snapshot: Draft
           </Text>
         </View>
       )}
+      {newFromOffice.length > 0 && (
+        <View testID="new-from-office">
+          <Text style={[styles.title, styles.otherTitle]}>New from the office</Text>
+          {newFromOffice.map(onServer)}
+        </View>
+      )}
+      {newFromOffice.length > 0 && items.length > 0 && <Text testID="on-this-phone" style={[styles.title, styles.otherTitle]}>On this phone</Text>}
       {items.map((item) => (
         <View key={item.draftId} testID={`draft-${item.draftId}`} style={styles.card}>
           <Pressable style={styles.main} onPress={() => void resume(item)} accessibilityRole="button" accessibilityLabel={`Resume ${item.jobNo || item.address || 'inspection'}`}>
@@ -208,7 +268,7 @@ export function UnfinishedInspections({ onResume }: { onResume: (snapshot: Draft
             {!!item.address && <Text style={styles.meta} numberOfLines={1}>{item.address}</Text>}
             <Text style={styles.meta} numberOfLines={1}>
               {[item.inspectionType, item.stage ?? item.propertyType].filter(Boolean).join(' · ')}
-              {item.returned ? ' · Returned' : item.assignmentId ? ' · Assigned' : ''}
+              {item.returned ? ' · Returned' : item.assignmentId ? ' · Assigned' : item.fromOffice ? ' · From the office' : ''}
             </Text>
             <Text style={styles.when}>
               Last edited {edited(item.updatedAt)} · {item.photoCount} photo{item.photoCount === 1 ? '' : 's'}
@@ -261,37 +321,10 @@ export function UnfinishedInspections({ onResume }: { onResume: (snapshot: Draft
           </View>
         </View>
       ))}
-      {others.length > 0 && (
+      {onOtherDevice.length > 0 && (
         <View testID="on-another-device">
           <Text style={[styles.title, styles.otherTitle]}>On another device</Text>
-          {others.map((e) => {
-            const label = e.jobNo || e.address || `${e.inspectionType} (${e.propertyType})`;
-            return (
-              <View key={e.id} testID={`elsewhere-${e.id}`} style={styles.card}>
-                <View style={styles.main}>
-                  <Text style={styles.job} numberOfLines={1}>{e.jobNo || 'No job number yet'}</Text>
-                  {!!e.address && <Text style={styles.meta} numberOfLines={1}>{e.address}</Text>}
-                  <Text style={styles.meta} numberOfLines={1}>
-                    {e.inspectionType} · {e.propertyType}{e.assignmentId ? ' · Assigned' : ''}
-                  </Text>
-                  <Text testID={`last-saved-${e.id}`} style={styles.when}>
-                    Last saved {savedAt(e.lastSavedAt)}{e.lastSavedFrom === 'web' ? ' on the web' : ''} · {e.sections} section{e.sections === 1 ? '' : 's'} · {e.photos} photo{e.photos === 1 ? '' : 's'}
-                  </Text>
-                  {e.pendingPhotos > 0 && (
-                    <Text style={styles.unsent}>{e.pendingPhotos} photo{e.pendingPhotos === 1 ? '' : 's'} not on the server yet</Text>
-                  )}
-                  {opening?.id === e.id && opening.total > 0 && (
-                    <Text style={styles.meta}>Downloading photos {opening.done} of {opening.total}…</Text>
-                  )}
-                </View>
-                <View style={styles.actions}>
-                  <Pressable testID={`continue-${e.id}`} style={styles.resume} onPress={() => void continueHere(e.id, label, e.pendingPhotos)} hitSlop={6} accessibilityLabel={`Continue ${label}`}>
-                    {opening?.id === e.id ? <ActivityIndicator color={colors.accentBlueFg} /> : <Text style={styles.resumeText}>Continue</Text>}
-                  </Pressable>
-                </View>
-              </View>
-            );
-          })}
+          {onOtherDevice.map(onServer)}
         </View>
       )}
     </View>

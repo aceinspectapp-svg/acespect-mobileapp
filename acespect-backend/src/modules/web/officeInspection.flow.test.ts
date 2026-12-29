@@ -146,6 +146,7 @@ test('the office makes an inspection and sends it to an inspector', { skip: url 
       assert.equal((await call('b', 'GET', `/web/inspections/${dated.id}`)).status, 404);
       const onPhone = await mine('a', dated.id);
       assert.deepEqual([onPhone?.newFromOffice, onPhone?.jobNo, onPhone?.date, onPhone?.sections, onPhone?.assignmentId], [true, 'VIC-990011', '2026-12-30', 0, null]);
+      assert.deepEqual([onPhone?.stageId, (await mine('a', staged.id))?.stageId], [null, 'lock_up'], 'two stages of one job have the same number');
       assert.equal(await mine('b', dated.id), undefined);
       // Looking at it, the admin has not opened it for the inspector.
       assert.equal((await call('admin', 'GET', `/web/inspections/${dated.id}`)).status, 200);
@@ -212,6 +213,7 @@ test('the office makes an inspection and sends it to an inspector', { skip: url 
       const got = await call('a', 'GET', `/inspections/${made.id}/continue`);
       assert.equal(got.status, 200);
       assert.deepEqual([got.body.inspection.jobNo, got.body.inspection.saveNumber, got.body.inspection.sections.map((s: Json) => [s.key, s.answers.clientName, 'inspectionDate' in s.answers])], ['VIC-990041', 1, [['job-info', `${tag} client`, false]]]);
+      assert.equal(got.body.inspection.fromOffice, true, 'the phone asks for no removal when its copy is discarded');
       const opened = (await row(made.id))!.openedAt;
       assert.ok(opened);
       outbox.length = 0;
