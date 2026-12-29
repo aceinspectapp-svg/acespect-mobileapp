@@ -10,7 +10,7 @@ import { initSubmitAfterSync } from '../services/submitAfterSync';
 import { attachOpenInspection, initInspectionExit, noteSwitchingTo } from '../services/inspectionExit';
 import { buildPayloadFromSnapshot } from '../services/draftPayload';
 import { getCurrentUserId, subscribeCurrentUser } from '../services/owner';
-import { forgetRemovedPhoto, noteSectionAnswers, resetPhotoBackup } from '../services/syncManager';
+import { forgetRemovedPhoto, noteSectionAnswers, resetPhotoBackup, uploadedUrl } from '../services/syncManager';
 import { recordEvent } from '../services/auditEvents';
 import { heldCopy, knownSaveNumber, releaseHeld } from '../services/serverCopy';
 import { recoverInterruptedCapture } from '../services/recoverCapture';
@@ -72,6 +72,12 @@ export interface DraftTop {
   date?: string;
   notes?: string;
   overallProgress?: number;
+  /**
+   * The server links of photos the inspector deleted after they were uploaded (#113's delete): sent with every section save and the
+   * submit, so the server deletes them too (backend lib/photoDeletion.ts) -- out of the report, the downloads and the counts. A photo not
+   * uploaded yet is only forgotten on the phone.
+   */
+  deletedPhotos?: string[];
   /**
    * Post-Dilapidation job, picked up from the inspector's assigned list --
    * `assignmentId` is the placeholder Inspection admin created (submit fills
@@ -303,6 +309,9 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
 
   const removePhotos = useCallback((uris: string[]) => {
     if (uris.length === 0) return;
+    // Already uploaded: the server is told with the next save (DraftTop.deletedPhotos). Recorded before the swap, which saves the draft.
+    const uploaded = uris.map((u) => uploadedUrl(u)).filter((u): u is string => !!u);
+    if (uploaded.length) topRef.current = { ...topRef.current, deletedPhotos: [...new Set([...(topRef.current.deletedPhotos ?? []), ...uploaded])] };
     swapPhotos(new Map(uris.map((u) => [u, null])));
     recordEvent('photo.removed', { inspectionId: topRef.current.assignmentId ?? topRef.current.draftId, message: `${uris.length} photo(s) removed from the inspection`, metadata: { count: uris.length } });
   }, [swapPhotos]);

@@ -48,7 +48,8 @@ describe("a saved section text is printed without the sentence", () => {
   });
   it("the report page (every report type, and the PDF and Word file made from it) prints the inspection that way", () => {
     const view = readFileSync(resolve(webRoot, "src/web/pages/ReportView.tsx"), "utf8");
-    assert.match(view, /const inspection = useMemo\(\(\) => \(loaded \? withoutRetiredSentences\(loaded\) : loaded\), \[loaded\]\);/);
+    // (Item 11: deleted photos are also taken out, inside: withoutRetiredSentences(withoutDeletedPhotos(loaded)).)
+    assert.match(view, /const inspection = useMemo\(\(\) => \(loaded \? withoutRetiredSentences\((?:withoutDeletedPhotos\(loaded\)|loaded)\) : loaded\), \[loaded\]\);/);
     const docx = readFileSync(resolve(webRoot, "../acespect-backend/src/lib/reportDocx.ts"), "utf8");
     assert.match(docx, /withReportPage\(/, "the Word file is read from the same report page");
   });

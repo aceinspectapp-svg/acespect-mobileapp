@@ -52,6 +52,10 @@ interface AppData {
   revertSectionPhoto: (inspectionId: string, sectionId: string, url: string) => Promise<string>;
   replaceSectionPhoto: (inspectionId: string, sectionId: string, url: string, withUrl: string) => Promise<string>;
   deleteSectionPhoto: (inspectionId: string, sectionId: string, url: string) => Promise<void>;
+  /** Delete a photo (item 11), then the inspection again (its deletedPhotoIds). */
+  softDeletePhoto: (inspectionId: string, url: string, reason?: string) => Promise<void>;
+  /** Restore a deleted photo (admin), then the inspection again. */
+  restorePhoto: (inspectionId: string, photoId: string) => Promise<void>;
   /** Same idea as patchSection, one level down -- a damage record's own photo-exclusion list. */
   patchDamage: (
     inspectionId: string,
@@ -362,6 +366,21 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     [replaceInspection],
   );
 
+  const softDeletePhoto = useCallback<AppData["softDeletePhoto"]>(
+    async (inspectionId, url, reason) => {
+      await api.softDeletePhoto(inspectionId, url, reason);
+      await replaceInspection(inspectionId);
+    },
+    [replaceInspection],
+  );
+  const restorePhoto = useCallback<AppData["restorePhoto"]>(
+    async (inspectionId, photoId) => {
+      await api.restorePhoto(inspectionId, photoId);
+      await replaceInspection(inspectionId);
+    },
+    [replaceInspection],
+  );
+
   const patchDamage = useCallback<AppData["patchDamage"]>(
     async (inspectionId, damageId, patch) => {
       await api.updateDamage(damageId, patch);
@@ -444,6 +463,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     revertSectionPhoto,
     replaceSectionPhoto,
     deleteSectionPhoto,
+    softDeletePhoto,
+    restorePhoto,
     patchDamage,
     patchInspection,
     reloadInspection: replaceInspection,
