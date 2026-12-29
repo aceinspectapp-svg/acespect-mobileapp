@@ -53,6 +53,12 @@ export interface ReportWording {
   descriptionBlocks?(input: { fields: Record<string, unknown>; areaCount: number; areaNames?: string[] }): { works?: string; scope?: string; areas?: string[] };
   /** The heading a section prints under, where this report type's template names it differently from the form ("External" -> "Main structure"). Undefined: the form's name. */
   sectionTitle?(sectionKey: string, answers?: AnswerTree): string | undefined;
+  /**
+   * What the paragraphs of a section's SAVED report text print as today, one for one ("" = no longer printed), for wording that was
+   * dropped or corrected after they were saved: the saved text itself is not changed (see savedText.ts). `description`: the
+   * Description section's answers. Undefined: they print as saved.
+   */
+  savedLines?(sectionKey: string, lines: string[], description?: AnswerTree): string[];
   /** The Description's first paragraph with what Job Information adds to it (Commercial: "The property is a warehouse signed as ..."). */
   descriptionLead?(paragraph: string, jobInfo: Record<string, unknown>): string;
   /**
@@ -116,6 +122,13 @@ export const NO_WORDING: ReportWording = {
   noSummarySections: [],
   absentSlotSections: [],
 };
+
+/** The heading a section prints under in the report ("" = none): the report type's own, or the form's name. */
+export function printedHeading(wording: ReportWording, section: { id: string; key?: string; name: string; answers?: unknown }): string {
+  // A section laid out as the template (reportParts) already carries its headings.
+  if (wording.reportParts) return section.name;
+  return wording.sectionTitle?.(section.key ?? section.id, section.answers as AnswerTree | undefined) ?? section.name;
+}
 
 /** The composer for a section; an inspector-added extra structure (`custom_<name>`) is worded by the `custom_structure` composer. */
 export function composerFor(wording: ReportWording, sectionKey: string): Composer | undefined {

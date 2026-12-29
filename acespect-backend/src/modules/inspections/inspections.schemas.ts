@@ -46,7 +46,7 @@ export const sectionSchema = z.object({
   pendingPhotos: z.number().int().min(0).max(5000).optional(),
   /**
    * Photos of this section the inspector deleted on the phone after they were uploaded (#113's delete): each is deleted on the server
-   * (lib/photoDeletion.ts) before the section is saved. Sent again on later saves; a photo already deleted is left as it is.
+   * (web/deletedPhotos.service.ts) before the section is saved. Sent again on later saves; a photo already deleted is left as it is.
    */
   deletedPhotos: z.array(photoUrlSchema).max(1500).optional(),
 });

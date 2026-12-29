@@ -101,8 +101,6 @@ export interface OriginalsZipDeps {
   fetchOriginalPhoto: (id: string) => Promise<{ body: Readable; fileName: string; original: boolean } | null>;
   /** The photo numbers the latest report of the inspection printed (lib/reportPhotoNumbers.ts); null for a report made before they were kept. */
   getReportPhotoNumbers?: (inspectionId: string) => Promise<PrintedPhotoNumbers | null>;
-  /** Which of these photos are deleted (lib/photoDeletion.ts): a report made before a photo was deleted still lists it; the zip does not. */
-  deletedAmong?: (ids: string[]) => Promise<Set<string>>;
   audit: (e: Record<string, unknown>) => Promise<unknown>;
   logSecurityEvent: typeof logSecurityEvent;
   requireAuth: RequestHandler;
@@ -121,17 +119,17 @@ interface Entry { id: string; folder: string | null; name: string | null }
  * other photos keep their current names: those the report shows without a number in "In report without a number", the rest in
  * "Not in report". A number whose photograph could not be read when the report was made is listed in MISSING PHOTOS.txt.
  */
-export function planByReportNumbers(numbers: PrintedPhotoNumbers, sections: { name: string; photoIds: string[] }[], deleted: Set<string> = new Set()): { entries: Entry[]; unreadNumbers: number[] } {
+export function planByReportNumbers(numbers: PrintedPhotoNumbers, sections: { name: string; photoIds: string[] }[]): { entries: Entry[]; unreadNumbers: number[] } {
   const sectionOf = new Map<string, string>();
   for (const s of sections) for (const id of s.photoIds) if (!sectionOf.has(id)) sectionOf.set(id, s.name);
   const width = Math.max(3, String(numbers.printed.length).length);
   const entries: Entry[] = [];
   const unreadNumbers: number[] = [];
   const printed = new Set<string>();
+  const deleted = new Set(numbers.deleted);
   numbers.printed.forEach((id, i) => {
     if (!id) { unreadNumbers.push(i + 1); return; }
-    // Deleted since that report was made: not in the zip at all (the next report is numbered without it).
-    if (deleted.has(id.toLowerCase())) return;
+    if (deleted.has(id)) return; // the other photos keep the numbers that report printed
     printed.add(id);
     const section = zipName(sectionOf.get(id) ?? '', '');
     entries.push({ id, folder: null, name: `Photo ${String(i + 1).padStart(width, '0')}${section ? ` - ${section}` : ''}` });
@@ -226,8 +224,7 @@ export function makeOriginalPhotosZip(deps: OriginalsZipDeps) {
     // In the report's own numbers when the report that was made last kept them (lib/reportPhotoNumbers.ts).
     const numbers = deps.getReportPhotoNumbers ? await deps.getReportPhotoNumbers(inspectionId).catch(() => null) : null;
     if (numbers) {
-      const deleted = deps.deletedAmong ? await deps.deletedAmong([...numbers.printed, ...numbers.unnumbered].filter(Boolean)) : new Set<string>();
-      const { entries, unreadNumbers } = planByReportNumbers(numbers, sections, deleted);
+      const { entries, unreadNumbers } = planByReportNumbers(numbers, sections);
       const used = new Set<string>();
       for (const entry of entries) {
         if (res.destroyed) return;

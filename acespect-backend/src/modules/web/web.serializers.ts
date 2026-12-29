@@ -3,6 +3,7 @@
 import { inspectionFolderUrl } from '../../lib/storage';
 import { signMediaLinks } from '../../lib/mediaLinks';
 import { storedRevisions } from './assignment.rules';
+import { shownStatus } from './shownStatus';
 import { storedHeadings } from '../../lib/sectionHeadings';
 import type { Damage, Inspection, Section, User } from '@prisma/client';
 
@@ -146,6 +147,7 @@ function lastChange(i: Inspection, sections: { updatedAt: Date }[]): string {
 export function serializeInspectionSummary(i: InspectionWithSectionSummaries) {
   return {
     ...serializeInspection({ ...i, sections: [] } as unknown as InspectionWithSections, false),
+    status: INS_STATUS_TO_WEB[shownStatus(i)], // from the sections, which the line above leaves out
     sections: i.sections.map(serializeSectionSummary),
     detail: false,
     updatedAt: lastChange(i, i.sections),
@@ -197,7 +199,8 @@ export function serializeInspection(i: InspectionWithSections, withSections = tr
     submittedAt: i.submittedAt ? i.submittedAt.toISOString() : null,
     type: i.inspectionType,
     propertyType: i.propertyType,
-    status: INS_STATUS_TO_WEB[i.status],
+    // Draft, submitted, in review or approved: from what has happened to it (shownStatus.ts), not only from the stored status.
+    status: INS_STATUS_TO_WEB[shownStatus(i)],
     overallProgress: i.overallProgress,
     notes: i.notes,
     // The reviewer's own report headings (item 13): printed in place of the template's.

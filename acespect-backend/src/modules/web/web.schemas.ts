@@ -78,11 +78,8 @@ export const photoInfoSchema = z.object({ ids: z.array(z.string().uuid()).max(20
 export const photoOptimizeSchema = z.object({ sectionId: z.string().uuid().optional() });
 export const photoUrlSchema = z.object({ url: z.string().min(1).max(2000) });
 
-/** Delete a photo (item 11): which photo, and why (optional, shown in the admin's list and the audit trail). */
-export const photoSoftDeleteSchema = z.object({ url: z.string().min(1).max(2000), reason: z.string().max(500).optional() });
-
-/** Restore a deleted photo (admin). */
-export const photoRestoreSchema = z.object({ photoId: z.string().uuid() });
+export const photosDeleteSchema = z.object({ urls: z.array(z.string().min(1).max(2000)).min(1).max(1000), reason: z.string().max(500).optional() });
+export const photosRestoreSchema = z.object({ ids: z.array(z.string().uuid()).min(1).max(1000) });
 
 export const photoReplaceSchema = z.object({ url: z.string().min(1).max(2000), with: z.string().min(1).max(2000) });
 

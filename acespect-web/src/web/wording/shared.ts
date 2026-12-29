@@ -505,7 +505,11 @@ export function movementChecksAnswered(scope: AnswerTree, prefix: string): boole
   return MOVEMENT_CHECKS.some((c) => asString(scope[`${prefix}${c.key}`]).trim() !== "");
 }
 
-export function movementChecks(scope: AnswerTree, prefix: string): string {
+/** What a movement question answered No is said as ("No bouncy floors were observed."). */
+export const nothingObserved = (name: string): string => `No ${lower(name)} were observed.`;
+
+/** `findingsOnly`: a No says nothing (Dilapidation House, Dec 24 2026); every other answer is said as always. */
+export function movementChecks(scope: AnswerTree, prefix: string, findingsOnly = false): string {
   // A typed place reads mid-sentence: "at the rear bedroom", not "at The rear bedroom".
   const tidy = (typed: string) => typed.trim().replace(/^(The|A|An|All|Some|This|That|These|Those|Both)\b/, (w) => w.toLowerCase()).replace(/[.\s]+$/, "");
   const sentences = MOVEMENT_CHECKS.map(({ key, name, noun, check }) => {
@@ -517,7 +521,7 @@ export function movementChecks(scope: AnswerTree, prefix: string): string {
       case "yes":
         return `${name} were observed${where ? ` at ${where}` : ""}.`;
       case "no":
-        return `No ${lower(name)} were observed.`;
+        return findingsOnly ? "" : nothingObserved(name);
       case "no_access":
         return `The ${noun} could not be checked for ${check} as there was no access.`;
       case "not_in_scope":

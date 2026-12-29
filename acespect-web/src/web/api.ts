@@ -353,8 +353,6 @@ async function finishLogin(r: unknown): Promise<LoginOutcome> {
   return { kind: "ok", user: full };
 }
 
-/** A deleted photo, as the admin's "Deleted photos" list shows it. */
-export interface DeletedPhoto { photoId: string; url: string; deletedAt: string; deletedBy: string | null; reason: string | null; sectionId: string | null; sectionName: string | null }
 
 export const api = {
   /** First step of sign-in: either signed in, or a second step (MFA code / MFA enrolment) is needed. */
@@ -472,17 +470,14 @@ export const api = {
   /** Swap a photo for one just uploaded (`withUrl`), everywhere it is used; "Revert" undoes it. */
   replaceSectionPhoto: (sectionId: string, url: string, withUrl: string) =>
     req<{ url: string }>(`/web/sections/${sectionId}/photos/replace`, { method: "POST", body: JSON.stringify({ url, with: withUrl }) }),
-  /** Delete a photo a reviewer added (an inspector's own photo can only be left out of the report). */
-  deleteSectionPhoto: (sectionId: string, url: string) =>
-    req<unknown>(`/web/sections/${sectionId}/photos/delete`, { method: "POST", body: JSON.stringify({ url }) }),
-  /** Delete a photo (item 11): out of the report, every download and every count; the stored file is kept and an admin can restore it. */
-  softDeletePhoto: (inspectionId: string, url: string, reason?: string) =>
-    req<{ deleted: boolean }>(`/web/inspections/${inspectionId}/photos/soft-delete`, { method: "POST", body: JSON.stringify({ url, ...(reason ? { reason } : {}) }) }),
-  /** The inspection's deleted photos (admin). */
-  deletedPhotos: (inspectionId: string) => req<{ photos: DeletedPhoto[] }>(`/web/inspections/${inspectionId}/photos/deleted`),
-  /** Restore a deleted photo (admin). */
-  restorePhoto: (inspectionId: string, photoId: string) =>
-    req<{ restored: boolean }>(`/web/inspections/${inspectionId}/photos/restore`, { method: "POST", body: JSON.stringify({ photoId }) }),
+  /** Deletes photos from the whole inspection. `photos`: the photographs, for undoing it; `versions`: those and every rotated or cropped copy of them. */
+  deletePhotos: (inspectionId: string, urls: string[], reason?: string) =>
+    req<{ photos: string[]; versions: string[]; sections: string[] }>(`/web/inspections/${inspectionId}/photos/delete`, { method: "POST", body: JSON.stringify({ urls, ...(reason ? { reason } : {}) }) }),
+  /** The deleted photos this person may restore, the latest first. */
+  deletedPhotos: (inspectionId: string) => req<{ photos: import("./deletedPhotos").DeletedPhoto[] }>(`/web/inspections/${inspectionId}/photos/deleted`).then((d) => d.photos),
+  /** Puts deleted photos back where they were -- or, in the sections of `atEnd` (changed since), among the section's own photos. */
+  restorePhotos: (inspectionId: string, ids: string[]) =>
+    req<{ photos: string[]; versions: string[]; sections: string[]; atEnd: string[] }>(`/web/inspections/${inspectionId}/photos/restore`, { method: "POST", body: JSON.stringify({ ids }) }),
   /** Bring the photos of an inspection (or one section) to 1024 x 768 and under 200 KB, as new copies; the originals are kept. */
   optimizePhotos: (inspectionId: string, sectionId?: string) =>
     req<PhotoOptimizeResult>(`/web/inspections/${inspectionId}/photos/optimize`, { method: "POST", body: JSON.stringify(sectionId ? { sectionId } : {}) }),
@@ -498,6 +493,8 @@ export const api = {
   /** Sends the inspection back to its inspector to be corrected, with a reason (the assigned reviewer or an admin). */
   returnToInspector: (id: string, reason: string) =>
     req<{ inspection: Inspection; revisions: { key: string; name: string; comment: string }[] }>(`/web/inspections/${id}/return-to-inspector`, { method: "POST", body: JSON.stringify({ reason }) }),
+  /** An admin sends a returned inspection for review in its inspector's place, as the server holds it now. */
+  moveToReview: (id: string) => req<{ inspection: Inspection }>(`/web/inspections/${id}/move-to-review`, { method: "POST" }).then((d) => d.inspection),
   /** "Send to…": who it can be sent to (active inspectors and reviewers), and sending it with a reason. */
   sendTargets: (id: string) => req<{ targets: import("./components/SendToDialog").SendTarget[] }>(`/web/inspections/${id}/send-targets`).then((d) => d.targets),
   sendTo: (id: string, userId: string, reason: string) =>

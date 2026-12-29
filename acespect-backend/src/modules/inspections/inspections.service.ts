@@ -6,29 +6,22 @@ import { prisma } from '../../lib/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { audit, diffFields, firstWithin } from '../../lib/auditTrail';
 import { enqueueReview } from '../../lib/queue';
+import { deletedAmong, withoutDeletedPhotos } from '../../lib/deletedPhotos';
 import { signMediaLinks } from '../../lib/mediaLinks';
 import { noteResubmitted, storedRevisions } from '../web/returnToInspector.service';
 import { SubmitInspectionInput, SyncSectionInput, UpdateInspectionInput } from './inspections.schemas';
 import { sectionCreateData } from './sectionCreateData';
 import { mergeSections, MergeResult } from './sectionMerge';
 import { assertHolder, holderOf } from './holder';
-import { deletePhoto, deletedAmong, photoIdOf, photoIdsIn, withoutPhotos } from '../../lib/photoDeletion';
+import { deletedPhotosService } from '../web/deletedPhotos.service';
+import { removeMediaIds } from '../web/photoEdit';
 
 /**
- * The photos the inspector deleted on the phone (each section's `deletedPhotos`), deleted on the server before the sections are saved,
- * while the stored inspection still links to them. Called once the inspector is known to hold the draft. A photo the inspection does
- * not link to (never uploaded, or another inspection's) is skipped.
+ * The photos the inspector deleted on the phone (each section's `deletedPhotos`), deleted on the server before the sections are saved, so
+ * their files leave the job's folder. Called once the inspector is known to hold the draft. The save itself takes them out of the sections.
  */
-async function applyPhoneDeletions(inspectionId: string, sections: { deletedPhotos?: string[] }[], inspectorId: string): Promise<void> {
-  const ids = [...new Set(sections.flatMap((s) => s.deletedPhotos ?? []).map((u) => photoIdOf(u)).filter((v): v is string => !!v))];
-  for (const photoId of ids) {
-    try {
-      await deletePhoto({ inspectionId, photoId, actor: { id: inspectorId, role: 'INSPECTOR' }, reason: 'Deleted on the phone', source: 'mobile' });
-    } catch (e) {
-      if (!(e instanceof ApiError && e.statusCode === 404)) throw e;
-    }
-  }
-}
+const applyPhoneDeletions = (inspectionId: string, sections: { deletedPhotos?: string[] }[], inspectorId: string): Promise<void> =>
+  deletedPhotosService.removeFromPhone(inspectionId, sections.flatMap((s) => s.deletedPhotos ?? []), inspectorId);
 
 export { sectionCreateData } from './sectionCreateData';
 
@@ -111,9 +104,9 @@ export interface RoundChanges {
 
 /**
  * What the inspector changed in this round (sections marked with it, and the ones removed and not added back), written as the round's
- * RESUBMITTED history entry. Returns the changes.
+ * RESUBMITTED history entry. Returns the changes. `fromInspectorId`: an admin sent it for review in this inspector's place (moveToReview).
  */
-export async function recordResubmission(tx: Prisma.TransactionClient, inspectionId: string, round: number, actorId: string): Promise<RoundChanges> {
+export async function recordResubmission(tx: Prisma.TransactionClient, inspectionId: string, round: number, actorId: string, fromInspectorId?: string): Promise<RoundChanges> {
   const marked = await tx.section.findMany({ where: { inspectionId, changedInRound: round }, orderBy: { order: 'asc' }, select: { key: true, name: true, previousReview: true } });
   const present = new Set((await tx.section.findMany({ where: { inspectionId }, select: { key: true } })).map((s) => s.key));
   // The first add/remove of each key in this round says whether the section was there when the round began.
@@ -130,7 +123,7 @@ export async function recordResubmission(tx: Prisma.TransactionClient, inspectio
     else changes.changed.push({ key: s.key, name: s.name, previous: prev });
   }
   for (const [key, f] of first) if (f.kind === 'SECTION_REMOVED' && !present.has(key)) changes.removed.push({ key, name: f.name, reviewStatus: f.reviewStatus });
-  await tx.inspectionHistory.create({ data: { inspectionId, round, kind: 'RESUBMITTED', actorId, changes: changes as unknown as Prisma.InputJsonValue } });
+  await tx.inspectionHistory.create({ data: { inspectionId, round, kind: 'RESUBMITTED', actorId, changes: { ...changes, ...(fromInspectorId ? { fromInspectorId } : {}) } as unknown as Prisma.InputJsonValue } });
   return changes;
 }
 
@@ -165,11 +158,15 @@ export async function missingPhotoIds(ids: string[]): Promise<string[]> {
 /** Saves of one section folded into the next audit entry (the phone saves a section every few seconds while it is being edited). */
 const syncFolded = new Map<string, number>();
 
-/** What was actually stored for an inspection: its sections (other than Job Information) and the distinct uploaded photos they reference. */
-export async function receiptFor(inspectionId: string): Promise<{ sections: number; photos: number }> {
+/**
+ * What was actually stored for an inspection: its sections (other than Job Information) and the distinct uploaded photos they reference.
+ * Of the photos just `sent`, those the office has deleted count too: they arrived, and are left out on purpose (lib/deletedPhotos.ts).
+ */
+export async function receiptFor(inspectionId: string, sent: string[] = []): Promise<{ sections: number; photos: number }> {
   const secs = await prisma.section.findMany({ where: { inspectionId }, select: { key: true, answers: true, photos: true, damages: { select: { photos: true } } } });
   const ids = new Set<string>();
   for (const s of secs) for (const m of JSON.stringify([s.answers, s.photos, s.damages]).matchAll(/\/api\/v1\/media\/([0-9a-f-]{36})/gi)) ids.add(m[1]!.toLowerCase());
+  for (const id of await deletedAmong(prisma, sent)) ids.add(id);
   const found = ids.size ? await prisma.photo.count({ where: { id: { in: [...ids] } } }) : 0;
   return { sections: secs.filter((s) => s.key !== 'job-info').length, photos: found };
 }
@@ -341,6 +338,34 @@ async function update(id: string, inspectorId: string, input: UpdateInspectionIn
   return updated;
 }
 
+/** What sending for review writes. One that was returned loses its "returned" marks (the history keeps them) and is a new version. */
+export const sentForReview = (returned: boolean) => ({
+  status: 'SUBMITTED' as const, submittedAt: new Date(), withInspectorId: null,
+  // A resubmission is a new version: its review job is keyed by inspection + version, so the same version again was refused (409).
+  ...(returned ? { returnedAt: null, returnedById: null, returnReason: null, returnRevisions: Prisma.DbNull, version: { increment: 1 } } : {}),
+});
+
+/** Queues the automatic review of an inspection that was just sent for review. */
+export async function queueReview(inspection: { id: string; version: number }) {
+  const reviewJob = await prisma.reviewJob.create({
+    data: { inspectionId: inspection.id, version: inspection.version },
+  });
+
+  // The inspection is already submitted and in the reviewers' list. The automatic review is a bonus, so a queue that is down
+  // must never fail the submission (the phone would retry a submission the server already holds). The job stays QUEUED and
+  // the `reviews.requeue` job picks it up again once the queue is back.
+  try {
+    // De-duplicated by inspection + version, so a duplicate enqueue is a no-op.
+    await enqueueReview({ reviewJobId: reviewJob.id, inspectionId: inspection.id, version: inspection.version });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    // eslint-disable-next-line no-console
+    console.error(`[queue:FAILED] could not queue the review of ${inspection.id}: ${message}`);
+    await prisma.reviewJob.update({ where: { id: reviewJob.id }, data: { error: `Not queued: ${message}`.slice(0, 500) } }).catch(() => undefined);
+  }
+  return reviewJob;
+}
+
 /**
  * Finalize a draft: mark it SUBMITTED (unassigned -- any reviewer can take it) and enqueue the async
  * multi-agent review. This is the point of no return for the inspector -- after
@@ -364,34 +389,14 @@ async function finalize(id: string, inspectorId: string) {
   // changes still has that reviewer, so it goes straight back to them; the "returned" marks are cleared (the trail keeps them).
   const before = await prisma.inspection.findUniqueOrThrow({ where: { id }, select: { returnedAt: true } });
   const inspection = await prisma.$transaction(async (tx) => {
-    const sent = await tx.inspection.update({
-      where: { id },
-      // A resubmission is a new version: its review job is keyed by inspection + version, so the same version again was refused (409).
-      data: { status: 'SUBMITTED', submittedAt: new Date(), withInspectorId: null, ...(before.returnedAt ? { returnedAt: null, returnedById: null, returnReason: null, returnRevisions: Prisma.DbNull, version: { increment: 1 } } : {}) },
-    });
+    const sent = await tx.inspection.update({ where: { id }, data: sentForReview(!!before.returnedAt) });
     // Sent back after a return: close the round with what changed in it, for the reviewer's banner and the history.
     if (before.returnedAt) await recordResubmission(tx, id, sent.returnCount ?? 0, inspectorId);
     return sent;
   });
   if (before.returnedAt) await noteResubmitted(id).catch(() => undefined);
 
-  const reviewJob = await prisma.reviewJob.create({
-    data: { inspectionId: inspection.id, version: inspection.version },
-  });
-
-  // The inspection is already submitted and in the reviewers' list. The automatic review is a bonus, so a queue that is down
-  // must never fail the submission (the phone would retry a submission the server already holds). The job stays QUEUED and
-  // the `reviews.requeue` job picks it up again once the queue is back.
-  try {
-    // De-duplicated by inspection + version, so a duplicate enqueue is a no-op.
-    await enqueueReview({ reviewJobId: reviewJob.id, inspectionId: inspection.id, version: inspection.version });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    // eslint-disable-next-line no-console
-    console.error(`[queue:FAILED] could not queue the review of ${inspection.id}: ${message}`);
-    await prisma.reviewJob.update({ where: { id: reviewJob.id }, data: { error: `Not queued: ${message}`.slice(0, 500) } }).catch(() => undefined);
-  }
-
+  const reviewJob = await queueReview(inspection);
   return { inspection, reviewJob };
 }
 
@@ -504,9 +509,13 @@ async function draftForEdit(id: string, inspectorId: string, mode: 'returned' | 
   if (mode === 'returned' && (row.status !== 'DRAFT' || !row.returnedAt)) throw new ApiError(409, 'This inspection is not waiting for your changes.', 'NOT_RETURNED');
   if (mode === 'continue' && row.status !== 'DRAFT') throw new ApiError(409, 'This inspection has already been sent for review', 'NOT_A_DRAFT');
   const ids = referencedPhotoIds(row.sections);
-  // A photo deleted on the server (lib/photoDeletion.ts) does not go back to the phone.
-  const deleted = await deletedAmong(ids.map((i) => i.toLowerCase()));
-  if (deleted.size) row.sections = withoutPhotos(row.sections, deleted);
+  // A deleted photo does not go back to the phone.
+  const deleted = await deletedAmong(prisma, ids.map((i) => i.toLowerCase()));
+  for (const s of deleted.length ? row.sections : []) {
+    const { answers, fields, reportText, photos } = s;
+    Object.assign(s, removeMediaIds({ answers, fields, reportText, photos }, deleted));
+    for (const d of s.damages) d.photos = removeMediaIds(d.photos, deleted);
+  }
   let maxNumber = 0;
   for (let i = 0; i < ids.length; i += 1000) {
     const photos = await prisma.photo.findMany({ where: { id: { in: ids.slice(i, i + 1000) } }, select: { storageKey: true } });
@@ -636,14 +645,14 @@ async function getBaselineSections(assignedInspectionId: string, inspectorId: st
   if (assigned.inspectorId !== inspectorId) throw ApiError.forbidden('This job is not assigned to you');
   if (!assigned.baselineInspection) throw ApiError.notFound('This job has no baseline set');
 
-  // A photo deleted since (lib/photoDeletion.ts) is not shown from the baseline either.
-  const deleted = await deletedAmong(photoIdsIn(assigned.baselineInspection.sections.map((s) => [s.fields, s.photos])));
-  return signMediaLinks(assigned.baselineInspection.sections.map((s) => ({
+  // A photo deleted since is not shown from the baseline either.
+  const sections = await withoutDeletedPhotos(prisma, assigned.baselineInspection.sections);
+  return signMediaLinks(sections.map((s) => ({
     key: s.key,
     name: s.name,
     reportText: s.reportText,
-    fields: withoutPhotos(s.fields, deleted),
-    photos: withoutPhotos(s.photos, deleted),
+    fields: s.fields,
+    photos: s.photos,
   })));
 }
 
@@ -709,10 +718,9 @@ async function uploadPhoto(
 async function getSectionPhotos(sectionId: string): Promise<{ name: string; photos: string[] }> {
   const section = await prisma.section.findUnique({ where: { id: sectionId }, select: { key: true, name: true, photos: true, inspection: { select: { sectionHeadings: true } } } });
   if (!section) throw ApiError.notFound('Section not found');
-  // A deleted photo is in no download (lib/photoDeletion.ts). Named by its heading as the reviewer edited it, if they did (item 13).
-  const photos = (section.photos as unknown as string[] | null) ?? [];
-  const deleted = await deletedAmong(photoIdsIn(photos));
-  return { name: sectionHeadingOf(storedHeadings(section.inspection.sectionHeadings), section.key, section.name), photos: photos.filter((u) => !deleted.has(photoIdOf(String(u)) ?? '')) };
+  // A deleted photo is in no download. Named by its heading as the reviewer edited it, if they did (item 13).
+  const photos = await withoutDeletedPhotos(prisma, (section.photos as unknown as string[] | null) ?? []);
+  return { name: sectionHeadingOf(storedHeadings(section.inspection.sectionHeadings), section.key, section.name), photos };
 }
 
 /** The photo ids a value holds anywhere inside it (photo lists, answers, defect details): every `/api/v1/media/<id>` link, in order. */
@@ -730,7 +738,7 @@ function mediaIdsIn(value: unknown, out: string[]): void {
  * Every photo of one inspection, grouped by section in report order: the section's own photos, then the photos inside its answers
  * (rows, defect details) and its damage records. A photo used in several places is listed once, under the first section it appears in.
  * Photos a reviewer left out of the report are still included -- they are still the inspection's original photos. Deleted photos are
- * not (lib/photoDeletion.ts): they are in no download and in no count. A section is named by its heading as the reviewer edited it, if
+ * not (web/deletedPhotos.service.ts): they are in no download and in no count. A section is named by its heading as the reviewer edited it, if
  * they did (item 13, lib/sectionHeadings.ts), as in the report.
  */
 async function getInspectionPhotos(inspectionId: string): Promise<{ jobNo: string | null; sections: { name: string; photoIds: string[] }[] }> {
@@ -744,9 +752,8 @@ async function getInspectionPhotos(inspectionId: string): Promise<{ jobNo: strin
   });
   if (!inspection) throw ApiError.notFound('Inspection not found');
   const headings = storedHeadings(inspection.sectionHeadings);
-  const deleted = await deletedAmong(photoIdsIn(inspection.sections));
-  const seen = new Set<string>(deleted);
-  const sections = inspection.sections
+  const seen = new Set<string>();
+  const sections = (await withoutDeletedPhotos(prisma, inspection.sections))
     .map((s) => {
       const ids: string[] = [];
       mediaIdsIn(s.photos, ids);

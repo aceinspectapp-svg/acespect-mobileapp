@@ -1,7 +1,8 @@
-import { useNavigate } from "react-router";
-import { FileText, Clock, Eye, CheckCircle } from "lucide-react";
-import { STATUS_CONFIG, statusConfigOf } from "../../mockData";
-import type { InspectionStatus } from "../../mockData";
+import { Link, useNavigate } from "react-router";
+import { FileText, Clock, Eye, CheckCircle, Pencil, RotateCcw } from "lucide-react";
+import { RETURNED_STATUS, STATUS_CONFIG, statusConfigOf } from "../../mockData";
+import { ADMIN_TABS, countStatus, statusListPath, withStatus, type StatusFilter } from "../../inspectionStatus";
+import { clearListFilters } from "../../components/StatusTabs";
 import { useAppData } from "../../data";
 import { PageShell, StatCard, StatusBadge, Card } from "../../components/WebLayout";
 
@@ -11,8 +12,19 @@ const ROLE_BADGE: Record<string, { label: string; color: string; bg: string }> =
   admin:     { label: "Admin",     color: "#7c3aed", bg: "#f5f3ff" },
 };
 
-const STATUS_COLS: { status: InspectionStatus; label: string; color: string }[] = [
+/** The look of each count at the top (its label and meaning come from ADMIN_TABS, the same as the Inspections page's tabs). */
+const CARD: Partial<Record<StatusFilter, { color: string; icon: React.ReactNode }>> = {
+  all: { color: "#1a2a4a", icon: <FileText size={18} strokeWidth={1.8} /> },
+  draft: { color: "#64748b", icon: <Pencil size={18} strokeWidth={1.8} /> },
+  returned: { color: RETURNED_STATUS.color, icon: <RotateCcw size={18} strokeWidth={1.8} /> },
+  submitted: { color: "#d97706", icon: <Clock size={18} strokeWidth={1.8} /> },
+  "in-review": { color: "#2563eb", icon: <Eye size={18} strokeWidth={1.8} /> },
+  approved: { color: "#16a34a", icon: <CheckCircle size={18} strokeWidth={1.8} /> },
+};
+
+const STATUS_COLS: { status: Exclude<StatusFilter, "all" | "revision" | "unassigned">; label: string; color: string }[] = [
   { status: "draft",     label: "Draft",     color: "#94a3b8" },
+  { status: "returned",  label: "Returned",  color: RETURNED_STATUS.color },
   { status: "submitted", label: "Submitted", color: "#d97706" },
   { status: "in-review", label: "In Review", color: "#2563eb" },
   { status: "approved",  label: "Approved",  color: "#16a34a" },
@@ -22,12 +34,6 @@ export function AdminDashboard() {
   const navigate = useNavigate();
   const { inspections: INSPECTIONS, users: USERS, getUser } = useAppData();
 
-  // Stats
-  const total         = INSPECTIONS.length;
-  const pendingReview = INSPECTIONS.filter((i) => i.status === "submitted").length;
-  const inReview      = INSPECTIONS.filter((i) => i.status === "in-review").length;
-  const approved      = INSPECTIONS.filter((i) => i.status === "approved").length;
-
   // Recent activity: last 5 by date descending
   const recent = [...INSPECTIONS]
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
@@ -35,43 +41,27 @@ export function AdminDashboard() {
 
   return (
     <PageShell title="Admin Dashboard" subtitle="Overview of all inspections and team activity">
-      {/* Stats row */}
+      {/* Stats row: every status, each opening its inspections */}
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(4, 1fr)",
+          gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
           gap: "16px",
           marginBottom: "24px",
         }}
       >
-        <StatCard
-          label="Total Inspections"
-          value={total}
-          sub="All time"
-          color="#1a2a4a"
-          icon={<FileText size={18} strokeWidth={1.8} />}
-        />
-        <StatCard
-          label="Pending Review"
-          value={pendingReview}
-          sub="Awaiting reviewer"
-          color="#d97706"
-          icon={<Clock size={18} strokeWidth={1.8} />}
-        />
-        <StatCard
-          label="In Review"
-          value={inReview}
-          sub="Currently being reviewed"
-          color="#2563eb"
-          icon={<Eye size={18} strokeWidth={1.8} />}
-        />
-        <StatCard
-          label="Approved This Month"
-          value={approved}
-          sub="Completed inspections"
-          color="#16a34a"
-          icon={<CheckCircle size={18} strokeWidth={1.8} />}
-        />
+        {ADMIN_TABS.map((tab) => (
+          <StatCard
+            key={tab.key}
+            label={tab.key === "all" ? "Total Inspections" : tab.label}
+            value={countStatus(INSPECTIONS, tab.key)}
+            sub={tab.hint}
+            color={CARD[tab.key]?.color}
+            icon={CARD[tab.key]?.icon}
+            to={statusListPath("admin", tab.key)}
+            onOpen={() => clearListFilters("admin")}
+          />
+        ))}
       </div>
 
       {/* Two-column section */}
@@ -267,20 +257,25 @@ export function AdminDashboard() {
             Inspection Status Board
           </h2>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: "16px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "16px", alignItems: "start" }}>
           {STATUS_COLS.map((col) => {
-            const cfg = STATUS_CONFIG[col.status];
-            const items = INSPECTIONS.filter((i) => i.status === col.status);
+            const cfg = col.status === "returned" ? RETURNED_STATUS : STATUS_CONFIG[col.status];
+            const items = withStatus(INSPECTIONS, col.status);
             return (
               <Card key={col.status} style={{ padding: 0, overflow: "hidden" }}>
-                {/* Column header */}
-                <div
+                {/* Column header: opens the list of these inspections */}
+                <Link
+                  to={statusListPath("admin", col.status)}
+                  onClick={() => clearListFilters("admin")}
+                  data-board-link={col.status}
+                  title={`Show the ${col.label.toLowerCase()} inspections`}
                   style={{
                     padding: "12px 16px",
                     borderBottom: `3px solid ${col.color}`,
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
+                    textDecoration: "none",
                   }}
                 >
                   <span
@@ -306,7 +301,7 @@ export function AdminDashboard() {
                   >
                     {items.length}
                   </span>
-                </div>
+                </Link>
 
                 {/* Items */}
                 <div>

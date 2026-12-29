@@ -23,6 +23,8 @@ export interface HistoryEvent {
   kind: "RETURNED" | "RESUBMITTED" | string;
   by: HistoryPerson | null;
   to: HistoryPerson | null;
+  /** The inspector who had it, when somebody else ended their turn: an admin moved it to review, or it was handed back. */
+  from?: HistoryPerson | null;
   reason: string;
   changes: {
     changed?: { key: string; name: string; previous?: PreviousReview | null }[];
@@ -63,7 +65,7 @@ export function historyLine(e: HistoryEvent): string {
     case "SENT_TO_INSPECTOR": return `Round ${e.round} · Sent to ${to} (inspector) by ${by}${why}`;
     case "SENT_TO_REVIEWER": return `Round ${e.round} · Passed to ${to} (reviewer) by ${by}${why}`;
     case "HANDED_BACK": return `Round ${e.round} · Handed back to ${to}${why}`;
-    case "RESUBMITTED": return `Round ${e.round} · Sent back for review by ${by}: ${changesText({ changed: (c.changed ?? []).map((x) => x.name), added: (c.added ?? []).map((x) => x.name), removed: (c.removed ?? []).map((x) => x.name) })}`;
+    case "RESUBMITTED": return `Round ${e.round} · ${e.from ? `Moved to review by ${by} (it was with ${e.from.name})` : `Sent back for review by ${by}`}: ${changesText({ changed: (c.changed ?? []).map((x) => x.name), added: (c.added ?? []).map((x) => x.name), removed: (c.removed ?? []).map((x) => x.name) })}`;
     default: return `Round ${e.round} · ${e.kind}`;
   }
 }
@@ -101,6 +103,8 @@ export function changedToReview(inspection: { status: string; returnCount?: numb
 export interface Resubmission {
   round: number;
   by: string;
+  /** An admin moved it to review: the inspector who had it. */
+  from?: string;
   at: string;
   changed: string[];
   added: string[];
@@ -118,6 +122,7 @@ export function latestResubmission(history: InspectionHistory | null | undefined
   return {
     round: last.round,
     by: last.by?.name ?? "The inspector",
+    ...(last.from ? { from: last.from.name } : {}),
     at: last.at,
     changed: (c.changed ?? []).map((x) => x.name),
     added: (c.added ?? []).map((x) => x.name),
@@ -133,7 +138,7 @@ export function resubmissionText(r: Resubmission): string {
     r.added.length ? `new — ${r.added.join(", ")}` : "",
     r.removed.length ? `removed — ${r.removed.join(", ")}` : "",
   ].filter(Boolean);
-  return `Resubmitted by ${r.by}, round ${r.round}: ${parts.length ? parts.join("; ") : "no sections changed"}`;
+  return `${r.from ? `Moved to review by ${r.by} (it was with ${r.from})` : `Resubmitted by ${r.by}`}, round ${r.round}: ${parts.length ? parts.join("; ") : "no sections changed"}`;
 }
 
 /** What the reviewer had on a section before the inspector changed it in the current round (null when there is nothing to compare). */

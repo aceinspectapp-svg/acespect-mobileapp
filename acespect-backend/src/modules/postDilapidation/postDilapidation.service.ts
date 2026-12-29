@@ -1,4 +1,3 @@
-import { deletedAmong, photoIdsIn, withoutPhotos } from '../../lib/photoDeletion';
 import { randomUUID } from 'crypto';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
@@ -203,9 +202,7 @@ async function get(id: string) {
     },
   });
   if (!r) throw ApiError.notFound('Original report not found');
-  // A photo deleted since (lib/photoDeletion.ts) is not shown or printed from the original either.
-  const sections = withoutPhotos(r.sections as unknown as BaselineSection[], await deletedAmong(photoIdsIn(r.sections)));
-  return signMediaLinks({ ...summary(r), owner: r.owner, pdfUrl: r.pdfUrl, sourceInspectionId: r.sourceInspectionId, meta: r.meta as BaselineMeta, sections, jobs: r.inspections });
+  return signMediaLinks({ ...summary(r), owner: r.owner, pdfUrl: r.pdfUrl, sourceInspectionId: r.sourceInspectionId, meta: r.meta as BaselineMeta, sections: r.sections as unknown as BaselineSection[], jobs: r.inspections });
 }
 
 export interface BaselineUpdate {

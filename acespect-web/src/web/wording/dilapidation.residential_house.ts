@@ -6,8 +6,10 @@ import type { Composer } from "./shared";
 import {
   DAMAGE_TYPE_PHRASES,
   DIRECTION_ADVERBS,
+  MOVEMENT_CHECKS,
   movementChecks,
   movementChecksAnswered,
+  nothingObserved,
   LOCATION_STARTS_WITH_PREPOSITION_RE,
   article,
   atLocation,
@@ -486,9 +488,11 @@ const make_garageCarportSheds = (nov: boolean): Composer => (inst, itemFields, l
   const at = position ? lower(position) : "";
   const openStructure = /pergola|verandah|veranda|deck|gazebo/i.test(name);
   // Attached: "attached to the house at the front". Separate: "located at the rear of the property". Basement: "in the basement".
-  // The Nov 2026 template: a garage or carport "to the house at the front"; a shed, pergola, verandah or deck "located at the rear of the property".
+  // The Nov 2026 template left the word out ("There is a garage to the house at the front"), which is not a sentence: the office asked for
+  // "attached to the house" (Dec 24 2026). A name that already says it ("Attached carport") does not say it twice.
+  // A shed, pergola, verandah or deck is "located at the rear of the property".
   const where = nov && /^attached/i.test(attachment) && !openStructure
-    ? ` to the house${at ? ` at the ${at}` : ""}`
+    ? `${/\battached\b/i.test(name) ? "" : " attached"} to the house${at ? ` at the ${at}` : ""}`
     : nov && openStructure && at
       ? ` located at the ${at} of the property`
       : /basement/i.test(attachment)
@@ -930,7 +934,7 @@ const make_internalAreas = (nov: boolean): Composer => (inst, itemFields, rawLab
   return houseTail(parts, itemFields, inst, nov ? NOV2026_INTERNAL : undefined);
 };
 
-/** Internal Areas' section-level answers (everything above the room list) that are composed into prose by `composeInternalAreasLeadIn` rather than printed as "Label: value." lines. */
+/** Internal Areas' section-level answers (everything above the room list) that are composed into prose by `make_internalAreasLeadIn` rather than printed as "Label: value." lines. */
 const INTERNAL_AREAS_LEAD_IN_KEYS = new Set([
   "renovationsInProgress",
   "renovationsRooms",
@@ -954,7 +958,16 @@ const INTERNAL_AREAS_LEAD_IN_KEYS = new Set([
   "generalConditionCommentsOther",
 ]);
 
-function composeInternalAreasLeadIn(scope: AnswerTree, templateFields: TemplateField[]): string {
+/** A grade that says nothing is wrong. */
+const nothingWrong = (word: string): boolean => word === "satisfactory" || word === "new";
+
+/**
+ * `findingsOnly` (Dilapidation House, Dec 24 2026): the two statements every ordinary inspection printed here are gone -- "There are
+ * other general condition issues in the internal areas, which are in satisfactory condition." and "No bouncy floors were observed. No
+ * sloping floors were observed. ...". What was found is still said: a fair, average or poor grade, the inspector's own note, movement
+ * seen (or that could not be checked), renovations, a safety advisory, rooms not accessed.
+ */
+const make_internalAreasLeadIn = (findingsOnly: boolean) => (scope: AnswerTree, templateFields: TemplateField[]): string => {
   const parts: string[] = [];
   if (yesNo(scope, "renovationsInProgress")) {
     const rooms = asString(scope.renovationsRooms).trim();
@@ -974,18 +987,67 @@ function composeInternalAreasLeadIn(scope: AnswerTree, templateFields: TemplateF
   // "Other general condition issues -- note the areas affected": a grade, and the inspector's own note of what and where.
   const generalCond = conditionOf(templateFields, scope, ["generalConditionComments"]);
   const generalNote = asString(scope.generalConditionCommentsOther).trim();
-  if (generalCond.word || generalNote) {
+  if (generalNote || (generalCond.word && !(findingsOnly && nothingWrong(generalCond.word)))) {
     parts.push(
       `${generalCond.word ? `There are other general condition issues in the internal areas, which are in ${generalCond.word} condition.` : "There are other general condition issues in the internal areas."}${generalNote ? ` ${capitalize(withPeriod(generalNote))}` : ""}`,
     );
   }
   // The four movement questions (December 2026); an inspection made before them prints its one movement answer as it always did.
-  if (movementChecksAnswered(scope, "")) parts.push(movementChecks(scope, ""));
+  if (movementChecksAnswered(scope, "")) parts.push(movementChecks(scope, "", findingsOnly));
   else if (yesNo(scope, "movementObserved")) {
     const where = asString(scope.movementWhere).trim();
     parts.push(`Movement was observed in the internal areas${where ? `, at ${midSentence(where).replace(/[.\s]+$/, "")}` : ""}.`);
   }
-  return parts.join("\n\n");
+  return parts.filter(Boolean).join("\n\n");
+};
+
+/** Internal Areas' statements above the rooms as every report type but Dilapidation House prints them. */
+export const INTERNAL_AREAS_LEAD_IN = { sectionKey: "internal_areas", keys: INTERNAL_AREAS_LEAD_IN_KEYS, compose: make_internalAreasLeadIn(false) };
+
+// ---- Report texts saved before Dec 24 2026 --------------------------------------------------------------------------------------
+// A section's text is written when it is saved. What was dropped or corrected since is put right when it prints (savedText.ts).
+
+/** The Description's "Construction is": a single storey house (a typed answer that says single storey counts). */
+export function isSingleStorey(description: AnswerTree | undefined): boolean {
+  const raw = asString(description?.constructionIs);
+  return /\bsingle[\s_-]*(?:stor(?:e)?y|level)/i.test(otherAnswerText(raw) ?? raw);
+}
+
+const STANDING_CONDITION = /^There are other general condition issues in the internal areas, which are in (?:satisfactory|new) condition\.$/;
+const FLOOR_LINE = /^(?:LEVEL \d+|[A-Z]+ FLOOR|LOWER GROUND|MEZZANINE|BASEMENT)$/;
+
+/** A saved movement paragraph without its "No bouncy floors were observed." sentences; any other paragraph as it is. */
+function movementFindings(line: string): string {
+  const generated = MOVEMENT_CHECKS.some(
+    ({ name, noun, check }) =>
+      line.startsWith(nothingObserved(name)) || line.startsWith(`${name} were observed`) || line.startsWith(`${name}: `) ||
+      line.startsWith(`The ${noun} could not be checked for ${check}`) || line.startsWith(`Checking the ${noun} for ${check}`),
+  );
+  if (!generated) return line;
+  return MOVEMENT_CHECKS.reduce((text, { name }) => text.replace(nothingObserved(name), ""), line).replace(/ {2,}/g, " ").trim();
+}
+
+/** What a saved Dilapidation House paragraph prints as today: the garage sentence, the statements above the rooms, a single storey house's floor heading. */
+function savedLines(sectionKey: string, lines: string[], description?: AnswerTree): string[] {
+  if (sectionKey === "garage_carport_sheds") {
+    // "There is a garage to the house at the front, ..." -- the word "attached" was missing. How it is attached, when the inspector typed
+    // it ("connected to the house"), is left as it is.
+    return lines.map((line) =>
+      line.replace(
+        /^(There is an? (?:(?!\b(?:attached|adjacent|adjoining|abutting|connected|joined|linked|fixed|next|close|built|located)\b)[^.,])+?) to the house(?= at the |, |\.|$)/i,
+        "$1 attached to the house",
+      ),
+    );
+  }
+  if (sectionKey !== "internal_areas") return lines;
+  // A single storey house has one floor, so its heading says nothing -- unless a room was put on another floor.
+  const oneFloor = isSingleStorey(description) && lines.every((line) => line === "GROUND FLOOR" || !FLOOR_LINE.test(line));
+  const firstRoom = lines.findIndex((line) => line.startsWith("ROOMHEAD::") || FLOOR_LINE.test(line));
+  return lines.map((line, i) => {
+    if (line === "GROUND FLOOR") return oneFloor ? "" : line;
+    if (firstRoom >= 0 && i > firstRoom) return line;
+    return STANDING_CONDITION.test(line) ? "" : movementFindings(line);
+  });
 }
 
 /**
@@ -1250,7 +1312,10 @@ export const dilapidationResidentialHouse: ReportWording = {
     sectionKey === "description" ||
     sectionKey.startsWith("custom_") ||
     ((sectionKey === "driveway" || sectionKey === "pool_spa") && !templateFields.some((f) => f.type === "repeating-group")),
-  leadIn: { sectionKey: "internal_areas", keys: INTERNAL_AREAS_LEAD_IN_KEYS, compose: composeInternalAreasLeadIn },
+  leadIn: { ...INTERNAL_AREAS_LEAD_IN, compose: make_internalAreasLeadIn(true) },
+  // The rooms start right under the INTERNAL band: "Internal Areas" under it said the same thing twice (Dec 24 2026).
+  sectionTitle: (sectionKey) => (sectionKey === "internal_areas" ? "" : undefined),
+  savedLines,
   floorGrouped: { sectionKey: "internal_areas", heading: floorHeading },
   metadataFields: { notes: ["postProject", "hasDamage"] },
   plainFields: { notes: ["additionalNotes"] },
