@@ -1,3 +1,4 @@
+import { deletedAmong, photoIdsIn } from '../../lib/photoDeletion';
 import { syncClientFromJobInfo } from '../inspections/jobInfoClient';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
@@ -93,13 +94,22 @@ async function listInspections(user: { id: string; role: string }, opts: ListOpt
   };
 }
 
+/**
+ * An inspection as the website gets it, with the photos of it that are deleted (lib/photoDeletion.ts): the report page and the review
+ * screens leave them out, so they are not printed, numbered, counted or shown.
+ */
+async function withDeletedPhotos(row: Parameters<typeof serializeInspection>[0]) {
+  const deleted = await deletedAmong(photoIdsIn((row as { sections?: unknown }).sections ?? []));
+  return { ...serializeInspection(row), deletedPhotoIds: [...deleted] };
+}
+
 async function getInspection(id: string, user: { id: string; role: string }) {
   // Same visibility rule as the list: asking for someone else's inspection by id is "not found", not a peek at it.
   const row = await prisma.inspection.findFirst({ where: { AND: [{ id }, scopeFor(user)] }, include: SECTIONS_INCLUDE });
   if (!row) throw ApiError.notFound('Inspection not found');
   // Held by another reviewer: listed, but not opened.
   if (user.role === 'REVIEWER' && !canViewDetail(user, row)) throw new ApiError(403, 'This inspection is assigned to another reviewer.', 'ASSIGNED_TO_OTHER');
-  return serializeInspection(row);
+  return withDeletedPhotos(row);
 }
 
 /**
@@ -364,7 +374,7 @@ async function approveAllSections(id: string, actor: Actor) {
   const approved = await prisma.section.updateMany({ where: { inspectionId: id, reviewStatus: { not: 'APPROVED' } }, data: { reviewStatus: 'APPROVED' } });
   await audit({ category: 'web', action: 'section.approve_all', inspectionId: id, jobNo: exists.jobNo, target: { type: 'Inspection', id, label: exists.jobNo }, message: `${approved.count} section(s) approved in one step`, metadata: { approved: approved.count } });
   const fresh = await prisma.inspection.findUnique({ where: { id }, include: SECTIONS_INCLUDE });
-  return serializeInspection(fresh!);
+  return withDeletedPhotos(fresh!);
 }
 
 /** Re-run the Egnyte folder placement for one inspection (after a failure, or once its job number was corrected). */
@@ -379,7 +389,7 @@ async function resolveEgnyte(id: string, actor: Actor) {
     category: 'web', action: 'egnyte.recheck', inspectionId: id, jobNo: row.jobNo, target: { type: 'Inspection', id, label: row.jobNo },
     before: { egnyteStatus: row.egnyteStatus, egnytePath: row.egnytePath }, after: { egnyteStatus: fresh?.egnyteStatus, egnytePath: fresh?.egnytePath }, message: 'Egnyte folder placement re-run',
   });
-  return serializeInspection(fresh!);
+  return withDeletedPhotos(fresh!);
 }
 
 async function updateInspection(id: string, input: InspectionUpdateInput, actor: Actor) {
@@ -395,7 +405,7 @@ async function updateInspection(id: string, input: InspectionUpdateInput, actor:
     if (input.reviewerId !== exists.reviewerId) await assignmentService.assign(id, input.reviewerId, actor);
     if (input.status === undefined && input.notes === undefined) {
       const fresh = await prisma.inspection.findUniqueOrThrow({ where: { id }, include: SECTIONS_INCLUDE });
-      return serializeInspection(fresh);
+      return withDeletedPhotos(fresh);
     }
   }
 
@@ -415,7 +425,7 @@ async function updateInspection(id: string, input: InspectionUpdateInput, actor:
       message: inspDiff.after.status ? `Status ${String(inspDiff.before.status)} → ${String(inspDiff.after.status)}` : 'Inspection details changed',
     });
   }
-  return serializeInspection(row);
+  return withDeletedPhotos(row);
 }
 
 /**

@@ -554,8 +554,22 @@ model Photo {
   /// The reviewer who added this photo from the review portal; null for the inspector's own. Only these can be deleted outright.
   addedById    String?
 
+  /// Deleted (soft): left out of every report, zip, link and photo count. The stored file is never deleted -- on Egnyte it is moved
+  /// into the job folder's "Deleted photos" sub-folder (storageKeyBeforeDelete is where it was, for Restore). Null: not deleted.
+  /// A photo and its rotated / cropped copies are deleted and restored together (lib/photoDeletion.ts).
+  deletedAt              DateTime?
+  deletedById            String?
+  deleteReason           String?
+  /// The inspection and section it was deleted from: the admin's "Deleted photos" list, and where Restore puts it back.
+  deletedInspectionId    String?
+  deletedSectionId       String?
+  storageKeyBeforeDelete String?
+  /// Set on every delete and restore: a report made before it is not handed out again (lib/reportStamp.ts).
+  deletionChangedAt      DateTime?
+
   /// Looked up by exact path on every numbered upload (is this file name taken?).
   @@index([storageKey])
+  @@index([deletedInspectionId])
   @@map("photos")
 }
 

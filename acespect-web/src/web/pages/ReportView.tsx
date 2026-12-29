@@ -4,7 +4,7 @@ import { InlineText } from "../components/InlineText";
 import { canEditInspection } from "../reviewerQueue";
 import { ArrowLeft, Printer, Download, FileText, Lock } from "lucide-react";
 import type { FormSection } from "../mockData";
-import { buildReportHeader, withExcludedPhotosRemoved, withoutRetiredSentences } from "../report";
+import { buildReportHeader, isSingleStorey, withExcludedPhotosRemoved, withoutDeletedPhotos, withoutRetiredSentences } from "../report";
 import { useAppData, useInspectionDetail } from "../data";
 import { openReportFile, prepareReports, reportFileName, signInAgainHref, type ReadyReport } from "../reportFile";
 import { SignInAgainError } from "../reportJob";
@@ -52,7 +52,10 @@ export function ReportView() {
   const canEditText = !!currentUser && !(typeof navigator !== "undefined" && navigator.webdriver);
   const { inspection: loaded, loadingDetail } = useInspectionDetail(id);
   // Printed without "No defects were observed.", which an older saved section text can still hold (report.ts).
-  const inspection = useMemo(() => (loaded ? withoutRetiredSentences(loaded) : loaded), [loaded]);
+  // Deleted photos (item 11) are never printed, numbered or counted.
+  const inspection = useMemo(() => (loaded ? withoutRetiredSentences(withoutDeletedPhotos(loaded)) : loaded), [loaded]);
+  // One storey: no "Ground Floor" sub-heading (report.ts isSingleStorey).
+  const singleStorey = !!inspection && isSingleStorey(inspection);
   // The report type decides which wording applies (see wording/registry.ts).
   const reportWording = wordingFor(reportProfileOf(inspection?.type ?? "", inspection?.propertyType ?? ""));
   // A Construction Stage inspection has its own report layout (undefined while its templates load).
@@ -526,6 +529,7 @@ export function ReportView() {
               untaggedDefects={piece?.untaggedDefects ?? true}
               showHeading={piece?.showHeading ?? true}
               headingSlot={piece?.headingSlot}
+              singleStorey={singleStorey}
               archiveUrl={
                 // Only for sections that have photos at all (judged on the unfiltered section, so a section whose
                 // photos were all left out of the report still points to its archive).

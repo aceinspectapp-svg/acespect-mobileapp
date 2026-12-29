@@ -102,6 +102,8 @@ export interface Inspection {
   sectionHeadings?: Record<string, string>;
   /** Link to the folder holding this job's photos (generated from the job number); null when photo storage isn't set up. */
   photoArchiveUrl?: string | null;
+  /** Photos of this inspection that are deleted (item 11, backend lib/photoDeletion.ts): never printed, numbered, counted or shown. */
+  deletedPhotoIds?: string[];
   /** Where the photos were placed in Egnyte ({batch}/{job}) and whether the office needs to look at it; null before any placement. */
   egnyte?: { status: "ok" | "needs_review" | "unassigned" | "failed"; path: string | null; message: string | null; checkedAt: string | null } | null;
   /** False for a row from the light list: `sections` then carry only name / status / review state, with no answers, photos or damages.
