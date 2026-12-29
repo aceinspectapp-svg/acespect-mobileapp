@@ -121,6 +121,8 @@ export interface ReportPiece {
   archiveLink?: boolean;
   /** False: printed under the heading of the piece before it (the same heading), or a heading the template prints as its band only. */
   showHeading?: boolean;
+  /** Where its heading is kept when the reviewer edits it (item 13): a part's heading by its text ("PART::<heading>"); none: the section's own. */
+  headingSlot?: string;
 }
 
 /** A section's text cut at its PART marks: the heading of each part and its text. Text before the first mark has no heading of its own. */
@@ -179,6 +181,7 @@ export function orderedPieces(sections: FormSection[], wording: ReportWording, k
       pieces.push({
         section: { ...s, id: `${s.id}:${i}`, name: title, reportText: p.text },
         band: bandOf(title),
+        ...(p.title !== undefined ? { headingSlot: `PART::${p.title}` } : {}),
         generalPhotos: last ? added : [],
         untaggedDefects: last,
         archiveLink: i === 0,
@@ -200,6 +203,7 @@ export function orderedPieces(sections: FormSection[], wording: ReportWording, k
     generalPhotos: p.generalPhotos,
     untaggedDefects: p.untaggedDefects,
     archiveLink: p.archiveLink,
+    ...(p.headingSlot ? { headingSlot: p.headingSlot } : {}),
     showHeading: plan.find((x) => x.title === p.section.name)?.heading !== false && sorted[i - 1]?.section.name !== p.section.name,
   }));
 }

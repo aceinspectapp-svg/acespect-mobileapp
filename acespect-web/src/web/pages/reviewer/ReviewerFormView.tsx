@@ -30,7 +30,8 @@ import { ReportConditions } from "../../components/ReportConditions";
 import { ReportSection } from "../../components/ReportSection";
 import { ReportWordingStyleContext } from "../../components/reportKit";
 import { wordingFor } from "../../wording/registry";
-import { isPrePurchaseLayout } from "../../prepurchase/PrePurchaseReport";
+import { isPrePurchaseCommercial, isPrePurchaseLayout, PPI_SECTION_ORDER } from "../../prepurchase/PrePurchaseReport";
+import { ReportHeadingsContext } from "../../components/SectionHeading";
 import { attentionContacts, buildReportHeader, defaultPurposeFor, withExcludedPhotosRemoved, type AttentionContact } from "../../report";
 import { SectionFieldEditor, PhotoUploadContext, AreaContext } from "../../components/SectionFieldEditor";
 import { constructionSectionText, isConstructionKey } from "../../construction/sectionText";
@@ -903,7 +904,7 @@ function ResizeHandle({ width, onChange, min, max, grows, initial }: { width: nu
 export function ReviewerFormView() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
-  const { currentUser, loading, getUser, patchSection, patchDamage, patchInspection, reloadInspection, refresh } = useAppData();
+  const { currentUser, loading, getUser, patchSection, patchDamage, patchInspection, reloadInspection, refresh, setSectionHeading } = useAppData();
   const [takeError, setTakeError] = useState<string | null>(null);
   const [returning, setReturning] = useState(false);
   const [sending, setSending] = useState(false);
@@ -1443,7 +1444,16 @@ export function ReviewerFormView() {
       ...(reportLocked === true ? { lockedReason: TEXT_LOCKED_BY_FINAL_REPORT } : {}),
       saveLine: (index, text) => saveLineOf(section, index, text),
       saveBlock: (key, text, standard) => saveBlockOf(section, key, text, standard),
+      // The report's headings for this inspection (item 13): click a heading in the preview to edit it, or reset it to the template's.
+      saveHeading: (slot, template, text) => setSectionHeading(inspection!.id, slot, template, text),
     };
+  }
+
+  /** The heading the report prints for a section (the template's, before any edit of the inspection's own), as the preview shows it. */
+  function printedHeadingOf(section: FormSection): string {
+    const key = section.key ?? section.id;
+    if (isPrePurchaseLayout(inspection)) return isPrePurchaseCommercial(inspection) ? section.name : PPI_SECTION_ORDER.find((o) => o.key === key)?.heading ?? section.name;
+    return wordingFor(reportProfileOf(inspection!.type, inspection!.propertyType)).sectionTitle?.(key, section.answers as AnswerTree | undefined) ?? section.name;
   }
 
   /** The editor for the selected section (the Description section gets its page's own sentences too). */
@@ -2315,7 +2325,11 @@ export function ReviewerFormView() {
                             ? <ConstructionSectionPreview model={constructionModel} sectionKey={selectedKey} />
                             : (
                               <ReportWordingStyleContext.Provider value={photoRefStyle}>
-                                <ReportEditContext.Provider value={editApiFor(selectedSection)}><ReportSection section={withExcludedPhotosRemoved(shownSection)} compact /></ReportEditContext.Provider>
+                                <ReportEditContext.Provider value={editApiFor(selectedSection)}>
+                                  <ReportHeadingsContext.Provider value={inspection.sectionHeadings ?? {}}>
+                                    <ReportSection section={{ ...withExcludedPhotosRemoved(shownSection), name: printedHeadingOf(shownSection) }} compact />
+                                  </ReportHeadingsContext.Provider>
+                                </ReportEditContext.Provider>
                               </ReportWordingStyleContext.Provider>
                             )}
                           {editTextButton(selectedSection)}

@@ -4,7 +4,7 @@ import { webController } from './web.controller';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import { assignSchema, changeRoleSchema, createUserSchema, deactivateUserSchema, damageUpdateSchema, photoEditSchema, photoInfoSchema, photoOptimizeSchema, photoUrlSchema,
-  photoReplaceSchema, transferRespondSchema, inspectionUpdateSchema, sectionUpdateSchema, userUpdateSchema, houspectAccessSchema } from './web.schemas';
+  photoReplaceSchema, transferRespondSchema, inspectionUpdateSchema, sectionHeadingSchema, sectionUpdateSchema, userUpdateSchema, houspectAccessSchema } from './web.schemas';
 import { stripSignedMediaLinks } from '../../middleware/stripMediaSignatures';
 
 const router = Router();
@@ -41,6 +41,8 @@ router.patch(
   webController.updateInspection,
 );
 router.get('/inspections/:id/history', requireAuth, reviewers, webController.history);
+// The report's headings for this inspection (item 13): set one, or back to the template's.
+router.patch('/inspections/:id/section-headings', requireAuth, reviewers, validate(sectionHeadingSchema), webController.setSectionHeading);
 router.get('/inspections/:id/send-targets', requireAuth, reviewers, webController.sendTargets);
 router.post('/inspections/:id/send-to', requireAuth, reviewers, webController.sendTo);
 router.post('/inspections/:id/return-to-inspector', requireAuth, reviewers, webController.returnToInspector);
