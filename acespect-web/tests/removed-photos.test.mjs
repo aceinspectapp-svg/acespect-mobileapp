@@ -224,7 +224,8 @@ describe("the review page", () => {
   });
 
   it("does not list a removed photo under Additional Photos either", () => {
-    assert.match(view, /const additional = selectedSection\.photos\.filter\(\(u\) => !removedKeys\.has\(photoKey\(u\)\)\);/);
+    // ... nor a deleted one (field-data-deleted-photos.test.mjs).
+    assert.match(view, /const additional = shownPhotoList\(selectedSection\.photos\.filter\(\(u\) => !removedKeys\.has\(photoKey\(u\)\)\), inspection\?\.deletedPhotoIds\);/);
     assert.match(view, /<PhotosGrid photos=\{additional\} excluded=\{leftOut\}/);
   });
 

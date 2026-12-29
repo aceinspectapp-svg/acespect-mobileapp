@@ -79,6 +79,19 @@ test('set, reset, who may, audited, and the zips are named by it', { skip }, asy
     assert.deepEqual(log[0]!.before, { heading: 'Garage / Carport / Sheds' });
     assert.deepEqual(log[0]!.after, { heading: 'Garage and Carport (rear)' });
 
+    // An approved section's heading is locked, as the website shows it: set and reset refused, nothing saved or audited. Reopened: allowed.
+    const audited = (await audits()).length;
+    await prisma.section.update({ where: { id: garage.id }, data: { reviewStatus: 'APPROVED' } });
+    const approved = (e: { statusCode?: number; code?: string }) => e.statusCode === 409 && e.code === 'SECTION_APPROVED';
+    await assert.rejects(sectionHeadingsService.setHeading(id, { slot: 'garage_carport_sheds', template: 'Garage / Carport / Sheds', text: 'Garage' }, actor(reviewer)), approved);
+    await assert.rejects(sectionHeadingsService.setHeading(id, { slot: 'garage_carport_sheds', template: 'Garage / Carport / Sheds', text: null }, actor(admin)), approved, 'a reset too, an admin too');
+    await assert.rejects(sectionHeadingsService.setHeading(id, { slot: 'PART::Sheds / Loading dock and any other structures', template: 'Sheds / Loading dock and any other structures', text: 'Sheds' }, actor(reviewer)), approved, 'a part heading of the approved section');
+    assert.equal((await prisma.inspection.findUniqueOrThrow({ where: { id } })).sectionHeadings, null, 'nothing saved');
+    assert.equal((await audits()).length, audited, 'nothing audited');
+    await sectionHeadingsService.setHeading(id, { slot: 'roof_chimneys', template: 'Roof Covering & Chimneys', text: 'Roof' }, actor(reviewer));
+    await prisma.section.update({ where: { id: garage.id }, data: { reviewStatus: 'PENDING' } });
+    assert.deepEqual((await sectionHeadingsService.setHeading(id, { slot: 'garage_carport_sheds', template: 'Garage / Carport / Sheds', text: 'Garage' }, actor(reviewer))).sectionHeadings, { roof_chimneys: 'Roof', garage_carport_sheds: 'Garage' }, 'reopened: allowed');
+
     // With the inspector (returned): the office waits.
     await prisma.inspection.update({ where: { id }, data: { status: 'DRAFT', returnedAt: new Date() } });
     await assert.rejects(sectionHeadingsService.setHeading(id, { slot: 'roof_chimneys', template: 'Roof', text: 'Roof' }, actor(reviewer)), (e: { code?: string }) => e.code === 'WITH_INSPECTOR');

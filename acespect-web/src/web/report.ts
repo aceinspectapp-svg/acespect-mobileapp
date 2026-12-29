@@ -369,6 +369,36 @@ export function isDeletedPhoto(inspection: { deletedPhotoIds?: string[] }, url: 
   return !!id && (inspection.deletedPhotoIds ?? []).some((d) => d.toLowerCase() === id);
 }
 
+/** A photo list as the reviewer's form shows and counts it: without the inspection's deleted photos (item 11). */
+export function shownPhotoList(list: string[], deletedPhotoIds: string[] | undefined): string[] {
+  return deletedPhotoIds?.length ? list.filter((u) => !isDeletedPhoto({ deletedPhotoIds }, u)) : list;
+}
+
+/**
+ * The answer to save when the reviewer changes a shown photo list (`next`, from shownPhotoList): the deleted photos of `list` are put back
+ * where they were (after the photo they followed), so they stay hidden but a Restore still finds them in place. A deleted photo whose
+ * neighbour was taken out goes at the end.
+ */
+export function withDeletedPhotosKept(list: string[], next: string[], deletedPhotoIds: string[] | undefined): string[] {
+  if (!deletedPhotoIds?.length) return next;
+  const after = new Map<string | null, string[]>();
+  let prev: string | null = null;
+  for (const u of list) {
+    if (isDeletedPhoto({ deletedPhotoIds }, u)) after.set(prev, [...(after.get(prev) ?? []), u]);
+    else prev = u;
+  }
+  if (!after.size) return next;
+  const out = [...(after.get(null) ?? [])];
+  for (const u of next) {
+    out.push(u);
+    out.push(...(after.get(u) ?? []));
+    after.delete(u);
+  }
+  after.delete(null);
+  for (const rest of after.values()) out.push(...rest);
+  return out;
+}
+
 /**
  * True when the inspection's Description says the building has one storey: Dilapidation / House "Construction is: Single storey house",
  * Commercial "Design: Single storey", Apartment "Number of storeys: 1" (typed). Every room is then on the ground floor and the report

@@ -38,3 +38,17 @@ test('the request: a heading can never be empty or only spaces; null resets', as
   assert.equal(sectionHeadingSchema.safeParse({ slot: 'garage', template: 'Garage', text: 'x'.repeat(201) }).success, false, 'at most 200 characters');
   assert.equal(sectionHeadingSchema.safeParse({ slot: '', template: 'Garage', text: 'x' }).success, false);
 });
+
+test('the sections a heading is printed in: its own section, or every section carrying the part line', async () => {
+  const { headingSections } = await import('./sectionHeadings');
+  const sections = [
+    { key: 'garage_carport_sheds', reportText: 'PART::Garage/Carport/Loading Bay\n\nA carport.\n\nPART::Sheds' },
+    { key: 'internal_areas', reportText: 'PART::Sheds\n\nA shed office.' },
+    { key: 'roof_chimneys', reportText: 'Metal roof. PART::Sheds is not a line of its own here.' },
+  ];
+  assert.deepEqual(headingSections('roof_chimneys', sections).map((s) => s.key), ['roof_chimneys']);
+  assert.deepEqual(headingSections('PART::Sheds', sections).map((s) => s.key), ['garage_carport_sheds', 'internal_areas']);
+  assert.deepEqual(headingSections('PART::Garage/Carport/Loading Bay', sections).map((s) => s.key), ['garage_carport_sheds']);
+  assert.deepEqual(headingSections('nope', sections), []);
+  assert.deepEqual(headingSections('PART::Made up', sections), []);
+});

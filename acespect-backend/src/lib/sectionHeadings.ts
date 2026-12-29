@@ -24,6 +24,15 @@ export function sectionHeadingOf(headings: SectionHeadings, sectionKey: string |
   return (sectionKey && headings[sectionKey]?.trim()) || fallback;
 }
 
+/**
+ * The sections a heading is printed in: a section's own heading, that section; a part heading, every section whose text carries its
+ * PART:: line. None: not a heading of this report.
+ */
+export function headingSections<S extends { key: string; reportText: string }>(slot: string, sections: S[]): S[] {
+  if (!slot.startsWith(PART_PREFIX)) return sections.filter((s) => s.key === slot);
+  return sections.filter((s) => s.reportText.split(/\n+/).some((l) => l.trim() === slot));
+}
+
 /** The headings with one set (`text`) or reset (null, or the template's own text again). Null when nothing changes. */
 export function withHeading(headings: SectionHeadings, slot: string, template: string, text: string | null): SectionHeadings | null {
   const next = { ...headings };

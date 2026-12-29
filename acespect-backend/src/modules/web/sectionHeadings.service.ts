@@ -3,7 +3,7 @@ import { prisma } from '../../lib/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { audit } from '../../lib/auditTrail';
 import { assertReportUnlocked } from '../../lib/reportLock';
-import { PART_PREFIX, storedHeadings, withHeading } from '../../lib/sectionHeadings';
+import { PART_PREFIX, headingSections, storedHeadings, withHeading } from '../../lib/sectionHeadings';
 import { Actor, canEdit, isWithInspector } from './assignment.rules';
 import { serializeInspection } from './web.serializers';
 import type { SectionHeadingInput } from './web.schemas';
@@ -12,12 +12,13 @@ import type { SectionHeadingInput } from './web.schemas';
  * Sets or resets one of the report's headings for this inspection (item 13, lib/sectionHeadings.ts): the inspection's own reviewer or an
  * admin, while it is with the office and its final report is not uploaded. `slot` is a section's key (its own heading) or "PART::<heading>"
  * (one of the template's part headings, which must be in a section's text). `text` null, or the template's own heading: back to the
- * template's. Audited (report.heading.edit / report.heading.reset).
+ * template's. Refused (409 SECTION_APPROVED) while a section it is printed in is approved, as the website shows it. Audited
+ * (report.heading.edit / report.heading.reset).
  */
 async function setHeading(inspectionId: string, input: SectionHeadingInput, actor: Actor) {
   const row = await prisma.inspection.findUnique({
     where: { id: inspectionId },
-    select: { id: true, jobNo: true, reviewerId: true, status: true, returnedAt: true, sectionHeadings: true, sections: { select: { key: true, name: true, reportText: true } } },
+    select: { id: true, jobNo: true, reviewerId: true, status: true, returnedAt: true, sectionHeadings: true, sections: { select: { key: true, name: true, reportText: true, reviewStatus: true } } },
   });
   if (!row) throw ApiError.notFound('Inspection not found');
   if (!canEdit(actor, row)) {
@@ -27,10 +28,12 @@ async function setHeading(inspectionId: string, input: SectionHeadingInput, acto
   await assertReportUnlocked(inspectionId);
 
   const part = input.slot.startsWith(PART_PREFIX) ? input.slot.slice(PART_PREFIX.length) : null;
-  const section = part === null ? row.sections.find((s) => s.key === input.slot) : undefined;
-  if (part === null && !section) throw ApiError.notFound('That section is not in this inspection');
-  if (part !== null && !row.sections.some((s) => s.reportText.split(/\n+/).some((l) => l.trim() === `${PART_PREFIX}${part}`))) {
-    throw ApiError.notFound('That heading is not in this report');
+  const owners = headingSections(input.slot, row.sections);
+  if (!owners.length) throw ApiError.notFound(part === null ? 'That section is not in this inspection' : 'That heading is not in this report');
+  const section = part === null ? owners[0] : undefined;
+  // Locked like the section's text and photos: the website shows an approved section's heading read-only, and the server agrees.
+  if (owners.some((s) => s.reviewStatus === 'APPROVED')) {
+    throw new ApiError(409, 'This section is approved. Reopen it to edit its heading.', 'SECTION_APPROVED');
   }
   const before = storedHeadings(row.sectionHeadings);
   const next = withHeading(before, input.slot, input.template, input.text);
