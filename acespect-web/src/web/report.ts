@@ -369,6 +369,21 @@ export function isDeletedPhoto(inspection: { deletedPhotoIds?: string[] }, url: 
   return !!id && (inspection.deletedPhotoIds ?? []).some((d) => d.toLowerCase() === id);
 }
 
+/**
+ * True when the inspection's Description says the building has one storey: Dilapidation / House "Construction is: Single storey house",
+ * Commercial "Design: Single storey", Apartment "Number of storeys: 1" (typed). Every room is then on the ground floor and the report
+ * prints no "Ground Floor" sub-heading (manager feedback Dec 2026, item 10): the floor question is required on every room, so a
+ * single-storey inspection always answers "Ground floor", and the room text, composed one section at a time, cannot see the storeys.
+ * Report types with no storey question (Investigations, Pre-Purchase) are never single-storey here, so they print as before.
+ */
+export function isSingleStorey(inspection: { sections: { key?: string; id: string; answers?: unknown }[] }): boolean {
+  const answers = inspection.sections.find((s) => (s.key ?? s.id) === "description")?.answers as Record<string, unknown> | undefined;
+  if (!answers) return false;
+  if (answers.constructionIs === "single_storey_house" || answers.buildingDesign === "single_storey") return true;
+  const storeys = typeof answers.storeys === "string" ? answers.storeys.trim().toLowerCase() : "";
+  return /^(?:1|one|single)(?:\s*-?\s*storeys?)?$/.test(storeys);
+}
+
 /** The inspection as its report prints it: every section's saved report text without the retired sentence (above). */
 export function withoutRetiredSentences<T extends { sections: { reportText: string }[] }>(inspection: T): T {
   if (!inspection.sections.some((s) => s.reportText?.includes(RETIRED_NO_DEFECTS_SENTENCE))) return inspection;
