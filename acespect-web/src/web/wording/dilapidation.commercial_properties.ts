@@ -16,11 +16,13 @@ import type { AnswerTree, ConditionSummaryRow, TemplateField } from "../template
 import { asString, buildDefectNote, isGateSatisfied, withPeriod } from "../templateFields";
 import { gradeOf } from "../conditionGrades";
 import type { Composer } from "./shared";
-import { article, capitalize, conditionOf, defectOffsets, isNotPresent, joinClauses, joinList, lower, many, movementChecks, movementChecksAnswered, one, scopeAndSafetyParagraphs, typedCase, typicalCondition, yesNo } from "./shared";
+import { article, capitalize, conditionOf, defectOffsets, isNotPresent, joinClauses, joinList, lower, many, movementChecks, movementChecksAnswered, one, scopeAndSafetyParagraphs, signedAsLead, typedCase, typicalCondition, yesNo } from "./shared";
 import {
   derivedFields,
   descriptionBlocksNov2026,
+  elevationNotInspected,
   houseDamageSentences,
+  noneToTheProperty,
   amp,
   materialWords,
   overviewIfIssue,
@@ -230,16 +232,6 @@ function extensionSentence(inst: AnswerTree, itemFields: TemplateField[]): strin
   return ext.join(" ");
 }
 
-/**
- * "The property is a warehouse signed as Galle Logistics, facing north ..." -- the business name / signage is asked in Job
- * Information, so the Description page adds it to the description's first sentence.
- */
-function descriptionLead(paragraph: string, jobInfo: Record<string, unknown>): string {
-  const business = typeof jobInfo.businessName === "string" ? jobInfo.businessName.trim() : "";
-  if (!business || /^(n\/?a|none|nil|-+)$/i.test(business)) return paragraph;
-  return paragraph.replace(/^(The property is (?:an?|the) [^,.]+?)(?=,|\.)/, `$1 signed as ${business}`);
-}
-
 const description = makeDescription();
 
 /**
@@ -382,6 +374,16 @@ const elevations: Composer = (inst, itemFields, label) => {
   const notes = asString(inst.notes).trim();
   return [body, photosMark(inst, itemFields), external(inst, itemFields, { key: "damages" }), notes ? withPeriod(notes) : ""].filter(Boolean).join("\n\n");
 };
+
+/** "Was this elevation inspected? No": its heading, and that it was not inspected. A renamed elevation goes by its own name. */
+function notInspected(sectionKey: string, inst: AnswerTree, _itemFields: TemplateField[], label: string): string | undefined {
+  if (sectionKey !== "elevations" || asString(inst.inScope) !== "no") return undefined;
+  const std = slotName(inst, label);
+  const named = ownName(inst.elevationName, std);
+  if (!named) return elevationNotInspected(std);
+  const name = lower(typedCase(named));
+  return `ROOMHEAD::${named}\n\nThe ${/\b(elevation|wall|facade)$/i.test(name) ? name : `${name} elevation`} was not inspected.`;
+}
 
 // ---- Roof ----------------------------------------------------------------------------------
 
@@ -662,7 +664,7 @@ export const dilapidationCommercialProperties: ReportWording = {
   // "... Sections of the paving were obscured by vegetation. Please refer to Photographs 9 to 12." / "... 500 millimetres long. Please refer to Photographs 13 to 14."
   photoRefsInline: true,
   sectionTitle,
-  descriptionLead,
+  descriptionLead: signedAsLead,
   composers: {
     description,
     driveway,
@@ -685,6 +687,12 @@ export const dilapidationCommercialProperties: ReportWording = {
     retaining_walls: "There are no retaining walls to the property.",
     garage_carport_sheds: "There is no garage, shed or loading dock to the property.",
   },
+  notInspected,
+  // The same sentence for the structures answered No, when others were answered N/A.
+  absenceOf: (sectionKey, itemKeys) =>
+    sectionKey === "garage_carport_sheds"
+      ? noneToTheProperty([["garage", "garage"], ["sheds", "shed"], ["loading_dock", "loading dock"]].filter(([key]) => itemKeys.includes(key!)).map(([, name]) => name!))
+      : undefined,
   // Description, the driveway, the roof and Warehouse & Production are flat (no repeating group) in this report type's form.
   isFlatComposed: (sectionKey, templateFields) =>
     sectionKey === "description" ||

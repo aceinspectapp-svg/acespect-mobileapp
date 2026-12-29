@@ -1,5 +1,5 @@
 import { API_BASE, fetchWithRefresh, getToken } from "./api";
-import { atLocation, damageSentences, isNotPresent, stripKeepMarks } from "./wording/shared";
+import { atLocation, damageSentences, isNotPresent, isUntypedDefect, stripKeepMarks } from "./wording/shared";
 import { toSlug, type ReportProfile } from "./wording/profile";
 import { withRetiredFields } from "./retiredFields";
 import { withConstructionAge } from "./constructionAge";
@@ -569,7 +569,8 @@ function niceInstanceLabel(itemFields: TemplateField[], inst: AnswerTree, fallba
  * ceiling cornice, northeast corner"), joined for the Condition Summary's
  * one-line notes column. Mirrors the report type's wording (src/web/wording/) damageSentences()
  * "no damageType field -> default to Crack" fallback for the sections
- * (Paving & Paths, Fences, Retaining Walls) that only ever track cracks.
+ * (Paving & Paths, Fences, Retaining Walls) that only ever track cracks;
+ * a defect saved with no type chosen is a "Defect", as its sentence says.
  */
 export function buildDefectNote(damageField: TemplateField, inst: AnswerTree): string | undefined {
   const list = resolveInstances(damageField, inst[damageField.key]);
@@ -583,7 +584,9 @@ export function buildDefectNote(damageField: TemplateField, inst: AnswerTree): s
         ? typedType.charAt(0).toUpperCase() + typedType.slice(1) || "Defect"
         : damageTypeField && rawType
           ? damageTypeField.options?.find((o) => o.value === rawType)?.label ?? rawType
-          : "Crack";
+          : isUntypedDefect(d, damageTypeField)
+            ? "Defect"
+            : "Crack";
     const location = asString(d.location);
     return location ? `${typeLabel} ${atLocation(location)}` : typeLabel;
   });
@@ -619,12 +622,16 @@ function conditionSummaryRow(
   // Internal Areas room never visited) shouldn't claim a row on an executive
   // summary with nothing to summarise.
   if (!grade) return undefined;
-  const damageField = itemFields.find((f) => f.type === "damage-list");
+  const shown = withoutClosedLists(inst, itemFields);
+  const [damageField, ...moreLists] = itemFields.filter((f) => f.type === "damage-list");
+  // A Pre-Purchase Apartment / Commercial room has two defect lists ("Damages", "Damage Records"): the defects of both are named.
+  const more = moreLists.flatMap((f) => (Array.isArray(shown[f.key]) ? (shown[f.key] as AnswerTree[]) : []));
+  const recorded = damageField && more.length ? { ...shown, [damageField.key]: [...(Array.isArray(shown[damageField.key]) ? (shown[damageField.key] as AnswerTree[]) : []), ...more] } : shown;
   return {
     subLabel,
     conditionLabel: grade.label,
     conditionColor: grade.color,
-    defectNote: damageField ? buildDefectNote(damageField, inst) : undefined,
+    defectNote: damageField ? buildDefectNote(damageField, recorded) : undefined,
   };
 }
 
@@ -641,7 +648,7 @@ function scrubMarks(v: unknown): unknown {
  */
 function liveScope(inst: AnswerTree, itemFields: TemplateField[]): AnswerTree {
   const gateKey = asString(inst.present) === "no" ? "present" : asString(inst.available) === "no" ? "available" : "";
-  if (!gateKey) return withoutNoDefectItems(inst, itemFields);
+  if (!gateKey) return withoutNoDefectItems(withoutClosedLists(inst, itemFields), itemFields);
   const hidden = new Set<string>();
   for (let grew = true; grew; ) {
     grew = false;
@@ -653,6 +660,24 @@ function liveScope(inst: AnswerTree, itemFields: TemplateField[]): AnswerTree {
     }
   }
   return Object.fromEntries(Object.entries(inst).filter(([k]) => !hidden.has(k)));
+}
+
+/**
+ * The defects of a list whose own question was answered otherwise ("Damage present? No"): added before the answer was changed, they stay
+ * saved but hidden on the form. They are not among the section's defects either, so their sentence would print with another defect's photos.
+ */
+function withoutClosedLists(inst: AnswerTree, itemFields: TemplateField[]): AnswerTree {
+  const closed = itemFields.filter((f) => f.type === "damage-list" && f.gate && isAnswered(inst[f.gate.fieldKey]) && isAnswered(inst[f.key]) && !isGateSatisfied(f, inst));
+  return closed.length ? Object.fromEntries(Object.entries(inst).filter(([k]) => !closed.some((f) => f.key === k))) : inst;
+}
+
+/**
+ * What is left of an item answered "Was this elevation inspected? No": that answer, and the questions that stay on the form after it (the
+ * inspector's own name for the elevation). Whatever was filled in before the answer was changed to No stays saved but hidden.
+ */
+function notInspectedScope(inst: AnswerTree, itemFields: TemplateField[]): AnswerTree {
+  const open = new Set([INSTANCE_KEY, "inScope", ...itemFields.filter((f) => !f.gate).map((f) => f.key)]);
+  return Object.fromEntries(Object.entries(inst).filter(([k]) => open.has(k)));
 }
 
 /**
@@ -732,7 +757,7 @@ function walk(
   // while the original seed wrapped them in a one-item list -- so they only
   // take this path when the template has no top-level repeating-group.
   const isFlatComposedSection = ancestorLabels.length === 0 && !!sectionKey && wording.isFlatComposed(sectionKey, templateFields);
-  const leadInSpec = ancestorLabels.length === 0 && sectionKey && wording.leadIn?.sectionKey === sectionKey ? wording.leadIn : undefined;
+  const leadInSpec = ancestorLabels.length === 0 && sectionKey ? [wording.leadIn, wording.notesLeadIn].find((l) => l?.sectionKey === sectionKey) : undefined;
   if (leadInSpec) {
     const leadIn = leadInSpec.compose(scope, templateFields);
     if (leadIn) textParts.push(leadIn);
@@ -776,14 +801,19 @@ function walk(
     }
 
     if (field.type === "repeating-group") {
-      // A tab or item answered N/A (or a tab the inspector marked not inspected) is left out of the text and the defect list.
-      let instances = resolveInstances(field, value).filter((item) => !isOutOfScope(item.scope));
       const labels: string[] = [];
       // Only the section's own top-level repeating field (not one nested
       // inside another repeating-group) stands for "this whole section is
       // one instance-per-paragraph list" -- that's what every composer in
       // the composers assume.
       const composed = ancestorLabels.length === 0 ? sectionKey : undefined;
+      // A tab or item answered N/A is left out of the text and the defect list (the report lists it in its Scope of Inspection). So is
+      // whatever is still stored on a tab the inspector marked not inspected: only that answer is kept, for the sentence that says so.
+      const every = resolveInstances(field, value);
+      const someNotApplicable = every.some((item) => isNotApplicable(item.scope));
+      let instances = every
+        .filter((item) => !isNotApplicable(item.scope))
+        .map((item) => (isOutOfScope(item.scope) ? { ...item, scope: notInspectedScope(item.scope, field.itemFields ?? []) } : item));
       // Houspect Victoria's template groups Internal Areas rooms under a
       // floor heading (Ground Floor / First Floor / ...) rather than
       // mentioning the floor in each room's own sentence -- inject a
@@ -833,12 +863,21 @@ function walk(
       // "There is no front fence." lines for sides marked not present -- kept only if some other side does have a fence.
       const absentLines: { at: number; text: string }[] = [];
       let lastFloorLevel: string | undefined;
+      const inspectedCount = instances.filter((item) => !isOutOfScope(item.scope)).length;
       for (const item of instances) {
         const { label, scope: inst } = item;
         const { sub, damageBase } = walked.get(item)!;
         const itemFields = asLevel(field.itemFields ?? [], inst, true);
         const notPresent = !!composed && isNotPresent(inst);
-        labels.push(label);
+        const notInspected = isOutOfScope(inst);
+        if (!notInspected) labels.push(label);
+        // "Was this elevation inspected? No" is an answer: the report says it was not inspected, where its report type has a sentence for it.
+        const unseenSentence = composed && (notInspected || notPresent) ? wording.notInspected?.(composed, inst, itemFields, label) : undefined;
+        if (unseenSentence) {
+          textParts.push(unseenSentence);
+          composedCount += 1;
+        }
+        if (unseenSentence || notInspected) continue;
         // An instance marked not present (Is there a garage? No), or a fixed
         // slot the inspector never touched, contributes nothing -- no
         // sentence, no floor banner, no summary row.
@@ -855,7 +894,7 @@ function walk(
             const row = conditionSummaryRow(
               itemFields,
               inst,
-              instances.length > 1 ? niceInstanceLabel(itemFields, inst, wording.instanceLabel?.(composed, label) ?? label) : undefined,
+              inspectedCount > 1 ? niceInstanceLabel(itemFields, inst, wording.instanceLabel?.(composed, label) ?? label) : undefined,
             );
             if (row) conditionSummaryRows.push(row);
           }
@@ -906,7 +945,16 @@ function walk(
         if (asString(scope.present) === "yes") {
           const presence = wording.presence?.[composed];
           if (presence) textParts.push(presence);
-        } else if (absence) textParts.push(absence);
+        } else if (absence && !someNotApplicable) textParts.push(absence);
+        // N/A is not "No": with an item answered N/A, only the items answered No are said not to be there -- each by its own line where
+        // the section has one ("There is no front fence."), else in the sentence that names them ("There is no carport or shed to the
+        // property."). With every item N/A nothing is said here: the Scope of Inspection lists them (notApplicable.ts).
+        else if (absence && absentLines.length > 0) textParts.push(...absentLines.map(({ text }) => text));
+        else if (absence) {
+          const none = instances.filter(({ scope: inst }) => isNotPresent(inst)).map(({ scope: inst }) => asString(inst[INSTANCE_KEY])).filter(Boolean);
+          const said = none.length > 0 ? wording.absenceOf?.(composed, none) : undefined;
+          if (said) textParts.push(said);
+        }
       } else if (absentLines.length > 0) {
         // Back to front, so each insertion point is still where it was recorded.
         for (const { at, text } of [...absentLines].reverse()) textParts.splice(at, 0, text);

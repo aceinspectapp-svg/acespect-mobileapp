@@ -2,6 +2,7 @@ import type { FormSection, Inspection, User } from "./mockData";
 import { getReportSigner } from "./mockData";
 import { reportProfileOf } from "./wording/profile";
 import { propertyTitle } from "./constants/inspectionData";
+import { propertyLine } from "./propertyLine";
 import { removedPhotoKeys } from "./removedPhotos";
 import { printedText } from "./savedText";
 
@@ -306,8 +307,8 @@ export function buildReportHeader(inspection: Inspection, inspector?: Pick<User,
     yourReference: str(f.yourReference, inspection.jobNo),
     // the job number a reviewer corrected in Job Information, else the inspection's own (the PDF and Word footers follow the same rule)
     ourReference: str(f.ourReference) || str(f.jobNo).trim() || inspection.jobNo,
-    // "Unit 706, Galle" -- no trailing comma when the job has no suburb of its own.
-    property: str(f.address, [inspection.address, inspection.suburb].map((s) => (s ?? "").trim()).filter(Boolean).join(", ")),
+    // The address a reviewer typed in Job Information, else the inspection's own with the unit, building or business asked beside it.
+    property: str(f.address, propertyLine(inspection)),
     propertyOwner: str(f.propertyOwner) || undefined,
     propertyOwnerEmail: str(f.propertyOwnerEmail) || undefined,
     inspectionDate: formatLongDate(str(f.date, inspection.date)),

@@ -1,6 +1,6 @@
 {
  "base": "f4c589a + #127 (633d4fb, e9fa27a)",
- "note": "The PPI House report page (tests/fixtures/render-report-page.mjs) at f4c589a, the commit before 1f31e40, with #127 applied (633d4fb, e9fa27a: the Condition Summary sub-heading now in main) and \"Report Date: \" before the first page's date (Dec 24 2026 part 3), for the pool cases of tests/ppi-house-page-dec24.test.mjs: each case's text hash and where its disclaimer started (-1: none).",
+ "note": "The PPI House report page (tests/fixtures/render-report-page.mjs) at f4c589a, the commit before 1f31e40, with #127 applied (633d4fb, e9fa27a: the Condition Summary sub-heading now in main) and \"Report Date: \" before the first page's date (Dec 24 2026 part 3), for the pool cases of tests/ppi-house-page-dec24.test.mjs: each case's text hash and where its disclaimer started (-1: none). Updated for fix/answers-reach-live-reports (Dec 30 2026: every answer reaches the report, and nothing is stated that was not answered): the safety issues as described, and for Not applicable the sentence that says so; nothing else changed.",
  "disclaimer": [
   "Pool and Spa Safety Disclaimer",
   "The Houspect building inspector's comments are observations only, and any comments offered about the pool area are of a general nature and should not be relied upon.",
@@ -13,27 +13,27 @@
  "cases": {
   "v0|walked": {
    "present": "no",
-   "sha256": "d82701be67150a6e0692dcd561ddd68f6044d116e47080245880e521d356d1bd",
+   "sha256": "cb4ffa14a2c25d033bfd7b4d1d5cf4d1a95cf09df60df8e549586987ab44e642",
    "disclaimerAt": 389
   },
   "v0|yes": {
    "present": "yes",
-   "sha256": "1cf4d5797117ba58b434394977caa233ec8e42904112899067566ef96b982f7f",
+   "sha256": "0bf202b464c00cf2546fdc9726125791a48ee6f41bd6bdfe34f8b3a335cf1e80",
    "disclaimerAt": 394
   },
   "v0|no": {
    "present": "no",
-   "sha256": "d82701be67150a6e0692dcd561ddd68f6044d116e47080245880e521d356d1bd",
+   "sha256": "cb4ffa14a2c25d033bfd7b4d1d5cf4d1a95cf09df60df8e549586987ab44e642",
    "disclaimerAt": 389
   },
   "v0|not_applicable_scope": {
    "present": "not_applicable_scope",
-   "sha256": "04b8ed557a48d24b6b7572fc4f386f819d3da8b962af7c7d2df36b761fe9c012",
+   "sha256": "c153be1520f71c901fe7de1af7c62ce426c60ef44afc5abb642daa4cb3d7af76",
    "disclaimerAt": -1
   },
   "v0|empty": {
    "present": null,
-   "sha256": "112495b9de6420a84b8bd41943f986af0ab86160d060693f97362f442d7bd3a6",
+   "sha256": "50b64ddc44fa2325553bd5a309102076463bac09943a7bcd58e7f09b217bf013",
    "disclaimerAt": 387
   },
   "v1|walked": {
@@ -53,7 +53,7 @@
   },
   "v1|not_applicable_scope": {
    "present": "not_applicable_scope",
-   "sha256": "4712ab7c0b5ba1920e46d27d61e32917b5e9cfdd3f5b07586db04148f2b331dd",
+   "sha256": "a3c193d1c68c71c25fb5b58f37442b95172e96415c0295a8a59f06ef28f6c114",
    "disclaimerAt": -1
   },
   "v1|empty": {
@@ -63,27 +63,27 @@
   },
   "v2|walked": {
    "present": "no",
-   "sha256": "32de4a240f1229ce6f9287a47c0ab42c58f0952b13b67706e0ee917fc8ae2c01",
+   "sha256": "9d61490f738240523065bc54479ce41f3326f12392e709de6accd6c4de26dc93",
    "disclaimerAt": 389
   },
   "v2|yes": {
    "present": "yes",
-   "sha256": "2d23c401415ecf03734eb43a15ceeb27a4d3cd7a9562fc68d1b896c4d572bbcd",
+   "sha256": "60a8ef1f670a5e9ccce24d49cf31b9a4af44f2f45300ed6d69fc85b40ad49b4b",
    "disclaimerAt": 394
   },
   "v2|no": {
    "present": "no",
-   "sha256": "32de4a240f1229ce6f9287a47c0ab42c58f0952b13b67706e0ee917fc8ae2c01",
+   "sha256": "9d61490f738240523065bc54479ce41f3326f12392e709de6accd6c4de26dc93",
    "disclaimerAt": 389
   },
   "v2|not_applicable_scope": {
    "present": "not_applicable_scope",
-   "sha256": "19279f60f8669440efd6fa53e261e27efee0a5e804c8a094f5c422982c967894",
+   "sha256": "456ba2b7e04acb19a65617c3b0720de55315defabaca54b18d9f18431eb5b982",
    "disclaimerAt": -1
   },
   "v2|empty": {
    "present": null,
-   "sha256": "f599256bbf510d3ba80b989f99433d7f1fcf15629f58f34e1df2371db38803ac",
+   "sha256": "139b5662bb49459e926dc988c711db99d124c8dac97e46b4bc119dec2a7178ac",
    "disclaimerAt": 387
   }
  }

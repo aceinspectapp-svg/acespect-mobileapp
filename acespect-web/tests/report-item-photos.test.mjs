@@ -3,7 +3,8 @@
 // each with its own photos. Nothing else changes -- not a sentence, not a paragraph break: only WHERE the photos print (and so their numbers).
 //
 // "Before" is fixtures/item-photos-before-524169e.json: the test inspection of every report type (fixtures/item-photos-inspection.mjs),
-// composed with main at 524169e, before this change. Run with: npm test
+// composed with main at 524169e, before this change -- and with the wording changed on purpose since (the last: Dec 30 2026, every answer
+// reaches the report: tests/answers-reach-the-report.test.mjs, construction-answers-reach-the-report.test.mjs). Run with: npm test
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

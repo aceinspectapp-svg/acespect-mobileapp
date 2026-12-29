@@ -5,7 +5,8 @@
  * The text is lines, in the same plain format every report type uses, with these tags:
  *   ROOMHEAD::<heading>        a sub-heading (a group of checks, "Roof", "Walls" ...)
  *   ITEM::<heading>::<status>::<text>   one checklist row: its short name, its status (ok, progress, defect, note, notcomplete, na) and its sentence
- *   AFTER::<text>              the template's sentence printed under the checklist row just above it (the roof OH&S sentences)
+ *   AFTER::<text>              what is printed under the checklist row just above it: the template's sentence for the row (the roof OH&S
+ *                              sentences, "The downpipes are constructed of colorbond."), or what the answer says beyond its status ("Roughed in.")
  *   NOTE::<text>               a sentence that belongs under the report's Notes (printed there, and shown in the section for the reviewer)
  *   DEFECT::<n>::<text>        defect n of this section (its photos are the section's n-th damage record)
  *   SECTIONNOTES::<text>       what the inspector typed in the section's own "Notes" box (printed under the section's heading)
@@ -144,9 +145,9 @@ function describe(stage: StageId, fields: TemplateField[], a: AnswerTree, apartm
 interface Defect { sub: string; area: "EXTERNAL" | "INTERNAL"; location: string; text: string; photos: string[]; item: string; description: string; /** The checklist row that raised it. */ key?: string }
 
 /** A checklist row's defect as the template's numbered line reads under its location: the row, then the inspector's comments. */
-function rowDescription(item: string, location: string, comments: string, stage?: StageId): string {
+function rowDescription(item: string, location: string, comments: string, stage?: StageId, word = ""): string {
   // The Lock-up & Fixing template: "<the inspector's description>. Please refer to Photographs …" -- not the checklist row's name in front.
-  if (!location || stage === "lock_fix" || stage === "slab_frame") return comments ? sentence(cap(comments)) : sentence(cap(item));
+  if (!location || stage === "lock_fix" || stage === "slab_frame") return comments ? [word ? sentence(cap(word)) : "", sentence(cap(comments))].filter(Boolean).join(" ") : sentence(cap(item));
   return [sentence(cap(item)), comments ? sentence(cap(comments)) : ""].filter(Boolean).join(" ");
 }
 
@@ -285,6 +286,7 @@ const IN_PROGRESS = /progress|part done|temp|off hinges|incomplete/i;
 /** The status a chosen answer stands for: a defect, a note, work in progress, not yet done, not applicable, or checked and okay. */
 function statusOf(c: Chosen, isDefect: boolean): ItemStatus {
   if (isDefect) return "defect";
+  if (NOT_APPLICABLE.test(c.label)) return "na"; // also where the form gave its "N/A" no colour (the Apartment form's garage rows)
   if (c.tone === "na") return NOT_YET.test(c.label) ? "notcomplete" : "na";
   if (c.tone === "warn") {
     if (/note/i.test(c.label)) return "note";
@@ -304,13 +306,38 @@ function textFor(status: ItemStatus, c: Chosen, hasRedOption: boolean, plainYesN
   return sentence(c.label);
 }
 
+/** Answers that say no more than the status printed beside the row. ("Not sighted" says more: NOT YET alone reads as work not done.) */
+const SAID_BY_STATUS = /^(?:applicable|n\/a|not applicable|in progress|incomplete|yes|no|not (?:yet|commenced|complete|started|installed|fitted|done|yet fitted|yet installed))$/i;
+
+/**
+ * What an answer says that the row's status does not: "Roughed in." (CHECKED & OK), "Part done to first floor only." (IN PROGRESS), "Not on
+ * plan." (NOT APPLICABLE). Printed under the row's name. "" when the status says it all: the status is never repeated there.
+ */
+function factOf(status: ItemStatus, label: string): string {
+  if (status === "defect" || status === "note" || SATISFACTORY.test(label)) return "";
+  const words = label.replace(/\s*(?:&|and)\s*ok(?:ay)?$/i, "").replace(/\bto\s+—\s+/i, "to ").trim(); // "Completed & okay" -> "Completed"
+  return !words || SAID_BY_STATUS.test(words) || /…$/.test(words) ? "" : sentence(words);
+}
+
+/** A defect answer that says what is wrong ("Overhangs", "Too short", "Leaking"); "" for the plain ones ("Defect", "No — defect", "Refer defects", "Yes", "No"). */
+const defectWord = (label: string): string => (/^(?:(?:yes|no)(?:\s*[—-]\s*defect)?|defect|refer defects?)$/i.test(label.trim()) ? "" : label.trim());
+/** The same, unless the inspector's comments already say it ("Slab overhangs by 40mm"), or say which of several it is ("Overhangs, too short, etc."). */
+function defectWordFor(label: string, comments: string): string {
+  const word = defectWord(label);
+  if (!word || !comments) return word;
+  if (/\betc\b/i.test(word)) return "";
+  const stems = (word.toLowerCase().match(/[a-z]{4,}/g) ?? []).map((w) => w.slice(0, 4));
+  return stems.length && stems.every((s) => comments.toLowerCase().includes(s)) ? "" : word;
+}
+
 const SEVERITY_ORDER: ItemStatus[] = ["defect", "note", "notcomplete", "progress", "ok", "na"];
 const worst = (list: ItemStatus[]): ItemStatus => SEVERITY_ORDER.find((s) => list.includes(s)) ?? "ok";
 
 interface Row {
   group?: string; heading: string; status: ItemStatus; text: string; key?: string; answer?: string;
   /** What the inspector typed, exactly (the row's text is it as a sentence). */ typed?: string;
-  /** The template's sentence printed under the row (AFTER::). */ after?: string;
+  /** `typed` was typed as this row's own answer ("Other"), not in a separate "Other" box: its note is named after the row. */ ownWords?: boolean;
+  /** What is printed under the row (AFTER::). */ after?: string;
 }
 
 /** One checklist section -> its rows (heading, status and sentence) and the defects raised in it. */
@@ -361,10 +388,13 @@ function checklistRows(key: string, fields: TemplateField[], a: AnswerTree, kind
     const comments = asString(d.comments).trim();
     // Slab Down & Frame: the template's wording for two rows, when the inspector wrote no description of their own.
     const templateText = slabFrame && !comments ? SF_DEFECT_TEXT[f.key] : undefined;
+    // "Slab dimensions: overhangs." -- the answer itself says what is wrong.
+    const word = defectWordFor(chosen(f, v).label, comments);
+    const named = word ? `${heading}: ${lower(word)}` : heading;
     defects.push({ key: f.key,
       sub: internalDoor ? "Internal doors" : groupFor(f) ?? "General", area: internalDoor ? "INTERNAL" : area, location: asString(d.location).trim(),
-      text: defectText(heading, asString(d.location).trim(), asString(d.comments).trim(), mapLabels(d.severity, SEVERITY_LABELS), mapLabels(d.category, CATEGORY_LABELS), asString(d.constructionCode).trim()),
-      item: heading, description: templateText ?? rowDescription(heading, asString(d.location).trim(), comments, lockFix ? "lock_fix" : slabFrame ? "slab_frame" : undefined),
+      text: defectText(heading, asString(d.location).trim(), [word ? sentence(cap(word)) : "", cap(comments)].filter(Boolean).join(" "), mapLabels(d.severity, SEVERITY_LABELS), mapLabels(d.category, CATEGORY_LABELS), asString(d.constructionCode).trim()),
+      item: heading, description: templateText ?? rowDescription(named, asString(d.location).trim(), comments, lockFix ? "lock_fix" : slabFrame ? "slab_frame" : undefined, word),
       photos: photosIn(d.photos),
     });
     return true;
@@ -397,8 +427,7 @@ function checklistRows(key: string, fields: TemplateField[], a: AnswerTree, kind
     const onSite = templateMeasures ? numOrText(a[site.key]) : asString(a[site.key]);
     if (!plan && !onSite) continue;
     let under = "";
-    // Pre-pour and Slab Down: only the setbacks and step downs (their slab width / length already print the numbers, in Notes).
-    if (slabFrame || (templateMeasures && (f.type === "numeric" || /SlabStep$/.test(base)))) {
+    if (templateMeasures) {
       // The templates' sentences, printed under the row (a sentence with a number missing is left out):
       //   "Estimated using <datum>. (Pre-pour: "As estimated using <datum>.") Setbacks on plan are <plan> millimetres and on site are approximately <site> millimetres."
       //   "Garage step down on plan is <plan> millimetres and on site is <site> millimetres."
@@ -415,7 +444,7 @@ function checklistRows(key: string, fields: TemplateField[], a: AnswerTree, kind
           : `${cap(base.replace(/([A-Z])/g, " $1").toLowerCase())} on plan is ${mm(plan)} and on site is ${mm(onSite)}.`);
       }
       const res = result && asString(a[result.key]) ? chosen(result, asString(a[result.key])) : null;
-      if (res?.label && !(res.tone === "ok" && SATISFACTORY.test(res.label))) said.push(sentence(res.label));
+      if (res?.label && !res.other && !(res.tone === "ok" && SATISFACTORY.test(res.label))) said.push(sentence(res.label)); // (a typed "Other" is the row's note)
       if (slabFrame && step && Number(onSite) > 190) highSteps.push(base.replace(/Step$/, ""));
       under = said.join(" ");
     }
@@ -431,15 +460,23 @@ function checklistRows(key: string, fields: TemplateField[], a: AnswerTree, kind
     );
     const resRaw = result ? asString(a[result.key]) : "";
     let status: ItemStatus = "ok";
+    let typed = "";
     if (result && resRaw) {
       const r = chosen(result, resRaw);
       status = statusOf(r, false);
+      if (r.other && r.label && status === "ok") { status = "note"; typed = r.label; } // the inspector's own words, not "OK": a note (as polythene's below)
       if (r.label) parts.push(r.tone === "ok" && SATISFACTORY.test(r.label) ? "Checked and okay." : sentence(r.label));
     }
     used.add(f.key); used.add(site.key); if (datum) used.add(datum.key); if (result) used.add(result.key);
     const text = parts.join(" ");
     // Slab Down & Frame: the template's sentences print under the row (the row's own text, which its note is made from, as before).
-    emitAt.set(anchorOf(datum, f, site, result), () => { add(f, name, status, text); if (under && rows[rows.length - 1]?.key === f.key) rows[rows.length - 1]!.after = under; });
+    emitAt.set(anchorOf(datum, f, site, result), () => {
+      add(f, name, status, text);
+      const row = rows[rows.length - 1];
+      if (row?.key !== f.key) return;
+      if (under) row.after = under;
+      if (typed) { row.typed = typed; row.ownWords = true; }
+    });
   }
 
   /** An observation as it reads after "… is": "Satisfactory" -> "satisfactory", "Refer defects" -> "defective", "Refer notes" -> "noted for attention". */
@@ -464,7 +501,7 @@ const observed = (c: Chosen): string => {
     const low = lowerRoof && a.lowerRoofLadder ? observed(chosen(lowerRoof, asString(a.lowerRoofLadder))) : "";
     const ground = /ground/i.test(from);
     const parts = [
-      ground ? OHS.roof : /scaffold/i.test(from) ? "The upper roof covering was inspected from the scaffold." : "",
+      ground ? OHS.roof : /scaffold/i.test(from) ? FROM_SCAFFOLD : "",
       up ? (ground ? OHS.roofUpper(up) : `The upper roof covering is ${up}.`) : "",
       low ? OHS.roofLower(low) : "",
     ].filter(Boolean);
@@ -475,6 +512,8 @@ const observed = (c: Chosen): string => {
         const defect = [appears, lowerRoof].map((f) => (f ? captureDefect(f, headingOf(f.label)) : false)).some(Boolean);
         add(roofFrom, "Roof covering", defect ? "defect" : worst([statusOfField(appears), statusOfField(lowerRoof)]), defect ? `${text} Refer defects.` : text);
         if (ground) printUnder(text); // the template's OH&S sentences, under the row
+        // From the scaffold: said under the row too, with which level it is when one of them is not satisfactory (a "Refer notes" row says it in Notes).
+        else if (/scaffold/i.test(from) && rows[rows.length - 1]?.status !== "note") printUnder([up, low].every((x) => !x || x === "satisfactory") ? FROM_SCAFFOLD : text);
       });
     }
   }
@@ -518,10 +557,11 @@ const observed = (c: Chosen): string => {
       if (/^(applicable|not applicable)$/i.test(c.label) && /^(truss|non-truss|hebel|masonry|blueboard|stairwell|balcony)/i.test(heading)) continue; // only switches a group of checks on or off
       if (c.other && !c.label) continue; // a typed "Other" with nothing typed says nothing
       if (f.key.endsWith("_material")) {
-        // "Colorbond" belongs to the row above it; if that row was left out, it stands on its own.
+        // The template's "The downpipes are constructed of colorbond.", under the row it belongs to; if that row was left out, it stands on its own.
+        const made = `The ${lower(heading.split(" — ")[0]!)} are constructed of ${inline(c.other ? c.label : c.label.replace(/_/g, " "))}.`;
         const baseRow = rowByKey.get(f.key.replace(/_material$/, ""));
-        if (baseRow) baseRow.text = `${c.label}. ${baseRow.text}`.trim();
-        else add(f, heading, "ok", sentence(c.label));
+        if (baseRow) baseRow.after = made;
+        else { add(f, heading, "ok", sentence(c.label)); printUnder(made); }
         continue;
       }
       const isOtherRow = /_other$/.test(f.key);
@@ -544,6 +584,10 @@ const observed = (c: Chosen): string => {
       if (prePour && f.key === "powerSupply" && status === "ok") text = POWER_SUPPLY_OK;
       if (prePour && f.key === "kitchenBenchPenetrations" && status !== "na") text = `${KITCHEN_BENCH_FIXED} ${text}`;
       let typedText = "";
+      // The PCI House form's "Final site clean: Yes — required" is the "to be completed" note (siteNotes), not a clean that was checked.
+      if (f.key === "finalSiteClean" && /required/i.test(c.label)) { status = "note"; text = "Refer notes."; }
+      // The inspector's own words in place of the form's answers ("Other"): never "Checked and okay." -- the row's note is what they typed.
+      if (c.other && status === "ok") { status = "note"; text = sentence(cap(c.label)); typedText = c.label; }
       if (isOtherRow) {
         // "Other": printed only when the inspector said what it was (or it is a defect).
         const note = asString(a[`${f.key}_note`]).trim();
@@ -554,7 +598,11 @@ const observed = (c: Chosen): string => {
           if (status === "ok" || status === "na") status = "note";
         }
       }
-      const row: Row = { group: groupFor(f), heading, status, text, key: f.key, answer: c.label, typed: typedText || undefined };
+      const row: Row = { group: groupFor(f), heading, status, text, key: f.key, answer: c.label, typed: typedText || undefined, ownWords: (c.other && !isOtherRow) || undefined };
+      // Under its name: the Pre-pour template's fixed wording for its two rows, else what the answer says beyond its status.
+      if (prePour && f.key === "powerSupply" && status === "ok") row.after = POWER_SUPPLY_OK;
+      else if (prePour && f.key === "kitchenBenchPenetrations" && status !== "na") row.after = KITCHEN_BENCH_FIXED;
+      else if (!isOtherRow && f.options?.some((o) => o.value === v)) row.after = factOf(status, c.label) || undefined; // (an answer the form no longer has is only its stored code)
       // The upper roof seen from the ground only: the template's flashings sentences under "Roof Flashing" and "Parapet Flashing / Capping".
       // The form has no upper / lower answers for the flashings, so they read from the row's own answer: OK fills both in; a defect
       // keeps the first sentence and points to the defects (which level is defective is in the defect itself).
@@ -575,13 +623,16 @@ const observed = (c: Chosen): string => {
       if (!list.length) continue;
       if (/visible at$/i.test(heading)) {
         const name = heading.replace(/\s+(are\s+)?visible at$/i, "");
+        // None to be seen: a note, as "Could not see" is on the Pre-pour rows -- not "Checked and okay".
+        if (/none/i.test(list[0]!)) { add(f, name, "note", "None visible."); rows[rows.length - 1]!.answer = "None visible"; continue; }
         // Pre-pour: "Boundary survey pegs visible at front and rear." as the template words it.
-        add(f, name, "ok", /none/i.test(list[0]!) ? "None visible." : prePour ? `${name} visible at ${joinList(list.map(lower))}.` : `Visible at ${joinList(list.map(lower))}.`);
+        add(f, name, "ok", prePour ? `${name} visible at ${joinList(list.map(lower))}.` : `Visible at ${joinList(list.map(lower))}.`);
       }
       else add(f, heading, "ok", sentence(joinList(list)));
+      printUnder(rows[rows.length - 1]!.text);
       continue;
     }
-    if (f.type === "numeric") { add(f, heading, "ok", `${asString(v) || String(v)}${f.unit ? ` ${f.unit}` : ""}.`); continue; }
+    if (f.type === "numeric") { add(f, heading, "ok", `${asString(v) || String(v)}${f.unit ? ` ${f.unit}` : ""}.`); printUnder(rows[rows.length - 1]!.text); continue; }
     if (f.type === "text" || f.type === "textarea" || f.type === "date") {
       const t = asString(v).trim();
       if (t) { add(f, heading, "note", sentence(cap(t))); rows[rows.length - 1]!.typed = t; }
@@ -664,6 +715,8 @@ export const KERB_PCI = "Damage was noted to the footpath/kerbs/vehicle crossove
 /** The office templates' ground-falls note (Notes section), as the Pre-pour and Frame templates word it, every stage. */
 export const GROUND_FALLS =
   "Due to ground falls towards the slab stormwater may pond and affect the footings. Stormwater needs to be controlled on site by the construction company to protect the foundations and surface to be graded to fall away from the building/s – refer to Codes 2. Footings and to Site Drainage requirements. Soil may erode and potentially block stormwater pipes – some protection may be advisable until landscaping/retaining works are done.";
+/** Said of a roof covering looked at from the scaffold (the OH&S sentences are for one that could only be seen from the ground). */
+const FROM_SCAFFOLD = "The upper roof covering was inspected from the scaffold.";
 /** The Pre-pour template's text under "Power supply to site" when the supply is in place. */
 export const POWER_SUPPLY_OK = "Meter & Pole at Slab";
 /** The Pre-pour template's fixed sentence under "Kitchen Bench Supply Penetrations Correctly Positioned", above the inspector's comment. */
@@ -672,9 +725,11 @@ export const KITCHEN_BENCH_FIXED = "Positions are estimates only from formwork. 
 /** The office templates' sentence for retaining walls (the checklist's "Advise retaining wall/s would be prudent?" and the Summary tick). */
 export const RETAINING_WALLS = "Retaining walls are advised.";
 
-/** "Front setback" -> "The front setback is", "Slab dimensions — length" -> "The slab length is", "Alfresco slab — step down" -> "The alfresco slab step down is". */
+/** "Front setback" -> "front setback", "Slab dimensions — length" -> "slab length", "Alfresco slab — step down" -> "alfresco slab step down". */
+const subjectOf = (heading: string): string => lower(heading).replace(/^slab dimensions — (length|width)$/i, "slab $1").replace(/\s+[—–-]\s+/g, " ");
+/** "Front setback" -> "The front setback is", "Slab dimensions" -> "The slab dimensions are". */
 function theSubject(heading: string): string {
-  const h = lower(heading).replace(/^slab dimensions — (length|width)$/i, "slab $1").replace(/\s+[—–-]\s+/g, " ");
+  const h = subjectOf(heading);
   return `The ${h} ${/dimensions$/i.test(h) ? "are" : "is"}`;
 }
 
@@ -698,7 +753,10 @@ const NOTE_SENTENCES: Record<string, { answer: RegExp; note: string; /** What a 
   excessWater: { answer: /^could not see$/i, note: "The footings could not be seen to check for excess water at the time of inspection." },
   polythene: { answer: /^covered in backfill$/i, note: "The polyethylene could not be checked as it is covered in backfill." },
   adviseRetaining: { answer: /^yes\b/i, note: RETAINING_WALLS },
+  boundaryPegs: { answer: /^none\b/i, note: "No boundary survey pegs were visible at the time of inspection." },
 };
+/** The short name of a row whose heading is a whole question, for the note its typed "Other" leads to ("Polyethylene: visible on one side only."). */
+const ROW_NAMES: Record<string, string> = { polythene: "Polyethylene" };
 
 /**
  * The row an "Other" box belongs to, as the report names it: its group on the form ("Hebel", "Slab quality", "Roof"), else the row's own
@@ -725,7 +783,7 @@ function noteOf(r: Row, rows: Row[] = [], lockFix = false): string {
     const typed = r.typed.trim();
     if (r.key === "plasterworkPartDone") return sentence(`Plasterwork is part done to ${lower(typed).replace(/[.]$/, "")}`);
     // An "Other" box: the row it belongs to, then the inspector's words exactly as typed, with a full stop if they left none ("Hebel: Some sheets cracked.").
-    const name = otherRowName(r, lockFix);
+    const name = r.ownWords ? (r.key && ROW_NAMES[r.key]) || cap(subjectOf(r.heading)) : otherRowName(r, lockFix);
     return sentence(name ? `${name}: ${typed}` : cap(typed));
   }
   const own = r.key ? NOTE_SENTENCES[r.key] : undefined;

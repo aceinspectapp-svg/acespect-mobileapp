@@ -25,6 +25,7 @@ import { AuditHistoryButton } from "../../components/AuditHistoryButton";
 import { StatusBadge } from "../../components/WebLayout";
 import { ReportCover } from "../../components/ReportCover";
 import { isConstructionInspection, jobInfoFieldsFor } from "./jobInfoFields";
+import { propertyLine } from "../../propertyLine";
 import { ReportDescription } from "../../components/ReportDescription";
 import { ReportScope } from "../../components/ReportScope";
 import { ReportAgreement } from "../../components/ReportAgreement";
@@ -307,7 +308,7 @@ function JobInfoFieldsForm({
       case "jobNo":
         return asDraftString(raw, inspection.jobNo);
       case "address":
-        return asDraftString(raw, [inspection.address, inspection.suburb].filter(Boolean).join(", "));
+        return asDraftString(raw, propertyLine(inspection));
       case "weather": {
         // `section.fields.weather` is a flattened *display* string ("sunny,
         // dry" -- built for the old plain-text report line), not the raw

@@ -21,7 +21,8 @@ describe("the reviewer's Job Information fields", () => {
   it("are the Construction cover's own for a Construction report, with nothing Dilapidation-only", () => {
     const got = keys("Construction Stage");
     // "attention": the Attention Name / Attention Email people (Dec 2026), printed under the client on every cover
-    assert.deepEqual(got, ["date", "clientName", "clientEmail", "attention", "jobNo", "address", "weather", "inspector", "inspectorRegistration"]);
+    // "comments": the inspector's Comments, printed in the report's Notes (Dec 2026; the last field, being no part of the cover)
+    assert.deepEqual(got, ["date", "clientName", "clientEmail", "attention", "jobNo", "address", "weather", "inspector", "inspectorRegistration", "comments"]);
     for (const k of DILAPIDATION_ONLY) assert.ok(!got.includes(k), `${k} is not on a Construction report`);
   });
 

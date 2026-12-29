@@ -28,11 +28,11 @@ function str(v: unknown): string {
 
 /** One of the Description page's own sentences (not part of the section's report text), which a reviewer can retype for this inspection. */
 export interface DescriptionBlock {
-  key: "photographs" | "works" | "scope" | "notApplicable" | "method" | "displayed";
+  key: "property" | "photographs" | "works" | "scope" | "notApplicable" | "method" | "displayed";
   /** What the editor calls it. */
   label: string;
   /** The heading it prints under. */
-  band: "Photographs" | "Scope of Inspection and Comments";
+  band: "Description and Overview" | "Photographs" | "Scope of Inspection and Comments";
   /** The wording the report uses when nobody has retyped it ("" when there is none yet -- a placeholder prints instead). */
   standard: string;
   /** The reviewer's wording, when they have retyped it ("" = left out of the report). */
@@ -93,8 +93,10 @@ export function useDescriptionContent(inspection: Inspection, reportText: string
   const count = fullDownloadCount > 0 ? ` of ${fullDownloadCount} photographs` : "";
   const overrides = ((description?.textEdits as TextEdits | null | undefined)?.blocks ?? {}) as Record<string, string>;
   const naSentence = notApplicableSentence(inspection.sections ?? []);
+  const propertyNote = wording.propertyNote?.(jobInfo) ?? "";
   const block = (b: Omit<DescriptionBlock, "override">): DescriptionBlock => (b.key in overrides ? { ...b, override: overrides[b.key] } : b);
   const blocks: DescriptionBlock[] = [
+    ...(propertyNote ? [block({ key: "property", label: "About the property", band: "Description and Overview", standard: propertyNote })] : []),
     block({
       key: "photographs", label: "Photographs paragraph", band: "Photographs",
       standard: fullDownloadUrl
@@ -160,26 +162,30 @@ export function ReportDescription({
       if (!text && b.placeholder) return <Para><EditableText text="" emptyHint={`${b.placeholder} (click to write it)`} onSave={save} /></Para>;
       if (text) return <Para><EditableText text={text} link={link} onSave={save} /></Para>;
     }
-    if (!text) return b.placeholder ? <Placeholder>{b.placeholder}</Placeholder> : null;
+    if (!text) return b.placeholder && !wording.descriptionPhotosOnly ? <Placeholder>{b.placeholder}</Placeholder> : null;
     return <Para><InlineText text={text} link={link} /></Para>;
   };
   const scopeShown = !!(byKey("scope")?.override ?? byKey("scope")?.standard);
+  // A form that asks only for photographs here (Investigations) has no wording to fill in: what is missing is left out of the report.
+  const photosOnly = !!wording.descriptionPhotosOnly && !edit;
+  const property = sentence(byKey("property"));
 
   return (
     <div style={reportTextStyle(compact)}>
-      <SectionBand compact={compact}>Description and Overview</SectionBand>
+      {(!photosOnly || paras.length > 0 || property || frontPhotos.length > 0) && <SectionBand compact={compact}>Description and Overview</SectionBand>}
       {paras.length > 0 ? (
         paras.map((p, i) => <Para key={i}>{edit?.saveLine ? <EditableText text={p} onSave={(next) => edit.saveLine!(i, next)} /> : <InlineText text={p} />}</Para>)
-      ) : (
+      ) : photosOnly ? null : (
         <Placeholder>Insert property description (storeys, orientation, construction, roof, windows).</Placeholder>
       )}
+      {property}
       {frontPhotos.length > 0 ? (
         // The front-of-property photo: the same photo grid as every other photo in the report; several starred photos print side by side.
         // ("Size to fit the page and centre" where the report type's template says so -- Apartment -- for a single photo.)
         <PhotoMetaContext.Provider value={description?.photoMeta ?? {}}>
           <PhotoGrid photos={frontPhotos} compact={compact} startNumber={frontPhotoNumbering.start} fitPage={wording.frontPhoto?.fit === "page"} />
         </PhotoMetaContext.Provider>
-      ) : (
+      ) : photosOnly ? null : (
         <Placeholder>{wording.frontPhoto?.placeholder ?? DESCRIPTION_PHOTO_PLACEHOLDER}</Placeholder>
       )}
 
@@ -192,6 +198,7 @@ export function ReportDescription({
       {sentence(byKey("works"))}
       {sentence(byKey("scope"))}
       {scopeShown && areas?.map((a, i) => <Para key={`area-${i}`}>{`${i + 1}. ${a}`}</Para>)}
+      {sentence(byKey("notApplicable"))}
       {sentence(byKey("method"))}
       {sentence(byKey("displayed"))}
 

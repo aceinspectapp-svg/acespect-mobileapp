@@ -7,7 +7,7 @@
 // when a crack card shows the size in a photo). Every defect carries `DEFECT::<n>::` so its photos print under it.
 import type { AnswerTree, TemplateField } from "../templateFields";
 import { asString, otherAnswerText, withPeriod } from "../templateFields";
-import { LOCATION_STARTS_WITH_PREPOSITION_RE, article, capitalize, lower, typedCase, withThe } from "./shared";
+import { LOCATION_STARTS_WITH_PREPOSITION_RE, article, capitalize, isUntypedDefect, lower, typedCase, typedPhrase, withThe } from "./shared";
 import { houseDamageSentences } from "./dilapidation.residential_house";
 
 const num = (n: number): string => String(Number(n.toFixed(2)));
@@ -28,6 +28,7 @@ export function templateDamageSentences(config: { approximately: boolean; exact?
     const list = Array.isArray(inst[key]) ? (inst[key] as AnswerTree[]) : [];
     if (!field || list.length === 0) return "";
     const subFields = field.itemFields ?? [];
+    const typeField = subFields.find((f) => f.key === "damageType");
     const approx = config.approximately ? "approximately " : "";
     return list
       .map((d, i) => {
@@ -40,7 +41,7 @@ export function templateDamageSentences(config: { approximately: boolean; exact?
         if (raw === "loose_paling") return `DEFECT::${n}::A loose paling${loc ? ` at ${loc}` : ""}.${tail}`;
         if (raw === "gap") return `DEFECT::${n}::A gap${loc ? ` at ${loc}` : ""}.${tail}`;
         if (raw === "graffiti") return `DEFECT::${n}::There is graffiti${loc ? ` at ${loc}` : ""}.${tail}`;
-        const isCrack = otherAnswerText(raw) === undefined && (!raw || raw === "cracking");
+        const isCrack = otherAnswerText(raw) === undefined && (raw === "cracking" || (!raw && !isUntypedDefect(d, typeField)));
         if (!isCrack && config.exact) {
           // Any other damage, named as the inspector recorded it, without the defect notes: "At the rear corner, there is impact damage to the paving."
           const text = houseDamageSentences({ ...inst, [key]: [{ ...d, notes: "" }] }, itemFields, { key, indexOffset: n });
@@ -63,6 +64,9 @@ export function templateDamageSentences(config: { approximately: boolean; exact?
         const dirRaw = asString(d.direction);
         const run = ["vertical", "diagonal", "horizontal"].includes(dirRaw) ? dirRaw : "";
         const running = end ? ` and running to ${withThe(end)}` : "";
+        // A direction typed under "Other" follows: "starting at the drain and running towards the kerb".
+        const dirTyped = lower(typedCase(typedPhrase(otherAnswerText(dirRaw) ?? "").replace(/^running\s+/i, "")));
+        const typedRunning = dirTyped ? `${start && !end ? " and" : ","} running ${dirTyped}` : "";
         const w = Number(d.widthMm) || 0;
         const l = Number(d.lengthMm) || 0;
         const named = /\bcrack(s|ing)?$/i.test(severity);
@@ -72,7 +76,7 @@ export function templateDamageSentences(config: { approximately: boolean; exact?
           const exact = `${before} is a crack${start ? ` starting at ${withThe(start)}` : ""}${running}.${size ? ` The crack is ${size}.` : ""}`;
           return `DEFECT::${n}::${exact}`;
         }
-        const sentence = `${before} is ${article(noun)} ${noun}${element ? ` to ${withThe(element)}` : ""}${start ? ` starting at ${start}` : ""}${running}.${size ? ` The crack is ${size}.` : ""}`;
+        const sentence = `${before} is ${article(noun)} ${noun}${element ? ` to ${withThe(element)}` : ""}${start ? ` starting at ${start}` : ""}${running}${typedRunning}.${size ? ` The crack is ${size}.` : ""}`;
         return `DEFECT::${n}::${sentence}${tail}`;
       })
       .join("\n\n");

@@ -11,6 +11,7 @@ import { alignSection as alignPartlyNa } from './align-partial-inspection-na-dec
 import { alignFeedback } from './align-dilap-feedback-dec22-2026';
 import { alignCrackPhotos } from './align-crack-photos-dec24-2026';
 import { alignManagerDec24Part3 } from './align-manager-dec24-3-2026';
+import { alignIfOtherBoxes } from './align-if-other-boxes-dec2026';
 
 type Row = { inspectionType: string; propertyType: string; sectionKey: string; version: number; fields: Field[] };
 const root = join(__dirname, '..', '..', '..');
@@ -51,12 +52,18 @@ const managerPart3 = (id: string, fields: Field[]): boolean => {
   return alignManagerDec24Part3({ inspectionType: it, propertyType: pt }, section, fields).changes.length > 0;
 };
 
+/** Then Dec 29 2026: an "If Other" box for the Public Assets survey questions. True when it changed the section. */
+const otherBoxes = (id: string, fields: Field[]): boolean => {
+  const [it, pt, section] = id.split('|') as [string, string, string];
+  return alignIfOtherBoxes({ inspectionType: it, propertyType: pt }, section, fields).changes.length > 0;
+};
+
 test('each section: the old form becomes the snapshot\'s, twice is the same as once, and the template editor keeps the new settings', () => {
   assert.equal(before.length, 41);
   for (const [id, old] of before) {
     const fields = copy(old.fields);
     assert.ok(alignDefects(fields).changes.length, id);
-    const steps = (later(id, fields) ? 2 : 1) + (partlyNa(id, fields) ? 1 : 0) + (feedback(id, fields) ? 1 : 0) + (crackPhotos(id, fields) ? 1 : 0) + (managerPart3(id, fields) ? 1 : 0);
+    const steps = (later(id, fields) ? 2 : 1) + (partlyNa(id, fields) ? 1 : 0) + (feedback(id, fields) ? 1 : 0) + (crackPhotos(id, fields) ? 1 : 0) + (managerPart3(id, fields) ? 1 : 0) + (otherBoxes(id, fields) ? 1 : 0);
     assert.deepEqual(fields, now(id).fields, id);
     // At least one version per step; later steps (Dec 16: no photo required) may have published one more.
     assert.ok(now(id).version >= old.version + steps && now(id).version <= old.version + steps + 1, `${id}: v${now(id).version}`);

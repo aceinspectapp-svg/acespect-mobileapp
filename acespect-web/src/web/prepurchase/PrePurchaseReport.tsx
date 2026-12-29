@@ -13,8 +13,9 @@
 import { useEffect, useState } from "react";
 import type { DamageRecord, FormSection, Inspection } from "../mockData";
 import { withExcludedPhotosRemoved, type ReportHeader } from "../report";
-import { fetchActiveTemplate, flattenSectionToDraft, type AnswerTree, type TemplateField } from "../templateFields";
+import { asString, fetchActiveTemplate, flattenSectionToDraft, withPeriod, type AnswerTree, type TemplateField } from "../templateFields";
 import { reportProfileOf, type ReportProfile } from "../wording/profile";
+import { capitalize } from "../wording/shared";
 import { PrePurchaseCover } from "./PrePurchaseCover";
 import { PhotoGrid, PhotoMetaContext, PhotoNumberProvider, ReportWordingStyleContext } from "../components/reportKit";
 import { ReportSection } from "../components/ReportSection";
@@ -90,6 +91,18 @@ export const COMMERCIAL_NOTES_PARTS: { part: string; heading: string; prefix?: s
   { part: "notes", heading: "Notes" },
 ];
 
+/**
+ * The Notes section with what the inspector typed at Job Information's "Safety issues? Yes -- describe" (Commercial and Apartment) in front
+ * of its own safety comments: the template has one place for both, its SAFETY HAZARDS heading.
+ */
+export function withSafetyIssues(notes: FormSection, sections: FormSection[]): FormSection {
+  const job = (sections.find((s) => slug(s).startsWith("job-info"))?.answers ?? {}) as AnswerTree;
+  const words = asString(job.safetyIssues) === "yes" ? asString(job.safetyIssuesDescribe).trim() : "";
+  const answers = notes.answers as AnswerTree | null | undefined;
+  if (!words || !answers) return notes;
+  return { ...notes, answers: { ...answers, safety_comments: [capitalize(withPeriod(words.replace(/\s*\n+\s*/g, " "))), asString(answers.safety_comments).trim()].filter(Boolean).join("\n") } as FormSection["answers"] };
+}
+
 export function splitCommercialNotes(section: FormSection, fields: TemplateField[] | undefined, profile: ReportProfile): FormSection[] {
   const whole = prePurchaseSectionText(section, fields, profile);
   const overridden = (section.fields as Record<string, unknown> | undefined)?.reportTextOverride === true;
@@ -161,6 +174,7 @@ export function usePrePurchaseSections(inspection?: Inspection, opts?: { include
       inspection.sections.map(async (s): Promise<FormSection | FormSection[]> => {
         if (slug(s).startsWith("job-info")) return s;
         let fields = await fieldsOf(slug(s));
+        if (slug(s) === "notes") s = withSafetyIssues(s, inspection.sections);
         if (commercial && slug(s) === "notes") return splitCommercialNotes(s, fields, profile);
         // Commercial: an inspection started on the earlier form saved its Pool / Spa answers in this slot; the form now asks them in External.
         if (commercial && isPoolSlot(s) && !fields?.some((f) => f.key === "pool_applicability")) fields = (await fieldsOf("elevations"))?.filter((f) => f.key.startsWith("pool_"));

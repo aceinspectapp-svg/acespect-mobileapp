@@ -38,7 +38,7 @@ describe("the roof's \"Comments are based on\" (Dilapidation / House)", () => {
   });
 
   it("prints one sentence: 1, 2 and 3 choices, in the form's order whatever order they were picked in", () => {
-    assert.match(text({ commentsBasedOn: [DRONE] }), /fair condition\. Comments are based on aerial photographs captured using a drone\.$/);
+    assert.match(text({ commentsBasedOn: [DRONE] }), /fair condition\. Comments are based on aerial photographs captured using a drone\.\n\nThe lower level roofing was not inspected\.$/);
     assert.deepEqual(text({ commentsBasedOn: [DRONE, GROUND] }).match(SENTENCE), [
       "Comments are based on limited observations from ground level using camera zoom and monopod and aerial photographs captured using a drone.",
     ]);

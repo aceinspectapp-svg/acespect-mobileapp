@@ -5,8 +5,8 @@
 //   - a room's moisture observations: "None observed" says so in the template's words, and findings are listed ("Staining noted.");
 //   - no full stop is added after text that already ends with ".", "!" or "?".
 import type { Composer } from "./shared";
-import type { TemplateField } from "../templateFields";
-import { asStringArray, otherAnswerText } from "../templateFields";
+import type { AnswerTree, TemplateField } from "../templateFields";
+import { asStringArray, isGateSatisfied, otherAnswerText } from "../templateFields";
 import { provisionalWording } from "./provisional";
 import type { ReportWording } from "./types";
 
@@ -59,8 +59,22 @@ export function withMoistureWording(room: Composer): Composer {
   };
 }
 
-/** The rooms: the provisional sentences, with the moisture observations worded as above. */
-const internalAreas: Composer = withMoistureWording(base.composers.internal_areas!);
+/**
+ * A room asks for its defects in two lists: "Damages" (needed when the room is Average or Poor) and "Damage Records" (after "Damage
+ * Present? Yes"). The room composer writes one list, so it is given both, in the form's order: the order the section counts its defects,
+ * and their photos, in.
+ */
+function withBothDefectLists(room: Composer): Composer {
+  return (inst, itemFields, label) => {
+    const defects = itemFields
+      .filter((f) => f.type === "damage-list" && isGateSatisfied(f, inst))
+      .flatMap((f) => (Array.isArray(inst[f.key]) ? (inst[f.key] as AnswerTree[]) : []));
+    return room(defects.length ? { ...inst, damages: defects } : inst, itemFields, label);
+  };
+}
+
+/** The rooms: the provisional sentences, with both defect lists, and the moisture observations worded as above. */
+const internalAreas: Composer = withMoistureWording(withBothDefectLists(base.composers.internal_areas!));
 
 /** "A., B." -> one bullet per sentence, when every chosen answer is a sentence of its own. */
 export function listLine(_sectionKey: string, _field: TemplateField, labels: string[]): string | undefined {
