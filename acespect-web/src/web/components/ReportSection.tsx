@@ -365,8 +365,11 @@ export function ReportSection({
   archiveUrl,
   generalPhotos,
   untaggedDefects = true,
+  singleStorey = false,
 }: {
   section: FormSection;
+  /** The property has one storey (report.ts isSingleStorey): its "Ground Floor" sub-heading is not printed. Two storeys print every floor. */
+  singleStorey?: boolean;
   /** The photos printed last. Default: the section's photos that no defect and no PHOTOS mark in its text prints. */
   generalPhotos?: string[];
   /** False: the defects no sentence names are printed with another piece of this section (see reportParts.ts). */
@@ -417,6 +420,12 @@ export function ReportSection({
   // structures sit under its one "Sheds / Loading dock ..." heading. Other report types keep every heading -- two rooms may share a name.
   let lastHeading = "";
   const deduped = parsedItems.filter((it) => {
+    // One storey: no "Ground Floor" -- the band (House, Apartment) or the floor's sub-heading under each area (Commercial). It still counts
+    // as the heading above for the rule below, so two areas of the same name keep both their headings, as they did with it printed.
+    if (singleStorey && (it.kind === "floorband" || it.kind === "roomhead") && /^ground floor$/i.test(it.text.trim())) {
+      if (it.kind === "roomhead") lastHeading = "ground floor";
+      return false;
+    }
     if (it.kind !== "heading" && it.kind !== "roomhead") {
       if (!inlineRefs) lastHeading = "";
       return true;

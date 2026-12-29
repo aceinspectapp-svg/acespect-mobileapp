@@ -31,7 +31,7 @@ import { ReportSection } from "../../components/ReportSection";
 import { ReportWordingStyleContext } from "../../components/reportKit";
 import { wordingFor } from "../../wording/registry";
 import { isPrePurchaseLayout } from "../../prepurchase/PrePurchaseReport";
-import { attentionContacts, buildReportHeader, defaultPurposeFor, withExcludedPhotosRemoved, type AttentionContact } from "../../report";
+import { attentionContacts, buildReportHeader, defaultPurposeFor, isSingleStorey, withExcludedPhotosRemoved, type AttentionContact } from "../../report";
 import { SectionFieldEditor, PhotoUploadContext, AreaContext } from "../../components/SectionFieldEditor";
 import { constructionSectionText, isConstructionKey } from "../../construction/sectionText";
 import { Cover as ConstructionCover, ConstructionSectionPreview, useConstructionReport } from "../../construction/ConstructionReport";
@@ -2315,7 +2315,7 @@ export function ReviewerFormView() {
                             ? <ConstructionSectionPreview model={constructionModel} sectionKey={selectedKey} />
                             : (
                               <ReportWordingStyleContext.Provider value={photoRefStyle}>
-                                <ReportEditContext.Provider value={editApiFor(selectedSection)}><ReportSection section={withExcludedPhotosRemoved(shownSection)} compact /></ReportEditContext.Provider>
+                                <ReportEditContext.Provider value={editApiFor(selectedSection)}><ReportSection section={withExcludedPhotosRemoved(shownSection)} compact singleStorey={isSingleStorey(inspection)} /></ReportEditContext.Provider>
                               </ReportWordingStyleContext.Provider>
                             )}
                           {editTextButton(selectedSection)}
