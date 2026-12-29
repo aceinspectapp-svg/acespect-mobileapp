@@ -1,4 +1,23 @@
 import { z } from 'zod';
+import { OFFICE_PROPERTIES, OFFICE_STAGES, OFFICE_TYPE_IDS, type OfficePropertyId, type OfficeStageId } from './officeInspection.rules';
+
+/** The admin's "New inspection" (officeInspection.service.ts): the job details, as long as the phone may send them back (inspections.schemas.ts). */
+const officeDetails = {
+  jobNo: z.string().trim().min(1).max(100),
+  client: z.string().trim().min(1).max(300),
+  address: z.string().trim().min(1).max(300),
+  /** YYYY-MM-DD; null or absent: the phone fills in the day the inspector starts. */
+  date: z.string().max(10).nullish().transform((d) => d || null),
+  inspectorId: z.string().uuid(),
+};
+const idsOf = <T extends string>(o: Record<T, unknown>) => Object.keys(o) as [T, ...T[]];
+export const officeInspectionSchema = z.object({
+  typeId: z.enum(OFFICE_TYPE_IDS),
+  propertyId: z.enum(idsOf<OfficePropertyId>(OFFICE_PROPERTIES)),
+  stageId: z.enum(idsOf<OfficeStageId>(OFFICE_STAGES)).nullish(),
+  ...officeDetails,
+});
+export const officeInspectionChangeSchema = z.object(officeDetails);
 
 export const sectionUpdateSchema = z.object({
   reviewStatus: z.enum(['pending', 'approved', 'revision-requested']).optional(),

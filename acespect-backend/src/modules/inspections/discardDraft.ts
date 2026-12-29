@@ -10,7 +10,7 @@ import { isStaleCopy, staleCopyError, type SaveStamp } from './saveNumber';
  * when it is plainly the phone's own unfinished copy. Anything that may matter to someone else is kept, and the phone just forgets its
  * copy (the 409 tells it why):
  *   - not a DRAFT any more (sent for review);
- *   - an assignment (a Post-Dilapidation job), or its job number belongs to one;
+ *   - the office made it for the inspector ("New inspection", or a Post-Dilapidation job), or its job number belongs to a Post-Dilapidation;
  *   - returned by a reviewer at some point;
  *   - a final report version, a reviewer, a review run / summary, a transfer request, or any reviewer mark on a section;
  *   - its job number is a QC project's.
@@ -28,6 +28,9 @@ export type DiscardRefusal =
 
 export interface DiscardFacts {
   status: string;
+  /** Made by the office: "New inspection", or a Post-Dilapidation (from an uploaded report, or from an inspection). */
+  preparedById: string | null;
+  baselineReportId: string | null;
   baselineInspectionId: string | null;
   returnedAt: Date | null;
   returnCount: number;
@@ -55,7 +58,7 @@ const MESSAGES: Record<DiscardRefusal, string> = {
 /** Why the server copy must stay, or null when it is the phone's own unfinished copy and can go. */
 export function discardRefusal(f: DiscardFacts): DiscardRefusal | null {
   if (f.status !== 'DRAFT' || f.submittedAt) return 'NOT_A_DRAFT';
-  if (f.baselineInspectionId) return 'ASSIGNMENT';
+  if (f.preparedById || f.baselineReportId || f.baselineInspectionId) return 'ASSIGNMENT';
   if (f.jobHasAssignment) return 'JOB_HAS_ASSIGNMENT';
   if (f.returnedAt || f.returnCount > 0) return 'RETURNED';
   if (f.finalVersions > 0) return 'FINAL_REPORT';
@@ -68,7 +71,7 @@ export async function discardDraft(inspectorId: string, id: string, stamp: SaveS
   const insp = await prisma.inspection.findUnique({
     where: { id },
     select: {
-      id: true, inspectorId: true, status: true, jobNo: true, saveNumber: true, lastSavedDevice: true, lastSavedAt: true, baselineInspectionId: true, returnedAt: true, returnCount: true, reviewerId: true, submittedAt: true,
+      id: true, inspectorId: true, status: true, jobNo: true, saveNumber: true, lastSavedDevice: true, lastSavedAt: true, preparedById: true, baselineReportId: true, baselineInspectionId: true, returnedAt: true, returnCount: true, reviewerId: true, submittedAt: true,
       _count: { select: { finalVersions: true, reviewJobs: true, transferRequests: true, postDilapidationJobs: true } },
       reviewSummary: { select: { id: true } },
       sections: { select: { key: true, answers: true, photos: true, reviewStatus: true, reviewComment: true, textEdits: true, damages: { select: { photos: true } } } },
@@ -90,6 +93,8 @@ export async function discardDraft(inspectorId: string, id: string, stamp: SaveS
   ).length;
   const refusal = discardRefusal({
     status: insp.status,
+    preparedById: insp.preparedById,
+    baselineReportId: insp.baselineReportId,
     baselineInspectionId: insp.baselineInspectionId,
     returnedAt: insp.returnedAt,
     returnCount: insp.returnCount,

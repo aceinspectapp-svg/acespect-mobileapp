@@ -17,7 +17,8 @@ const item = z.object({
 const source = z.object({ ref: text(200).optional(), stage: text(200).optional(), dateText: text(200).optional(), address: text(500).optional(), client: text(500).optional() });
 const clientIssue = z.object({ id: z.string().max(100).default(''), text: text(5000) });
 
-export const createSchema = z.object({ target: z.enum(PREVIOUS_STAGE_TARGETS), clientText: text(100_000).optional() });
+/** `inspectionId`: the job the office has just made for that stage ("New inspection"): the report is tied to it at once. */
+export const createSchema = z.object({ target: z.enum(PREVIOUS_STAGE_TARGETS), clientText: text(100_000).optional(), inspectionId: z.string().uuid().optional() });
 export const updateSchema = z.object({
   target: z.enum(PREVIOUS_STAGE_TARGETS).optional(),
   source: source.optional(),

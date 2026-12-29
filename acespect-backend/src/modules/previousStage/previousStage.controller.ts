@@ -22,8 +22,8 @@ export const previousStageController = {
     res.json({ reports: await s.list() });
   }),
   create: asyncHandler(async (req: Request, res: Response) => {
-    const body = req.body as { target?: string; clientText?: string };
-    res.status(202).json({ report: await s.create({ target: String(body.target ?? ''), clientText: body.clientText }, req.file, actorOf(req)) });
+    const body = req.body as { target?: string; clientText?: string; inspectionId?: string };
+    res.status(202).json({ report: await s.create({ target: String(body.target ?? ''), clientText: body.clientText, inspectionId: body.inspectionId }, req.file, actorOf(req)) });
   }),
   get: asyncHandler(async (req: Request, res: Response) => {
     actorOf(req);

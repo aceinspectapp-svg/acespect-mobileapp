@@ -278,6 +278,11 @@ model Inspection {
   submittedFromPhoneAt DateTime?
   /// The first reviewer it was given to, kept when it is passed to another reviewer (set by a database trigger whenever reviewerId is set).
   originalReviewerId String?
+  /// Made by the office in "New inspection" and sent to its inspector with Job Information filled in: the admin who made it
+  /// (web/officeInspection.service.ts). Null for one an inspector started, and for a post-dilapidation.
+  preparedById    String?
+  /// When its inspector first opened an office-made one, on the phone or on the website. Until then the office can change or cancel it.
+  openedAt        DateTime?
 
   /// Set only on a Post-Dilapidation job: the earlier, already-submitted
   /// inspection this one is being assessed against. Its presence (not a
