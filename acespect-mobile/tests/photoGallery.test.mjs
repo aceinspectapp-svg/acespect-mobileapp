@@ -114,6 +114,37 @@ test('delete asks first; then the photo is gone from the answers, the draft, the
   await ui.stop();
 });
 
+test('an uploaded photo deleted here is deleted on the server too (item 11): its link goes with the next save', async () => {
+  const ui = await openElevations((n) => { n.online = true; n.puts.length = 0; n.uploads.length = 0; n.uploadFails.clear(); n.putFails = null; });
+  ui.native.files.set('file:///docs/drive-1.jpg', 100);
+  ui.native.files.set('file:///docs/drive-2.jpg', 100);
+  await ui.act(async () => { ui.setCurrentUserId('insp-1'); }); // signed in: saves go to the server
+  ui.draft.setAnswers('job-info', { jobNumber: 'V-1' });
+  ui.draft.setAnswers('driveway', { note: 'cracked', photos: ['file:///docs/drive-1.jpg', 'file:///docs/drive-2.jpg'] });
+  ui.draft.setSection({ key: 'driveway', name: 'Driveway', order: 2, status: 'complete', fields: { note: 'cracked' }, photos: ['file:///docs/drive-1.jpg', 'file:///docs/drive-2.jpg'] });
+  const saves = () => ui.native.puts.filter((p) => p.body.section.key === 'driveway');
+  const until = async (ok) => { const end = Date.now() + 6000; while (!ok()) { if (Date.now() > end) throw new Error('timed out'); await ui.sleep(50); } };
+  await until(() => saves().some((p) => p.body.section.answers?.photos?.length === 2 && p.body.section.answers.photos.every((u) => u.startsWith('/api/v1/media/'))));
+  const [first, second] = saves().at(-1).body.section.answers.photos;
+
+  await ui.show(ui.React.createElement(ui.PhotoGalleryScreen, { route: { params: {} }, navigation: { goBack() {}, navigate() {} } }));
+  const tiles = () => ui.find((n) => n.props.testID === 'gallery-section-driveway').findAll((n) => n.type === 'Pressable' && n.props.accessibilityRole === 'imagebutton');
+  assert.equal(tiles().length, 2);
+  assert.equal(ui.find((n) => n.props.testID === 'gallery-section-driveway').findAll((n) => n.props.testID === 'not-sent' && typeof n.type === 'string').length, 0, 'both sent: not marked');
+  await ui.press(tiles()[0]);
+  await ui.tap('Delete photo');
+  assert.match(ui.native.lastAlert().message, /office copy is deleted too/);
+  await ui.answer('Delete');
+  assert.deepEqual(ui.draft.getTop().deletedPhotos, [first], 'recorded for the server');
+  ui.sendNow();
+  await until(() => saves().some((p) => p.body.section.deletedPhotos));
+  const after = saves().at(-1).body.section;
+  assert.deepEqual(after.deletedPhotos, [first], 'the server is told to delete it');
+  assert.deepEqual(after.answers.photos, [second]);
+  assert.ok(ui.draft.buildPayload((u) => u).sections.every((s) => JSON.stringify(s.deletedPhotos) === JSON.stringify([first])), 'and with the submit');
+  await ui.stop();
+});
+
 test('the sections list opens the Photos screen', async () => {
   const ui = await startApp();
   const went = [];

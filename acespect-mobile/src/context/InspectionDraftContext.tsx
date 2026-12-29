@@ -134,7 +134,7 @@ interface DraftValue {
   removePhotos: (uris: string[]) => void;
   /**
    * The Photos screen's delete (screens/inspection/PhotoGalleryScreen.tsx): these photos are taken out of every answer that holds them,
-   * then removed as `removePhotos` does (with the server told about any already uploaded, once that is in: item 11).
+   * then removed as `removePhotos` does: one already uploaded is deleted on the server too (item 11, DraftTop.deletedPhotos).
    */
   deletePhotos: (uris: string[]) => void;
   /**
@@ -483,11 +483,21 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
   const deletePhotos = useCallback((uris: string[]) => {
     if (uris.length === 0) return;
     const gone = new Set(uris);
+    const changed = new Set<string>();
     for (const [key, tree] of Object.entries(answersRef.current)) {
       const next = withoutPhotoFiles(tree, gone);
-      if (next !== tree) setAnswers(key, next);
+      if (next !== tree) { setAnswers(key, next); changed.add(key); }
     }
+    for (const [key, s] of Object.entries(sectionsRef.current)) {
+      if ([...(s.photos ?? []), ...(s.damages ?? []).flatMap((d) => d.photos ?? [])].some((u) => gone.has(u))) changed.add(key);
+    }
+    const uploaded = uris.some((u) => !!uploadedUrl(u));
     removePhotos(uris);
+    // Deleted here, outside any section, so no section save follows by itself: the sections that held it are sent again now, with the
+    // deleted photos' server links (item 11: the office copy is deleted too). Offline, they wait like any other save.
+    const saved = [...changed].filter((k) => sectionsRef.current[k]);
+    const first = Object.keys(sectionsRef.current)[0];
+    for (const key of saved.length ? saved : uploaded && first ? [first] : []) scheduleSectionSync(key);
   }, [setAnswers, removePhotos]);
 
   const collectPhotoUris = useCallback((): string[] => {
