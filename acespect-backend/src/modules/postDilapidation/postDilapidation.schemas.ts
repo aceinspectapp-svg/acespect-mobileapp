@@ -52,10 +52,14 @@ export const baselineUpdateSchema = z.object({
   checked: z.boolean().optional(),
 });
 
-export const fromInspectionSchema = z.object({ inspectionId: z.string().uuid() });
+/** The new inspection a prior report is brought in for ("New inspection"): with the file, or in the body. */
+export const newJobSchema = z.object({ jobNo: z.string().trim().max(100).optional(), propertyType: z.string().trim().max(100).optional() });
+
+export const fromInspectionSchema = newJobSchema.extend({ inspectionId: z.string().uuid() });
+export const fromReportSchema = newJobSchema.extend({ reportId: z.string().uuid() });
 
 export const createJobSchema = z.object({
   inspectorId: z.string().uuid(),
-  jobNo: z.string().trim().min(1, 'Enter the new job number').max(100),
+  jobNo: z.string().trim().min(1, 'Enter the job number').max(100),
   propertyType: z.string().trim().max(100).optional(),
 });

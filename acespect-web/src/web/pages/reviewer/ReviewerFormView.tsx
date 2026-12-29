@@ -66,6 +66,7 @@ import { whenInMelbourne } from "../../when";
 import { ReportNotReviewedDialog, type NotReviewed } from "../../components/ReportNotReviewed";
 import { ChangedBadge, ChangedSectionCompare, ResubmittedBanner } from "../../components/ReviewRound";
 import { SendToDialog } from "../../components/SendToDialog";
+import { ComparedWith } from "../../components/ComparedWith";
 import { InspectionPeople } from "../../components/InspectionPeople";
 import { changeMark, latestResubmission, previousFor, type InspectionHistory } from "../../reviewRound";
 import { anatomy, applyEdits, diffEdits, hasEdits, joinLines, type TextEdits } from "../../textEdits";
@@ -1723,7 +1724,7 @@ export function ReviewerFormView() {
         </div>
       )}
 
-      {history?.people && <InspectionPeople history={history} />}
+      {history?.people && <InspectionPeople history={history} also={inspection.priorReport ? <ComparedWith prior={inspection.priorReport} pdfUrl={postDilapOriginal?.pdfUrl} admin={currentUser?.role === "admin"} /> : null} />}
 
       {returned && inspection.returned && (
         <div data-returned-banner="" role="status" style={{ flexShrink: 0, background: "#fff7ed", borderBottom: "1px solid #fed7aa", padding: "8px 24px", display: "flex", alignItems: "flex-start", gap: "10px", fontSize: "12px", color: "#7c2d12" }}>

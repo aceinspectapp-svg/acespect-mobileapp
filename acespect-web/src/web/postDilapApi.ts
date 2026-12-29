@@ -1,7 +1,10 @@
 import { req, reqForm } from "./api";
 import type { BaselineMeta, BaselineSection } from "./postDilapTypes";
 
-/** Office side of Post-Dilapidation: the original reports (uploaded PDFs, split up) and the jobs made from them. */
+/**
+ * Preparing a post-dilapidation (admins only): its prior report -- the "original" here: an uploaded PDF, split up, or an inspection done in
+ * the app -- and sending it to an inspector.
+ */
 
 export type OriginalStatus = "processing" | "failed" | "draft" | "checked";
 
@@ -10,6 +13,9 @@ export interface OriginalSummary {
   source: "pdf" | "app";
   status: OriginalStatus;
   message: string | null;
+  /** The new inspection it is being prepared for; null for a report uploaded before "New inspection" asked for them. */
+  jobNo: string | null;
+  propertyType: string | null;
   originalJobNo: string | null;
   originalDateText: string | null;
   originalInspector: string | null;
@@ -54,15 +60,34 @@ export interface OriginalUpdate {
   checked?: boolean;
 }
 
+/** The new inspection a prior report is brought in for. */
+export interface NewJob {
+  jobNo: string;
+  propertyType: string;
+}
+
 export const postDilapApi = {
+  /** Not sent to an inspector yet. */
+  preparing: () => req<{ preparing: OriginalSummary[] }>("/post-dilapidation/preparing").then((d) => d.preparing),
   list: () => req<{ originals: OriginalSummary[] }>("/post-dilapidation/originals").then((d) => d.originals),
-  upload: (file: File) => {
+  upload: (file: File, job: NewJob) => {
     const form = new FormData();
+    form.append("jobNo", job.jobNo);
+    form.append("propertyType", job.propertyType);
     form.append("file", file);
     return reqForm<{ original: OriginalSummary }>("/post-dilapidation/originals", form).then((d) => d.original);
   },
-  fromInspection: (inspectionId: string) =>
-    req<{ original: OriginalSummary }>("/post-dilapidation/originals/from-inspection", { method: "POST", body: JSON.stringify({ inspectionId }) }).then((d) => d.original),
+  /** Reads the prior report again, from another PDF. */
+  replaceFile: (id: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return reqForm<{ original: OriginalSummary }>(`/post-dilapidation/originals/${id}/file`, form).then((d) => d.original);
+  },
+  fromInspection: (inspectionId: string, job: NewJob) =>
+    req<{ original: OriginalSummary }>("/post-dilapidation/originals/from-inspection", { method: "POST", body: JSON.stringify({ inspectionId, ...job }) }).then((d) => d.original),
+  /** A copy of a report uploaded before, with the corrections made to it. */
+  fromReport: (reportId: string, job: NewJob) =>
+    req<{ original: OriginalSummary }>("/post-dilapidation/originals/from-report", { method: "POST", body: JSON.stringify({ reportId, ...job }) }).then((d) => d.original),
   get: (id: string) => req<{ original: Original }>(`/post-dilapidation/originals/${id}`).then((d) => d.original),
   update: (id: string, body: OriginalUpdate) =>
     req<{ original: Original }>(`/post-dilapidation/originals/${id}`, { method: "PATCH", body: JSON.stringify(body) }).then((d) => d.original),
@@ -99,6 +124,8 @@ export interface InspectionOriginal {
   owner: string | null;
   meta: BaselineMeta;
   sections: BaselineSection[];
+  /** The uploaded PDF itself; null when the prior inspection was done in the app. */
+  pdfUrl?: string | null;
 }
 
 export const getInspectionOriginal = (inspectionId: string) =>

@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { ClipboardList, Clock, CheckCircle, AlertCircle, Eye, Users, Lock, RotateCcw } from "lucide-react";
 import { RETURNED_STATUS, statusConfigOf, type Inspection } from "../../mockData";
 import { countStatus, statusListPath, type StatusFilter } from "../../inspectionStatus";
+import { InspectionType } from "../../components/InspectionType";
 import { clearListFilters } from "../../components/StatusTabs";
 import { useAppData } from "../../data";
 import { api } from "../../api";
@@ -261,7 +262,7 @@ export function ReviewerDashboard() {
                   <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}><Lock size={12} color="#94a3b8" />{reviewerName(ins.reviewerId)}</span>
                 </td>
                 <td style={{ padding: "13px 16px", fontSize: "13px", color: "#374151", whiteSpace: "nowrap" }}>{formatDate(ins.date)}</td>
-                <td style={{ padding: "13px 16px", fontSize: "13px" }}><span style={{ fontSize: "12px", color: "#64748b", background: "#f1f5f9", padding: "3px 10px", borderRadius: "8px" }}>{ins.type}</span></td>
+                <td style={{ padding: "13px 16px", fontSize: "13px" }}><InspectionType inspection={ins} /></td>
                 <td style={{ padding: "13px 16px", fontSize: "13px" }}><StatusBadge label={sc.label} color={sc.color} bg={sc.bg} /></td>
                 <td style={{ padding: "13px 16px", fontSize: "13px", textAlign: "center" }}>
                   {asked ? (
@@ -354,12 +355,7 @@ function InspectionRow({
 
       {/* Type */}
       <td style={{ padding: "13px 16px", fontSize: "13px" }}>
-        <span style={{
-          fontSize: "12px", color: "#64748b",
-          background: "#f1f5f9", padding: "3px 10px", borderRadius: "8px",
-        }}>
-          {inspection.type}
-        </span>
+        <InspectionType inspection={inspection} />
       </td>
 
       {/* Status */}

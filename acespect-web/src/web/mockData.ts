@@ -130,6 +130,11 @@ export interface Inspection {
   submittedFromPhoneAt?: string | null;
   /** Post-dilapidation made from an original report (postdilap/): its sections are `pd_<original section id>`. */
   baselineReportId?: string | null;
+  /** Set for a post-dilapidation: the prior report it is compared with, as the lists name it (`id` opens it for an admin; all null when
+   *  another reviewer holds the inspection). Null or absent: an inspection of its own. */
+  priorReport?: { id: string | null; jobNo: string | null; dateText: string | null } | null;
+  /** Not an inspection yet: a post-dilapidation an admin is preparing, by how far its prior report is (preparing.ts). Never from the server. */
+  preparing?: PreparingState;
 }
 
 /* ─── Inspection templates (admin-defined form structure) ──────────── */
@@ -706,8 +711,23 @@ export function sentFromPhoneAt(i: Pick<Inspection, "status" | "returned" | "sub
   return i.returned && Date.parse(i.returned.at) >= Date.parse(at) ? null : at;
 }
 
-/** The status badge for an inspection: "Returned to inspector" for a returned draft, otherwise its status. */
-export function statusConfigOf(i: Pick<Inspection, "status" | "returned">): { label: string; color: string; bg: string } {
+/** What an inspection's status is made of, for the badges, lists and counts. */
+export type StatusParts = Pick<Inspection, "status" | "returned" | "preparing">;
+
+/** A post-dilapidation being prepared: its prior report is being read, could not be read, waits to be checked, or was checked but not sent. */
+export type PreparingState = "processing" | "failed" | "draft" | "checked";
+export const PREPARING_STATUS: Record<PreparingState, { label: string; color: string; bg: string }> = {
+  processing: { label: "Reading the report", color: "#2563eb", bg: "#eff6ff" },
+  failed: { label: "Could not read", color: "#b91c1c", bg: "#fef2f2" },
+  draft: { label: "Check the report", color: "#b45309", bg: "#fffbeb" },
+  checked: { label: "Checked, not sent", color: "#15803d", bg: "#f0fdf4" },
+};
+
+/**
+ * The status badge for an inspection: "Returned to inspector" for a returned draft, otherwise its status. For one still being prepared: how far its prior report is.
+ */
+export function statusConfigOf(i: StatusParts): { label: string; color: string; bg: string } {
+  if (i.preparing) return PREPARING_STATUS[i.preparing];
   return isReturned(i) ? RETURNED_STATUS : STATUS_CONFIG[i.status];
 }
 

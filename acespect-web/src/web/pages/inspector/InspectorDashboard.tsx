@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { Plus, Pencil, MessageSquare, Eye, X } from "lucide-react";
 import { statusConfigOf } from "../../mockData";
 import { countStatus, INSPECTOR_TABS, withStatus, type StatusFilter } from "../../inspectionStatus";
+import { InspectionType } from "../../components/InspectionType";
 import { StatusTabs, useStatusTab } from "../../components/StatusTabs";
 import { SentFromPhone } from "../../components/SentFromPhone";
 import { useAppData } from "../../data";
@@ -137,7 +138,7 @@ export function InspectorDashboard() {
 
                 {/* Type */}
                 <td style={{ padding: "14px 16px", whiteSpace: "nowrap" }}>
-                  <span style={{ fontSize: "12px", color: "#64748b" }}>{ins.type}</span>
+                  <InspectionType inspection={ins} plain />
                 </td>
 
                 {/* Progress bar */}

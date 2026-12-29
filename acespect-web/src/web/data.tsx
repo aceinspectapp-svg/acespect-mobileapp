@@ -1,12 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { api, clearSession, getStoredUser, getToken, type AuthUser, type PhotoEditSpec, type PhotoPrintSize } from "./api";
 import type { Inspection, SectionReviewStatus, User } from "./mockData";
+import { postDilapApi } from "./postDilapApi";
+import { preparingLine } from "./preparing";
 import { composePhoneSections, saveComposedSections } from "./recomposeText";
 
 interface AppData {
   currentUser: AuthUser | null;
   loading: boolean;
   inspections: Inspection[];
+  /** Admins: the post-dilapidations not sent to an inspector yet, as lines of the Inspections list (preparing.ts). Empty for everyone else. */
+  preparing: Inspection[];
+  reloadPreparing: () => Promise<void>;
   users: User[];
   getInspectionById: (id: string) => Inspection | undefined;
   /** Fetches the complete inspection (answers, photos, damages) when only its light list row is held. Safe to call repeatedly. */
@@ -103,6 +108,7 @@ export function useInspectionDetail(id: string | undefined): { inspection: Inspe
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(getStoredUser());
   const [inspections, setInspections] = useState<Inspection[]>([]);
+  const [preparing, setPreparing] = useState<Inspection[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [detailFailed, setDetailFailed] = useState<ReadonlySet<string>>(new Set());
@@ -190,6 +196,21 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     if (us) setUsers(us);
   }, [loadInspections]);
 
+  /** What is being prepared: admins only (nobody else is asked for it, or told of it). What is shown stays if the request fails. */
+  const loadPreparing = useCallback(async (role: string | undefined) => {
+    if (role !== "admin") return setPreparing((shown) => (shown.length ? [] : shown));
+    await postDilapApi.preparing().then((rows) => setPreparing(rows.map(preparingLine)), () => undefined);
+  }, []);
+  const role = currentUser?.role;
+  const reloadPreparing = useCallback(() => loadPreparing(role), [loadPreparing, role]);
+  // While a prior report is being read, look again every few seconds: its line then says that it waits to be checked.
+  const reading = preparing.some((p) => p.preparing === "processing");
+  useEffect(() => {
+    if (!reading) return;
+    const t = setInterval(() => { if (document.visibilityState === "visible") void reloadPreparing(); }, 4000);
+    return () => clearInterval(t);
+  }, [reading, reloadPreparing]);
+
   // On mount: if a token exists, validate it and load data.
   useEffect(() => {
     let cancelled = false;
@@ -202,7 +223,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         const u = await api.me();
         if (cancelled) return;
         setCurrentUser(u);
-        await loadData(true);
+        await Promise.all([loadData(true), loadPreparing(u.role)]);
       } catch {
         clearSession();
         setCurrentUser(null);
@@ -213,7 +234,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [loadData]);
+  }, [loadData, loadPreparing]);
 
   // Inspections are submitted from the mobile app, so a tab left open on the
   // web dashboard never sees new/updated rows until something refetches. Do
@@ -222,7 +243,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!currentUser) return;
     const onFocus = () => {
-      if (document.visibilityState === "visible") loadData();
+      if (document.visibilityState !== "visible") return;
+      void loadData();
+      void loadPreparing(currentUser.role);
     };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onFocus);
@@ -230,34 +253,35 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onFocus);
     };
-  }, [currentUser, loadData]);
+  }, [currentUser, loadData, loadPreparing]);
 
   const login = useCallback(
     async (email: string, password: string) => {
       const u = await api.login(email, password);
       setCurrentUser(u);
       setLoading(true);
-      await loadData(true);
+      await Promise.all([loadData(true), loadPreparing(u.role)]);
       setLoading(false);
       return u;
     },
-    [loadData],
+    [loadData, loadPreparing],
   );
 
   const completeSignIn = useCallback(
     async (u: AuthUser) => {
       setCurrentUser(u);
       setLoading(true);
-      await loadData(true);
+      await Promise.all([loadData(true), loadPreparing(u.role)]);
       setLoading(false);
     },
-    [loadData],
+    [loadData, loadPreparing],
   );
 
   const logout = useCallback(() => {
     clearSession();
     setCurrentUser(null);
     setInspections([]);
+    setPreparing([]);
     setUsers([]);
     lastSync.current = null;
     lastFull.current = 0;
@@ -265,8 +289,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
-    await loadData(true);
-  }, [loadData]);
+    await Promise.all([loadData(true), reloadPreparing()]);
+  }, [loadData, reloadPreparing]);
 
   /** One inspection in full. A section that came from the phone with its raw "Question?: answer" wording is composed into sentences (and saved). */
   const fetchInspectionDetail = useCallback(async (id: string): Promise<Inspection> => {
@@ -444,6 +468,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     currentUser,
     loading,
     inspections,
+    preparing,
+    reloadPreparing,
     users,
     getInspectionById: (id) => inspections.find((i) => i.id === id),
     loadInspectionDetail,

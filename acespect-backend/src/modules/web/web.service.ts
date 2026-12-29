@@ -18,7 +18,14 @@ import { Actor, canEdit, canViewDetail, isAdmin, isWithInspector } from './assig
 import { assignmentService } from './assignment.service';
 import { DamageUpdateInput, InspectionUpdateInput, SectionUpdateInput, UserUpdateInput } from './web.schemas';
 
+/** What a post-dilapidation inspection is compared with: only what its line in a list says (never the prior report's sections). */
+const PRIOR_REPORT = {
+  baselineReport: { select: { id: true, originalJobNo: true, originalDateText: true } },
+  baselineInspection: { select: { jobNo: true } },
+} as const;
+
 const SECTIONS_INCLUDE = {
+  ...PRIOR_REPORT,
   sections: {
     orderBy: { order: 'asc' as const },
     include: { damages: { orderBy: { order: 'asc' as const } } },
@@ -85,7 +92,7 @@ async function listInspections(user: { id: string; role: string }, opts: ListOpt
     orderBy: [{ date: 'desc' }, { id: 'desc' }],
     take: take + 1,
     ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
-    include: { sections: { orderBy: { order: 'asc' }, select: SECTION_SUMMARY_SELECT } },
+    include: { ...PRIOR_REPORT, sections: { orderBy: { order: 'asc' }, select: SECTION_SUMMARY_SELECT } },
   });
   const page = rows.slice(0, take);
   return {

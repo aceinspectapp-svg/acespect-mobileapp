@@ -134,8 +134,20 @@ export function serializeSectionSummary(s: SectionSummaryRow) {
   };
 }
 
-type InspectionWithSections = Inspection & { sections: (Section & { damages: Damage[] })[] };
-type InspectionWithSectionSummaries = Inspection & { sections: SectionSummaryRow[] };
+/** What a post-dilapidation inspection is compared with, fetched with it (web.service.ts PRIOR_REPORT). */
+interface WithPriorReport {
+  baselineReport?: { id: string; originalJobNo: string | null; originalDateText: string | null } | null;
+  /** The older way of making one (review.service.ts): straight from an inspection done in the app. */
+  baselineInspection?: { jobNo: string | null } | null;
+}
+type InspectionWithSections = Inspection & WithPriorReport & { sections: (Section & { damages: Damage[] })[] };
+type InspectionWithSectionSummaries = Inspection & WithPriorReport & { sections: SectionSummaryRow[] };
+
+/** The prior report of a post-dilapidation inspection, as its line in the lists says it; null for any other inspection. */
+function priorReportOf(i: Inspection & WithPriorReport): { id: string | null; jobNo: string | null; dateText: string | null } | null {
+  if (!i.baselineReportId && !i.baselineInspectionId) return null;
+  return { id: i.baselineReportId, jobNo: i.baselineReport?.originalJobNo ?? i.baselineInspection?.jobNo ?? null, dateText: i.baselineReport?.originalDateText ?? null };
+}
 
 /** The latest change to an inspection or any of its sections, so a client can ask for "what changed since I last looked". */
 function lastChange(i: Inspection, sections: { updatedAt: Date }[]): string {
@@ -170,6 +182,8 @@ export function restrictSerialized<T extends ReturnType<typeof serializeInspecti
     date: s.date,
     submittedAt: s.submittedAt,
     type: s.type,
+    // That it is a post-dilapidation belongs to its type; what it is compared with does not.
+    priorReport: s.priorReport ? { id: null, jobNo: null, dateText: null } : null,
     propertyType: '',
     status: s.status,
     returned: s.returned ? { at: s.returned.at, byId: s.returned.byId, reason: '', revisions: [] } : null,
@@ -225,6 +239,7 @@ export function serializeInspection(i: InspectionWithSections, withSections = tr
     submittedFromPhoneAt: i.submittedFromPhoneAt ? i.submittedFromPhoneAt.toISOString() : null,
     // Post-dilapidation made from an original report: the review page and the report fetch it from /web/inspections/:id/original-report.
     baselineReportId: i.baselineReportId ?? null,
+    priorReport: priorReportOf(i),
     // True when the sections above are complete (see serializeInspectionSummary for the list form).
     detail: withSections,
     updatedAt: lastChange(i, withSections ? i.sections : []),
