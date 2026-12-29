@@ -31,7 +31,8 @@ import { ReportSection } from "../../components/ReportSection";
 import { ReportWordingStyleContext } from "../../components/reportKit";
 import { wordingFor } from "../../wording/registry";
 import { isPrePurchaseLayout } from "../../prepurchase/PrePurchaseReport";
-import { attentionContacts, buildReportHeader, defaultPurposeFor, withExcludedPhotosRemoved, type AttentionContact } from "../../report";
+import { attentionContacts, buildReportHeader, defaultPurposeFor, withExcludedPhotosRemoved, withoutDeletedPhotos, type AttentionContact } from "../../report";
+import { DeletedPhotosBox } from "../../components/DeletedPhotosBox";
 import { SectionFieldEditor, PhotoUploadContext, AreaContext } from "../../components/SectionFieldEditor";
 import { constructionSectionText, isConstructionKey } from "../../construction/sectionText";
 import { Cover as ConstructionCover, ConstructionSectionPreview, useConstructionReport } from "../../construction/ConstructionReport";
@@ -2001,6 +2002,8 @@ export function ReviewerFormView() {
                             </AreaContext.Provider>
                           </PhotoUploadContext.Provider>
                           <RemovedPhotosBox photos={removedHere} locked={photosLocked} onRestore={(photo) => restoreRemovedPhoto(selectedSection, photo)} />
+                          {/* Item 11: the inspection's deleted photos, with Restore (admins only). */}
+                          {currentUser?.role === "admin" && <DeletedPhotosBox inspectionId={inspection.id} deletedCount={inspection.deletedPhotoIds?.length ?? 0} />}
                         </div>
                         <div data-field-data-footer="" style={{ padding: "12px 16px", borderTop: "1px solid #f1f5f9", display: "flex", alignItems: "center", justifyContent: "flex-end" }}>
                           {saveControls}
@@ -2315,7 +2318,7 @@ export function ReviewerFormView() {
                             ? <ConstructionSectionPreview model={constructionModel} sectionKey={selectedKey} />
                             : (
                               <ReportWordingStyleContext.Provider value={photoRefStyle}>
-                                <ReportEditContext.Provider value={editApiFor(selectedSection)}><ReportSection section={withExcludedPhotosRemoved(shownSection)} compact /></ReportEditContext.Provider>
+                                <ReportEditContext.Provider value={editApiFor(selectedSection)}><ReportSection section={withExcludedPhotosRemoved(withoutDeletedPhotos({ deletedPhotoIds: inspection.deletedPhotoIds, sections: [shownSection] }).sections[0]!)} compact /></ReportEditContext.Provider>
                               </ReportWordingStyleContext.Provider>
                             )}
                           {editTextButton(selectedSection)}

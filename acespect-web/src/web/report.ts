@@ -345,6 +345,30 @@ export function withoutNoDefectsSentence(text: string): string {
     .replace(/^\n+|\n+$/g, "");
 }
 
+/**
+ * The inspection without its deleted photos (item 11; the server lists them in `deletedPhotoIds`). Every link to one is taken out of each
+ * section's photos, answers, fields and defects, so the report never prints, numbers or counts it (the photos after it close up: its
+ * number is free). "Exclude from report" (excludedPhotoUrls) is different: that photo is still the inspection's, still in the zip.
+ * For printing and showing only -- never saved, so a Restore puts the photo back where it was.
+ */
+export function withoutDeletedPhotos<T extends { deletedPhotoIds?: string[]; sections: unknown[] }>(inspection: T): T {
+  const deleted = new Set((inspection.deletedPhotoIds ?? []).map((id) => id.toLowerCase()));
+  if (!deleted.size) return inspection;
+  const isDeleted = (v: unknown) => typeof v === "string" && deleted.has(/\/media\/([0-9a-f-]{36})/i.exec(v)?.[1]?.toLowerCase() ?? "");
+  const strip = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.filter((x) => !isDeleted(x)).map(strip);
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, strip(x)]));
+    return v;
+  };
+  return { ...inspection, sections: inspection.sections.map(strip) as T["sections"] };
+}
+
+/** True when this photo link is one of the inspection's deleted photos (see withoutDeletedPhotos). */
+export function isDeletedPhoto(inspection: { deletedPhotoIds?: string[] }, url: string): boolean {
+  const id = /\/media\/([0-9a-f-]{36})/i.exec(url)?.[1]?.toLowerCase();
+  return !!id && (inspection.deletedPhotoIds ?? []).some((d) => d.toLowerCase() === id);
+}
+
 /** The inspection as its report prints it: every section's saved report text without the retired sentence (above). */
 export function withoutRetiredSentences<T extends { sections: { reportText: string }[] }>(inspection: T): T {
   if (!inspection.sections.some((s) => s.reportText?.includes(RETIRED_NO_DEFECTS_SENTENCE))) return inspection;
