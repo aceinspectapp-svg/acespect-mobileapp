@@ -29,10 +29,11 @@ import {
 import { PhotoEditorModal } from "./PhotoEditorModal";
 import { PhotoLightbox, type LightboxItem } from "./PhotoLightbox";
 import { InspectionPhotoPicker } from "./InspectionPhotoPicker";
+import { PhotoConfirm, PhotoDialog } from "./PhotoDialog";
 import type { PhotoSource } from "../photoGallery";
+import { deleteQuestion, mediaId, sectionsWith } from "../deletedPhotos";
 
 type Info = PhotoInfo & { originalUrl?: string | null };
-const mediaId = (url: string): string => /\/media\/([0-9a-f-]{36})/i.exec(url)?.[1]?.toLowerCase() ?? "";
 const itemId = (g: ToolGroup, url: string) => `${g.id}|${photoKey(url)}`;
 const NO_INFO: Info = { editedFromId: null, edit: null, addedByReviewer: false };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -78,6 +79,8 @@ export function ReviewerPhotoPanel({
   gallery,
   removed,
   restoring,
+  onDelete,
+  onRestore,
 }: {
   inspection: Inspection;
   section: FormSection;
@@ -99,9 +102,12 @@ export function ReviewerPhotoPanel({
   removed?: string[];
   /** Removed photos restored in Field Data, not saved yet: still left out until Save Changes, but shown as in the report already. */
   restoring?: string[];
+  /** Deletes photos from the whole inspection, and puts deleted ones back (deletedPhotos.ts). */
+  onDelete: (urls: string[], reason?: string) => Promise<{ photos: string[] }>;
+  onRestore: (ids: string[]) => Promise<unknown>;
 }) {
-  const { patchSection, patchInspection, editSectionPhoto, revertSectionPhoto, replaceSectionPhoto, softDeletePhoto } = useAppData();
-  // A deleted photo (item 11) is not shown here at all; an admin restores it from "Deleted photos".
+  const { patchSection, patchInspection, editSectionPhoto, revertSectionPhoto, replaceSectionPhoto } = useAppData();
+  // A photo deleted on the inspector's phone, which has not saved its section yet, is not shown here.
   const deletedKey = (inspection.deletedPhotoIds ?? []).join(",");
   const { section, answers } = useMemo(() => {
     const shown = withoutDeletedPhotos({ deletedPhotoIds: deletedKey ? deletedKey.split(",") : [], sections: [givenSection, givenAnswers] });
@@ -201,9 +207,9 @@ export function ReviewerPhotoPanel({
 
   // ---- small helpers ------------------------------------------------------------------------------------------------------------
 
-  const ask = (message: string, ok: string, danger = false, reason = false) => new Promise<boolean>((resolve) => { reasonText.current = ""; setAsking({ message, ok, danger, reason, resolve }); });
+  const ask = (message: string, ok: string, danger = false, reason = false) => new Promise<boolean>((resolve) => { reasonText.current = undefined; setAsking({ message, ok, danger, reason, resolve }); });
   // What the reviewer typed as the reason in a Delete confirm (item 11); optional.
-  const reasonText = useRef("");
+  const reasonText = useRef<string | undefined>(undefined);
   const pickGroup = (urls: { url: string; from: ToolGroup }[]) => new Promise<ToolGroup | null>((resolve) => setMoveAsk({ urls, resolve }));
 
   /** Runs one change: one at a time, its photos marked as saving, an error shown in plain words, and an undo offered afterwards. */
@@ -425,24 +431,15 @@ export function ReviewerPhotoPanel({
     }, "Swapped a photo", [url]);
   }
 
-  /**
-   * Deletes photos (item 11): out of the report, the photo downloads and the counts; the stored file is kept and an admin can restore it
-   * from "Deleted photos". Not the same as "Exclude from report", which keeps the photo in the download.
-   */
+  /** Deletes photos from the whole inspection; they wait under "Deleted photos" (InspectionPhotosWindow.tsx). */
   async function remove(urls: string[]) {
-    if (!urls.length) return;
-    const one = urls.length === 1;
-    const yes = await ask(
-      `Delete ${one ? "this photo" : `these ${urls.length} photos`}? ${one ? "It is" : "They are"} removed from the report and from the photo downloads, and ${one ? "its" : "their"} photo ${one ? "number goes" : "numbers go"} to the next photo${one ? "" : "s"}. The file is kept: only an admin can restore ${one ? "it" : "them"}. To keep ${one ? "it" : "them"} in the download but not in the report, use "Exclude from report" instead.`,
-      one ? "Delete photo" : `Delete ${urls.length} photos`,
-      true,
-      true,
-    );
-    if (!yes) return;
-    const reason = reasonText.current.trim();
+    const question = `${deleteQuestion(urls.length, sectionsWith(gallery ?? [], urls))} To keep ${urls.length === 1 ? "it" : "them"} but not print ${urls.length === 1 ? "it" : "them"}, use “Exclude from report” instead.`;
+    if (!(await ask(question, `Delete ${plural(urls.length, "photo")}`, true, true))) return;
+    const reason = reasonText.current;
     await run(async () => {
-      for (const u of urls) await softDeletePhoto(inspection.id, u, reason || undefined);
+      const done = await onDelete(urls, reason);
       setSelected([]);
+      return async () => { await onRestore(done.photos); };
     }, `Deleted ${plural(urls.length, "photo")}`, urls);
   }
 
@@ -801,24 +798,10 @@ export function ReviewerPhotoPanel({
         </div>
       )}
 
-      {asking && (
-        <Dialog title="Please confirm" onClose={() => { asking.resolve(false); setAsking(null); }}>
-          <p data-confirm-message="" style={{ margin: "0 0 16px", fontSize: "13px", lineHeight: 1.6, color: "#334155" }}>{asking.message}</p>
-          {asking.reason && (
-            <label style={{ display: "block", margin: "0 0 16px", fontSize: "12px", color: "#334155" }}>
-              Reason (optional, shown to admins)
-              <textarea data-delete-reason="" maxLength={500} rows={2} onChange={(e) => { reasonText.current = e.target.value; }} style={{ display: "block", width: "100%", marginTop: "4px", fontSize: "13px", padding: "6px", borderRadius: "6px", border: "1px solid #cbd5e1", boxSizing: "border-box" }} />
-            </label>
-          )}
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
-            <button type="button" data-action="confirm-cancel" onClick={() => { asking.resolve(false); setAsking(null); }} style={chip}>Cancel</button>
-            <button type="button" data-action="confirm-ok" autoFocus onClick={() => { asking.resolve(true); setAsking(null); }} style={{ ...chip, color: "white", fontWeight: 700, background: asking.danger ? "#dc2626" : "#2563eb", borderColor: asking.danger ? "#dc2626" : "#2563eb" }}>{asking.ok}</button>
-          </div>
-        </Dialog>
-      )}
+      {asking && <PhotoConfirm message={asking.message} ok={asking.ok} danger={asking.danger} askReason={asking.reason} onAnswer={(yes, reason) => { reasonText.current = reason; asking.resolve(yes); setAsking(null); }} />}
 
       {moveAsk && (
-        <Dialog title={`Move ${plural(moveAsk.urls.length, "photo")} to…`} onClose={() => { moveAsk.resolve(null); setMoveAsk(null); }}>
+        <PhotoDialog title={`Move ${plural(moveAsk.urls.length, "photo")} to…`} onClose={() => { moveAsk.resolve(null); setMoveAsk(null); }}>
           <div data-move-picker="" style={{ display: "flex", flexDirection: "column", gap: "4px", maxHeight: "55vh", overflow: "auto" }}>
             {groups.map((g) => {
               const here = moveAsk.urls.every((u) => u.from.id === g.id);
@@ -835,7 +818,7 @@ export function ReviewerPhotoPanel({
               );
             })}
           </div>
-        </Dialog>
+        </PhotoDialog>
       )}
     </>
   );
@@ -1093,22 +1076,6 @@ function AddFiles({ disabled, onFiles }: { disabled: boolean; onFiles: (files: F
       + Add
       <input type="file" accept="image/*" multiple disabled={disabled} style={{ display: "none" }} onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; if (files.length) onFiles(files); }} />
     </label>
-  );
-}
-
-function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose]);
-  return (
-    <div role="dialog" aria-modal="true" aria-label={title} data-photo-dialog="" style={{ position: "fixed", inset: 0, zIndex: 1300, background: "rgba(15,23,42,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: "16px" }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div style={{ background: "white", borderRadius: "12px", padding: "18px 20px", width: "min(460px, 100%)", boxShadow: "0 20px 50px rgba(0,0,0,0.3)" }}>
-        <h3 style={{ margin: "0 0 10px", fontSize: "15px", color: "#0f172a" }}>{title}</h3>
-        {children}
-      </div>
-    </div>
   );
 }
 

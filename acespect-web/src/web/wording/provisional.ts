@@ -1,6 +1,6 @@
 import type { ReportProfile } from "./profile";
 import type { ReportWording } from "./types";
-import { descriptionBlocks, dilapidationResidentialHouse, houseDamageSentences, residentialHouseComposers } from "./dilapidation.residential_house";
+import { descriptionBlocks, dilapidationResidentialHouse, houseDamageSentences, INTERNAL_AREAS_LEAD_IN, residentialHouseComposers } from "./dilapidation.residential_house";
 
 /**
  * Wording for a report type whose own wording has not been supplied yet. It reuses the
@@ -16,6 +16,10 @@ export function provisionalWording(profile: ReportProfile): ReportWording {
     composers: residentialHouseComposers,
     damageSentences: houseDamageSentences,
     descriptionBlocks,
+    // The Dilapidation House changes of Dec 24 2026 (no "Internal Areas" heading, no standing statements under it) are that report's own.
+    leadIn: INTERNAL_AREAS_LEAD_IN,
+    sectionTitle: undefined,
+    savedLines: undefined,
     profile,
     status: "provisional",
     // Each repeated item's photos print under it (PPI House has no repeated items, so its report is unchanged by this).

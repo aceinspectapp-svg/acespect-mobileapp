@@ -4,7 +4,7 @@ import { webController } from './web.controller';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import { assignSchema, changeRoleSchema, createUserSchema, deactivateUserSchema, damageUpdateSchema, photoEditSchema, photoInfoSchema, photoOptimizeSchema, photoUrlSchema,
-  photoReplaceSchema, photoRestoreSchema, photoSoftDeleteSchema, transferRespondSchema, inspectionUpdateSchema, sectionHeadingSchema, sectionUpdateSchema, userUpdateSchema, houspectAccessSchema } from './web.schemas';
+  photoReplaceSchema, photosDeleteSchema, photosRestoreSchema, transferRespondSchema, inspectionUpdateSchema, sectionHeadingSchema, sectionUpdateSchema, userUpdateSchema, houspectAccessSchema } from './web.schemas';
 import { stripSignedMediaLinks } from '../../middleware/stripMediaSignatures';
 
 const router = Router();
@@ -46,6 +46,8 @@ router.patch('/inspections/:id/section-headings', requireAuth, reviewers, valida
 router.get('/inspections/:id/send-targets', requireAuth, reviewers, webController.sendTargets);
 router.post('/inspections/:id/send-to', requireAuth, reviewers, webController.sendTo);
 router.post('/inspections/:id/return-to-inspector', requireAuth, reviewers, webController.returnToInspector);
+// Returned, or sent in from the phone, and its inspector has not sent it for review: an admin does it in their place.
+router.post('/inspections/:id/move-to-review', requireAuth, admins, webController.moveToReview);
 router.post('/inspections/:id/approve-all', requireAuth, reviewers, webController.approveAll);
 router.post('/inspections/:id/egnyte/resolve', requireAuth, reviewers, webController.resolveEgnyte);
 router.patch(
@@ -56,15 +58,14 @@ router.patch(
   webController.updateSection,
 );
 router.post('/inspections/:id/photos/optimize', requireAuth, reviewers, validate(photoOptimizeSchema), webController.optimizePhotos);
+router.post('/inspections/:id/photos/delete', requireAuth, reviewers, validate(photosDeleteSchema), webController.deletePhotos);
+router.get('/inspections/:id/photos/deleted', requireAuth, reviewers, webController.deletedPhotos);
+router.post('/inspections/:id/photos/restore', requireAuth, reviewers, validate(photosRestoreSchema), webController.restorePhotos);
 router.post('/photos/info', requireAuth, reviewers, validate(photoInfoSchema), webController.photoInfo);
 router.post('/sections/:id/photos/edit', requireAuth, reviewers, validate(photoEditSchema), webController.editPhoto);
 router.post('/sections/:id/photos/revert', requireAuth, reviewers, validate(photoUrlSchema), webController.revertPhoto);
 router.post('/sections/:id/photos/replace', requireAuth, reviewers, validate(photoReplaceSchema), webController.replacePhoto);
 router.post('/sections/:id/photos/delete', requireAuth, reviewers, validate(photoUrlSchema), webController.deletePhoto);
-// Delete (soft) / Restore (item 11, lib/photoDeletion.ts). Delete: the assigned reviewer or an admin; the list and Restore: admins.
-router.post('/inspections/:id/photos/soft-delete', requireAuth, reviewers, validate(photoSoftDeleteSchema), webController.softDeletePhoto);
-router.get('/inspections/:id/photos/deleted', requireAuth, admins, webController.deletedPhotos);
-router.post('/inspections/:id/photos/restore', requireAuth, admins, validate(photoRestoreSchema), webController.restorePhoto);
 router.patch(
   '/damages/:id',
   requireAuth,

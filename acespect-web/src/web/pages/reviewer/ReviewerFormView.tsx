@@ -1,20 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   ArrowLeft, CheckCircle, RotateCcw, Send, ChevronRight, ChevronDown,
-  Image as ImageIcon, FileText, AlertTriangle, Layers, Save, Plus, X,
+  Image as ImageIcon, Images, FileText, AlertTriangle, Layers, Save, Plus, X,
 } from "lucide-react";
 import {
   statusConfigOf,
   isReturned,
+  sentFromPhoneAt,
   REVIEW_STATUS_CONFIG,
   type FormSection,
   type Inspection,
   type SectionReviewStatus,
   type User,
 } from "../../mockData";
-import { canEditInspection, canReturnToInspector } from "../../reviewerQueue";
+import { canEditInspection, canMoveToReview, canReturnToInspector } from "../../reviewerQueue";
 import { ReturnToInspectorDialog } from "../../components/ReturnToInspectorDialog";
+import { MoveToReviewDialog } from "../../components/MoveToReviewDialog";
+import { MoveToReviewButton, SentFromPhoneBanner } from "../../components/SentFromPhone";
 import { getReportLock } from "../../finalReports";
 import { useAppData, useInspectionDetail } from "../../data";
 import { PostDilapPreview, PostDilapReviewPanel, isPostDilapKey, useInspectionOriginal } from "../../postdilap/PostDilapReport";
@@ -30,16 +33,19 @@ import { ReportConditions } from "../../components/ReportConditions";
 import { ReportSection } from "../../components/ReportSection";
 import { ReportWordingStyleContext } from "../../components/reportKit";
 import { wordingFor } from "../../wording/registry";
+import { printedHeading } from "../../wording/types";
+import { linesForEditing, printedLines, unprintedFixedLines } from "../../savedText";
 import { isPrePurchaseCommercial, isPrePurchaseLayout, PPI_SECTION_ORDER } from "../../prepurchase/PrePurchaseReport";
+import { attentionContacts, buildReportHeader, defaultPurposeFor, isSingleStorey, withExcludedPhotosRemoved, withoutDeletedPhotos, withoutNoDefectsSentence, type AttentionContact } from "../../report";
 import { ReportHeadingsContext } from "../../components/SectionHeading";
-import { attentionContacts, buildReportHeader, defaultPurposeFor, isSingleStorey, shownPhotoList, withExcludedPhotosRemoved, withoutDeletedPhotos, type AttentionContact } from "../../report";
-import { DeletedPhotosBox } from "../../components/DeletedPhotosBox";
 import { SectionFieldEditor, PhotoUploadContext, AreaContext } from "../../components/SectionFieldEditor";
 import { constructionSectionText, isConstructionKey } from "../../construction/sectionText";
 import { Cover as ConstructionCover, ConstructionSectionPreview, useConstructionReport } from "../../construction/ConstructionReport";
 import { constructionPhotoGroups, withPhotoAdded, type PhotoGroup } from "../../construction/photoGroups";
 import { ConstructionPhotoPicker } from "../../components/ConstructionPhotoPicker";
 import { ReviewerPhotoPanel } from "../../components/ReviewerPhotoPanel";
+import { InspectionPhotosWindow } from "../../components/InspectionPhotosWindow";
+import { withoutPhotos, withPhotosBack } from "../../deletedPhotos";
 import { PhotoLightbox } from "../../components/PhotoLightbox";
 import { inspectionPhotoSources, photosAfterAnswers } from "../../photoGallery";
 import { toolGroups, withPhotoAdded as withPhotoPutBack } from "../../photoToolGroups";
@@ -56,12 +62,13 @@ import { inspectionIdFromTitle, propertyIdFromTitle } from "../../constants/insp
 import { reportProfileOf } from "../../wording/profile";
 import { api, resolveMediaUrl } from "../../api";
 import { openReportPage, reportPagePath, requestReport } from "../../reportPage";
+import { whenInMelbourne } from "../../when";
 import { ReportNotReviewedDialog, type NotReviewed } from "../../components/ReportNotReviewed";
 import { ChangedBadge, ChangedSectionCompare, ResubmittedBanner } from "../../components/ReviewRound";
 import { SendToDialog } from "../../components/SendToDialog";
 import { InspectionPeople } from "../../components/InspectionPeople";
 import { changeMark, latestResubmission, previousFor, type InspectionHistory } from "../../reviewRound";
-import { anatomy, applyEdits, diffEdits, hasEdits, joinLines, splitLines, type TextEdits } from "../../textEdits";
+import { anatomy, applyEdits, diffEdits, hasEdits, joinLines, type TextEdits } from "../../textEdits";
 import { EditableText, ReportEditContext, type ReportEditApi } from "../../components/EditableText";
 import { ReportTextEditor } from "../../components/ReportTextEditor";
 import { InlineText } from "../../components/InlineText";
@@ -911,10 +918,15 @@ function ResizeHandle({ width, onChange, min, max, grows, initial }: { width: nu
 
 export function ReviewerFormView() {
   const navigate = useNavigate();
+  // The inspections list it was opened from, with its status and filters; opened any other way, the dashboard.
+  const listBefore = (useLocation().state as { back?: string } | null)?.back;
   const { id } = useParams<{ id: string }>();
-  const { currentUser, loading, getUser, patchSection, patchDamage, patchInspection, reloadInspection, refresh, setSectionHeading } = useAppData();
+  const { currentUser, loading, getUser, patchSection, patchDamage, patchInspection, reloadInspection, refresh, deletePhotos, restorePhotos, setSectionHeading } = useAppData();
+  // "Photos" at the top of the page: every photo of the inspection, and the deleted ones.
+  const [photosOpen, setPhotosOpen] = useState(false);
   const [takeError, setTakeError] = useState<string | null>(null);
   const [returning, setReturning] = useState(false);
+  const [movingToReview, setMovingToReview] = useState(false);
   const [sending, setSending] = useState(false);
   // The Report button on an inspection that is not reviewed yet (with the inspector, or sections not approved): the "can't be generated yet" dialog.
   const [notReviewed, setNotReviewed] = useState<NotReviewed | null>(null);
@@ -1043,6 +1055,7 @@ export function ReviewerFormView() {
   const sc = statusConfigOf(inspection);
   // Returned to the inspector: they are correcting it, so it is read-only here until they send it for review again.
   const returned = isReturned(inspection);
+  const sentFromPhone = sentFromPhoneAt(inspection);
   const canEdit = canEditInspection(currentUser, inspection) && !returned;
   const canReturn = reportLocked === false && canReturnToInspector(currentUser, inspection, reportLocked);
   const revisionNotes = inspection.sections.filter((s) => s.reviewStatus === "revision-requested").map((s) => ({ name: s.name, comment: s.reviewComment ?? "" }));
@@ -1273,6 +1286,27 @@ export function ReviewerFormView() {
     });
   }
 
+  /** Deletes photos from the whole inspection; Field Data edits not saved yet lose them too. */
+  async function removePhotos(urls: string[], reason?: string) {
+    const done = await deletePhotos(inspection!.id, urls, reason);
+    const gone = new Set(done.versions);
+    setAnswerEdits((prev) => withoutPhotos(prev, gone));
+    setRestoreEdits((prev) => withoutPhotos(prev, gone));
+    return done;
+  }
+
+  /** Puts deleted photos back, into Field Data edits not saved yet as well: saving those would take them out again. */
+  async function putPhotosBack(ids: string[]) {
+    const done = await restorePhotos(inspection!.id, ids);
+    const back = new Set(done.versions);
+    setAnswerEdits((prev) => Object.fromEntries(Object.entries(prev).map(([sectionId, edits]) => {
+      const section = done.inspection.sections.find((s) => s.id === sectionId);
+      const template = section && templates[section.key ?? section.id];
+      return [sectionId, template ? withPhotosBack(template.fields, edits, section, back) : edits];
+    })));
+    return done;
+  }
+
   /** Removed photos restored in Field Data, not saved yet: Save Changes puts them back into the report (removedPhotos.ts). */
   function restoredPhotosNow(section: FormSection): string[] {
     const staged = answerEdits[section.id] ?? ((section.answers as AnswerTree | null | undefined) ?? {});
@@ -1436,9 +1470,11 @@ export function ReviewerFormView() {
             locked={selectedSection.reviewStatus === "approved"}
             onSaveAnswers={(next, extra) => saveSectionAnswers(selectedSection, next, { ...extra, replaceDamagePhotos: true })}
             onReopen={() => setReviewStatus(selectedSection.id, "pending")}
-            gallery={inspectionPhotoSources(withoutDeletedPhotos(inspection!).sections, selectedSection.id)}
+            gallery={inspectionPhotoSources(inspection!.sections, selectedSection.id)}
             removed={removedPhotosNow(selectedSection).map((p) => p.url)}
             restoring={restoredPhotosNow(selectedSection)}
+            onDelete={removePhotos}
+            onRestore={putPhotosBack}
           />
         </div>
       </div>
@@ -1470,7 +1506,8 @@ export function ReviewerFormView() {
 
   /** Click-to-edit in the preview: one paragraph of the section's text, saved in place (an empty one is removed). */
   async function saveLineOf(section: FormSection, index: number, text: string) {
-    const lines = splitLines(section.reportText);
+    // the sentences as they print today, so one the report no longer prints is not saved back as the reviewer's own (savedText.ts)
+    const lines = linesForEditing(inspection!, section);
     if (index < 0 || index >= lines.length) return;
     const anat = anatomy(lines[index]!);
     if (!anat.editable) return;
@@ -1510,7 +1547,7 @@ export function ReviewerFormView() {
   function printedHeadingOf(section: FormSection): string {
     const key = section.key ?? section.id;
     if (isPrePurchaseLayout(inspection)) return isPrePurchaseCommercial(inspection) ? section.name : PPI_SECTION_ORDER.find((o) => o.key === key)?.heading ?? section.name;
-    return wordingFor(reportProfileOf(inspection!.type, inspection!.propertyType)).sectionTitle?.(key, section.answers as AnswerTree | undefined) ?? section.name;
+    return printedHeading(wordingFor(reportProfileOf(inspection!.type, inspection!.propertyType)), section);
   }
 
   /** The editor for the selected section (the Description section gets its page's own sentences too). */
@@ -1525,7 +1562,7 @@ export function ReviewerFormView() {
     };
     const editor = (section.key ?? section.id).startsWith("description")
       ? <DescriptionTextEditor inspection={inspection!} {...props} />
-      : <ReportTextEditor {...props} />;
+      : <ReportTextEditor {...props} section={{ ...shown, reportText: joinLines(linesForEditing(inspection!, shown)) }} unprinted={unprintedFixedLines(inspection!, shown)} />;
     // A document window over the review page: a page-wide sheet, like a word processor's page view.
     return (
       <div data-text-window="" style={{ position: "fixed", inset: 0, zIndex: 950, background: "rgba(15,23,42,0.55)", overflow: "auto", padding: "24px 16px" }}>
@@ -1609,7 +1646,7 @@ export function ReviewerFormView() {
         padding: "0 24px",
       }}>
         <button
-          onClick={() => navigate("/reviewer/dashboard")}
+          onClick={() => navigate(listBefore ?? "/reviewer/dashboard")}
           style={{
             height: "32px",
             padding: "0 12px",
@@ -1628,7 +1665,7 @@ export function ReviewerFormView() {
           }}
           onMouseEnter={e => (e.currentTarget.style.background = "#f8fafc")}
           onMouseLeave={e => (e.currentTarget.style.background = "white")}
-          title="Back to dashboard"
+          title={listBefore ? "Back to the list" : "Back to dashboard"}
         >
           <ArrowLeft size={15} color="#374151" />
           Back
@@ -1641,7 +1678,7 @@ export function ReviewerFormView() {
             <span style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.06em" }}>
               Review
             </span>
-            <h1 style={{ fontSize: "16px", fontWeight: 700, color: "#1a2a4a", margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            <h1 title={`${inspection.address}, ${inspection.suburb}`} style={{ fontSize: "16px", fontWeight: 700, color: "#1a2a4a", margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {inspection.address}, {inspection.suburb}
             </h1>
             <span style={{ fontSize: "12px", color: "#94a3b8", flexShrink: 0 }}>
@@ -1651,6 +1688,15 @@ export function ReviewerFormView() {
         </div>
 
         <StatusBadge label={sc.label} color={sc.color} bg={sc.bg} />
+
+        <button
+          data-photos-open=""
+          onClick={() => setPhotosOpen(true)}
+          title={canEdit ? "See every photo of this inspection, delete photos and restore deleted ones" : "See every photo of this inspection"}
+          style={{ height: "32px", padding: "0 12px", borderRadius: "8px", background: "white", border: "1px solid #e5e7eb", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", color: "#374151", fontSize: "12px", fontWeight: 600, flexShrink: 0 }}
+        >
+          <Images size={14} /> Photos
+        </button>
 
         <AuditHistoryButton inspectionId={inspection.id} jobNo={inspection.jobNo} />
 
@@ -1709,11 +1755,14 @@ export function ReviewerFormView() {
           Report
         </button>
 
-        <div style={{ fontSize: "12px", color: "#94a3b8", flexShrink: 0 }}>
-          Inspector: <strong style={{ color: "#374151" }}>
-            {inspectorName}
-          </strong>
-        </div>
+        {/* the line under this bar names the inspector and the reviewer once it has loaded */}
+        {!history?.people && (
+          <div style={{ fontSize: "12px", color: "#94a3b8", flexShrink: 0 }}>
+            Inspector: <strong style={{ color: "#374151" }}>
+              {inspectorName}
+            </strong>
+          </div>
+        )}
       </div>
 
       {/* The photos' Egnyte folder needs the office's attention (job number not recognised, batch inconsistent, or Egnyte unreachable). */}
@@ -1746,16 +1795,33 @@ export function ReviewerFormView() {
           <RotateCcw size={14} style={{ marginTop: "1px", flexShrink: 0 }} />
           <span style={{ flex: 1 }}>
             <strong>{inspection.withInspectorId ? `Sent to ${getUser(inspection.withInspectorId)?.name ?? "another inspector"}` : `Returned to ${inspectorName}`}</strong>
-            {` on ${new Date(inspection.returned.at).toLocaleString("en-AU", { timeZone: "Australia/Melbourne", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}`}
+            {` on ${whenInMelbourne(inspection.returned.at)}`}
             {inspection.returned.byId ? ` by ${inspection.returned.byId === currentUser?.id ? "you" : getUser(inspection.returned.byId)?.name ?? "a reviewer"}` : ""}.
             {" "}Read only until they send it for review again{inspection.reviewerId ? "; it then comes back to its reviewer" : ""}.
+            {sentFromPhone && <><br />They sent it in from the phone on {whenInMelbourne(sentFromPhone)}, but have not sent it for review from the website yet.</>}
             {inspection.returned.reason ? <><br /><b>Reason:</b> {inspection.returned.reason}</> : null}
           </span>
+          {canMoveToReview(currentUser, inspection) && <MoveToReviewButton onClick={() => setMovingToReview(true)} />}
         </div>
+      )}
+      {!returned && sentFromPhone && (
+        <SentFromPhoneBanner at={sentFromPhone} inspectorName={inspectorName} onMove={canMoveToReview(currentUser, inspection) ? () => setMovingToReview(true) : null} />
       )}
       {!returned && resubmission && <ResubmittedBanner resubmission={resubmission} />}
       {returnNotice && !returned && (
         <div role="alert" style={{ flexShrink: 0, background: "#fef2f2", borderBottom: "1px solid #fecaca", padding: "8px 24px", fontSize: "12px", color: "#991b1b" }}>{returnNotice}</div>
+      )}
+
+      {photosOpen && (
+        <InspectionPhotosWindow
+          inspectionId={inspection.id}
+          sections={sections}
+          firstId={selectedSection?.id}
+          canEdit={canEdit}
+          onDelete={removePhotos}
+          onRestore={putPhotosBack}
+          onClose={() => setPhotosOpen(false)}
+        />
       )}
 
       {sending && (
@@ -1776,6 +1842,20 @@ export function ReviewerFormView() {
       )}
 
       {notReviewed && <ReportNotReviewedDialog review={notReviewed} onClose={() => setNotReviewed(null)} />}
+
+      {movingToReview && (
+        <MoveToReviewDialog
+          inspection={inspection}
+          inspectorName={inspection.withInspectorId ? getUser(inspection.withInspectorId)?.name ?? "The inspector" : inspectorName}
+          reviewerName={inspection.reviewerId ? getUser(inspection.reviewerId)?.name ?? "its reviewer" : null}
+          onClose={() => setMovingToReview(false)}
+          onConfirm={async () => {
+            await api.moveToReview(inspection.id);
+            setMovingToReview(false);
+            await Promise.all([refresh(), reloadInspection(inspection.id)]);
+          }}
+        />
+      )}
 
       {returning && (
         <ReturnToInspectorDialog
@@ -2053,9 +2133,7 @@ export function ReviewerFormView() {
                             value={{
                               inspectionId: inspection!.id,
                               sectionKey: selectedSection.key ?? selectedSection.id,
-                              // A deleted photo (item 11) is neither shown, counted nor offered again here.
-                              gallery: inspectionPhotoSources(withoutDeletedPhotos({ deletedPhotoIds: inspection!.deletedPhotoIds, sections }).sections, selectedSection.id),
-                              deletedPhotoIds: inspection!.deletedPhotoIds,
+                              gallery: inspectionPhotoSources(sections, selectedSection.id),
                               ...(photosLocked ? { photosLocked } : {}),
                             }}
                           >
@@ -2080,8 +2158,6 @@ export function ReviewerFormView() {
                             </AreaContext.Provider>
                           </PhotoUploadContext.Provider>
                           <RemovedPhotosBox photos={removedHere} locked={photosLocked} onRestore={(photo) => restoreRemovedPhoto(selectedSection, photo)} />
-                          {/* Item 11: the inspection's deleted photos, with Restore (admins only). */}
-                          {currentUser?.role === "admin" && <DeletedPhotosBox inspectionId={inspection.id} deletedCount={inspection.deletedPhotoIds?.length ?? 0} />}
                         </div>
                         <div data-field-data-footer="" style={{ padding: "12px 16px", borderTop: "1px solid #f1f5f9", display: "flex", alignItems: "center", justifyContent: "flex-end" }}>
                           {saveControls}
@@ -2118,7 +2194,7 @@ export function ReviewerFormView() {
                       not listed: it is restored from Field Data's "Removed photos". */}
                   {(() => {
                     const removedKeys = new Set(removedPhotosNow(selectedSection).map((p) => photoKey(p.url)));
-                    const additional = shownPhotoList(selectedSection.photos.filter((u) => !removedKeys.has(photoKey(u))), inspection?.deletedPhotoIds);
+                    const additional = selectedSection.photos.filter((u) => !removedKeys.has(photoKey(u)));
                     // A removed photo restored in Field Data shows as in the report already (Save Changes puts it back).
                     const restoringKeys = new Set(restoredPhotosNow(selectedSection).map(photoKey));
                     const leftOut = (selectedSection.excludedPhotoUrls ?? []).filter((u) => !restoringKeys.has(photoKey(u)));
@@ -2404,7 +2480,13 @@ export function ReviewerFormView() {
                               <ReportWordingStyleContext.Provider value={photoRefStyle}>
                                 <ReportEditContext.Provider value={editApiFor(selectedSection)}>
                                   <ReportHeadingsContext.Provider value={inspection.sectionHeadings ?? {}}>
-                                    <ReportSection section={{ ...withExcludedPhotosRemoved(withoutDeletedPhotos({ deletedPhotoIds: inspection.deletedPhotoIds, sections: [shownSection] }).sections[0]!), name: printedHeadingOf(shownSection) }} compact singleStorey={isSingleStorey(inspection)} />
+                                    <ReportSection
+                                      section={withExcludedPhotosRemoved(withoutDeletedPhotos({ deletedPhotoIds: inspection.deletedPhotoIds, sections: [shownSection] }).sections[0]!)}
+                                      heading={printedHeadingOf(shownSection)}
+                                      printLines={(lines) => printedLines(inspection, shownSection, lines).map(withoutNoDefectsSentence)}
+                                      compact
+                                      singleStorey={isSingleStorey(inspection)}
+                                    />
                                   </ReportHeadingsContext.Provider>
                                 </ReportEditContext.Provider>
                               </ReportWordingStyleContext.Provider>
@@ -2454,9 +2536,11 @@ export function ReviewerFormView() {
                               locked={selectedSection.reviewStatus === "approved"}
                               onSaveAnswers={(next, extra) => saveSectionAnswers(selectedSection, next, { ...extra, replaceDamagePhotos: true })}
                               onReopen={() => setReviewStatus(selectedSection.id, "pending")}
-                              gallery={inspectionPhotoSources(withoutDeletedPhotos(inspection!).sections, selectedSection.id)}
+                              gallery={inspectionPhotoSources(inspection!.sections, selectedSection.id)}
                               removed={removedPhotosNow(selectedSection).map((p) => p.url)}
                               restoring={restoredPhotosNow(selectedSection)}
+                              onDelete={removePhotos}
+                              onRestore={putPhotosBack}
                             />
                           </div>
                         </>

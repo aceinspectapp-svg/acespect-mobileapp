@@ -1,4 +1,4 @@
-import type { Inspection } from "./mockData";
+import { isReturned, sentFromPhoneAt, type Inspection } from "./mockData";
 
 /**
  * The reviewer dashboard's three lists from the one list the server sends: what the reviewer holds, what nobody holds yet (free to take),
@@ -19,6 +19,14 @@ export function canEditInspection(user: { id: string; role: string } | null | un
   if (!user) return false;
   if (user.role === "admin") return true;
   return user.role === "reviewer" && inspection.reviewerId === user.id;
+}
+
+/**
+ * Whether this person may send the inspection for review in its inspector's place: an admin, for one that was returned or that the inspector
+ * sent in from the phone. One still being done stays with its inspector. Mirrors the server's rule (the server enforces it).
+ */
+export function canMoveToReview(user: { id: string; role: string } | null | undefined, inspection: Pick<Inspection, "status" | "returned" | "submittedFromPhoneAt">): boolean {
+  return user?.role === "admin" && (isReturned(inspection) || !!sentFromPhoneAt(inspection));
 }
 
 /**

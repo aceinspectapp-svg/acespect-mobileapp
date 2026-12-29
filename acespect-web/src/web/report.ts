@@ -3,6 +3,7 @@ import { getReportSigner } from "./mockData";
 import { reportProfileOf } from "./wording/profile";
 import { propertyTitle } from "./constants/inspectionData";
 import { removedPhotoKeys } from "./removedPhotos";
+import { printedText } from "./savedText";
 
 /** The front-matter of a Dilapidation Report, derived from Job Information. */
 export interface ReportHeader {
@@ -369,36 +370,6 @@ export function isDeletedPhoto(inspection: { deletedPhotoIds?: string[] }, url: 
   return !!id && (inspection.deletedPhotoIds ?? []).some((d) => d.toLowerCase() === id);
 }
 
-/** A photo list as the reviewer's form shows and counts it: without the inspection's deleted photos (item 11). */
-export function shownPhotoList(list: string[], deletedPhotoIds: string[] | undefined): string[] {
-  return deletedPhotoIds?.length ? list.filter((u) => !isDeletedPhoto({ deletedPhotoIds }, u)) : list;
-}
-
-/**
- * The answer to save when the reviewer changes a shown photo list (`next`, from shownPhotoList): the deleted photos of `list` are put back
- * where they were (after the photo they followed), so they stay hidden but a Restore still finds them in place. A deleted photo whose
- * neighbour was taken out goes at the end.
- */
-export function withDeletedPhotosKept(list: string[], next: string[], deletedPhotoIds: string[] | undefined): string[] {
-  if (!deletedPhotoIds?.length) return next;
-  const after = new Map<string | null, string[]>();
-  let prev: string | null = null;
-  for (const u of list) {
-    if (isDeletedPhoto({ deletedPhotoIds }, u)) after.set(prev, [...(after.get(prev) ?? []), u]);
-    else prev = u;
-  }
-  if (!after.size) return next;
-  const out = [...(after.get(null) ?? [])];
-  for (const u of next) {
-    out.push(u);
-    out.push(...(after.get(u) ?? []));
-    after.delete(u);
-  }
-  after.delete(null);
-  for (const rest of after.values()) out.push(...rest);
-  return out;
-}
-
 /**
  * True when the inspection's Description says the building has one storey: Dilapidation / House "Construction is: Single storey house",
  * Commercial "Design: Single storey", Apartment "Number of storeys: 1" (typed). Every room is then on the ground floor and the report
@@ -414,10 +385,14 @@ export function isSingleStorey(inspection: { sections: { key?: string; id: strin
   return /^(?:1|one|single)(?:\s*-?\s*storeys?)?$/.test(storeys);
 }
 
-/** The inspection as its report prints it: every section's saved report text without the retired sentence (above). */
-export function withoutRetiredSentences<T extends { sections: { reportText: string }[] }>(inspection: T): T {
-  if (!inspection.sections.some((s) => s.reportText?.includes(RETIRED_NO_DEFECTS_SENTENCE))) return inspection;
-  return { ...inspection, sections: inspection.sections.map((s) => (s.reportText?.includes(RETIRED_NO_DEFECTS_SENTENCE) ? { ...s, reportText: withoutNoDefectsSentence(s.reportText) } : s)) };
+/**
+ * The inspection as its report prints it: every section's saved report text without the retired sentence (above), and with the wording
+ * its report type has dropped or corrected since it was saved (savedText.ts).
+ */
+export function withoutRetiredSentences<T extends { type?: string; propertyType?: string; sections: { id?: string; key?: string; reportText: string; answers?: unknown }[] }>(inspection: T): T {
+  const texts = inspection.sections.map((s) => (s.reportText ? withoutNoDefectsSentence(printedText(inspection, s)) : s.reportText));
+  if (texts.every((t, i) => t === inspection.sections[i]!.reportText)) return inspection;
+  return { ...inspection, sections: inspection.sections.map((s, i) => (texts[i] === s.reportText ? s : { ...s, reportText: texts[i]! })) };
 }
 
 export function withExcludedPhotosRemoved(section: FormSection): FormSection {

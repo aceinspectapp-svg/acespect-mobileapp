@@ -73,6 +73,16 @@ export function stripMediaSignatures<T>(value: T): T {
   return mapStrings(value, (str) => MEDIA_LINK.exec(str)?.[1] ?? str);
 }
 
+/** The picture of a deleted photo, for the "Deleted photos" list alone: its own link no longer opens, and this one opens only a deleted photo. */
+const deletedKey = (id: string) => `deleted:${id}`;
+
+export function signDeletedPhotoUrl(id: string, minutes = env.MEDIA_LINK_MINUTES): string {
+  const exp = Math.floor(Date.now() / 1000) + minutes * 60;
+  return `/api/v1/media/deleted/${id}?e=${exp}&s=${sign(deletedKey(id), exp)}`;
+}
+
+export const verifyDeletedPhotoSignature = (id: string, e: unknown, s: unknown): boolean => verifyMediaSignature(deletedKey(id), e, s);
+
 /** Lifetime of a "download all photos" link. Long enough to start the download, short enough that a copied link is useless. */
 export const ZIP_LINK_SECONDS = 120;
 const zipKey = (sectionId: string) => `zip:${sectionId}`;

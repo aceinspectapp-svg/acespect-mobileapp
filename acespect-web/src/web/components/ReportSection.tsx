@@ -361,6 +361,8 @@ function DamageBlock({
  */
 export function ReportSection({
   section,
+  heading = section.name,
+  printLines,
   showHeading = true,
   compact = false,
   hideDamageText = false,
@@ -371,6 +373,10 @@ export function ReportSection({
   singleStorey = false,
 }: {
   section: FormSection;
+  /** The heading it prints under (wording/types.ts printedHeading); "" prints none. Default: the section's name. */
+  heading?: string;
+  /** What each paragraph of the saved text prints as today, one for one, "" = not printed (savedText.ts). The report page has already done it. */
+  printLines?: (lines: string[]) => string[];
   /** Where this section's own heading is kept when the reviewer edits it (item 13): default its key; a part of a section printed under
    *  one of the template's headings gives that heading's place (SectionHeading.tsx partSlot). */
   headingSlot?: string;
@@ -392,14 +398,16 @@ export function ReportSection({
     .split(/\n{2,}|\n/)
     .map((p) => p.trim())
     .filter(Boolean);
+  const printed = printLines ? printLines(paras) : paras;
 
   // The section's own heading joins the same grouping pass as the parsed
   // paragraphs below (see groupForPagination) so it, too, can't be
   // stranded alone at the bottom of a page.
   const parsedItems: ParsedItem[] = [
     // A report type whose template gives a section no heading of its own (Commercial's Warehouse & Production) names it "".
-    ...(showHeading && section.name.trim() ? [{ kind: "heading", text: section.name, slot: headingSlot ?? section.key } as const] : []),
-    ...paras.map((p, line): ParsedItem => {
+    ...(showHeading && heading.trim() ? [{ kind: "heading", text: heading, slot: headingSlot ?? section.key } as const] : []),
+    // `line` is the paragraph's place in the SAVED text (click-to-edit saves there), so a paragraph that is not printed keeps its number.
+    ...printed.map((p, line) => ({ p, line })).filter(({ p }) => p).map(({ p, line }): ParsedItem => {
       const condMatch = p.match(CONDITION_TAG_RE);
       if (condMatch) return { kind: "cond", color: condMatch[1], label: condMatch[2] };
       // One of the template's headings inside a section's text (a report that does not reorder its parts prints it where it is).
@@ -463,8 +471,9 @@ export function ReportSection({
         // The photo-archive link belongs directly under the heading, which is
         // the first item of the first group -- splice it in right after it
         // instead of hoisting the whole group out of its breakInside wrapper.
+        // A section with no heading (its rooms start right under the band) has it first.
         if (gi === 0 && showHeading && archiveUrl) {
-          rendered.splice(1, 0, <ArchiveLink key={`${section.id}-archive`} name={section.name} url={archiveUrl} />);
+          rendered.splice(group[0]?.kind === "heading" ? 1 : 0, 0, <ArchiveLink key={`${section.id}-archive`} name={heading.trim() || section.name} url={archiveUrl} />);
         }
         if (rendered.length === 1) return rendered[0];
         return (

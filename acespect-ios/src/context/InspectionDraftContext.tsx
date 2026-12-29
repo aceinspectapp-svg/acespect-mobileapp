@@ -76,7 +76,7 @@ export interface DraftTop {
   overallProgress?: number;
   /**
    * The server links of photos the inspector deleted after they were uploaded (#113's delete): sent with every section save and the
-   * submit, so the server deletes them too (backend lib/photoDeletion.ts) -- out of the report, the downloads and the counts. A photo not
+   * submit, so the server deletes them too (backend web/deletedPhotos.service.ts) -- out of the report, the downloads and the counts. A photo not
    * uploaded yet is only forgotten on the phone.
    */
   deletedPhotos?: string[];

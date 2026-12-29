@@ -102,7 +102,7 @@ export interface Inspection {
   sectionHeadings?: Record<string, string>;
   /** Link to the folder holding this job's photos (generated from the job number); null when photo storage isn't set up. */
   photoArchiveUrl?: string | null;
-  /** Photos of this inspection that are deleted (item 11, backend lib/photoDeletion.ts): never printed, numbered, counted or shown. */
+  /** Photos of this inspection that are deleted (item 11, backend web/deletedPhotos.service.ts): never printed, numbered, counted or shown. */
   deletedPhotoIds?: string[];
   /** Where the photos were placed in Egnyte ({batch}/{job}) and whether the office needs to look at it; null before any placement. */
   egnyte?: { status: "ok" | "needs_review" | "unassigned" | "failed"; path: string | null; message: string | null; checkedAt: string | null } | null;
@@ -694,6 +694,17 @@ export const RETURNED_STATUS = { label: "Returned to inspector", color: "#9a3412
 
 /** True while a returned inspection is with its inspector (back to draft, waiting to be sent for review again). */
 export const isReturned = (i: Pick<Inspection, "status" | "returned">): boolean => i.status === "draft" && !!i.returned;
+
+/**
+ * When its inspector sent this draft in from the phone, or null. The phone's Submit uploads the inspection but does not send it for review:
+ * the inspector does that on the website, and until then it is still a draft (or "Returned to inspector"). One returned since counts again
+ * only when it is sent again.
+ */
+export function sentFromPhoneAt(i: Pick<Inspection, "status" | "returned" | "submittedFromPhoneAt">): string | null {
+  const at = i.submittedFromPhoneAt;
+  if (i.status !== "draft" || !at) return null;
+  return i.returned && Date.parse(i.returned.at) >= Date.parse(at) ? null : at;
+}
 
 /** The status badge for an inspection: "Returned to inspector" for a returned draft, otherwise its status. */
 export function statusConfigOf(i: Pick<Inspection, "status" | "returned">): { label: string; color: string; bg: string } {

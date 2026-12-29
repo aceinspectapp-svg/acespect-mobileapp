@@ -224,26 +224,50 @@ export function StatusBadge({ label, color, bg }: { label: string; color: string
 }
 
 /* ─── Stat card ──────────────────────────────────────────────────── */
-export function StatCard({ label, value, sub, color = "#2563eb", icon }: {
-  label: string; value: string | number; sub?: string; color?: string; icon?: React.ReactNode;
+/** A count on a dashboard. With `to` the whole card is a link to the list of what it counts (`onOpen` runs first). */
+export function StatCard({ label, value, sub, color = "#2563eb", icon, to, onOpen }: {
+  label: string; value: string | number; sub?: string; color?: string; icon?: React.ReactNode; to?: string; onOpen?: () => void;
 }) {
-  return (
-    <div style={{
-      background: "white", borderRadius: "12px",
-      padding: "18px 22px", border: "1px solid #e5e7eb",
-      boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
-    }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px" }}>
+  const [lit, setLit] = useState(false);
+  const box: React.CSSProperties = {
+    background: "white", borderRadius: "12px",
+    padding: "18px 22px", border: `1px solid ${lit ? color : "#e5e7eb"}`,
+    boxShadow: lit ? "0 4px 14px rgba(15,23,42,0.10)" : "0 1px 4px rgba(0,0,0,0.04)",
+  };
+  const content = (
+    <>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", marginBottom: "10px" }}>
         <span style={{ fontSize: "12px", fontWeight: 500, color: "#94a3b8" }}>{label}</span>
         {icon && (
-          <div style={{ width: "32px", height: "32px", borderRadius: "8px", background: color + "15", display: "flex", alignItems: "center", justifyContent: "center", color }}>
+          <div style={{ width: "32px", height: "32px", flexShrink: 0, borderRadius: "8px", background: color + "15", display: "flex", alignItems: "center", justifyContent: "center", color }}>
             {icon}
           </div>
         )}
       </div>
-      <p style={{ fontSize: "26px", fontWeight: 800, color: "#1a2a4a", margin: 0 }}>{value}</p>
-      {sub && <p style={{ fontSize: "11px", color: "#94a3b8", margin: "4px 0 0" }}>{sub}</p>}
-    </div>
+      <p style={{ fontSize: "26px", fontWeight: 800, color: lit ? color : "#1a2a4a", textDecoration: lit ? "underline" : "none", margin: 0 }}>{value}</p>
+      {(sub || to) && (
+        <p style={{ display: "flex", justifyContent: "space-between", gap: "8px", fontSize: "11px", color: "#94a3b8", margin: "4px 0 0" }}>
+          <span>{sub}</span>
+          {to && <span style={{ color, fontWeight: 600, whiteSpace: "nowrap" }}>View →</span>}
+        </p>
+      )}
+    </>
+  );
+  if (!to) return <div style={box}>{content}</div>;
+  return (
+    <Link
+      to={to}
+      onClick={onOpen}
+      data-stat-link={label}
+      aria-label={`${label}: ${value}. Show these inspections`}
+      onMouseEnter={() => setLit(true)}
+      onMouseLeave={() => setLit(false)}
+      onFocus={() => setLit(true)}
+      onBlur={() => setLit(false)}
+      style={{ ...box, display: "block", textDecoration: "none", transition: "border-color 0.15s, box-shadow 0.15s" }}
+    >
+      {content}
+    </Link>
   );
 }
 
@@ -309,7 +333,7 @@ export function QcSubNav() {
 /** A list table. With `controls` (one per header, see TableHeaderControls.tsx) its headers sort and filter the list. */
 export function TableCard({ headers, controls, children }: { headers: string[]; controls?: HeaderControl[]; children: React.ReactNode }) {
   return (
-    <div style={{ background: "white", borderRadius: "12px", border: "1px solid #e5e7eb", overflow: "hidden", boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
+    <div style={{ background: "white", borderRadius: "12px", border: "1px solid #e5e7eb", overflowX: "auto", boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
       <table style={{ width: "100%", borderCollapse: "collapse" }}>
         <thead>
           <TableHeaderRow headers={headers} controls={controls} />

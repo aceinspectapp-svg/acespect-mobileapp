@@ -1,8 +1,11 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { Search, Eye, Filter } from "lucide-react";
-import { STATUS_CONFIG, statusConfigOf } from "../../mockData";
-import type { InspectionStatus } from "../../mockData";
+import { statusConfigOf } from "../../mockData";
+import { countStatus, LIST_TABLE_KEY, matchesStatus, REVIEWER_TABS, type StatusFilter } from "../../inspectionStatus";
+import { splitReviewerQueue } from "../../reviewerQueue";
+import { StatusTabs, useStatusTab } from "../../components/StatusTabs";
+import { SentFromPhone } from "../../components/SentFromPhone";
 import { useAppData } from "../../data";
 import { ChangedCount } from "../../components/ReviewRound";
 import { changedToReview } from "../../reviewRound";
@@ -10,15 +13,6 @@ import { PageShell, StatusBadge, TableCard } from "../../components/WebLayout";
 import { headerControls, TableQuerySummary, useTableQuery } from "../../components/TableHeaderControls";
 import { reviewerInspectionColumns } from "../../inspectionColumns";
 import { applyTableQuery } from "../../tableQuery";
-
-type TabFilter = "all" | InspectionStatus;
-
-const TABS: { key: TabFilter; label: string }[] = [
-  { key: "all",       label: "All" },
-  { key: "submitted", label: "Submitted" },
-  { key: "in-review", label: "In Review" },
-  { key: "approved",  label: "Approved" },
-];
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-AU", {
@@ -30,18 +24,25 @@ function formatDate(iso: string): string {
 
 export function ReviewerInspections() {
   const navigate = useNavigate();
-  const { currentUser, getInspectionsForReviewer, getUser } = useAppData();
+  const here = useLocation();
+  // Opened from this list: the review page's Back returns to it as it is now.
+  const open = (id: string) => navigate(`/reviewer/review/${id}`, { state: { back: here.pathname + here.search } });
+  const { currentUser, inspections, getUser } = useAppData();
   const [search, setSearch] = useState("");
-  const [activeTab, setActiveTab] = useState<TabFilter>("all");
+  // The status shown is in the address, so a dashboard count opens its own list (inspectionStatus.ts).
+  const [activeTab, setActiveTab] = useStatusTab(REVIEWER_TABS);
   const getInspectorName = (id: string): string => getUser(id)?.name ?? id;
   // Click a header to sort by it; the funnel beside it filters by that column (kept while you open inspections and come back).
-  const table = useTableQuery("acespect.table.reviewer-inspections");
+  const table = useTableQuery(LIST_TABLE_KEY.reviewer);
   const columns = reviewerInspectionColumns(getInspectorName);
 
-  const base = currentUser ? getInspectionsForReviewer(currentUser.id) : [];
+  // The same lists as the dashboard: the reviewer's own (returned ones included), and under "Unassigned" those nobody has taken yet.
+  const { mine, unassigned } = splitReviewerQueue(inspections, currentUser?.id ?? "");
+  const listFor = (key: StatusFilter) => (key === "unassigned" ? unassigned : mine);
+  const base = listFor(activeTab);
 
   const searched = base.filter((i) => {
-    const matchesTab = activeTab === "all" || i.status === activeTab;
+    const matchesTab = matchesStatus(i, activeTab);
     const q = search.toLowerCase();
     const matchesSearch =
       !q ||
@@ -55,7 +56,7 @@ export function ReviewerInspections() {
   const filtered = applyTableQuery(searched, columns, table.query);
 
   return (
-    <PageShell title="All Inspections" subtitle={`Assigned to ${currentUser?.name ?? "you"}`}>
+    <PageShell title="All Inspections" subtitle={activeTab === "unassigned" ? "Waiting for a reviewer to take them" : `Assigned to ${currentUser?.name ?? "you"}`}>
       {/* Toolbar */}
       <div
         style={{
@@ -98,49 +99,7 @@ export function ReviewerInspections() {
         {/* Filter pills */}
         <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
           <Filter size={13} color="#94a3b8" />
-          {TABS.map((tab) => {
-            const count =
-              tab.key === "all"
-                ? base.length
-                : base.filter((i) => i.status === tab.key).length;
-            const isActive = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                style={{
-                  padding: "7px 14px",
-                  fontSize: "13px",
-                  fontWeight: isActive ? 700 : 500,
-                  color: isActive ? "#fff" : "#64748b",
-                  background: isActive ? "#1a2a4a" : "#fff",
-                  border: isActive ? "1px solid #1a2a4a" : "1px solid #e5e7eb",
-                  borderRadius: "20px",
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  transition: "all 0.15s",
-                }}
-              >
-                {tab.label}
-                {count > 0 && (
-                  <span
-                    style={{
-                      fontSize: "11px",
-                      fontWeight: 700,
-                      padding: "1px 7px",
-                      borderRadius: "10px",
-                      background: isActive ? "rgba(255,255,255,0.2)" : "#f1f5f9",
-                      color: isActive ? "#fff" : "#64748b",
-                    }}
-                  >
-                    {count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+          <StatusTabs tabs={REVIEWER_TABS} active={activeTab} onSelect={setActiveTab} count={(key) => countStatus(listFor(key), key)} />
         </div>
       </div>
 
@@ -180,7 +139,7 @@ export function ReviewerInspections() {
                   borderBottom: isLast ? "none" : "1px solid #f1f5f9",
                   cursor: "pointer",
                 }}
-                onClick={() => navigate(`/reviewer/review/${ins.id}`)}
+                onClick={() => open(ins.id)}
                 onMouseEnter={(e) =>
                   (e.currentTarget.style.background = "#f8fafc")
                 }
@@ -314,6 +273,7 @@ export function ReviewerInspections() {
                 <td style={{ padding: "13px 16px" }}>
                   <StatusBadge label={sc.label} color={sc.color} bg={sc.bg} />
                   <ChangedCount count={changedToReview(ins)} />
+                  <SentFromPhone inspection={ins} />
                 </td>
 
                 {/* Action */}
@@ -322,7 +282,7 @@ export function ReviewerInspections() {
                   onClick={(e) => e.stopPropagation()}
                 >
                   <button
-                    onClick={() => navigate(`/reviewer/review/${ins.id}`)}
+                    onClick={() => open(ins.id)}
                     style={{
                       display: "inline-flex",
                       alignItems: "center",

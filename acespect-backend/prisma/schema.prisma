@@ -551,26 +551,47 @@ model Photo {
   editedFromId String?
   /// What was done to make this copy: { rotate: 0|90|180|270, crop?: { x, y, w, h } } (fractions of the rotated photo).
   edit         Json?
-  /// The reviewer who added this photo from the review portal; null for the inspector's own. Only these can be deleted outright.
+  /// The reviewer who added this photo from the review portal; null for the inspector's own.
   addedById    String?
+  /// Set while the photo is deleted: its link does not open, no download has it, and its file is kept apart from the job folders.
+  deletionId   String?
+  deletion     PhotoDeletion? @relation(fields: [deletionId], references: [id], onDelete: Restrict)
 
-  /// Deleted (soft): left out of every report, zip, link and photo count. The stored file is never deleted -- on Egnyte it is moved
-  /// into the job folder's "Deleted photos" sub-folder (storageKeyBeforeDelete is where it was, for Restore). Null: not deleted.
-  /// A photo and its rotated / cropped copies are deleted and restored together (lib/photoDeletion.ts).
+  /// Why it was deleted, if whoever deleted it said so ("Deleted on the phone" for the inspector's own).
+  deleteReason           String?
+  /// Not used: who, when and from where are on the deletion itself (PhotoDeletion), with the sections as they were.
   deletedAt              DateTime?
   deletedById            String?
-  deleteReason           String?
-  /// The inspection and section it was deleted from: the admin's "Deleted photos" list, and where Restore puts it back.
   deletedInspectionId    String?
   deletedSectionId       String?
   storageKeyBeforeDelete String?
-  /// Set on every delete and restore: a report made before it is not handed out again (lib/reportStamp.ts).
   deletionChangedAt      DateTime?
 
   /// Looked up by exact path on every numbered upload (is this file name taken?).
   @@index([storageKey])
+  /// The other versions of a photo go with it when it is deleted.
+  @@index([editedFromId])
+  @@index([deletionId])
   @@index([deletedInspectionId])
   @@map("photos")
+}
+
+/// Photos the office deleted from an inspection, one row per "Delete" (modules/web/deletedPhotos.service.ts). They are kept, out of reach,
+/// so a mistake can be undone: `sections` (and `originals`, the Post-dilapidation originals made from this inspection) hold what was there
+/// before, to put a photo back in its place. The row goes once every photo of it is restored.
+model PhotoDeletion {
+  id           String   @id @default(uuid())
+  inspectionId String
+  at           DateTime @default(now())
+  byId         String?
+  /// The inspection's photo folder at that moment, in case its job number is corrected before a photo is restored.
+  folder       String?
+  sections     Json     @default("[]")
+  originals    Json     @default("[]")
+  photos       Photo[]
+
+  @@index([inspectionId, at])
+  @@map("photo_deletions")
 }
 
 // ───────────────────────── QC — admin-configured defect tracking ──────────────────

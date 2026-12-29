@@ -4,7 +4,7 @@ import { asyncHandler } from '../../utils/asyncHandler';
 import { ApiError } from '../../utils/ApiError';
 import { fetchPhotoStream } from '../../lib/storage';
 import { prisma } from '../../lib/prisma';
-import { secondsLeft, unsignedAllowed, verifyMediaSignature } from '../../lib/mediaLinks';
+import { secondsLeft, unsignedAllowed, verifyDeletedPhotoSignature, verifyMediaSignature } from '../../lib/mediaLinks';
 import { logSecurityEvent } from '../../lib/securityLog';
 
 /**
@@ -79,19 +79,37 @@ export function makeMediaGet({ isTenantFile, fetchPhotoStream, logSecurityEvent 
     const { id } = req.params;
     const { signed } = await checkMediaAccess({ isTenantFile, logSecurityEvent }, id, req.query, req.ip ?? null);
 
-    const photo = await fetchPhotoStream(id!);
-    if (!photo) throw ApiError.notFound('Photo not found');
-
-    res.setHeader('Content-Type', photo.contentType);
     // Private only (never a shared cache), and never for longer than the link itself is good for.
-    res.setHeader('Cache-Control', `private, max-age=${signed ? Math.min(60, secondsLeft(req.query.e)) : 0}`);
-    // Without this, Chrome's Cross-Origin-Resource-Policy enforcement blocks
-    // <img> tags from loading this photo whenever the web app and backend
-    // are on different origins (net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin).
-    // The link is a signed, expiring one the signed-in app puts in its own <img> tags, so opt in explicitly.
-    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-    Readable.fromWeb(photo.body as import('stream/web').ReadableStream).pipe(res);
+    send(res, await fetchPhotoStream(id!), `private, max-age=${signed ? Math.min(60, secondsLeft(req.query.e)) : 0}`);
   });
 }
 
-export const mediaController = { get: makeMediaGet({ isTenantFile, fetchPhotoStream, logSecurityEvent }) };
+/** A deleted photo, for the "Deleted photos" list: only with the link that list was given (signDeletedPhotoUrl), and never kept by the browser. */
+export function makeDeletedGet({ fetchPhotoStream, logSecurityEvent }: Pick<MediaDeps, 'fetchPhotoStream' | 'logSecurityEvent'>) {
+  return asyncHandler(async (req: Request, res: Response) => {
+    const id = String(req.params.id ?? '');
+    if (!UUID_RE.test(id)) throw ApiError.badRequest('Invalid photo id');
+    if (!verifyDeletedPhotoSignature(id, req.query.e, req.query.s)) {
+      await logSecurityEvent({ type: 'MEDIA_DENIED', detail: { deleted: id, hasSignature: req.query.s !== undefined }, ip: req.ip ?? null });
+      throw ApiError.forbidden('This link has expired or is not valid. Open the deleted photos again from ACE SPECT.');
+    }
+    send(res, await fetchPhotoStream(id, { deleted: true }), 'private, no-store');
+  });
+}
+
+function send(res: Response, photo: Awaited<ReturnType<typeof fetchPhotoStream>>, cacheControl: string): void {
+  if (!photo) throw ApiError.notFound('Photo not found');
+  res.setHeader('Content-Type', photo.contentType);
+  res.setHeader('Cache-Control', cacheControl);
+  // Without this, Chrome's Cross-Origin-Resource-Policy enforcement blocks
+  // <img> tags from loading this photo whenever the web app and backend
+  // are on different origins (net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin).
+  // The link is a signed, expiring one the signed-in app puts in its own <img> tags, so opt in explicitly.
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  Readable.fromWeb(photo.body as import('stream/web').ReadableStream).pipe(res);
+}
+
+export const mediaController = {
+  get: makeMediaGet({ isTenantFile, fetchPhotoStream, logSecurityEvent }),
+  getDeleted: makeDeletedGet({ fetchPhotoStream, logSecurityEvent }),
+};

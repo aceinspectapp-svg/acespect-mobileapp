@@ -1,9 +1,10 @@
-import { deletedAmong, photoIdsIn } from '../../lib/photoDeletion';
 import { syncClientFromJobInfo } from '../inspections/jobInfoClient';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { audit, diffFields } from '../../lib/auditTrail';
+import { deletedAmong, lockInspection, withoutDeletedPhotos } from '../../lib/deletedPhotos';
+import { photoIdsIn } from './photoEdit';
 import {
   restrictSerialized,
   serializeInspection,
@@ -95,12 +96,11 @@ async function listInspections(user: { id: string; role: string }, opts: ListOpt
 }
 
 /**
- * An inspection as the website gets it, with the photos of it that are deleted (lib/photoDeletion.ts): the report page and the review
- * screens leave them out, so they are not printed, numbered, counted or shown.
+ * An inspection as the website gets it, with the photos it still links to that are deleted: the report page and the review screens leave
+ * them out. There are some only between the inspector's phone deleting a photo and its save of that section (deletedPhotos.service.ts).
  */
 async function withDeletedPhotos(row: Parameters<typeof serializeInspection>[0]) {
-  const deleted = await deletedAmong(photoIdsIn((row as { sections?: unknown }).sections ?? []));
-  return { ...serializeInspection(row), deletedPhotoIds: [...deleted] };
+  return { ...serializeInspection(row), deletedPhotoIds: await deletedAmong(prisma, photoIdsIn((row as { sections?: unknown }).sections ?? [])) };
 }
 
 async function getInspection(id: string, user: { id: string; role: string }) {
@@ -121,7 +121,9 @@ async function getHistory(id: string, user: { id: string; role: string }) {
   if (!row) throw ApiError.notFound('Inspection not found');
   if (user.role === 'REVIEWER' && !canViewDetail(user, row)) throw new ApiError(403, 'This inspection is assigned to another reviewer.', 'ASSIGNED_TO_OTHER');
   const rows = await prisma.inspectionHistory.findMany({ where: { inspectionId: id, kind: { in: ['RETURNED', 'RESUBMITTED', 'SENT_TO_INSPECTOR', 'SENT_TO_REVIEWER', 'HANDED_BACK'] } }, orderBy: { createdAt: 'asc' } });
-  const ids = [...new Set([...rows.flatMap((r) => [r.actorId, r.toUserId]), row.inspectorId, row.withInspectorId, row.reviewerId, row.originalReviewerId].filter((x): x is string => !!x))];
+  // An admin moved it to review (or it was handed back): the inspector who had it, and so made the round's changes, is in the entry.
+  const fromId = (r: { changes: unknown }) => (r.changes as { fromInspectorId?: string } | null)?.fromInspectorId ?? null;
+  const ids = [...new Set([...rows.flatMap((r) => [r.actorId, r.toUserId, fromId(r)]), row.inspectorId, row.withInspectorId, row.reviewerId, row.originalReviewerId].filter((x): x is string => !!x))];
   const users = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true, role: true } }) : [];
   const who = (uid: string | null) => {
     const u = uid ? users.find((x) => x.id === uid) : undefined;
@@ -130,7 +132,7 @@ async function getHistory(id: string, user: { id: string; role: string }) {
   // Who did what: each round's sending back, by whom, with the sections they changed (inspectors other than the original included).
   const editors = rows.filter((r) => r.kind === 'RESUBMITTED').map((r) => {
     const c = (r.changes ?? {}) as { changed?: { name: string }[]; added?: { name: string }[]; removed?: { name: string }[] };
-    return { round: r.round, by: who(r.actorId), changed: (c.changed ?? []).map((x) => x.name), added: (c.added ?? []).map((x) => x.name), removed: (c.removed ?? []).map((x) => x.name), at: r.createdAt.toISOString() };
+    return { round: r.round, by: who(fromId(r) ?? r.actorId), changed: (c.changed ?? []).map((x) => x.name), added: (c.added ?? []).map((x) => x.name), removed: (c.removed ?? []).map((x) => x.name), at: r.createdAt.toISOString() };
   });
   return {
     round: row.returnCount ?? 0,
@@ -142,7 +144,7 @@ async function getHistory(id: string, user: { id: string; role: string }) {
       currentReviewer: who(row.reviewerId),
       editors,
     },
-    events: rows.map((r) => ({ id: r.id, round: r.round, kind: r.kind, by: who(r.actorId), to: who(r.toUserId), reason: r.reason ?? '', changes: r.changes ?? {}, at: r.createdAt.toISOString() })),
+    events: rows.map((r) => ({ id: r.id, round: r.round, kind: r.kind, by: who(r.actorId), to: who(r.toUserId), from: who(fromId(r)), reason: r.reason ?? '', changes: r.changes ?? {}, at: r.createdAt.toISOString() })),
   };
 }
 
@@ -228,11 +230,14 @@ async function updateSection(id: string, input: SectionUpdateInput, actor: Actor
   return result;
 }
 
-async function updateSectionCore(id: string, input: SectionUpdateInput) {
-  const exists = await prisma.section.findUnique({ where: { id }, select: { id: true, fields: true } });
+async function updateSectionCore(id: string, sent: SectionUpdateInput) {
+  const exists = await prisma.section.findUnique({ where: { id }, select: { inspectionId: true } });
   if (!exists) throw ApiError.notFound('Section not found');
 
   return prisma.$transaction(async (tx) => {
+    await lockInspection(tx, exists.inspectionId);
+    const current = await tx.section.findUniqueOrThrow({ where: { id }, select: { fields: true } });
+    const input = await withoutDeletedPhotos(tx, sent); // a page opened before a photo was deleted still has it
     const row = await tx.section.update({
       where: { id },
       data: {
@@ -244,7 +249,7 @@ async function updateSectionCore(id: string, input: SectionUpdateInput) {
         ...(input.fields
           ? {
               fields: {
-                ...(exists.fields as Prisma.InputJsonObject),
+                ...(current.fields as Prisma.InputJsonObject),
                 ...(input.fields as Prisma.InputJsonObject),
               },
             }
@@ -337,7 +342,8 @@ async function updateSectionCore(id: string, input: SectionUpdateInput) {
 }
 
 /** Reviewer picks which of one damage record's own photos make the report. */
-async function updateDamage(id: string, input: DamageUpdateInput, actor: Actor) {
+async function updateDamage(id: string, sent: DamageUpdateInput, actor: Actor) {
+  const input = await withoutDeletedPhotos(prisma, sent);
   const owner = await prisma.damage.findUnique({ where: { id }, select: { section: { select: { inspectionId: true } } } });
   if (!owner) throw ApiError.notFound('Damage not found');
   await requireCanEdit(owner.section.inspectionId, actor);

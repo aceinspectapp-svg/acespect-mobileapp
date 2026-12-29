@@ -1,5 +1,5 @@
 /**
- * The reviewer's photo tools: rotate / crop a photo, swap it for another file, put the original back, and delete a photo the reviewer added.
+ * The reviewer's photo tools: rotate / crop a photo, swap it for another file, put the original back. (Deleting: deletedPhotos.service.ts.)
  *
  * An edit never touches the photo it starts from. It saves a NEW copy (linked to its original in the photos table) and points the section
  * at the copy everywhere the original was used -- the section's photo list, its answers, its defect records, the composed report text --
@@ -11,11 +11,13 @@ import { prisma } from '../../lib/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { audit } from '../../lib/auditTrail';
 import { fetchPhotoStream } from '../../lib/storage';
+import { lockInspection, withoutDeletedPhotos } from '../../lib/deletedPhotos';
 import { inspectionsService } from '../inspections/inspections.service';
 import { canEdit, isWithInspector, type Actor } from './assignment.rules';
+import { deletedPhotosService } from './deletedPhotos.service';
 import { serializeSection } from './web.serializers';
 import sharp from 'sharp';
-import { applyPhotoEdit, mediaIdOf, needsOptimizing, optimizePhoto, removeMediaId, swapMediaId, type PhotoEdit } from './photoEdit';
+import { applyPhotoEdit, isReplacement, mediaIdOf, needsOptimizing, optimizePhoto, photoIdsIn, swapMediaId, type PhotoEdit } from './photoEdit';
 
 const json = (v: unknown) => v as Prisma.InputJsonValue;
 
@@ -33,8 +35,10 @@ async function loadSection(sectionId: string, actor: Actor) {
 type LoadedSection = Awaited<ReturnType<typeof loadSection>>;
 
 /** Saves `section` with `change` applied to everything that can hold a photo link. */
-async function saveWith(section: LoadedSection, change: (v: unknown) => unknown, meta: Record<string, unknown>) {
+async function saveWith(loaded: LoadedSection, change: (v: unknown) => unknown, meta: Record<string, unknown>) {
   const next = await prisma.$transaction(async (tx) => {
+    await lockInspection(tx, loaded.inspection.id);
+    const section = await withoutDeletedPhotos(tx, loaded);
     for (const d of section.damages) {
       await tx.damage.update({ where: { id: d.id }, data: { photos: json(change(d.photos ?? [])), excludedPhotoUrls: json(change(d.excludedPhotoUrls ?? [])) } });
     }
@@ -59,9 +63,6 @@ async function readPhotoBytes(id: string): Promise<Buffer> {
   if (!got) throw ApiError.notFound('That photo could not be found in storage');
   return Buffer.from(await new Response(got.body).arrayBuffer());
 }
-
-/** True for a photo the reviewer swapped in for another (its `editedFromId` is the photo it replaced, so Revert undoes the swap). */
-const isReplacement = (edit: unknown): boolean => !!edit && typeof edit === 'object' && (edit as { replace?: unknown }).replace === true;
 
 /**
  * The photo an edit of `photoId` starts from, with its row: the original a rotate / crop copy was made from, or the photo itself when it
@@ -108,6 +109,8 @@ async function revertPhoto(sectionId: string, input: { url: string }, actor: Act
   if (!row.editedFromId) throw new ApiError(409, 'That photo has not been edited', 'NOT_EDITED');
   // the photo this one was made from: the original of a rotate / crop copy, or the photo a swapped-in one replaced
   const rootId = row.editedFromId;
+  const root = await prisma.photo.findUnique({ where: { id: rootId }, select: { deletionId: true } });
+  if (root?.deletionId) throw new ApiError(409, 'The photo this one replaced has been deleted. Restore it from "Deleted photos" first.', 'PHOTO_DELETED');
   const meta = { ...metaOf(section) };
   if (photoId in meta) { meta[rootId] = meta[photoId]; delete meta[photoId]; }
   const saved = await saveWith(section, (v) => swapMediaId(v, photoId, rootId), meta);
@@ -131,8 +134,8 @@ async function replacePhoto(sectionId: string, input: { url: string; with: strin
   if (!photoId || !newId) throw ApiError.badRequest('That is not a photo link');
   if (photoId === newId) throw ApiError.badRequest('That is the same photo');
   const { row } = await rootOf(photoId);
-  const fresh = await prisma.photo.findUnique({ where: { id: newId }, select: { id: true, editedFromId: true } });
-  if (!fresh) throw ApiError.notFound('The new photo could not be found');
+  const fresh = await prisma.photo.findUnique({ where: { id: newId }, select: { id: true, editedFromId: true, deletionId: true } });
+  if (!fresh || fresh.deletionId) throw ApiError.notFound('The new photo could not be found');
   if (fresh.editedFromId) throw ApiError.badRequest('That photo is already in use as an edit of another');
   await prisma.photo.update({ where: { id: newId }, data: { editedFromId: photoId, edit: json({ rotate: 0, replace: true }), addedById: row.addedById ?? null } });
   const meta = { ...metaOf(section) };
@@ -147,23 +150,15 @@ async function replacePhoto(sectionId: string, input: { url: string; with: strin
   return { url: input.url.replace(photoId, newId), section: saved };
 }
 
-/** Deletes a photo the reviewer added: out of the section everywhere. The inspector's own photos can only be left out of the report. */
+/** What pages opened before "Delete" was for every photo still call: a photo a reviewer added, one at a time. */
 async function deletePhoto(sectionId: string, input: { url: string }, actor: Actor) {
   const section = await loadSection(sectionId, actor);
   const photoId = mediaIdOf(input.url);
   if (!photoId) throw ApiError.badRequest('That is not a photo link');
   const { row } = await rootOf(photoId);
   if (!row.addedById) throw new ApiError(409, "Only a photo a reviewer added can be deleted. Remove the inspector's photo from the report instead.", 'NOT_REVIEWER_PHOTO');
-  const meta = { ...metaOf(section) };
-  delete meta[photoId];
-  const saved = await saveWith(section, (v) => removeMediaId(v, photoId), meta);
-  await audit({
-    category: 'web', action: 'photo.delete', inspectionId: section.inspection.id, jobNo: section.inspection.jobNo,
-    target: { type: 'Section', id: section.id, label: section.name },
-    message: `${section.name}: a photo added by a reviewer was deleted`,
-    metadata: { sectionKey: section.key, photo: photoId },
-  });
-  return { section: saved };
+  await deletedPhotosService.remove(section.inspection.id, [input.url], actor);
+  return { section: serializeSection(await prisma.section.findUniqueOrThrow({ where: { id: section.id }, include: { damages: { orderBy: { order: 'asc' } } } })) };
 }
 
 /** What the review panel needs to know about each photo: is it an edited copy (and of which original), did a reviewer add it. */
@@ -174,13 +169,6 @@ async function photoInfo(ids: string[]) {
     const replaced = isReplacement(r.edit);
     return [r.id, { editedFromId: r.editedFromId, originalUrl: r.editedFromId && !replaced ? `/api/v1/media/${r.editedFromId}` : null, edit: replaced ? null : r.edit, addedByReviewer: !!r.addedById, replaced }];
   }));
-}
-
-/** Every photo id a value links to, in order, once each. */
-function photoIdsIn(value: unknown, out: Set<string>): void {
-  if (typeof value === 'string') for (const m of value.matchAll(/\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi)) out.add(m[1]!.toLowerCase());
-  else if (Array.isArray(value)) value.forEach((v) => photoIdsIn(v, out));
-  else if (value && typeof value === 'object') Object.values(value).forEach((v) => photoIdsIn(v, out));
 }
 
 export interface OptimizeResult {
@@ -207,8 +195,7 @@ async function optimizePhotos(inspectionId: string, input: { sectionId?: string 
   for (const head of sections) {
     if (head.reviewStatus === 'APPROVED') { result.lockedSections.push(head.name); continue; }
     let section = await loadSection(head.id, actor);
-    const ids = new Set<string>();
-    photoIdsIn([section.photos, section.answers, section.damages.map((d) => d.photos)], ids);
+    const ids = photoIdsIn([section.photos, section.answers, section.damages.map((d) => d.photos)]);
     let meta = metaOf(section);
     for (const id of ids) {
       result.checked++;

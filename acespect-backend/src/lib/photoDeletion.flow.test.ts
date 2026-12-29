@@ -1,12 +1,13 @@
 /**
- * Deleting and restoring a photo (item 11, photoDeletion.ts) against a real PostgreSQL database. Skipped unless TEST_DATABASE_URL points
+ * Deleting and restoring a photo (item 11, modules/web/deletedPhotos.service.ts) against a real PostgreSQL database. Skipped unless TEST_DATABASE_URL points
  * at a local scratch database that has had `prisma migrate deploy` run on it. It creates its own users and inspections, tagged by a
  * unique suffix, and removes them afterwards.
  *
- * Website: who may delete; a deleted photo (and its rotated copy) is in no zip and no count, the website is told (deletedPhotoIds), a
- * report made before is not handed out again; "Exclude from report" still keeps a photo in the zip; only an admin lists and restores.
- * Phone: a photo deleted on the phone (sent with the section, #113) is deleted on the server; Restore puts it back on its section; a
- * deleted photo is not sent back to the phone.
+ * Website: who may delete, and why; a deleted photo (and its rotated copy) is in no zip, no count and no section, a report made before is
+ * not handed out again; "Exclude from report" still keeps a photo in the zip; Restore puts it back where it was. (The rest of the website's
+ * deleting is in modules/web/deletedPhotos.flow.test.ts.)
+ * Phone: a photo deleted on the phone (sent with the section, #113) is deleted on the server; an admin's Restore puts it back; a deleted
+ * photo is not sent back to the phone; deleting one from an approved section of a returned inspection has that section reviewed again.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,12 +23,11 @@ test('delete and restore a photo: web and phone', { skip }, async () => {
   process.env.JWT_ACCESS_SECRET ||= 'x'.repeat(32);
   process.env.JWT_REFRESH_SECRET ||= 'y'.repeat(32);
   const { prisma } = await import('./prisma');
-  const { photoDeleteService } = await import('../modules/web/photoDelete.service');
+  const { deletedPhotosService } = await import('../modules/web/deletedPhotos.service');
   const { webService } = await import('../modules/web/web.service');
   const { inspectionsService } = await import('../modules/inspections/inspections.service');
   const { syncSectionSchema } = await import('../modules/inspections/inspections.schemas');
   const { reportStamp } = await import('./reportStamp');
-  const { deletedPhotoIdsOf } = await import('./photoDeletion');
 
   const tag = `pd${Date.now()}${Math.floor(Math.random() * 1000)}`;
   const user = (role: string, n: string) => prisma.user.create({ data: { email: `${tag}-${n}@example.test`, name: `${n} ${tag}`, role: role as never, passwordHash: 'x' } });
@@ -61,51 +61,51 @@ test('delete and restore a photo: web and phone', { skip }, async () => {
   const zipIds = async () => (await inspectionsService.getInspectionPhotos(id)).sections.flatMap((s) => s.photoIds);
   const actor = (u: { id: string; role: string }) => ({ id: u.id, role: u.role });
   const drafts: string[] = [];
+  const later: string[] = [];
   try {
     assert.deepEqual(await zipIds(), [p1, p2copy, p3], 'before: every photo, the excluded one too');
     const stampBefore = (await reportStamp(id)).stamp;
 
     // Who may delete.
-    await assert.rejects(photoDeleteService.remove(id, { url: media(p1) }, actor(other)), (e: { statusCode?: number }) => e.statusCode === 403, 'another reviewer');
-    await assert.rejects(photoDeleteService.remove(id, { url: media(p3) }, actor(reviewer)), (e: { code?: string }) => e.code === 'SECTION_APPROVED', 'an approved section');
-    await assert.rejects(photoDeleteService.remove(id, { url: media(randomUUID()) }, actor(reviewer)), (e: { statusCode?: number }) => e.statusCode === 404, 'not this inspection\'s photo');
+    await assert.rejects(deletedPhotosService.remove(id, [media(p1)], actor(other)), (e: { statusCode?: number }) => e.statusCode === 403, 'another reviewer');
+    await assert.rejects(deletedPhotosService.remove(id, [media(p3)], actor(reviewer)), (e: { code?: string }) => e.code === 'SECTION_APPROVED', 'an approved section');
+    await assert.rejects(deletedPhotosService.remove(id, [media(randomUUID())], actor(reviewer)), (e: { statusCode?: number }) => e.statusCode === 404, 'not this inspection\'s photo');
 
     // The assigned reviewer deletes the rotated photo: the copy and its original are deleted together.
-    assert.deepEqual(await photoDeleteService.remove(id, { url: `${media(p2copy)}?e=1&s=sig`, reason: 'Duplicate of photo 1' }, actor(reviewer)), { deleted: true, moved: 0 });
+    const removed = await deletedPhotosService.remove(id, [`${media(p2copy)}?e=1&s=sig`], actor(reviewer), ' Duplicate of photo 1 ');
+    assert.deepEqual([removed.photos, removed.versions.sort(), removed.sections], [[p2], [p2, p2copy].sort(), ['Roof']]);
     const rows = await prisma.photo.findMany({ where: { id: { in: [p2, p2copy] } } });
-    assert.ok(rows.every((r) => r.deletedAt && r.deletedById === reviewer.id && r.deleteReason === 'Duplicate of photo 1' && r.deletedInspectionId === id && r.deletedSectionId === roof.id));
+    assert.ok(rows.every((r) => r.deletionId && r.deleteReason === 'Duplicate of photo 1'));
     assert.ok(rows.every((r) => r.data && r.data.length > 0), 'the stored file is kept');
     assert.deepEqual(await zipIds(), [p1, p3], 'not in the original-photos zip; the excluded photo still is');
     assert.deepEqual((await inspectionsService.getSectionPhotos(roof.id)).photos, [media(p1)], 'not in the section zip');
-    assert.deepEqual([...(await deletedPhotoIdsOf(id))], [p2copy]);
-    assert.deepEqual((await webService.getInspection(id, actor(admin))).deletedPhotoIds, [p2copy], 'the website is told, so its report leaves it out');
+    assert.ok(!JSON.stringify(await webService.getInspection(id, actor(admin))).includes(p2copy), 'nor anywhere in what the website gets');
     const stampDeleted = (await reportStamp(id)).stamp;
     assert.notEqual(stampDeleted, stampBefore, 'a report made before is not handed out again');
-    assert.deepEqual(await photoDeleteService.remove(id, { url: media(p2copy) }, actor(admin)), { deleted: false, moved: 0 }, 'again: nothing changes');
+    await assert.rejects(deletedPhotosService.remove(id, [media(p2copy)], actor(admin)), (e: { code?: string }) => e.code === 'PHOTO_NOT_HERE', 'again: nothing changes');
     const audits = await prisma.auditEvent.findMany({ where: { inspectionId: id, action: { in: ['photo.delete', 'photo.restore'] } }, orderBy: { occurredAt: 'asc' } });
     assert.equal(audits.length, 1);
-    assert.equal(audits[0]!.action, 'photo.delete');
+    assert.equal(audits[0]!.message, '1 photo deleted from Roof: Duplicate of photo 1');
 
-    // Only an admin lists and restores.
-    await assert.rejects(photoDeleteService.list(id, actor(reviewer)), (e: { statusCode?: number }) => e.statusCode === 403);
-    await assert.rejects(photoDeleteService.restore(id, { photoId: p2copy }, actor(reviewer)), (e: { statusCode?: number }) => e.statusCode === 403);
-    const listed = (await photoDeleteService.list(id, actor(admin))).photos;
+    // An admin lists and restores it.
+    const listed = await deletedPhotosService.list(id, actor(admin));
     assert.equal(listed.length, 1, 'one entry for the photo and its copy');
-    assert.equal(listed[0]!.photoId, p2copy);
+    assert.equal(listed[0]!.id, p2copy);
     assert.equal(listed[0]!.reason, 'Duplicate of photo 1');
-    assert.equal(listed[0]!.sectionName, 'Roof');
-    assert.equal(listed[0]!.deletedBy, reviewer.name);
+    assert.equal(listed[0]!.sections.join(), 'Roof');
+    assert.equal(listed[0]!.by, reviewer.name);
 
-    assert.deepEqual(await photoDeleteService.restore(id, { photoId: p2copy }, actor(admin)), { restored: true });
+    assert.deepEqual((await deletedPhotosService.restore(id, [p2copy], actor(admin))).atEnd, []);
     assert.deepEqual(await zipIds(), [p1, p2copy, p3], 'restored: back in the zip, where it was');
-    assert.equal((await prisma.photo.count({ where: { id: { in: [p2, p2copy] }, deletedAt: { not: null } } })), 0);
-    assert.deepEqual((await webService.getInspection(id, actor(admin))).deletedPhotoIds, []);
+    assert.equal((await prisma.photo.count({ where: { id: { in: [p2, p2copy] }, OR: [{ deletionId: { not: null } }, { deleteReason: { not: null } }] } })), 0);
+    assert.deepEqual((await prisma.section.findUniqueOrThrow({ where: { id: roof.id } })).photos, roof.photos);
     assert.notEqual((await reportStamp(id)).stamp, stampDeleted, 'a restore also makes the report again');
     assert.equal((await prisma.auditEvent.count({ where: { inspectionId: id, action: 'photo.restore' } })), 1);
 
     // The phone: a draft the inspector holds. A photo deleted on the phone after it was uploaded comes with the section's next save.
     const p5 = await photo();
     const p6 = await photo();
+    later.push(p5, p6);
     const draftId = randomUUID();
     drafts.push(draftId);
     const save = (photos: string[], deleted?: string[]) => inspectionsService.syncSection(inspector.id, draftId, syncSectionSchema.parse({
@@ -114,29 +114,42 @@ test('delete and restore a photo: web and phone', { skip }, async () => {
     }));
     await save([media(p5), media(p6)]);
     await save([media(p6)], [media(p5)]);
-    assert.ok((await prisma.photo.findUniqueOrThrow({ where: { id: p5 } })).deletedAt, 'deleted on the server too');
+    assert.ok((await prisma.photo.findUniqueOrThrow({ where: { id: p5 } })).deletionId, 'deleted on the server too');
     assert.equal((await prisma.photo.findUniqueOrThrow({ where: { id: p5 } })).deleteReason, 'Deleted on the phone');
     await save([media(p6)], [media(p5)]); // sent again on the next save: nothing changes, nothing fails
     assert.equal(await prisma.auditEvent.count({ where: { inspectionId: draftId, action: 'photo.delete' } }), 1);
-    assert.deepEqual((await photoDeleteService.list(draftId, actor(admin))).photos.map((p) => p.photoId), [p5], 'the admin sees it, though the phone took it off the section');
+    assert.deepEqual((await deletedPhotosService.list(draftId, actor(admin))).map((p) => p.id), [p5], 'the admin sees it, though the phone took it off the section');
 
-    // Restored: the phone had taken it off, so it goes back on the section's photos (in the zip under "Not in report").
-    await photoDeleteService.restore(draftId, { photoId: p5 }, actor(admin));
+    // Restored: the section has not changed otherwise, so it goes back to its place.
+    await deletedPhotosService.restore(draftId, [p5], actor(admin));
     const driveway = await prisma.section.findFirstOrThrow({ where: { inspectionId: draftId, key: 'driveway' } });
-    assert.deepEqual(driveway.photos, [media(p6), media(p5)]);
+    assert.deepEqual(driveway.photos, [media(p5), media(p6)]);
 
     // A deleted photo is not sent back to the phone ("continue on this device"), even where the server still links to it.
-    await prisma.section.update({ where: { id: driveway.id }, data: { answers: { photos: [media(p5), media(p6)] } } });
     await save([media(p5), media(p6)], [media(p5)]);
-    assert.ok((await prisma.photo.findUniqueOrThrow({ where: { id: p5 } })).deletedAt, 'deleted again from the phone');
+    assert.ok((await prisma.photo.findUniqueOrThrow({ where: { id: p5 } })).deletionId, 'deleted again from the phone');
+    await prisma.section.update({ where: { id: driveway.id }, data: { photos: [media(p5), media(p6)], answers: { photos: [media(p5), media(p6)] } } });
+    assert.deepEqual((await webService.getInspection(draftId, actor(admin))).deletedPhotoIds, [p5], 'the website is told, so it does not show it');
+    assert.deepEqual((await inspectionsService.getInspectionPhotos(draftId)).sections.flatMap((s) => s.photoIds), [p6]);
     const back = await inspectionsService.getForContinue(draftId, inspector.id) as unknown as { sections: { key: string; photos: string[]; answers: { photos: string[] } }[] };
     const sent = back.sections.find((s) => s.key === 'driveway')!;
     assert.ok(!JSON.stringify(sent).includes(p5), 'the deleted photo is nowhere in what the phone gets');
     assert.ok(JSON.stringify(sent).includes(p6));
+
+    // Returned with the section approved, then a photo of it deleted on the phone: the inspector's change, so it is reviewed again.
+    const p7 = await photo();
+    await save([media(p6), media(p7)]);
+    await prisma.inspection.update({ where: { id: draftId }, data: { returnedAt: new Date(), returnCount: 1 } });
+    await prisma.section.update({ where: { id: driveway.id }, data: { reviewStatus: 'APPROVED' } });
+    await save([media(p6)], [media(p7)]);
+    const again = await prisma.section.findUniqueOrThrow({ where: { id: driveway.id } });
+    assert.deepEqual([again.reviewStatus, again.changedInRound, again.photos], ['PENDING', 1, [media(p6)]]);
+    await assert.rejects(deletedPhotosService.restore(draftId, [p7], actor(admin)), (e: { code?: string }) => e.code === 'WITH_INSPECTOR');
   } finally {
     await prisma.inspection.deleteMany({ where: { id: { in: [id, ...drafts] } } });
     await prisma.photo.deleteMany({ where: { id: { in: [p1, p2, p2copy, p3] } } });
-    await prisma.photo.deleteMany({ where: { deletedById: { in: [inspector.id, reviewer.id, admin.id] } } });
+    await prisma.photo.deleteMany({ where: { OR: [{ id: { in: later } }, { deletion: { inspectionId: { in: [id, ...drafts] } } }] } });
+    await prisma.photoDeletion.deleteMany({ where: { inspectionId: { in: [id, ...drafts] } } });
     await prisma.user.deleteMany({ where: { email: { startsWith: `${tag}-` } } });
     await prisma.$disconnect();
   }

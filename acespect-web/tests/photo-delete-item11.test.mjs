@@ -1,5 +1,5 @@
-// Item 11: a deleted photo (the server lists it in the inspection's `deletedPhotoIds`, backend lib/photoDeletion.ts) is not printed,
-// numbered or counted anywhere in the report page -- the PDF and the Word file are made from it -- and the photos after it close up,
+// Item 11: a deleted photo the inspection still links to (the server lists it in `deletedPhotoIds`: deleted on the phone, whose save of
+// that section has not arrived; every other deleted photo is out of the inspection already) is not printed, numbered or counted anywhere in the report page -- the PDF and the Word file are made from it -- and the photos after it close up,
 // so its number is free. "Exclude from report" is unchanged (not printed; still the inspection's photo, still in the zip: the backend's
 // photoDeletion tests). The reviewer's panel says which is which.
 import { after, describe, it } from "node:test";
@@ -87,16 +87,17 @@ describe("item 11: the reviewer's panel tells Exclude and Delete apart", () => {
     assert.ok(src.includes("Delete (removed from report and download)"));
   });
   it("Delete asks first, says what it does, and takes a reason", () => {
-    assert.match(src, /const yes = await ask\(\s*`Delete \$\{one \? "this photo"/);
-    assert.ok(src.includes("removed from the report and from the photo downloads"));
-    assert.ok(src.includes("only an admin can restore"));
-    assert.ok(src.includes("data-delete-reason"));
-    assert.ok(src.includes("softDeletePhoto(inspection.id, u, reason || undefined)"));
+    assert.match(src, /deleteQuestion\(urls\.length, sectionsWith/); // what it says: deleted-photos.test.mjs
+    assert.match(src, /not print \$\{.*?\}, use “Exclude from report” instead\./);
+    assert.ok(src.includes("await onDelete(urls, reason)"));
+    const dialog = readFileSync(resolve(webRoot, "src/web/components/PhotoDialog.tsx"), "utf8");
+    assert.ok(dialog.includes("data-delete-reason"));
+    // The "Photos" window asks for one too.
+    assert.match(readFileSync(resolve(webRoot, "src/web/components/InspectionPhotosWindow.tsx"), "utf8"), /askReason onAnswer=/);
   });
-  it("the report page and the reviewer's view leave deleted photos out; admins see Deleted photos", () => {
+  it("the report page and the reviewer's view leave deleted photos out", () => {
     assert.ok(readFileSync(resolve(webRoot, "src/web/pages/ReportView.tsx"), "utf8").includes("withoutRetiredSentences(withoutDeletedPhotos(loaded))"));
     const view = readFileSync(resolve(webRoot, "src/web/pages/reviewer/ReviewerFormView.tsx"), "utf8");
-    assert.ok(view.includes('currentUser?.role === "admin" && <DeletedPhotosBox'));
     assert.ok(view.includes("withoutDeletedPhotos({ deletedPhotoIds: inspection.deletedPhotoIds, sections: [shownSection] })"));
   });
 });

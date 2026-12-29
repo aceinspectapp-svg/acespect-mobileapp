@@ -1,34 +1,23 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { Plus, Pencil, MessageSquare, Eye, X } from "lucide-react";
-import { STATUS_CONFIG, statusConfigOf } from "../../mockData";
-import type { InspectionStatus } from "../../mockData";
+import { statusConfigOf } from "../../mockData";
+import { countStatus, INSPECTOR_TABS, withStatus, type StatusFilter } from "../../inspectionStatus";
+import { StatusTabs, useStatusTab } from "../../components/StatusTabs";
+import { SentFromPhone } from "../../components/SentFromPhone";
 import { useAppData } from "../../data";
 import { PageShell, StatusBadge, TableCard, PrimaryBtn } from "../../components/WebLayout";
 import { INSPECTION_TYPES, PROPERTY_TYPES, isValidCombo } from "../../constants/inspectionData";
 import { CONSTRUCTION_STAGES, CONSTRUCTION_STAGE_BY_ID, jobInfoAnswersForNewInspection, sectionsForNewInspection } from "../../constants/sectionLayout";
 
-type TabFilter = "all" | InspectionStatus;
-
-const TABS: { key: TabFilter; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "draft", label: "Draft" },
-  { key: "submitted", label: "Submitted" },
-  { key: "in-review", label: "In Review" },
-  { key: "approved", label: "Approved" },
-];
-
 export function InspectorDashboard() {
   const navigate = useNavigate();
   const { currentUser, getInspectionsByInspector } = useAppData();
-  const [activeTab, setActiveTab] = useState<TabFilter>("all");
+  const [activeTab, setActiveTab] = useStatusTab(INSPECTOR_TABS);
   const [showNewModal, setShowNewModal] = useState(false);
 
   const allInspections = currentUser ? getInspectionsByInspector(currentUser.id) : [];
-  const filtered =
-    activeTab === "all"
-      ? allInspections
-      : allInspections.filter((i) => i.status === activeTab);
+  const filtered = withStatus(allInspections, activeTab);
 
   return (
     <>
@@ -51,49 +40,7 @@ export function InspectorDashboard() {
           flexWrap: "wrap",
         }}
       >
-        {TABS.map((tab) => {
-          const count =
-            tab.key === "all"
-              ? allInspections.length
-              : allInspections.filter((i) => i.status === tab.key).length;
-          const isActive = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              style={{
-                padding: "7px 16px",
-                fontSize: "13px",
-                fontWeight: isActive ? 700 : 500,
-                color: isActive ? "#fff" : "#64748b",
-                background: isActive ? "#1a2a4a" : "#fff",
-                border: isActive ? "1px solid #1a2a4a" : "1px solid #e5e7eb",
-                borderRadius: "20px",
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                gap: "6px",
-                transition: "all 0.15s",
-              }}
-            >
-              {tab.label}
-              {count > 0 && (
-                <span
-                  style={{
-                    fontSize: "11px",
-                    fontWeight: 700,
-                    padding: "1px 7px",
-                    borderRadius: "10px",
-                    background: isActive ? "rgba(255,255,255,0.2)" : "#f1f5f9",
-                    color: isActive ? "#fff" : "#94a3b8",
-                  }}
-                >
-                  {count}
-                </span>
-              )}
-            </button>
-          );
-        })}
+        <StatusTabs tabs={INSPECTOR_TABS} active={activeTab} onSelect={setActiveTab} count={(key) => countStatus(allInspections, key)} />
       </div>
 
       {/* Table */}
@@ -235,6 +182,7 @@ export function InspectorDashboard() {
                 {/* Status */}
                 <td style={{ padding: "14px 16px", whiteSpace: "nowrap" }}>
                   <StatusBadge label={cfg.label} color={cfg.color} bg={cfg.bg} />
+                  <SentFromPhone inspection={ins} />
                 </td>
 
                 {/* Actions */}
@@ -312,7 +260,7 @@ function ActionBtn({
   );
 }
 
-function EmptyState({ tab }: { tab: TabFilter }) {
+function EmptyState({ tab }: { tab: StatusFilter }) {
   return (
     <div
       style={{
@@ -344,7 +292,7 @@ function EmptyState({ tab }: { tab: TabFilter }) {
       <p style={{ fontSize: "13px", color: "#94a3b8", margin: 0 }}>
         {tab === "all"
           ? "You have no inspections yet."
-          : `No inspections with status "${tab}".`}
+          : `No inspections with status "${INSPECTOR_TABS.find((t) => t.key === tab)?.label ?? tab}".`}
       </p>
     </div>
   );

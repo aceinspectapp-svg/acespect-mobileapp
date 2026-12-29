@@ -14,7 +14,6 @@ interface AppData {
   /** Ids whose full inspection could not be fetched (not found / not allowed), so a page can stop waiting. */
   detailFailed: ReadonlySet<string>;
   getInspectionsByInspector: (inspectorId: string) => Inspection[];
-  getInspectionsForReviewer: (reviewerId: string) => Inspection[];
   getUser: (id: string) => User | undefined;
   /** Admin-only: edit another user's profile (name/phone/region/license). Refreshes `users` on success. */
   /** Fetch the user list again (after Admin -> Users changes someone). */
@@ -51,11 +50,9 @@ interface AppData {
   editSectionPhoto: (inspectionId: string, sectionId: string, url: string, edit: PhotoEditSpec) => Promise<string>;
   revertSectionPhoto: (inspectionId: string, sectionId: string, url: string) => Promise<string>;
   replaceSectionPhoto: (inspectionId: string, sectionId: string, url: string, withUrl: string) => Promise<string>;
-  deleteSectionPhoto: (inspectionId: string, sectionId: string, url: string) => Promise<void>;
-  /** Delete a photo (item 11), then the inspection again (its deletedPhotoIds). */
-  softDeletePhoto: (inspectionId: string, url: string, reason?: string) => Promise<void>;
-  /** Restore a deleted photo (admin), then the inspection again. */
-  restorePhoto: (inspectionId: string, photoId: string) => Promise<void>;
+  /** Deletes photos from the whole inspection, and puts deleted ones back (deletedPhotos.ts); `inspection` is as it is after that. */
+  deletePhotos: (inspectionId: string, urls: string[], reason?: string) => Promise<Awaited<ReturnType<typeof api.deletePhotos>>>;
+  restorePhotos: (inspectionId: string, ids: string[]) => Promise<Awaited<ReturnType<typeof api.restorePhotos>> & { inspection: Inspection }>;
   /** Same idea as patchSection, one level down -- a damage record's own photo-exclusion list. */
   patchDamage: (
     inspectionId: string,
@@ -66,7 +63,7 @@ interface AppData {
   /** One of the report's headings for this inspection (item 13): `text` null = back to the template's. */
   setSectionHeading: (inspectionId: string, slot: string, template: string, text: string | null) => Promise<void>;
   /** Fetches one inspection again (in full) without changing it -- after an action that changed it on the server. */
-  reloadInspection: (id: string) => Promise<void>;
+  reloadInspection: (id: string) => Promise<unknown>;
   /** Inspector's own draft save -- replaces the section set. Refreshes the inspection on success. */
   saveInspectionDraft: (id: string, patch: Parameters<typeof api.updateInspectionDraft>[1]) => Promise<void>;
   /** Sends a draft for review -- one-way. Refreshes the inspection on success. */
@@ -295,9 +292,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     return run;
   }, [fetchInspectionDetail]);
 
-  const replaceInspection = useCallback(async (id: string) => {
+  const replaceInspection = useCallback(async (id: string): Promise<Inspection> => {
     const fresh = await fetchInspectionDetail(id);
     setInspections((prev) => prev.map((i) => (i.id === id ? fresh : i)));
+    return fresh;
   }, [fetchInspectionDetail]);
 
   // Photo links in an inspection are signed and last about 15 minutes. An inspection that has been open longer than 10 is fetched again when
@@ -368,28 +366,22 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     },
     [replaceInspection],
   );
-  const deleteSectionPhoto = useCallback<AppData["deleteSectionPhoto"]>(
-    async (inspectionId, sectionId, url) => {
-      await api.deleteSectionPhoto(sectionId, url);
+  const deletePhotos = useCallback<AppData["deletePhotos"]>(
+    async (inspectionId, urls, reason) => {
+      const done = await api.deletePhotos(inspectionId, urls, reason);
       await replaceInspection(inspectionId);
+      return done;
+    },
+    [replaceInspection],
+  );
+  const restorePhotos = useCallback<AppData["restorePhotos"]>(
+    async (inspectionId, ids) => {
+      const done = await api.restorePhotos(inspectionId, ids);
+      return { ...done, inspection: await replaceInspection(inspectionId) };
     },
     [replaceInspection],
   );
 
-  const softDeletePhoto = useCallback<AppData["softDeletePhoto"]>(
-    async (inspectionId, url, reason) => {
-      await api.softDeletePhoto(inspectionId, url, reason);
-      await replaceInspection(inspectionId);
-    },
-    [replaceInspection],
-  );
-  const restorePhoto = useCallback<AppData["restorePhoto"]>(
-    async (inspectionId, photoId) => {
-      await api.restorePhoto(inspectionId, photoId);
-      await replaceInspection(inspectionId);
-    },
-    [replaceInspection],
-  );
 
   const patchDamage = useCallback<AppData["patchDamage"]>(
     async (inspectionId, damageId, patch) => {
@@ -458,8 +450,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     detailFailed,
     // Their own, and the ones passed to them with "Send to…" (inspectorId stays the inspector who did it).
     getInspectionsByInspector: (inspectorId) => inspections.filter((i) => i.inspectorId === inspectorId || i.withInspectorId === inspectorId),
-    getInspectionsForReviewer: (reviewerId) =>
-      inspections.filter((i) => i.reviewerId === reviewerId && i.status !== "draft"),
     getUser: (id) => users.find((u) => u.id === id),
     patchUser,
     removeUser,
@@ -472,9 +462,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     editSectionPhoto,
     revertSectionPhoto,
     replaceSectionPhoto,
-    deleteSectionPhoto,
-    softDeletePhoto,
-    restorePhoto,
+    deletePhotos,
+    restorePhotos,
     patchDamage,
     patchInspection,
     setSectionHeading,

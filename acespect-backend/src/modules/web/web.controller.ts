@@ -7,7 +7,7 @@ import { webService } from './web.service';
 import { postDilapidationService } from '../postDilapidation/postDilapidation.service';
 import { signMediaLinks } from '../../lib/mediaLinks';
 import { photoToolsService } from './photoTools.service';
-import { photoDeleteService } from './photoDelete.service';
+import { deletedPhotosService } from './deletedPhotos.service';
 import { audit, firstWithin } from '../../lib/auditTrail';
 import { usersService } from './users.service';
 
@@ -17,6 +17,7 @@ function actorOf(req: Request) {
 }
 import { assignmentService } from './assignment.service';
 import { returnToInspector } from './returnToInspector.service';
+import { moveToReview } from './moveToReview.service';
 import { sendTargets, sendTo } from './sendTo.service';
 
 export const webController = {
@@ -110,6 +111,20 @@ export const webController = {
     res.status(200).json(await photoToolsService.optimizePhotos(id, req.body, req.user));
   }),
 
+  deletePhotos: asyncHandler(async (req: Request, res: Response) => {
+    res.status(200).json(await deletedPhotosService.remove(String(req.params.id), req.body.urls, actorOf(req), req.body.reason));
+  }),
+
+  deletedPhotos: asyncHandler(async (req: Request, res: Response) => {
+    const photos = await deletedPhotosService.list(String(req.params.id), actorOf(req));
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.status(200).json({ photos });
+  }),
+
+  restorePhotos: asyncHandler(async (req: Request, res: Response) => {
+    res.status(200).json(await deletedPhotosService.restore(String(req.params.id), req.body.ids, actorOf(req)));
+  }),
+
   photoInfo: asyncHandler(async (req: Request, res: Response) => {
     if (!req.user) throw ApiError.unauthorized();
     res.status(200).json(signMediaLinks({ photos: await photoToolsService.photoInfo(req.body.ids) }));
@@ -134,24 +149,6 @@ export const webController = {
     const { id } = req.params;
     if (!id) throw ApiError.badRequest('Section id is required');
     res.status(200).json(await photoToolsService.replacePhoto(id, req.body, req.user));
-  }),
-
-  /** Delete (soft) a photo of the inspection: out of the report, the downloads and the counts (lib/photoDeletion.ts). */
-  softDeletePhoto: asyncHandler(async (req: Request, res: Response) => {
-    if (!req.user) throw ApiError.unauthorized();
-    res.status(200).json(await photoDeleteService.remove(String(req.params.id ?? ''), req.body, req.user));
-  }),
-
-  /** The inspection's deleted photos (admin). */
-  deletedPhotos: asyncHandler(async (req: Request, res: Response) => {
-    if (!req.user) throw ApiError.unauthorized();
-    res.status(200).json(signMediaLinks(await photoDeleteService.list(String(req.params.id ?? ''), req.user)));
-  }),
-
-  /** Restore a deleted photo (admin). */
-  restorePhoto: asyncHandler(async (req: Request, res: Response) => {
-    if (!req.user) throw ApiError.unauthorized();
-    res.status(200).json(await photoDeleteService.restore(String(req.params.id ?? ''), req.body, req.user));
   }),
 
   deletePhoto: asyncHandler(async (req: Request, res: Response) => {
@@ -212,6 +209,13 @@ export const webController = {
     const reason = typeof (req.body as { reason?: unknown })?.reason === 'string' ? (req.body as { reason: string }).reason : '';
     const result = await returnToInspector(id, actorOf(req), reason);
     res.status(200).json({ ...result, inspection: await webService.getInspection(id, actorOf(req)) });
+  }),
+
+  moveToReview: asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    if (!id) throw ApiError.badRequest('Inspection id is required');
+    await moveToReview(id, actorOf(req));
+    res.status(200).json({ inspection: await webService.getInspection(id, actorOf(req)) });
   }),
 
   approveAll: asyncHandler(async (req: Request, res: Response) => {

@@ -8,9 +8,8 @@ import { prisma } from './prisma';
  * It covers what the report page reads (web: pages/ReportView.tsx and the hooks it uses): the inspection itself, every section with its
  * defects, the people it names (inspector, reviewer and the others the inspection points at -- their name or signature may print), the
  * templates (a Construction or Pre-Purchase report lays itself out from the active ones), a post-dilapidation's original (an inspection or
- * an uploaded report), a Construction stage's previous-stage details and photo deletions (a deleted photo is not printed; the latest
- * delete or restore of any photo counts, as the templates do, since a photo can be shown by more than one inspection). Any change to any
- * of these gives a different fingerprint.
+ * an uploaded report), a Construction stage's previous-stage details and its photo deletions (a deleted photo is not printed). Any
+ * change to any of these gives a different fingerprint.
  *
  * Deliberately on the safe side: a change that would not show in the report (a template of another report type, say) also counts, which
  * only means the file is made again. What it cannot see is a new version of the website itself (the report's layout code); a file is kept
@@ -45,10 +44,10 @@ export async function reportStamp(inspectionId: string) {
       : null,
     inspection.baselineReportId ? prisma.baselineReport.findUnique({ where: { id: inspection.baselineReportId }, select: { id: true, updatedAt: true } }) : null,
     prisma.previousStageReport.findMany({ where: { linkedInspectionId: inspectionId }, select: { id: true, updatedAt: true } }),
-    prisma.photo.aggregate({ _max: { deletionChangedAt: true } }),
+    prisma.photoDeletion.findMany({ where: { inspectionId }, select: { id: true }, orderBy: { id: 'asc' } }),
   ]);
-  // Added only once a photo was ever deleted, so every fingerprint made before stays the same until then.
-  const deletions = photoDeletions._max.deletionChangedAt ? { photoDeletions } : {};
+  // Added only while it has deleted photos, so every other fingerprint stays the same.
+  const deletions = photoDeletions.length ? { photoDeletions } : {};
   return { stamp: stampOf({ v: 1, inspection, users, templates, baselineInspection, baselineReport, previousStage, ...deletions }), inspection };
 }
 

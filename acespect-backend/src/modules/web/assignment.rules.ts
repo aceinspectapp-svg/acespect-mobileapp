@@ -71,6 +71,19 @@ export function returnDenial(actor: Actor, insp: AssignableInspection & { locked
   return null;
 }
 
+export type MoveToReviewDenial = 'NOT_ADMIN' | 'NOT_SENT' | 'NOT_WITH_INSPECTOR';
+
+/**
+ * May `actor` send this inspection for review in its inspector's place (moveToReview.service.ts)? Only an admin, and only one its inspector
+ * has already finished once: returned to them, or sent in from the phone (which leaves it a draft until they send it for review on the
+ * website). Any other draft is still being done.
+ */
+export function moveToReviewDenial(actor: Actor, insp: { status: string; returnedAt?: Date | string | null; submittedFromPhoneAt?: Date | string | null }): MoveToReviewDenial | null {
+  if (!isAdmin(actor)) return 'NOT_ADMIN';
+  if (insp.status !== 'DRAFT') return 'NOT_WITH_INSPECTOR';
+  return insp.returnedAt || insp.submittedFromPhoneAt ? null : 'NOT_SENT';
+}
+
 /** A returned inspection is with its inspector: the reviewer reads it but cannot change it until it is sent for review again. */
 export const isWithInspector = (insp: { status: string; returnedAt?: Date | string | null }): boolean => insp.status === 'DRAFT' && !!insp.returnedAt;
 

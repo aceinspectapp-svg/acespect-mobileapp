@@ -681,7 +681,7 @@ export function InspectorFormEditor() {
                 ["Date", inspection.date],
                 ["Type", inspection.type],
                 ["Progress", `${inspection.overallProgress}%`],
-                ["Status", inspection.status.replace("-", " ").replace(/\b\w/g, c => c.toUpperCase())],
+                ["Status", sc.label],
               ].map(([label, value]) => (
                 <div key={label} style={{ display: "flex", justifyContent: "space-between", padding: "7px 0", borderBottom: "1px solid #f1f5f9" }}>
                   <span style={{ fontSize: "12px", color: "#94a3b8" }}>{label}</span>
