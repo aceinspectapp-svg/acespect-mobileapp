@@ -82,8 +82,7 @@ async function zipOf(sections, numbers, deleted) {
       const res = await fetch(MEDIA + id);
       return res.ok ? { body: Readable.from([Buffer.from(await res.arrayBuffer())]), fileName: `${id}.png`, original: true } : null;
     },
-    getReportPhotoNumbers: async () => numbers,
-    deletedAmong: async (ids) => new Set(ids.filter((id) => deleted.has(id))),
+    getReportPhotoNumbers: async () => ({ ...numbers, deleted: numbers.printed.filter((id) => deleted.has(id)) }), // as lib/reportPhotoNumbers.ts gives them
     audit: async () => undefined,
     logSecurityEvent: async () => undefined,
   });
