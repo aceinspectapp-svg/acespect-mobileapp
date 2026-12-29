@@ -30,3 +30,6 @@ export { unsentOf, waitingSubmits } from '../src/services/submitAfterSync';
 export { flushEvents } from '../src/services/auditEvents';
 export { currentSessionForTests, focusedRoute, notePosition, noteRoute, noteScreenLocked, recordExit, setClockForTests } from '../src/services/inspectionExit';
 export { recordEvent } from '../src/services/auditEvents';
+export { PhotoGalleryScreen } from '../src/screens/inspection/PhotoGalleryScreen';
+export { clampZoom, doubleTapZoom, panZoom, pinchZoom, swipeOf, NOT_ZOOMED } from '../src/utils/zoomGesture';
+export { gallerySections, withoutPhotoFiles } from '../src/utils/galleryPhotos';

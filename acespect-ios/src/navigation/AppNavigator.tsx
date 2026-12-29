@@ -8,6 +8,7 @@ import { InspectionSectionsScreen } from '../screens/inspection/InspectionSectio
 import { DynamicSectionScreen } from '../screens/inspection/DynamicSectionScreen';
 import { ReportSummaryScreen } from '../screens/inspection/ReportSummaryScreen';
 import { AddCustomSectionScreen } from '../screens/inspection/AddCustomSectionScreen';
+import { PhotoGalleryScreen } from '../screens/inspection/PhotoGalleryScreen';
 import { AssignedJobsScreen } from '../screens/inspection/AssignedJobsScreen';
 import { PostDilapSectionScreen } from '../screens/inspection/PostDilapSectionScreen';
 import { ReturnedInspectionsScreen } from '../screens/inspection/ReturnedInspectionsScreen';
@@ -287,6 +288,7 @@ export function AppNavigator() {
         )}
       </Stack.Screen>
       <Stack.Screen name="AddCustomSection" component={AddCustomSectionScreen} />
+      <Stack.Screen name="PhotoGallery" component={PhotoGalleryScreen} />
       <Stack.Screen name="CustomSection">
         {({ navigation, route }) => (
           <DynamicSectionScreen

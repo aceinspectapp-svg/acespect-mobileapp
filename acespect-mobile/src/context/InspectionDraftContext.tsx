@@ -9,6 +9,8 @@ import { attachDraft, forgetDraft, initLiveSync, liveSyncIdle, resetLiveSync, sc
 import { initSubmitAfterSync } from '../services/submitAfterSync';
 import { attachOpenInspection, initInspectionExit, noteSwitchingTo } from '../services/inspectionExit';
 import { buildPayloadFromSnapshot } from '../services/draftPayload';
+import { photoFilesIn } from '../utils/answerPath';
+import { withoutPhotoFiles } from '../utils/galleryPhotos';
 import { getCurrentUserId, subscribeCurrentUser } from '../services/owner';
 import { forgetRemovedPhoto, noteSectionAnswers, resetPhotoBackup, uploadedUrl } from '../services/syncManager';
 import { recordEvent } from '../services/auditEvents';
@@ -130,6 +132,16 @@ interface DraftValue {
    * are not used again.
    */
   removePhotos: (uris: string[]) => void;
+  /**
+   * The Photos screen's delete (screens/inspection/PhotoGalleryScreen.tsx): these photos are taken out of every answer that holds them,
+   * then removed as `removePhotos` does: one already uploaded is deleted on the server too (item 11, DraftTop.deletedPhotos).
+   */
+  deletePhotos: (uris: string[]) => void;
+  /**
+   * Every photo file of the open inspection on this phone, by top-level section key: the photos in each section's answers first (in the
+   * order the inspector sees them), then any other the draft holds for that section (its photo list, defects, the photo registry).
+   */
+  getPhotosBySection: () => { key: string; uris: string[] }[];
   /** A photo's file was replaced (marked up): the new file takes the old one's place and number everywhere, and the old file is deleted. */
   replacePhoto: (oldUri: string, newUri: string) => void;
   /**
@@ -450,6 +462,44 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
     }, 1200);
   }, [schedulePersist, scanForBackup]);
 
+  const getPhotosBySection = useCallback((): { key: string; uris: string[] }[] => {
+    const out = new Map<string, string[]>();
+    const add = (key: string, uri: string) => {
+      if (!uri.startsWith('file:')) return;
+      const top = key.split(':')[0] ?? key;
+      const list = out.get(top) ?? [];
+      if (!list.includes(uri)) list.push(uri);
+      out.set(top, list);
+    };
+    for (const [key, tree] of Object.entries(answersRef.current)) photoFilesIn(tree).forEach((u) => add(key, u));
+    Object.entries(photosRef.current).forEach(([key, arr]) => arr.forEach((u) => add(key, u)));
+    Object.values(sectionsRef.current).forEach((s) => {
+      (s.photos ?? []).forEach((u) => add(s.key, u));
+      (s.damages ?? []).forEach((d) => (d.photos ?? []).forEach((u) => add(s.key, u)));
+    });
+    return [...out].map(([key, uris]) => ({ key, uris }));
+  }, []);
+
+  const deletePhotos = useCallback((uris: string[]) => {
+    if (uris.length === 0) return;
+    const gone = new Set(uris);
+    const changed = new Set<string>();
+    for (const [key, tree] of Object.entries(answersRef.current)) {
+      const next = withoutPhotoFiles(tree, gone);
+      if (next !== tree) { setAnswers(key, next); changed.add(key); }
+    }
+    for (const [key, s] of Object.entries(sectionsRef.current)) {
+      if ([...(s.photos ?? []), ...(s.damages ?? []).flatMap((d) => d.photos ?? [])].some((u) => gone.has(u))) changed.add(key);
+    }
+    const uploaded = uris.some((u) => !!uploadedUrl(u));
+    removePhotos(uris);
+    // Deleted here, outside any section, so no section save follows by itself: the sections that held it are sent again now, with the
+    // deleted photos' server links (item 11: the office copy is deleted too). Offline, they wait like any other save.
+    const saved = [...changed].filter((k) => sectionsRef.current[k]);
+    const first = Object.keys(sectionsRef.current)[0];
+    for (const key of saved.length ? saved : uploaded && first ? [first] : []) scheduleSectionSync(key);
+  }, [setAnswers, removePhotos]);
+
   const collectPhotoUris = useCallback((): string[] => {
     const uris = new Set<string>();
     Object.values(photosRef.current).forEach((arr) => arr.forEach((u) => uris.add(u)));
@@ -497,6 +547,8 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
       getAllSections,
       addPhoto,
       removePhotos,
+      deletePhotos,
+      getPhotosBySection,
       replacePhoto,
       startNew,
       finishCurrent,
@@ -523,6 +575,8 @@ export function InspectionDraftProvider({ children }: { children: React.ReactNod
       getAllSections,
       addPhoto,
       removePhotos,
+      deletePhotos,
+      getPhotosBySection,
       replacePhoto,
       startNew,
       finishCurrent,
