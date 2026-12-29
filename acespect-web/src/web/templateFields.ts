@@ -338,6 +338,31 @@ export function instanceItemFields(field: TemplateField): TemplateField[] {
 }
 
 /**
+ * Every recorded defect's blank required answers (its list's `repeat.requiredInEach`: a description, a photo ...), anywhere in the
+ * section, named as `listMissingItems` names them ("Rear: Defect 1: Description"). The reviewer's Save Changes and Approve refuse while
+ * there are any (pre-deploy check of c2cef83): unlike the inspector's other gaps, a defect without its description or photo prints.
+ */
+export function incompleteDefects(formFields: TemplateField[], answers: AnswerTree, context = ""): string[] {
+  const allFields = asLevel(formFields, answers);
+  const scope = withoutHiddenAnswers(allFields, withAutoAnswers(formFields, answers));
+  const named = (label: string) => (context ? `${context}: ${label}` : label);
+  const out: string[] = [];
+  for (const field of withGroupLeads(allFields, scope)) {
+    if (!isGateSatisfied(field, scope)) continue;
+    const value = scope[field.key];
+    if (field.type === "damage-list") out.push(...blankDefectAnswers(field, value).map(named));
+    if (field.type !== "repeating-group") continue;
+    const each = field.repeat?.requiredInEach ?? [];
+    for (const { label, scope: inst } of resolveInstances(field, value)) {
+      const here = context ? `${context} / ${label}` : label;
+      for (const k of each) if (!isAnswered(inst[k])) out.push(`${here}: ${field.itemFields?.find((f) => f.key === k)?.label ?? k}`);
+      out.push(...incompleteDefects(instanceItemFields(field), inst, here));
+    }
+  }
+  return out;
+}
+
+/**
  * Plain-language list of what is still missing from a section -- the same
  * required-field and mandatory-defect rules `meetsAllRequiredFields` /
  * `meetsAllRequireWhen` enforce at Submit, but naming each gap so an admin

@@ -665,7 +665,10 @@ function humanizeList(values: string[]): string {
 /** repeating-group / damage-list: a list of instance cards, each recursing back into SectionFieldEditor. */
 function RepeatingField({ field, value, onChange, scope, readOnly, showMissing, disablePhotoEditing }: RendererProps) {
   const presentation = field.repeat?.presentation ?? "strip";
-  const itemFields = field.itemFields ?? [];
+  // What each defect must have (`repeat.requiredInEach`: a description, a photo) is marked required inside it, so it is starred and,
+  // with `showMissing`, outlined when blank -- the same rule the completeness checks apply (templateFields.ts incompleteDefects).
+  const inEach = field.repeat?.requiredInEach ?? [];
+  const itemFields = (field.itemFields ?? []).map((f) => (inEach.includes(f.key) && !f.required ? { ...f, required: true } : f));
   const place = useContext(AreaContext);
 
   if (presentation === "checklist") {
