@@ -4,6 +4,7 @@ import { inspectionFolderUrl } from '../../lib/storage';
 import { signMediaLinks } from '../../lib/mediaLinks';
 import { storedRevisions } from './assignment.rules';
 import { shownStatus } from './shownStatus';
+import { storedHeadings } from '../../lib/sectionHeadings';
 import type { Damage, Inspection, Section, User } from '@prisma/client';
 
 export const INS_STATUS_TO_WEB = {
@@ -202,6 +203,8 @@ export function serializeInspection(i: InspectionWithSections, withSections = tr
     status: INS_STATUS_TO_WEB[shownStatus(i)],
     overallProgress: i.overallProgress,
     notes: i.notes,
+    // The reviewer's own report headings (item 13): printed in place of the template's.
+    sectionHeadings: storedHeadings(i.sectionHeadings),
     // Where this job's photos are saved (Egnyte folder named by job number) -- the report's "Click here" link.
     photoArchiveUrl: inspectionFolderUrl(i.jobNo, i.id, i.egnytePath),
     // Where the photos were placed in Egnyte and whether the office needs to look at it (null before any placement).

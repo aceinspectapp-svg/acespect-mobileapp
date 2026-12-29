@@ -35,8 +35,9 @@ import { ReportWordingStyleContext } from "../../components/reportKit";
 import { wordingFor } from "../../wording/registry";
 import { printedHeading } from "../../wording/types";
 import { linesForEditing, printedLines, unprintedFixedLines } from "../../savedText";
-import { isPrePurchaseLayout } from "../../prepurchase/PrePurchaseReport";
-import { attentionContacts, buildReportHeader, defaultPurposeFor, withExcludedPhotosRemoved, withoutNoDefectsSentence, type AttentionContact } from "../../report";
+import { isPrePurchaseCommercial, isPrePurchaseLayout, PPI_SECTION_ORDER } from "../../prepurchase/PrePurchaseReport";
+import { attentionContacts, buildReportHeader, defaultPurposeFor, isSingleStorey, withExcludedPhotosRemoved, withoutDeletedPhotos, withoutNoDefectsSentence, type AttentionContact } from "../../report";
+import { ReportHeadingsContext } from "../../components/SectionHeading";
 import { SectionFieldEditor, PhotoUploadContext, AreaContext } from "../../components/SectionFieldEditor";
 import { constructionSectionText, isConstructionKey } from "../../construction/sectionText";
 import { Cover as ConstructionCover, ConstructionSectionPreview, useConstructionReport } from "../../construction/ConstructionReport";
@@ -913,7 +914,7 @@ export function ReviewerFormView() {
   // The inspections list it was opened from, with its status and filters; opened any other way, the dashboard.
   const listBefore = (useLocation().state as { back?: string } | null)?.back;
   const { id } = useParams<{ id: string }>();
-  const { currentUser, loading, getUser, patchSection, patchDamage, patchInspection, reloadInspection, refresh, deletePhotos, restorePhotos } = useAppData();
+  const { currentUser, loading, getUser, patchSection, patchDamage, patchInspection, reloadInspection, refresh, deletePhotos, restorePhotos, setSectionHeading } = useAppData();
   // "Photos" at the top of the page: every photo of the inspection, and the deleted ones.
   const [photosOpen, setPhotosOpen] = useState(false);
   const [takeError, setTakeError] = useState<string | null>(null);
@@ -1241,8 +1242,8 @@ export function ReviewerFormView() {
   }
 
   /** Deletes photos from the whole inspection; Field Data edits not saved yet lose them too. */
-  async function removePhotos(urls: string[]) {
-    const done = await deletePhotos(inspection!.id, urls);
+  async function removePhotos(urls: string[], reason?: string) {
+    const done = await deletePhotos(inspection!.id, urls, reason);
     const gone = new Set(done.versions);
     setAnswerEdits((prev) => withoutPhotos(prev, gone));
     setRestoreEdits((prev) => withoutPhotos(prev, gone));
@@ -1481,7 +1482,16 @@ export function ReviewerFormView() {
       ...(reportLocked === true ? { lockedReason: TEXT_LOCKED_BY_FINAL_REPORT } : {}),
       saveLine: (index, text) => saveLineOf(section, index, text),
       saveBlock: (key, text, standard) => saveBlockOf(section, key, text, standard),
+      // The report's headings for this inspection (item 13): click a heading in the preview to edit it, or reset it to the template's.
+      saveHeading: (slot, template, text) => setSectionHeading(inspection!.id, slot, template, text),
     };
+  }
+
+  /** The heading the report prints for a section (the template's, before any edit of the inspection's own), as the preview shows it. */
+  function printedHeadingOf(section: FormSection): string {
+    const key = section.key ?? section.id;
+    if (isPrePurchaseLayout(inspection)) return isPrePurchaseCommercial(inspection) ? section.name : PPI_SECTION_ORDER.find((o) => o.key === key)?.heading ?? section.name;
+    return printedHeading(wordingFor(reportProfileOf(inspection!.type, inspection!.propertyType)), section);
   }
 
   /** The editor for the selected section (the Description section gets its page's own sentences too). */
@@ -2396,12 +2406,17 @@ export function ReviewerFormView() {
                             ? <ConstructionSectionPreview model={constructionModel} sectionKey={selectedKey} />
                             : (
                               <ReportWordingStyleContext.Provider value={photoRefStyle}>
-                                <ReportEditContext.Provider value={editApiFor(selectedSection)}><ReportSection
-                                  section={withExcludedPhotosRemoved(shownSection)}
-                                  heading={printedHeading(wordingFor(profile), shownSection)}
-                                  printLines={(lines) => printedLines(inspection, shownSection, lines).map(withoutNoDefectsSentence)}
-                                  compact
-                                /></ReportEditContext.Provider>
+                                <ReportEditContext.Provider value={editApiFor(selectedSection)}>
+                                  <ReportHeadingsContext.Provider value={inspection.sectionHeadings ?? {}}>
+                                    <ReportSection
+                                      section={withExcludedPhotosRemoved(withoutDeletedPhotos({ deletedPhotoIds: inspection.deletedPhotoIds, sections: [shownSection] }).sections[0]!)}
+                                      heading={printedHeadingOf(shownSection)}
+                                      printLines={(lines) => printedLines(inspection, shownSection, lines).map(withoutNoDefectsSentence)}
+                                      compact
+                                      singleStorey={isSingleStorey(inspection)}
+                                    />
+                                  </ReportHeadingsContext.Provider>
+                                </ReportEditContext.Provider>
                               </ReportWordingStyleContext.Provider>
                             )}
                           {editTextButton(selectedSection)}

@@ -353,6 +353,7 @@ async function finishLogin(r: unknown): Promise<LoginOutcome> {
   return { kind: "ok", user: full };
 }
 
+
 export const api = {
   /** First step of sign-in: either signed in, or a second step (MFA code / MFA enrolment) is needed. */
   async loginStep(email: string, password: string): Promise<LoginOutcome> {
@@ -470,8 +471,8 @@ export const api = {
   replaceSectionPhoto: (sectionId: string, url: string, withUrl: string) =>
     req<{ url: string }>(`/web/sections/${sectionId}/photos/replace`, { method: "POST", body: JSON.stringify({ url, with: withUrl }) }),
   /** Deletes photos from the whole inspection. `photos`: the photographs, for undoing it; `versions`: those and every rotated or cropped copy of them. */
-  deletePhotos: (inspectionId: string, urls: string[]) =>
-    req<{ photos: string[]; versions: string[]; sections: string[] }>(`/web/inspections/${inspectionId}/photos/delete`, { method: "POST", body: JSON.stringify({ urls }) }),
+  deletePhotos: (inspectionId: string, urls: string[], reason?: string) =>
+    req<{ photos: string[]; versions: string[]; sections: string[] }>(`/web/inspections/${inspectionId}/photos/delete`, { method: "POST", body: JSON.stringify({ urls, ...(reason ? { reason } : {}) }) }),
   /** The deleted photos this person may restore, the latest first. */
   deletedPhotos: (inspectionId: string) => req<{ photos: import("./deletedPhotos").DeletedPhoto[] }>(`/web/inspections/${inspectionId}/photos/deleted`).then((d) => d.photos),
   /** Puts deleted photos back where they were -- or, in the sections of `atEnd` (changed since), among the section's own photos. */
@@ -518,6 +519,10 @@ export const api = {
 
   updateInspection: (id: string, patch: { status?: InspectionStatus; notes?: string; reviewerId?: string | null }) =>
     req<{ inspection: Inspection }>(`/web/inspections/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+
+  /** One of the report's headings for this inspection (item 13): `text` null = back to the template's heading. */
+  setSectionHeading: (id: string, body: { slot: string; template: string; text: string | null }) =>
+    req<{ inspection: Inspection }>(`/web/inspections/${id}/section-headings`, { method: "PATCH", body: JSON.stringify(body) }),
 
   /**
    * The inspector's own draft-editing endpoint (same one the mobile app and

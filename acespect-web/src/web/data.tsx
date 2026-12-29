@@ -51,7 +51,7 @@ interface AppData {
   revertSectionPhoto: (inspectionId: string, sectionId: string, url: string) => Promise<string>;
   replaceSectionPhoto: (inspectionId: string, sectionId: string, url: string, withUrl: string) => Promise<string>;
   /** Deletes photos from the whole inspection, and puts deleted ones back (deletedPhotos.ts); `inspection` is as it is after that. */
-  deletePhotos: (inspectionId: string, urls: string[]) => Promise<Awaited<ReturnType<typeof api.deletePhotos>>>;
+  deletePhotos: (inspectionId: string, urls: string[], reason?: string) => Promise<Awaited<ReturnType<typeof api.deletePhotos>>>;
   restorePhotos: (inspectionId: string, ids: string[]) => Promise<Awaited<ReturnType<typeof api.restorePhotos>> & { inspection: Inspection }>;
   /** Same idea as patchSection, one level down -- a damage record's own photo-exclusion list. */
   patchDamage: (
@@ -60,6 +60,8 @@ interface AppData {
     patch: { excludedPhotoUrls?: string[]; photos?: string[] },
   ) => Promise<void>;
   patchInspection: (id: string, patch: { status?: Inspection["status"]; notes?: string }) => Promise<void>;
+  /** One of the report's headings for this inspection (item 13): `text` null = back to the template's. */
+  setSectionHeading: (inspectionId: string, slot: string, template: string, text: string | null) => Promise<void>;
   /** Fetches one inspection again (in full) without changing it -- after an action that changed it on the server. */
   reloadInspection: (id: string) => Promise<unknown>;
   /** Inspector's own draft save -- replaces the section set. Refreshes the inspection on success. */
@@ -332,6 +334,14 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     [replaceInspection],
   );
 
+  const setSectionHeading = useCallback<AppData["setSectionHeading"]>(
+    async (inspectionId, slot, template, text) => {
+      await api.setSectionHeading(inspectionId, { slot, template, text });
+      await replaceInspection(inspectionId);
+    },
+    [replaceInspection],
+  );
+
   const editSectionPhoto = useCallback<AppData["editSectionPhoto"]>(
     async (inspectionId, sectionId, url, edit) => {
       const { url: next } = await api.editSectionPhoto(sectionId, { url, edit });
@@ -357,8 +367,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     [replaceInspection],
   );
   const deletePhotos = useCallback<AppData["deletePhotos"]>(
-    async (inspectionId, urls) => {
-      const done = await api.deletePhotos(inspectionId, urls);
+    async (inspectionId, urls, reason) => {
+      const done = await api.deletePhotos(inspectionId, urls, reason);
       await replaceInspection(inspectionId);
       return done;
     },
@@ -371,6 +381,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     },
     [replaceInspection],
   );
+
 
   const patchDamage = useCallback<AppData["patchDamage"]>(
     async (inspectionId, damageId, patch) => {
@@ -455,6 +466,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     restorePhotos,
     patchDamage,
     patchInspection,
+    setSectionHeading,
     reloadInspection: replaceInspection,
     createInspection,
     saveInspectionDraft,

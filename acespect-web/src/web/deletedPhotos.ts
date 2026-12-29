@@ -18,6 +18,8 @@ export interface DeletedPhoto {
   sections: string[];
   at: string;
   by: string | null;
+  /** Why, if whoever deleted it said so ("Deleted on the phone" for the inspector's own). */
+  reason?: string | null;
 }
 
 export const mediaId = (url: string): string => /\/media\/(?:deleted\/)?([0-9a-f-]{36})/i.exec(url)?.[1]?.toLowerCase() ?? "";

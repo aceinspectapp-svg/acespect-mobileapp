@@ -233,6 +233,10 @@ model Inspection {
   status          InspectionStatus @default(DRAFT)
   overallProgress Int              @default(0)
   notes           String           @default("")
+  /// The reviewer's own report headings for this inspection (item 13), printed in place of the template's: a section's own heading
+  /// under its section key ("garage_carport_sheds": "Garage and Carport"), one of the template's part headings under "PART::<heading>".
+  /// Null or no entry: the template's heading. Never empty (lib/sectionHeadings.ts).
+  sectionHeadings Json?
   date            DateTime         @default(now())
   version         Int              @default(1)
   payload         Json?
@@ -553,11 +557,22 @@ model Photo {
   deletionId   String?
   deletion     PhotoDeletion? @relation(fields: [deletionId], references: [id], onDelete: Restrict)
 
+  /// Why it was deleted, if whoever deleted it said so ("Deleted on the phone" for the inspector's own).
+  deleteReason           String?
+  /// Not used: who, when and from where are on the deletion itself (PhotoDeletion), with the sections as they were.
+  deletedAt              DateTime?
+  deletedById            String?
+  deletedInspectionId    String?
+  deletedSectionId       String?
+  storageKeyBeforeDelete String?
+  deletionChangedAt      DateTime?
+
   /// Looked up by exact path on every numbered upload (is this file name taken?).
   @@index([storageKey])
   /// The other versions of a photo go with it when it is deleted.
   @@index([editedFromId])
   @@index([deletionId])
+  @@index([deletedInspectionId])
   @@map("photos")
 }
 

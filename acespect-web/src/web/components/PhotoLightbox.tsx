@@ -132,7 +132,7 @@ export function PhotoLightbox({
             <button type="button" data-action="lightbox-rotate-right" disabled={busy} onClick={() => onRotate!(item.url, 1)} style={btn} title="Rotate right (R)">⟳ Rotate right</button>
             <button type="button" data-action="lightbox-edit" disabled={busy} onClick={() => onEdit!(item.url)} style={btn} title="Crop or rotate (E)">✂ Crop…</button>
             <button type="button" data-action="lightbox-size" disabled={busy} onClick={() => onToggleSize!(item.url)} style={btn} title="Print large on its own row, or at the standard size (L)">{item.size === "large" ? "▭ Print standard" : "⤢ Print large"}</button>
-            <button type="button" data-action="lightbox-toggle-out" disabled={busy} onClick={() => onToggleOut!(item.url)} style={{ ...btn, ...(item.out ? { background: "#16a34a", borderColor: "#16a34a" } : {}) }} title="Leave out of the report, or put it back (X)">{item.out ? "✓ Put back in report" : "✕ Leave out of report"}</button>
+            <button type="button" data-action="lightbox-toggle-out" disabled={busy} onClick={() => onToggleOut!(item.url)} style={{ ...btn, ...(item.out ? { background: "#16a34a", borderColor: "#16a34a" } : {}) }} title="Exclude from the report (it stays in the photo download), or put it back (X)">{item.out ? "✓ Put back in report" : "✕ Exclude from report (still downloadable)"}</button>
             {canStar && (
               <button
                 type="button"

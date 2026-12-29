@@ -12,11 +12,13 @@ export interface ReportHeader {
   reportType?: string;
   /** The small line above the cover title; the report title when unset ("" prints none: the post-dilapidation cover, whose title says it all). */
   reportKicker?: string;
-  /** The day this report document was generated/issued -- distinct from
+  /** The day this report document was generated/issued, in Melbourne (reportDateToday) -- distinct from
    *  `inspectionDate` (the site-visit date), matching the reference
-   *  report's own cover, which shows both. Same generation-date semantics
-   *  as the PDF footer's own "Date:" line (see reportPdf.ts). */
+   *  report's own cover, which shows both. (The PDF footer's "Date:" line is
+   *  the inspection date, not this one: see reportPdf.ts buildFooterTemplate.) */
   reportDate: string;
+  /** Said before the date at the top of the first page: "Report Date" (manager feedback 24 Dec 2026, part 3, point 15), on every report the generic cover draws. */
+  reportDateLabel?: string;
   clientName: string;
   clientEmail?: string;
   /** The people at the client the report is for ("Attn: ..."), each with the email it goes to; entered in Job Information (Dec 2026). */
@@ -183,6 +185,20 @@ export const POOL_SAFETY_NOTE =
   "Pool safety is important and requirements vary. Please seek advice from your local council.";
 
 /** "2024-06-15" → "Thursday, 18 June 2026" (en-AU style, no comma before the year). */
+/**
+ * Today's date in Melbourne, worded as formatLongDate words a date ("Friday, 25 December 2026"): the report date on every first page.
+ * Worked out in Australia/Melbourne whatever computer draws the report -- the PDF and the Word file are made on a server that keeps
+ * UTC, where until about 11 am Melbourne time it is still the day before.
+ */
+export function reportDateToday(now: Date = new Date()): string {
+  const part = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Australia/Melbourne", weekday: "long", day: "numeric", month: "long", year: "numeric" })
+      .formatToParts(now)
+      .map((p) => [p.type, p.value]),
+  );
+  return `${part.weekday}, ${part.day} ${part.month} ${part.year}`;
+}
+
 export function formatLongDate(value: string): string {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
@@ -282,7 +298,8 @@ export function buildReportHeader(inspection: Inspection, inspector?: Pick<User,
   return {
     reportTitle,
     reportType,
-    reportDate: formatLongDate(new Date().toISOString()),
+    reportDate: reportDateToday(),
+    reportDateLabel: "Report Date",
     clientName: str(f.clientName, inspection.client),
     clientEmail: str(f.clientEmail) || undefined,
     attention: attentionContacts(f),
@@ -327,6 +344,45 @@ export function withoutNoDefectsSentence(text: string): string {
     // a paragraph that held only the sentence leaves no gap
     .replace(/\n{3,}/g, "\n\n")
     .replace(/^\n+|\n+$/g, "");
+}
+
+/**
+ * The inspection without its deleted photos (item 11; the server lists them in `deletedPhotoIds`). Every link to one is taken out of each
+ * section's photos, answers, fields and defects, so the report never prints, numbers or counts it (the photos after it close up: its
+ * number is free). "Exclude from report" (excludedPhotoUrls) is different: that photo is still the inspection's, still in the zip.
+ * For printing and showing only -- never saved, so a Restore puts the photo back where it was.
+ */
+export function withoutDeletedPhotos<T extends { deletedPhotoIds?: string[]; sections: unknown[] }>(inspection: T): T {
+  const deleted = new Set((inspection.deletedPhotoIds ?? []).map((id) => id.toLowerCase()));
+  if (!deleted.size) return inspection;
+  const isDeleted = (v: unknown) => typeof v === "string" && deleted.has(/\/media\/([0-9a-f-]{36})/i.exec(v)?.[1]?.toLowerCase() ?? "");
+  const strip = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.filter((x) => !isDeleted(x)).map(strip);
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, strip(x)]));
+    return v;
+  };
+  return { ...inspection, sections: inspection.sections.map(strip) as T["sections"] };
+}
+
+/** True when this photo link is one of the inspection's deleted photos (see withoutDeletedPhotos). */
+export function isDeletedPhoto(inspection: { deletedPhotoIds?: string[] }, url: string): boolean {
+  const id = /\/media\/([0-9a-f-]{36})/i.exec(url)?.[1]?.toLowerCase();
+  return !!id && (inspection.deletedPhotoIds ?? []).some((d) => d.toLowerCase() === id);
+}
+
+/**
+ * True when the inspection's Description says the building has one storey: Dilapidation / House "Construction is: Single storey house",
+ * Commercial "Design: Single storey", Apartment "Number of storeys: 1" (typed). Every room is then on the ground floor and the report
+ * prints no "Ground Floor" sub-heading (manager feedback Dec 2026, item 10): the floor question is required on every room, so a
+ * single-storey inspection always answers "Ground floor", and the room text, composed one section at a time, cannot see the storeys.
+ * Report types with no storey question (Investigations, Pre-Purchase) are never single-storey here, so they print as before.
+ */
+export function isSingleStorey(inspection: { sections: { key?: string; id: string; answers?: unknown }[] }): boolean {
+  const answers = inspection.sections.find((s) => (s.key ?? s.id) === "description")?.answers as Record<string, unknown> | undefined;
+  if (!answers) return false;
+  if (answers.constructionIs === "single_storey_house" || answers.buildingDesign === "single_storey") return true;
+  const storeys = typeof answers.storeys === "string" ? answers.storeys.trim().toLowerCase() : "";
+  return /^(?:1|one|single)(?:\s*-?\s*storeys?)?$/.test(storeys);
 }
 
 /**

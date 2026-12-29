@@ -45,7 +45,8 @@ async function printAll(webRoot, server) {
 
   // PPI House's "Cracking photos" (Dec 24 2026, align-crack-photos-dec24-2026.ts) is left unanswered: every other answer is picked by
   // position, so they stay as they were, and the report must print exactly as before for them.
-  const ADDED = new Set(["crackingPhotos"]);
+  // The same for Dilapidation / House's roof "Comments are based on" (Dec 24 2026 part 3, align-manager-dec24-3-2026.ts).
+  const ADDED = new Set(["crackingPhotos", "commentsBasedOn"]);
   function answersFor(fields, v, depth = 0) {
     const a = {};
     (fields ?? []).filter((f) => !ADDED.has(f.key)).forEach((f, i) => {
@@ -84,8 +85,17 @@ async function printAll(webRoot, server) {
   // And for the Description forms before "Is the property under construction?" (align-dilap-construction-stage-dec2026.ts).
   const preForms = (file) => JSON.parse(readFileSync(resolve(webRoot, "tests/fixtures", file), "utf8")).sections;
   const PRE_DEC2026_2 = { ...preForms("dilap-forms-pre-defect-question.json"), ...preForms("templates-pre-dec2026-2.json"), ...preForms("description-pre-construction-stage.json") };
-  const answerFields = (p, key, fields) =>
-    p === "dilapidation|residential_house" && PRE_DEC2026[key] ? PRE_DEC2026[key].fields : PRE_DEC2026_2[`${p}|${key}`]?.fields ?? fields;
+  // And "Appliances" in the internal areas' obscured lists (Dec 24 2026 part 3): the answers are made from the lists without it.
+  const APPLIANCES_IN = { "dilapidation|residential_house": ["obscuredBy"], "dilapidation|apartment": ["obscuredBy"], "dilapidation|commercial_properties": ["wh_obscuredBy", "prod_obscuredBy", "hard_obscuredBy", "pfl_obscuredBy"] };
+  const withoutAppliances = (fields, keys) => fields.map((f) => ({
+    ...f,
+    ...(keys.includes(f.key) && f.options ? { options: f.options.filter((o) => o.value !== "appliances") } : {}),
+    ...(f.itemFields ? { itemFields: withoutAppliances(f.itemFields, keys) } : {}),
+  }));
+  const answerFields = (p, key, fields) => {
+    const from = p === "dilapidation|residential_house" && PRE_DEC2026[key] ? PRE_DEC2026[key].fields : PRE_DEC2026_2[`${p}|${key}`]?.fields ?? fields;
+    return key === "internal_areas" && APPLIANCES_IN[p] ? withoutAppliances(from, APPLIANCES_IN[p]) : from;
+  };
 
   const out = {};
 

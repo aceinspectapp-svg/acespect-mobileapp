@@ -15,7 +15,7 @@ export function deletedGroups(photos: DeletedPhoto[]): PhotoWindowGroup[] {
   const groups = new Map<string, PhotoWindowGroup>();
   for (const p of photos) {
     const id = `${p.at} ${p.by ?? ""}`;
-    const group = groups.get(id) ?? { id, name: `Deleted ${whenInMelbourne(p.at)}${p.by ? ` by ${p.by}` : ""}`, photos: [] };
+    const group = groups.get(id) ?? { id, name: `Deleted ${whenInMelbourne(p.at)}${p.by ? ` by ${p.by}` : ""}`, ...(p.reason ? { note: `Reason: ${p.reason}` } : {}), photos: [] };
     group.photos.push({ url: p.url, caption: listed(p.sections) });
     groups.set(id, group);
   }
@@ -46,7 +46,7 @@ export function InspectionPhotosWindow({ inspectionId, sections, firstId, canEdi
   /** The section being reviewed: listed first. */
   firstId?: string;
   canEdit: boolean;
-  onDelete: (urls: string[]) => Promise<{ photos: string[]; sections: string[] }>;
+  onDelete: (urls: string[], reason?: string) => Promise<{ photos: string[]; sections: string[] }>;
   onRestore: (ids: string[]) => Promise<{ photos: string[]; sections: string[]; atEnd: string[] }>;
   onClose: () => void;
 }) {
@@ -79,8 +79,8 @@ export function InspectionPhotosWindow({ inspectionId, sections, firstId, canEdi
       setBusy(false);
     }
   }
-  const remove = () => run(async () => {
-    const got = await onDelete(chosen);
+  const remove = (reason?: string) => run(async () => {
+    const got = await onDelete(chosen, reason);
     return { text: `${photosWord(got.photos.length)} deleted from ${listed(got.sections)}.`, undo: got.photos };
   });
   const restore = (ids: string[]) => run(async () => {
@@ -88,7 +88,7 @@ export function InspectionPhotosWindow({ inspectionId, sections, firstId, canEdi
     const moved = got.atEnd.length ? ` ${listed(got.atEnd)} ${got.atEnd.length === 1 ? "was" : "were"} changed since, so there ${got.photos.length === 1 ? "it is" : "they are"} with the section's other photos.` : "";
     return { text: `${photosWord(got.photos.length)} restored to ${listed(got.sections)}.${moved}` };
   });
-  const answer = (yes: boolean) => { setAsking(false); if (yes) void remove(); };
+  const answer = (yes: boolean, reason?: string) => { setAsking(false); if (yes) void remove(reason); };
   const chosenIds = deleted.filter((p) => chosen.some((u) => photoKey(u) === photoKey(p.url))).map((p) => p.id);
   const ready = chosen.length > 0 && !busy;
 
@@ -136,7 +136,7 @@ export function InspectionPhotosWindow({ inspectionId, sections, firstId, canEdi
         </>
       }
     >
-      {asking && <PhotoConfirm message={deleteQuestion(chosen.length, sectionsWith(inspectionPhotoSources(sections), chosen))} ok={`Delete ${photosWord(chosen.length)}`} danger onAnswer={answer} />}
+      {asking && <PhotoConfirm message={deleteQuestion(chosen.length, sectionsWith(inspectionPhotoSources(sections), chosen))} ok={`Delete ${photosWord(chosen.length)}`} danger askReason onAnswer={answer} />}
     </PhotoWindow>
   );
 }

@@ -4,12 +4,13 @@ import { InlineText } from "../components/InlineText";
 import { canEditInspection } from "../reviewerQueue";
 import { ArrowLeft, Printer, Download, FileText, Lock } from "lucide-react";
 import type { FormSection } from "../mockData";
-import { buildReportHeader, withExcludedPhotosRemoved, withoutRetiredSentences } from "../report";
+import { buildReportHeader, isSingleStorey, withExcludedPhotosRemoved, withoutDeletedPhotos, withoutRetiredSentences } from "../report";
 import { useAppData, useInspectionDetail } from "../data";
 import { openReportFile, prepareReports, reportFileName, signInAgainHref, type ReadyReport } from "../reportFile";
 import { SignInAgainError } from "../reportJob";
 import { reportBackAction, reviewPagePath } from "../reportPage";
 import { ReportCover } from "../components/ReportCover";
+import { headingText, ReportHeadingsContext } from "../components/SectionHeading";
 import { FinalReportVersions } from "../components/FinalReportVersions";
 import { getReportLock, REPORT_LOCKED_MESSAGE } from "../finalReports";
 import { reportReview } from "../reportReview";
@@ -34,6 +35,9 @@ import { orderedPieces, type ReportPiece } from "../reportParts";
 import { PrePurchaseReportBody, usePrePurchaseSections } from "../prepurchase/PrePurchaseReport";
 import { PostDilapReportBody, useInspectionOriginal } from "../postdilap/PostDilapReport";
 
+/** No headings of the inspection's own (item 13): the template's throughout. */
+const NO_HEADINGS: Record<string, string> = {};
+
 /** Slug used to group sections — backend `key`, or `id` for mock data. */
 const slug = (s: Pick<FormSection, "id" | "key">): string => s.key ?? s.id;
 
@@ -49,7 +53,10 @@ export function ReportView() {
   const canEditText = !!currentUser && !(typeof navigator !== "undefined" && navigator.webdriver);
   const { inspection: loaded, loadingDetail } = useInspectionDetail(id);
   // Printed without "No defects were observed.", which an older saved section text can still hold (report.ts).
-  const inspection = useMemo(() => (loaded ? withoutRetiredSentences(loaded) : loaded), [loaded]);
+  // Deleted photos (item 11) are never printed, numbered or counted.
+  const inspection = useMemo(() => (loaded ? withoutRetiredSentences(withoutDeletedPhotos(loaded)) : loaded), [loaded]);
+  // One storey: no "Ground Floor" sub-heading (report.ts isSingleStorey).
+  const singleStorey = !!inspection && isSingleStorey(inspection);
   // The report type decides which wording applies (see wording/registry.ts).
   const reportWording = wordingFor(reportProfileOf(inspection?.type ?? "", inspection?.propertyType ?? ""));
   // A Construction Stage inspection has its own report layout (undefined while its templates load).
@@ -178,7 +185,7 @@ export function ReportView() {
   // needing their own filter here.
   const conditionSummaryCategories: ConditionSummaryCategory[] = bodySections
     .map((s) => ({
-      sectionName: reportWording.sectionTitle?.(slug(s), s.answers as AnswerTree | undefined) || s.name,
+      sectionName: headingText(inspection?.sectionHeadings, s.key, reportWording.sectionTitle?.(slug(s), s.answers as AnswerTree | undefined) || s.name),
       anchorId: sectionAnchorId(s.id),
       rows: (s.fields as unknown as { conditionSummary?: ConditionSummaryRow[] }).conditionSummary ?? [],
     }))
@@ -361,6 +368,8 @@ export function ReportView() {
           ...(construction || prePurchase ? {} : DILAPIDATION_BRAND),
         }}
       >
+        {/* The reviewer's own headings for this inspection (item 13), printed in place of the template's. */}
+        <ReportHeadingsContext.Provider value={inspection.sectionHeadings ?? NO_HEADINGS}>
         {postDilap ? (
           <PostDilapReportBody inspection={inspection} original={postDilap} header={r} />
         ) : construction ? (
@@ -455,6 +464,7 @@ export function ReportView() {
         </PhotoNumberProvider>
           </>
         )}
+        </ReportHeadingsContext.Provider>
       </div>
       )}
     </div>
@@ -520,6 +530,8 @@ export function ReportView() {
               generalPhotos={piece?.generalPhotos?.filter((url) => withExcludedPhotosRemoved(s).photos.includes(url))}
               untaggedDefects={piece?.untaggedDefects ?? true}
               showHeading={piece?.showHeading ?? true}
+              headingSlot={piece?.headingSlot}
+              singleStorey={singleStorey}
               archiveUrl={
                 // Only for sections that have photos at all (judged on the unfiltered section, so a section whose
                 // photos were all left out of the report still points to its archive).

@@ -1,3 +1,4 @@
+import { sectionHeadingOf, storedHeadings } from '../../lib/sectionHeadings';
 import { savedFrom, takeSaveNumber } from './saveNumber';
 import { Prisma } from '@prisma/client';
 import { reportClientNameFrom, syncClientFromJobInfo } from './jobInfoClient';
@@ -5,13 +6,22 @@ import { prisma } from '../../lib/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { audit, diffFields, firstWithin } from '../../lib/auditTrail';
 import { enqueueReview } from '../../lib/queue';
-import { deletedAmong } from '../../lib/deletedPhotos';
+import { deletedAmong, withoutDeletedPhotos } from '../../lib/deletedPhotos';
 import { signMediaLinks } from '../../lib/mediaLinks';
 import { noteResubmitted, storedRevisions } from '../web/returnToInspector.service';
 import { SubmitInspectionInput, SyncSectionInput, UpdateInspectionInput } from './inspections.schemas';
 import { sectionCreateData } from './sectionCreateData';
 import { mergeSections, MergeResult } from './sectionMerge';
 import { assertHolder, holderOf } from './holder';
+import { deletedPhotosService } from '../web/deletedPhotos.service';
+import { removeMediaIds } from '../web/photoEdit';
+
+/**
+ * The photos the inspector deleted on the phone (each section's `deletedPhotos`), deleted on the server before the sections are saved, so
+ * their files leave the job's folder. Called once the inspector is known to hold the draft. The save itself takes them out of the sections.
+ */
+const applyPhoneDeletions = (inspectionId: string, sections: { deletedPhotos?: string[] }[], inspectorId: string): Promise<void> =>
+  deletedPhotosService.removeFromPhone(inspectionId, sections.flatMap((s) => s.deletedPhotos ?? []), inspectorId);
 
 export { sectionCreateData } from './sectionCreateData';
 
@@ -32,6 +42,7 @@ async function syncSection(inspectorId: string, id: string, input: SyncSectionIn
   const existing = await prisma.inspection.findUnique({ where: { id }, select: { id: true, inspectorId: true, withInspectorId: true, status: true, jobNo: true, egnyteStatus: true } });
   if (existing) assertHolder(existing, inspectorId);
   if (existing && existing.status !== 'DRAFT') throw new ApiError(409, 'This inspection has already been sent for review', 'NOT_A_DRAFT');
+  if (existing) await applyPhoneDeletions(id, [input.section], inspectorId);
 
   const top = {
     inspectionType: input.inspectionType,
@@ -199,6 +210,7 @@ async function submit(inspectorId: string, input: SubmitInspectionInput) {
     return { inspection: await prisma.inspection.findUniqueOrThrow({ where: { id: existing.id } }), mode: 'unchanged' as const };
   }
   if (existing) {
+    await applyPhoneDeletions(existing.id, input.sections, inspectorId);
     const { sections: _sections, ...fields } = data;
     // The full set: each section is matched to the stored one and keeps its review when its answers and photos did not change; a section
     // missing from the set was removed (sectionMerge.ts).
@@ -280,6 +292,7 @@ async function requireOwnDraft(id: string, inspectorId: string) {
  */
 async function update(id: string, inspectorId: string, input: UpdateInspectionInput) {
   await requireOwnDraft(id, inspectorId);
+  if (input.sections) await applyPhoneDeletions(id, input.sections, inspectorId);
   const before = await prisma.inspection.findUnique({ where: { id }, select: { jobNo: true, address: true, suburb: true, client: true, notes: true, overallProgress: true } });
 
   let merged: MergeResult | null = null;
@@ -496,6 +509,13 @@ async function draftForEdit(id: string, inspectorId: string, mode: 'returned' | 
   if (mode === 'returned' && (row.status !== 'DRAFT' || !row.returnedAt)) throw new ApiError(409, 'This inspection is not waiting for your changes.', 'NOT_RETURNED');
   if (mode === 'continue' && row.status !== 'DRAFT') throw new ApiError(409, 'This inspection has already been sent for review', 'NOT_A_DRAFT');
   const ids = referencedPhotoIds(row.sections);
+  // A deleted photo does not go back to the phone.
+  const deleted = await deletedAmong(prisma, ids.map((i) => i.toLowerCase()));
+  for (const s of deleted.length ? row.sections : []) {
+    const { answers, fields, reportText, photos } = s;
+    Object.assign(s, removeMediaIds({ answers, fields, reportText, photos }, deleted));
+    for (const d of s.damages) d.photos = removeMediaIds(d.photos, deleted);
+  }
   let maxNumber = 0;
   for (let i = 0; i < ids.length; i += 1000) {
     const photos = await prisma.photo.findMany({ where: { id: { in: ids.slice(i, i + 1000) } }, select: { storageKey: true } });
@@ -625,7 +645,9 @@ async function getBaselineSections(assignedInspectionId: string, inspectorId: st
   if (assigned.inspectorId !== inspectorId) throw ApiError.forbidden('This job is not assigned to you');
   if (!assigned.baselineInspection) throw ApiError.notFound('This job has no baseline set');
 
-  return signMediaLinks(assigned.baselineInspection.sections.map((s) => ({
+  // A photo deleted since is not shown from the baseline either.
+  const sections = await withoutDeletedPhotos(prisma, assigned.baselineInspection.sections);
+  return signMediaLinks(sections.map((s) => ({
     key: s.key,
     name: s.name,
     reportText: s.reportText,
@@ -694,9 +716,11 @@ async function uploadPhoto(
  * each image individually.
  */
 async function getSectionPhotos(sectionId: string): Promise<{ name: string; photos: string[] }> {
-  const section = await prisma.section.findUnique({ where: { id: sectionId }, select: { name: true, photos: true } });
+  const section = await prisma.section.findUnique({ where: { id: sectionId }, select: { key: true, name: true, photos: true, inspection: { select: { sectionHeadings: true } } } });
   if (!section) throw ApiError.notFound('Section not found');
-  return { name: section.name, photos: (section.photos as unknown as string[] | null) ?? [] };
+  // A deleted photo is in no download. Named by its heading as the reviewer edited it, if they did (item 13).
+  const photos = await withoutDeletedPhotos(prisma, (section.photos as unknown as string[] | null) ?? []);
+  return { name: sectionHeadingOf(storedHeadings(section.inspection.sectionHeadings), section.key, section.name), photos };
 }
 
 /** The photo ids a value holds anywhere inside it (photo lists, answers, defect details): every `/api/v1/media/<id>` link, in order. */
@@ -713,26 +737,30 @@ function mediaIdsIn(value: unknown, out: string[]): void {
 /**
  * Every photo of one inspection, grouped by section in report order: the section's own photos, then the photos inside its answers
  * (rows, defect details) and its damage records. A photo used in several places is listed once, under the first section it appears in.
- * Photos a reviewer left out of the report are still included -- they are still the inspection's original photos.
+ * Photos a reviewer left out of the report are still included -- they are still the inspection's original photos. Deleted photos are
+ * not (web/deletedPhotos.service.ts): they are in no download and in no count. A section is named by its heading as the reviewer edited it, if
+ * they did (item 13, lib/sectionHeadings.ts), as in the report.
  */
 async function getInspectionPhotos(inspectionId: string): Promise<{ jobNo: string | null; sections: { name: string; photoIds: string[] }[] }> {
   const inspection = await prisma.inspection.findUnique({
     where: { id: inspectionId },
     select: {
       jobNo: true,
-      sections: { orderBy: { order: 'asc' }, select: { name: true, photos: true, answers: true, damages: { orderBy: { order: 'asc' }, select: { photos: true } } } },
+      sectionHeadings: true,
+      sections: { orderBy: { order: 'asc' }, select: { key: true, name: true, photos: true, answers: true, damages: { orderBy: { order: 'asc' }, select: { photos: true } } } },
     },
   });
   if (!inspection) throw ApiError.notFound('Inspection not found');
+  const headings = storedHeadings(inspection.sectionHeadings);
   const seen = new Set<string>();
-  const sections = inspection.sections
+  const sections = (await withoutDeletedPhotos(prisma, inspection.sections))
     .map((s) => {
       const ids: string[] = [];
       mediaIdsIn(s.photos, ids);
       mediaIdsIn(s.answers, ids);
       for (const d of s.damages) mediaIdsIn(d.photos, ids);
       const photoIds = ids.filter((id) => (seen.has(id) ? false : (seen.add(id), true)));
-      return { name: s.name, photoIds };
+      return { name: sectionHeadingOf(headings, s.key, s.name), photoIds };
     })
     .filter((s) => s.photoIds.length > 0);
   return { jobNo: inspection.jobNo, sections };

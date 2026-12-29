@@ -22,6 +22,9 @@ export function ReportCover({ header: r, compact = false }: { header: ReportHead
       compact={compact}
       logo={<HouspectVictoriaLogo />}
       reportDate={r.reportDate}
+      // Manager feedback 24 Dec 2026, part 3, point 15: the top date is the date the report is produced, so it says so (the inspection's
+      // own date is the "Inspection Date" row below). Which reports say it: report.ts buildReportHeader.
+      reportDateLabel={r.reportDateLabel}
       clientName={r.clientName}
       clientNotes={clientNoteLines(r.clientEmail, r.attention)}
       references={[

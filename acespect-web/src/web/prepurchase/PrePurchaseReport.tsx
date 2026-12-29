@@ -29,6 +29,7 @@ import {
 } from "./scopeText";
 import { PPI_GLOSSARY_BLOCKS, PPI_GLOSSARY_TITLE, PPI_MAINTENANCE_BLOCKS, PPI_MAINTENANCE_TITLE, PPI_TERMS_BLOCKS, PPI_TERMS_TITLE } from "./termsText";
 import { SubHeading } from "../construction/ConstructionReport";
+import { headingText, HeadingText, partSlot, useHeadings } from "../components/SectionHeading";
 import { commercialElementRows } from "./commercialSummary";
 import { generalPhotosOf } from "../components/ReportSection";
 import { markedKeys, markedPhotos, photoKey, splitParts } from "../reportParts";
@@ -225,9 +226,11 @@ export function PrePurchaseReportBody({ inspection, sections, header }: { inspec
   const description = body.find((s) => slug(s).startsWith("description"));
   const front = frontPhotosOf(description);
   // Every other section with something to print, in the template's order (no heading is printed with nothing under it).
+  // Each heading as the reviewer edited it for this inspection, if they did (item 13); the template's otherwise.
+  const headings = useHeadings();
   const rest = orderedPrePurchaseSections(body.filter((s) => s !== description && (s.reportText.trim() || s.photos.length > 0 || s.damages.length > 0)));
   const summary: SummarySection[] = rest.map(({ section: s, heading }) => ({
-    heading, anchorId: `section-${s.id}`, rows: (s.fields as unknown as { conditionSummary?: ConditionSummaryRow[] }).conditionSummary ?? [],
+    heading: headingText(headings, s.key, heading), anchorId: `section-${s.id}`, rows: (s.fields as unknown as { conditionSummary?: ConditionSummaryRow[] }).conditionSummary ?? [],
   }));
   const hasSummary = summary.some((c) => c.rows.length > 0);
   const siteAccess = siteAccessSentences(body);
@@ -286,9 +289,9 @@ export function PrePurchaseReportBody({ inspection, sections, header }: { inspec
           </div>
 
           {rest.map(({ section: s, heading }) => (
-            <div key={s.id} id={`section-${s.id}`} className="report-page-break" data-ppi-title={heading}>
+            <div key={s.id} id={`section-${s.id}`} className="report-page-break" data-ppi-title={headingText(headings, s.key, heading)}>
               <KeepTogether>
-                <Heading>{heading}</Heading>
+                <Heading><HeadingText slot={s.key} template={heading} /></Heading>
                 {hasSummary && <Back href="#summary" />}
               </KeepTogether>
               <ReportSection section={withExcludedPhotosRemoved(s)} showHeading={false} hideDamageText />
@@ -349,6 +352,8 @@ export interface CommercialPiece {
   section: FormSection;
   /** The template's heading it prints under (none: printed straight under the main title). */
   heading?: string;
+  /** Where that heading is kept when the reviewer edits it (item 13): a part's by its text ("PART::<heading>"), else the section's key. */
+  headingSlot?: string;
   /** The anchor the Condition Summary links to (the section's first piece). */
   anchor?: string;
   /** The photos printed after it: on a section's last piece, its photos no part names and no defect holds; none on the others. */
@@ -408,6 +413,7 @@ export function commercialPieces(printable: FormSection[]): { title: string; pie
       ranked.push({
         section: { ...s, id: `${s.id}:${i}`, name: heading ?? "", reportText: p.text, damages },
         heading,
+        ...(heading === undefined ? {} : { headingSlot: titled && p.title !== undefined ? partSlot(p.title) : s.key }),
         anchor: i === 0 ? `section-${raw.id}` : undefined,
         generalPhotos: last ? rest : [],
         untaggedDefects: last,
@@ -432,6 +438,8 @@ export function commercialPieces(printable: FormSection[]): { title: string; pie
 
 function PrePurchaseCommercialBody({ inspection, sections, header }: { inspection: Inspection; sections: FormSection[]; header: ReportHeader }) {
   const originals = useOriginalPhotosLink(inspection.id);
+  // Each heading as the reviewer edited it for this inspection, if they did (item 13).
+  const headings = useHeadings();
   const fullDownloadUrl = originals.url || inspection.photoArchiveUrl;
   const body = sections.filter((s) => !slug(s).startsWith("job-info"));
   const description = body.find((s) => slug(s).startsWith("description"));
@@ -503,8 +511,8 @@ function PrePurchaseCommercialBody({ inspection, sections, header }: { inspectio
               {p.pieces.map((piece, i) => {
                 const sub = piece.heading && piece.heading !== p.pieces[i - 1]?.heading ? piece.heading : undefined;
                 return (
-                  <div key={piece.section.id} id={piece.anchor} data-ppi-section={piece.heading ?? p.title}>
-                    {sub && <SubHeading>{sub}</SubHeading>}
+                  <div key={piece.section.id} id={piece.anchor} data-ppi-section={piece.heading === undefined ? p.title : headingText(headings, piece.headingSlot, piece.heading)}>
+                    {sub && <SubHeading><HeadingText slot={piece.headingSlot} template={sub} /></SubHeading>}
                     <ReportSection section={piece.section} showHeading={false} hideDamageText generalPhotos={piece.generalPhotos} untaggedDefects={piece.untaggedDefects} />
                   </div>
                 );

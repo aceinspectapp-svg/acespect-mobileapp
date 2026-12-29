@@ -304,6 +304,8 @@ function body(snap: DraftSnapshot, section: Sec, pendingPhotos: number) {
       photos: section.photos ?? [],
       damages: (section.damages ?? []).map((d, i) => ({ type: d.type || 'Defect', location: d.location ?? '', direction: d.direction ?? '', widthMm: d.widthMm ?? 0, lengthMm: d.lengthMm ?? 0, notes: d.notes ?? '', photos: d.photos ?? [], order: i })),
       pendingPhotos,
+      // Photos deleted on the phone after they were uploaded: the server deletes them before saving the section.
+      ...(top.deletedPhotos?.length ? { deletedPhotos: top.deletedPhotos } : {}),
     },
   };
 }

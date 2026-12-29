@@ -11,6 +11,8 @@ const C = COVER_COLORS;
 
 export interface CoverPageProps {
   reportDate: string;
+  /** Said before the date on the same line ("Report Date: Thursday, 24 December 2026"); the Construction and PPI covers have none. */
+  reportDateLabel?: string;
   clientName: string;
   /** Smaller grey lines under the client's name: "Attn: ...", "Via email: ..." (report.ts clientNoteLines). A "Via email:" line is in italics, as in the office template. */
   clientNotes?: string[];
@@ -48,7 +50,7 @@ export function CoverPage(p: CoverPageProps) {
           {p.logo}
         </div>
       )}
-      <div data-cover="date" style={{ fontWeight: 700, fontSize: `${base + 1}px`, margin: "0 0 14px" }}>{p.reportDate}</div>
+      <div data-cover="date" style={{ fontWeight: 700, fontSize: `${base + 1}px`, margin: "0 0 14px" }}>{p.reportDateLabel ? `${p.reportDateLabel}: ` : ""}{p.reportDate}</div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px" }}>
         <div data-cover="client">
           <div data-cover="label" style={label}>Client</div>

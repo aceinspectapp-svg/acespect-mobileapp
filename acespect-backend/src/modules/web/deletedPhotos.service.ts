@@ -5,12 +5,14 @@
  *
  * All of a photograph goes: the original and every rotated, cropped or resized copy of it. Refused, like the other photo tools, to anyone
  * who does not hold the review, while the inspector has the inspection, and for a section that is approved.
+ *
+ * The inspector's phone deletes photos too, from a draft it holds (removeFromPhone): an admin can restore those once it is sent for review.
  */
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { audit } from '../../lib/auditTrail';
-import { lockInspection } from '../../lib/deletedPhotos';
+import { deletedAmong, lockInspection } from '../../lib/deletedPhotos';
 import { signDeletedPhotoUrl } from '../../lib/mediaLinks';
 import { DELETED_FOLDER, settleDeletedFiles } from '../../lib/storage';
 import { canEdit, isAdmin, isWithInspector, type Actor } from './assignment.rules';
@@ -39,11 +41,17 @@ const uses = (value: unknown, ids: Set<string>): boolean => [...photoIdsIn(value
 const listed = (names: string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 const photosWord = (n: number): string => `${n} photo${n === 1 ? '' : 's'}`;
 
-/** The inspection, held until the change is saved, once `actor` may change its photos. */
-async function hold(tx: Tx, inspectionId: string, actor: Actor) {
+/** The inspection, held until the change is saved. */
+async function load(tx: Tx, inspectionId: string) {
   await lockInspection(tx, inspectionId);
   const insp = await tx.inspection.findUnique({ where: { id: inspectionId }, select: { id: true, jobNo: true, reviewerId: true, status: true, returnedAt: true, egnytePath: true, sections: SECTIONS } });
   if (!insp) throw ApiError.notFound('Inspection not found');
+  return insp;
+}
+
+/** The same, once `actor` may change its photos. */
+async function hold(tx: Tx, inspectionId: string, actor: Actor) {
+  const insp = await load(tx, inspectionId);
   if (!canEdit(actor, insp)) {
     throw new ApiError(403, insp.reviewerId ? 'This inspection is assigned to another reviewer, so only they (or an admin) can change it.' : 'Assign this inspection to yourself before editing it.', 'NOT_ASSIGNEE');
   }
@@ -95,36 +103,62 @@ async function save(tx: Tx, section: { id: string; damages: { id: string }[] }, 
 const saveOriginal = (tx: Tx, id: string, sections: unknown) =>
   tx.baselineReport.update({ where: { id }, data: { sections: json(sections), photoCount: originalPhotoCount(sections) } });
 
-async function remove(inspectionId: string, urls: string[], actor: Actor) {
-  const asked = photoIdsIn(urls);
-  if (asked.size === 0) throw ApiError.badRequest('That is not a photo link');
-  const done = await prisma.$transaction(async (tx) => {
-    const insp = await hold(tx, inspectionId, actor);
-    const here = photoIdsIn(insp.sections.map(linksOf));
-    const photos = [...asked].filter((id) => here.has(id));
-    if (photos.length === 0) throw new ApiError(404, 'Those photos are not in this inspection any more. Reload the page to see its photos as they are now.', 'PHOTO_NOT_HERE');
-    const gone = await everyVersion(tx, photos);
-    const sections = insp.sections.filter((s) => uses(linksOf(s), gone));
-    refuseApproved(sections);
-    const originals = (await tx.baselineReport.findMany({ where: { sourceInspectionId: inspectionId }, select: { id: true, sections: true } })).filter((o) => uses(o.sections, gone));
-    const deletion = await tx.photoDeletion.create({
-      data: { inspectionId, byId: actor.id, folder: insp.egnytePath, originals: json(originals), sections: json(sections.map((s) => ({ id: s.id, key: s.key, name: s.name, ...linksOf(s) }) satisfies Kept)) },
-    });
-    await tx.photo.updateMany({ where: { id: { in: [...gone] }, deletionId: null }, data: { deletionId: deletion.id } });
-    for (const s of sections) await save(tx, s, sectionWithout(linksOf(s), gone));
-    for (const o of originals) await saveOriginal(tx, o.id, removeMediaIds(o.sections, gone));
-    const versions = await tx.photo.findMany({ where: { id: { in: [...gone] } }, select: { id: true, editedFromId: true, edit: true } });
-    return { jobNo: insp.jobNo, photos: [...new Set(photos.map(photographOf(versions)))], gone: [...gone], sections: sections.map((s) => ({ key: s.key, name: s.name })) };
-  }, { timeout: 30_000, maxWait: 10_000 });
+/** Marks the photos `asked` that are in this inspection as deleted, with a copy of the sections as they are. Null: none of them is in it. */
+async function setApart(tx: Tx, insp: Awaited<ReturnType<typeof load>>, asked: Set<string>, byId: string, reason: string | null) {
+  const inspectionId = insp.id;
+  const here = photoIdsIn(insp.sections.map(linksOf));
+  const already = new Set(await deletedAmong(tx, asked));
+  const photos = [...asked].filter((id) => here.has(id) && !already.has(id));
+  if (photos.length === 0) return null;
+  const gone = await everyVersion(tx, photos);
+  const sections = insp.sections.filter((s) => uses(linksOf(s), gone));
+  const originals = (await tx.baselineReport.findMany({ where: { sourceInspectionId: inspectionId }, select: { id: true, sections: true } })).filter((o) => uses(o.sections, gone));
+  const deletion = await tx.photoDeletion.create({
+    data: { inspectionId, byId, folder: insp.egnytePath, originals: json(originals), sections: json(sections.map((s) => ({ id: s.id, key: s.key, name: s.name, ...linksOf(s) }) satisfies Kept)) },
+  });
+  await tx.photo.updateMany({ where: { id: { in: [...gone] }, deletionId: null }, data: { deletionId: deletion.id, deleteReason: reason } });
+  for (const o of originals) await saveOriginal(tx, o.id, removeMediaIds(o.sections, gone));
+  const versions = await tx.photo.findMany({ where: { id: { in: [...gone] } }, select: { id: true, editedFromId: true, edit: true } });
+  return { jobNo: insp.jobNo, photos: [...new Set(photos.map(photographOf(versions)))], gone, sections };
+}
 
-  const waiting = await settleDeletedFiles(done.gone);
+/** Moves the files of photos just deleted out of the job's folder, and records it. */
+async function finish(inspectionId: string, done: NonNullable<Awaited<ReturnType<typeof setApart>>>, category: 'web' | 'mobile', reason: string | null) {
+  const waiting = await settleDeletedFiles([...done.gone]);
   const names = done.sections.map((s) => s.name);
   await audit({
-    category: 'web', action: 'photo.delete', inspectionId, jobNo: done.jobNo, target: { type: 'Inspection', id: inspectionId, label: done.jobNo },
-    message: `${photosWord(done.photos.length)} deleted from ${listed(names)}`,
-    metadata: { photos: done.photos, sections: done.sections.map((s) => s.key), ...(waiting ? { filesWaiting: waiting } : {}) },
+    category, action: 'photo.delete', inspectionId, jobNo: done.jobNo, target: { type: 'Inspection', id: inspectionId, label: done.jobNo },
+    message: `${photosWord(done.photos.length)} deleted from ${listed(names)}${reason ? `: ${reason}` : ''}`,
+    metadata: { photos: done.photos, sections: done.sections.map((s) => s.key), ...(reason ? { reason } : {}), ...(waiting ? { filesWaiting: waiting } : {}) },
   });
-  return { photos: done.photos, versions: done.gone, sections: names };
+  return { photos: done.photos, versions: [...done.gone], sections: names };
+}
+
+async function remove(inspectionId: string, urls: string[], actor: Actor, why?: string) {
+  const asked = photoIdsIn(urls);
+  if (asked.size === 0) throw ApiError.badRequest('That is not a photo link');
+  const reason = why?.trim() || null;
+  const done = await prisma.$transaction(async (tx) => {
+    const got = await setApart(tx, await hold(tx, inspectionId, actor), asked, actor.id, reason);
+    if (!got) throw new ApiError(404, 'Those photos are not in this inspection any more. Reload the page to see its photos as they are now.', 'PHOTO_NOT_HERE');
+    refuseApproved(got.sections);
+    for (const s of got.sections) await save(tx, s, sectionWithout(linksOf(s), got.gone));
+    return got;
+  }, { timeout: 30_000, maxWait: 10_000 });
+  return finish(inspectionId, done, 'web', reason);
+}
+
+/**
+ * Photos the inspector deleted on the phone, which holds the draft (the caller has checked that). The sections are left alone: the phone's
+ * own save takes the photos out of them, so it still counts as the inspector's change (sectionMerge.ts) and an approved section is reviewed
+ * again. The phone sends its whole list with every save: a photo deleted already, or not in the inspection, is passed over.
+ */
+async function removeFromPhone(inspectionId: string, urls: string[], inspectorId: string): Promise<void> {
+  const asked = photoIdsIn(urls);
+  if (asked.size === 0 || (await deletedAmong(prisma, asked)).length === asked.size) return;
+  const reason = 'Deleted on the phone';
+  const done = await prisma.$transaction(async (tx) => setApart(tx, await load(tx, inspectionId), asked, inspectorId, reason), { timeout: 30_000, maxWait: 10_000 });
+  if (done) await finish(inspectionId, done, 'mobile', reason);
 }
 
 /** The deleted photos `actor` may put back, the latest first: an admin all of them, a reviewer those they deleted. */
@@ -135,7 +169,7 @@ async function list(inspectionId: string, actor: Actor) {
   const deletions = await prisma.photoDeletion.findMany({
     where: { inspectionId, ...(isAdmin(actor) ? {} : { byId: actor.id }) },
     orderBy: [{ at: 'desc' }, { id: 'desc' }],
-    include: { photos: { select: { id: true, editedFromId: true, edit: true, storageKey: true } } },
+    include: { photos: { select: { id: true, editedFromId: true, edit: true, storageKey: true, deleteReason: true } } },
   });
   // Files that could not be moved when they were deleted (storage was out of reach) are moved now.
   const left = deletions.flatMap((d) => d.photos).filter((p) => p.storageKey && !p.storageKey.includes(`${DELETED_FOLDER}/`));
@@ -156,7 +190,7 @@ async function list(inspectionId: string, actor: Actor) {
       }
     }
     const by = people.find((p) => p.id === d.byId);
-    return [...entries.values()].map((e) => ({ ...e, url: signDeletedPhotoUrl(e.id), at: d.at.toISOString(), by: by ? by.name ?? by.email : null }));
+    return [...entries.values()].map((e) => ({ ...e, url: signDeletedPhotoUrl(e.id), at: d.at.toISOString(), by: by ? by.name ?? by.email : null, reason: d.photos[0]?.deleteReason ?? null }));
   });
 }
 
@@ -199,7 +233,7 @@ async function restore(inspectionId: string, ids: string[], actor: Actor) {
     const changed = [...now.values()].filter((s) => s.changed);
     refuseApproved(changed);
 
-    await tx.photo.updateMany({ where: { id: { in: [...back] } }, data: { deletionId: null } });
+    await tx.photo.updateMany({ where: { id: { in: [...back] } }, data: { deletionId: null, deleteReason: null } });
     for (const s of changed) await save(tx, s, s.next);
     for (const [id, sections] of originals) await saveOriginal(tx, id, sections);
     for (const d of deletions) {
@@ -225,4 +259,4 @@ async function restore(inspectionId: string, ids: string[], actor: Actor) {
   return { photos: done.photos, versions: done.back, sections: names, atEnd: done.atEnd };
 }
 
-export const deletedPhotosService = { remove, list, restore };
+export const deletedPhotosService = { remove, removeFromPhone, list, restore };
