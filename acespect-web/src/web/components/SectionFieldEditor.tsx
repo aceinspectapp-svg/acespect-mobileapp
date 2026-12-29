@@ -21,6 +21,7 @@ import { OTHER_LOCATION, areaChoices, choiceOf, firstLocation, locationValue, ty
 import type { PhotoSource } from "../photoGallery";
 import { PhotoLightbox } from "./PhotoLightbox";
 import { InspectionPhotoPicker } from "./InspectionPhotoPicker";
+import { shownPhotoList, withDeletedPhotosKept } from "../report";
 
 /**
  * Which inspection/section a "photos" field's uploads belong to, so an
@@ -43,6 +44,8 @@ export const PhotoUploadContext = createContext<{
   gallery?: PhotoSource[];
   /** Why photos cannot be added or taken out here (the section is approved); unset when they can. */
   photosLocked?: string;
+  /** The inspection's deleted photos (item 11): not shown or counted here, kept in the answer when it is saved, so Restore still finds them. */
+  deletedPhotoIds?: string[];
 } | null>(null);
 
 /**
@@ -519,9 +522,11 @@ function ChipField({ field, value, onChange, readOnly }: RendererProps) {
   );
 }
 
-function PhotosField({ field, value, onChange, readOnly }: RendererProps) {
-  const uris = asStringArray(value);
+function PhotosField({ field, value, onChange: save, readOnly }: RendererProps) {
   const uploadCtx = useContext(PhotoUploadContext);
+  const all = asStringArray(value);
+  const uris = shownPhotoList(all, uploadCtx?.deletedPhotoIds);
+  const onChange = (next: string[]) => save(withDeletedPhotosKept(all, next, uploadCtx?.deletedPhotoIds));
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);

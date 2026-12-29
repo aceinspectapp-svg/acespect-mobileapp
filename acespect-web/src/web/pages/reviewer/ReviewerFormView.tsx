@@ -32,7 +32,7 @@ import { ReportWordingStyleContext } from "../../components/reportKit";
 import { wordingFor } from "../../wording/registry";
 import { isPrePurchaseCommercial, isPrePurchaseLayout, PPI_SECTION_ORDER } from "../../prepurchase/PrePurchaseReport";
 import { ReportHeadingsContext } from "../../components/SectionHeading";
-import { attentionContacts, buildReportHeader, defaultPurposeFor, isSingleStorey, withExcludedPhotosRemoved, withoutDeletedPhotos, type AttentionContact } from "../../report";
+import { attentionContacts, buildReportHeader, defaultPurposeFor, isSingleStorey, shownPhotoList, withExcludedPhotosRemoved, withoutDeletedPhotos, type AttentionContact } from "../../report";
 import { DeletedPhotosBox } from "../../components/DeletedPhotosBox";
 import { SectionFieldEditor, PhotoUploadContext, AreaContext } from "../../components/SectionFieldEditor";
 import { constructionSectionText, isConstructionKey } from "../../construction/sectionText";
@@ -1380,7 +1380,7 @@ export function ReviewerFormView() {
             locked={selectedSection.reviewStatus === "approved"}
             onSaveAnswers={(next, extra) => saveSectionAnswers(selectedSection, next, { ...extra, replaceDamagePhotos: true })}
             onReopen={() => setReviewStatus(selectedSection.id, "pending")}
-            gallery={inspectionPhotoSources(inspection!.sections, selectedSection.id)}
+            gallery={inspectionPhotoSources(withoutDeletedPhotos(inspection!).sections, selectedSection.id)}
             removed={removedPhotosNow(selectedSection).map((p) => p.url)}
             restoring={restoredPhotosNow(selectedSection)}
           />
@@ -1987,7 +1987,9 @@ export function ReviewerFormView() {
                             value={{
                               inspectionId: inspection!.id,
                               sectionKey: selectedSection.key ?? selectedSection.id,
-                              gallery: inspectionPhotoSources(sections, selectedSection.id),
+                              // A deleted photo (item 11) is neither shown, counted nor offered again here.
+                              gallery: inspectionPhotoSources(withoutDeletedPhotos({ deletedPhotoIds: inspection!.deletedPhotoIds, sections }).sections, selectedSection.id),
+                              deletedPhotoIds: inspection!.deletedPhotoIds,
                               ...(photosLocked ? { photosLocked } : {}),
                             }}
                           >
@@ -2050,7 +2052,7 @@ export function ReviewerFormView() {
                       not listed: it is restored from Field Data's "Removed photos". */}
                   {(() => {
                     const removedKeys = new Set(removedPhotosNow(selectedSection).map((p) => photoKey(p.url)));
-                    const additional = selectedSection.photos.filter((u) => !removedKeys.has(photoKey(u)));
+                    const additional = shownPhotoList(selectedSection.photos.filter((u) => !removedKeys.has(photoKey(u))), inspection?.deletedPhotoIds);
                     // A removed photo restored in Field Data shows as in the report already (Save Changes puts it back).
                     const restoringKeys = new Set(restoredPhotosNow(selectedSection).map(photoKey));
                     const leftOut = (selectedSection.excludedPhotoUrls ?? []).filter((u) => !restoringKeys.has(photoKey(u)));
@@ -2380,7 +2382,7 @@ export function ReviewerFormView() {
                               locked={selectedSection.reviewStatus === "approved"}
                               onSaveAnswers={(next, extra) => saveSectionAnswers(selectedSection, next, { ...extra, replaceDamagePhotos: true })}
                               onReopen={() => setReviewStatus(selectedSection.id, "pending")}
-                              gallery={inspectionPhotoSources(inspection!.sections, selectedSection.id)}
+                              gallery={inspectionPhotoSources(withoutDeletedPhotos(inspection!).sections, selectedSection.id)}
                               removed={removedPhotosNow(selectedSection).map((p) => p.url)}
                               restoring={restoredPhotosNow(selectedSection)}
                             />
