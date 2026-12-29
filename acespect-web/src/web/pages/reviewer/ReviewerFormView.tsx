@@ -49,7 +49,7 @@ import { RemovedPhotosBox } from "../../components/RemovedPhotosBox";
 import { FRONT_PHOTOS_KEY } from "../../photoChoices";
 import { PreviousStageSection } from "../../components/PreviousStageSection";
 import { unanswered, withoutOwnRequirements } from "../../previousStage/logic";
-import { ActiveTemplate, AnswerTree, AnswerValue, TemplateFieldOption, flattenSectionToDraft, fetchActiveTemplate, listMissingItems } from "../../templateFields";
+import { ActiveTemplate, AnswerTree, AnswerValue, TemplateFieldOption, flattenSectionToDraft, fetchActiveTemplate, incompleteDefects, listMissingItems } from "../../templateFields";
 import { startedOnOlderForm, withConstructionAge } from "../../constructionAge";
 import { markOlderForm, withAutoAnswers } from "../../defectQuestion";
 import { inspectionIdFromTitle, propertyIdFromTitle } from "../../constants/inspectionData";
@@ -260,12 +260,15 @@ function JobInfoFieldsForm({
   inspector,
   template,
   onSave,
+  onDirtyChange,
 }: {
   section: FormSection;
   inspection: Inspection;
   inspector: User | undefined;
   template: ActiveTemplate | null | undefined;
   onSave: (fields: Record<string, unknown>) => Promise<void>;
+  /** Told whether there are edits not saved yet (the page's Approve waits for them). */
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   // only the fields this report type's cover reads (Dilapidation and Construction differ)
   const JOB_INFO_FIELDS = jobInfoFieldsFor(inspection);
@@ -339,6 +342,10 @@ function JobInfoFieldsForm({
   const dirty = JOB_INFO_FIELDS.some(
     ({ key }) => JSON.stringify(draft[key] ?? "") !== JSON.stringify(baseline[key] ?? ""),
   );
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onDirtyChange?.(false), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleSave() {
     setSaving(true);
@@ -960,6 +967,11 @@ export function ReviewerFormView() {
   // staged with the Field Data edits until Save Changes (removedPhotos.ts).
   const [restoreEdits, setRestoreEdits] = useState<Record<string, string[]>>({});
   const [savingAnswersFor, setSavingAnswersFor] = useState<string | null>(null);
+  // The Job Information section whose form has edits not saved yet.
+  const [jobInfoDirty, setJobInfoDirty] = useState<string | null>(null);
+  // Why the last Approve or Save Changes was refused, by section ("all": Approve All); sections whose incomplete defects are outlined.
+  const [refusal, setRefusal] = useState<{ id: string; message: string } | null>(null);
+  const [checkDefects, setCheckDefects] = useState<Record<string, true>>({});
   const [answersSavedAt, setAnswersSavedAt] = useState<Record<string, number>>({});
   // The section whose report text is open in the in-place editor (null: the printed preview is shown).
   const [textEditingFor, setTextEditingFor] = useState<string | null>(null);
@@ -1014,6 +1026,9 @@ export function ReviewerFormView() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inspection]);
+
+  // A refused Approve's message is about the section it was pressed on: moving to another section clears it.
+  useEffect(() => setRefusal(null), [selectedSectionId]);
 
   if (!inspection) {
     return (
@@ -1214,6 +1229,36 @@ export function ReviewerFormView() {
     return [...listMissingItems(formOf(section, template, answers), answers), ...unanswered(key, answers)];
   }
 
+  /** True while the section has edits not saved yet: Field Data answers or restored photos, or the Job Information form. */
+  function hasUnsavedEdits(section: FormSection): boolean {
+    return section.id in answerEdits || (restoreEdits[section.id]?.length ?? 0) > 0 || jobInfoDirty === section.id;
+  }
+
+  /** Each recorded defect's missing description / photo (templateFields.ts incompleteDefects), in `answers` (default: the saved ones). */
+  function defectGapsFor(section: FormSection, answers?: AnswerTree): string[] {
+    const key = section.key ?? section.id;
+    const template = templates[key];
+    if (!template || key.startsWith("job-info")) return [];
+    const a = answers ?? ((section.answers as AnswerTree | null | undefined) ?? {});
+    return incompleteDefects(formOf(section, template, a), a);
+  }
+
+  const UNSAVED = "Save Changes (or undo your edits) first: Approve approves what is saved.";
+  const defectsMessage = (gaps: string[]) =>
+    `Each defect needs its description and photo. Still missing: ${gaps.slice(0, 4).join("; ")}${gaps.length > 4 ? ` (+${gaps.length - 4} more)` : ""}.`;
+
+  /** Approve one section: refused while it has unsaved edits, or a defect without its description or photo (those are outlined). */
+  async function approveSection(section: FormSection) {
+    if (hasUnsavedEdits(section)) return setRefusal({ id: section.id, message: UNSAVED });
+    const gaps = defectGapsFor(section);
+    if (gaps.length) {
+      setCheckDefects((c) => ({ ...c, [section.id]: true }));
+      return setRefusal({ id: section.id, message: defectsMessage(gaps) });
+    }
+    setRefusal(null);
+    await setReviewStatus(section.id, "approved");
+  }
+
   /** The photos taken out of a section's answers in Field Data: the saved backup, then those of edits not saved yet (removedPhotos.ts). */
   function removedPhotosNow(section: FormSection): RemovedNow[] {
     const template = templates[section.key ?? section.id];
@@ -1290,6 +1335,16 @@ export function ReviewerFormView() {
     const answers = given ?? answerEdits[section.id] ?? (restoring.length ? saved : undefined);
     const template = templates[section.key ?? section.id];
     if (!answers || !template) return;
+    // A defect the edits leave without its description or photo is refused and outlined (the inspector's own gaps do not block a save;
+    // Approve refuses those too).
+    if (!given) {
+      const before = defectGapsFor(section);
+      const added = defectGapsFor(section, answers).filter((g) => !before.includes(g));
+      if (added.length) {
+        setCheckDefects((c) => ({ ...c, [section.id]: true }));
+        throw new Error(defectsMessage(added));
+      }
+    }
     const derived = flattenSectionToDraft(template.fields, answers, section.key ?? section.id, reportProfileOf(inspection!.type, inspection!.propertyType));
     // The reviewer's own wording goes back into the freshly written text; an edit whose sentence changed is kept aside as "stale".
     const kept = hasEdits(section.textEdits) ? applyEdits(derived.reportText, section.textEdits) : null;
@@ -1355,6 +1410,7 @@ export function ReviewerFormView() {
         return next;
       });
       setAnswersSavedAt((prev) => ({ ...prev, [section.id]: Date.now() }));
+      setRefusal((r) => (r?.id === section.id ? null : r));
     } finally {
       setSavingAnswersFor(null);
     }
@@ -1512,6 +1568,15 @@ export function ReviewerFormView() {
   }
 
   async function approveAll() {
+    const open = sections.filter((s) => s.reviewStatus !== "approved");
+    const unsaved = open.find(hasUnsavedEdits);
+    if (unsaved) return setRefusal({ id: "all", message: `${unsaved.name}: ${UNSAVED}` });
+    const withGaps = open.map((s) => [s, defectGapsFor(s)] as const).find(([, g]) => g.length);
+    if (withGaps) {
+      setCheckDefects((c) => ({ ...c, [withGaps[0].id]: true }));
+      return setRefusal({ id: "all", message: `${withGaps[0].name}: ${defectsMessage(withGaps[1])}` });
+    }
+    setRefusal(null);
     setBusy(true);
     try {
       // One request approves every section; then the inspection is refreshed once (not once per section).
@@ -1920,6 +1985,7 @@ export function ReviewerFormView() {
                         inspector={getUser(inspection.inspectorId)}
                         template={template}
                         onSave={(fields) => updateSectionFields(selectedSection.id, fields)}
+                        onDirtyChange={(d) => setJobInfoDirty(d ? selectedSection.id : null)}
                       />
                     </div>
                   ) : template ? (() => {
@@ -2000,14 +2066,14 @@ export function ReviewerFormView() {
                               answers={currentAnswers}
                               onChange={(key, value) => setSectionAnswer(selectedSection, key, value)}
                               readOnly={false}
-                              showMissing={pendingItemsFor(selectedSection).length > 0}
+                              showMissing={pendingItemsFor(selectedSection).length > 0 || !!checkDefects[selectedSection.id]}
                               fallback={
                               <SectionFieldEditor
                                 fields={formOf(selectedSection, template, currentAnswers)}
                                 scope={currentAnswers}
                                 onChange={(key, value) => setSectionAnswer(selectedSection, key, value)}
                                 readOnly={false}
-                                showMissing={pendingItemsFor(selectedSection).length > 0}
+                                showMissing={pendingItemsFor(selectedSection).length > 0 || !!checkDefects[selectedSection.id]}
                               />
                               }
                             />
@@ -2112,13 +2178,19 @@ export function ReviewerFormView() {
               const approved = selectedSection.reviewStatus === "approved";
               const isLast = selectedSection.id === sections[sections.length - 1]?.id;
               const allApproved = sections.every((s) => s.reviewStatus === "approved");
+              const refused = refusal && (refusal.id === selectedSection.id || refusal.id === "all") ? refusal.message : null;
               return (
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                  {refused && (
+                    <span data-approve-refused="" role="alert" style={{ flexBasis: "100%", textAlign: "right", fontSize: "11px", fontWeight: 600, color: "#b91c1c" }}>
+                      {refused}
+                    </span>
+                  )}
                   <button
                     data-action="approve-section"
-                    onClick={() => setReviewStatus(selectedSection.id, "approved")}
-                    disabled={approved || busy}
-                    title={approved ? "This section is approved" : `Approve ${selectedSection.name}`}
+                    onClick={() => { approveSection(selectedSection).catch((e) => window.alert(e instanceof Error ? e.message : "Could not approve the section.")); }}
+                    disabled={approved || busy || hasUnsavedEdits(selectedSection)}
+                    title={approved ? "This section is approved" : hasUnsavedEdits(selectedSection) ? UNSAVED : `Approve ${selectedSection.name}`}
                     style={{
                       padding: "5px 11px",
                       borderRadius: "7px",
@@ -2486,7 +2558,10 @@ export function ReviewerFormView() {
                   </div>
                   <div style={{ display: "flex", gap: "8px" }}>
                     <button
-                      onClick={() => setReviewStatus(selectedSection.id, "approved")}
+                      data-action="approve-section-decision"
+                      onClick={() => { approveSection(selectedSection).catch((e) => window.alert(e instanceof Error ? e.message : "Could not approve the section.")); }}
+                      disabled={hasUnsavedEdits(selectedSection)}
+                      title={hasUnsavedEdits(selectedSection) ? UNSAVED : undefined}
                       style={{
                         flex: 1,
                         padding: "9px 8px",
