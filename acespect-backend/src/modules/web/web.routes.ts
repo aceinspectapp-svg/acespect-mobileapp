@@ -4,7 +4,7 @@ import { webController } from './web.controller';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import { assignSchema, changeRoleSchema, createUserSchema, deactivateUserSchema, damageUpdateSchema, photoEditSchema, photoInfoSchema, photoOptimizeSchema, photoUrlSchema,
-  photoReplaceSchema, transferRespondSchema, inspectionUpdateSchema, sectionUpdateSchema, userUpdateSchema, houspectAccessSchema } from './web.schemas';
+  photoReplaceSchema, photoRestoreSchema, photoSoftDeleteSchema, transferRespondSchema, inspectionUpdateSchema, sectionHeadingSchema, sectionUpdateSchema, userUpdateSchema, houspectAccessSchema } from './web.schemas';
 import { stripSignedMediaLinks } from '../../middleware/stripMediaSignatures';
 
 const router = Router();
@@ -41,6 +41,8 @@ router.patch(
   webController.updateInspection,
 );
 router.get('/inspections/:id/history', requireAuth, reviewers, webController.history);
+// The report's headings for this inspection (item 13): set one, or back to the template's.
+router.patch('/inspections/:id/section-headings', requireAuth, reviewers, validate(sectionHeadingSchema), webController.setSectionHeading);
 router.get('/inspections/:id/send-targets', requireAuth, reviewers, webController.sendTargets);
 router.post('/inspections/:id/send-to', requireAuth, reviewers, webController.sendTo);
 router.post('/inspections/:id/return-to-inspector', requireAuth, reviewers, webController.returnToInspector);
@@ -59,6 +61,10 @@ router.post('/sections/:id/photos/edit', requireAuth, reviewers, validate(photoE
 router.post('/sections/:id/photos/revert', requireAuth, reviewers, validate(photoUrlSchema), webController.revertPhoto);
 router.post('/sections/:id/photos/replace', requireAuth, reviewers, validate(photoReplaceSchema), webController.replacePhoto);
 router.post('/sections/:id/photos/delete', requireAuth, reviewers, validate(photoUrlSchema), webController.deletePhoto);
+// Delete (soft) / Restore (item 11, lib/photoDeletion.ts). Delete: the assigned reviewer or an admin; the list and Restore: admins.
+router.post('/inspections/:id/photos/soft-delete', requireAuth, reviewers, validate(photoSoftDeleteSchema), webController.softDeletePhoto);
+router.get('/inspections/:id/photos/deleted', requireAuth, admins, webController.deletedPhotos);
+router.post('/inspections/:id/photos/restore', requireAuth, admins, validate(photoRestoreSchema), webController.restorePhoto);
 router.patch(
   '/damages/:id',
   requireAuth,

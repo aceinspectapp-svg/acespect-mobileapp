@@ -1,3 +1,4 @@
+import { sectionHeadingsService } from './sectionHeadings.service';
 import { prisma } from '../../lib/prisma';
 import { Request, Response } from 'express';
 import { asyncHandler } from '../../utils/asyncHandler';
@@ -6,6 +7,7 @@ import { webService } from './web.service';
 import { postDilapidationService } from '../postDilapidation/postDilapidation.service';
 import { signMediaLinks } from '../../lib/mediaLinks';
 import { photoToolsService } from './photoTools.service';
+import { photoDeleteService } from './photoDelete.service';
 import { audit, firstWithin } from '../../lib/auditTrail';
 import { usersService } from './users.service';
 
@@ -134,11 +136,36 @@ export const webController = {
     res.status(200).json(await photoToolsService.replacePhoto(id, req.body, req.user));
   }),
 
+  /** Delete (soft) a photo of the inspection: out of the report, the downloads and the counts (lib/photoDeletion.ts). */
+  softDeletePhoto: asyncHandler(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    res.status(200).json(await photoDeleteService.remove(String(req.params.id ?? ''), req.body, req.user));
+  }),
+
+  /** The inspection's deleted photos (admin). */
+  deletedPhotos: asyncHandler(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    res.status(200).json(signMediaLinks(await photoDeleteService.list(String(req.params.id ?? ''), req.user)));
+  }),
+
+  /** Restore a deleted photo (admin). */
+  restorePhoto: asyncHandler(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    res.status(200).json(await photoDeleteService.restore(String(req.params.id ?? ''), req.body, req.user));
+  }),
+
   deletePhoto: asyncHandler(async (req: Request, res: Response) => {
     if (!req.user) throw ApiError.unauthorized();
     const { id } = req.params;
     if (!id) throw ApiError.badRequest('Section id is required');
     res.status(200).json(await photoToolsService.deletePhoto(id, req.body, req.user));
+  }),
+
+  setSectionHeading: asyncHandler(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    const { id } = req.params;
+    if (!id) throw ApiError.badRequest('Inspection id is required');
+    res.status(200).json({ inspection: await sectionHeadingsService.setHeading(id, req.body, req.user) });
   }),
 
   updateInspection: asyncHandler(async (req: Request, res: Response) => {

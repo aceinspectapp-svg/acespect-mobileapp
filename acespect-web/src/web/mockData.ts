@@ -95,8 +95,15 @@ export interface Inspection {
   overallProgress: number;
   sections: FormSection[];
   notes: string;
+  /**
+   * The reviewer's own report headings for this inspection (item 13, components/SectionHeading.tsx), printed in place of the template's:
+   * a section's own heading under its key, one of the template's part headings under "PART::<heading>".
+   */
+  sectionHeadings?: Record<string, string>;
   /** Link to the folder holding this job's photos (generated from the job number); null when photo storage isn't set up. */
   photoArchiveUrl?: string | null;
+  /** Photos of this inspection that are deleted (item 11, backend lib/photoDeletion.ts): never printed, numbered, counted or shown. */
+  deletedPhotoIds?: string[];
   /** Where the photos were placed in Egnyte ({batch}/{job}) and whether the office needs to look at it; null before any placement. */
   egnyte?: { status: "ok" | "needs_review" | "unassigned" | "failed"; path: string | null; message: string | null; checkedAt: string | null } | null;
   /** False for a row from the light list: `sections` then carry only name / status / review state, with no answers, photos or damages.

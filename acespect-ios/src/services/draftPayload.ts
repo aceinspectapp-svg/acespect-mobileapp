@@ -23,6 +23,8 @@ export function buildPayloadFromSnapshot(snapshot: DraftSnapshot, resolve: (uri:
           // Ship the raw answer tree alongside the flattened `fields`, so the dashboard can reopen this section as an editable form later.
           answers: snapshot.answers?.[s.key] as Record<string, unknown> | undefined,
           damages: (s.damages ?? []).map((d) => ({ ...d, photos: (d.photos ?? []).map(resolve) })),
+          // Photos deleted on the phone after they were uploaded (DraftTop.deletedPhotos): deleted on the server too.
+          ...(snapshot.top.deletedPhotos?.length ? { deletedPhotos: snapshot.top.deletedPhotos } : {}),
         };
       }),
   };

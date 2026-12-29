@@ -78,7 +78,25 @@ export const photoInfoSchema = z.object({ ids: z.array(z.string().uuid()).max(20
 export const photoOptimizeSchema = z.object({ sectionId: z.string().uuid().optional() });
 export const photoUrlSchema = z.object({ url: z.string().min(1).max(2000) });
 
+/** Delete a photo (item 11): which photo, and why (optional, shown in the admin's list and the audit trail). */
+export const photoSoftDeleteSchema = z.object({ url: z.string().min(1).max(2000), reason: z.string().max(500).optional() });
+
+/** Restore a deleted photo (admin). */
+export const photoRestoreSchema = z.object({ photoId: z.string().uuid() });
+
 export const photoReplaceSchema = z.object({ url: z.string().min(1).max(2000), with: z.string().min(1).max(2000) });
+
+// One of the report's headings for this inspection (item 13, lib/sectionHeadings.ts): set (`text`) or back to the template's (null).
+export const sectionHeadingSchema = z.object({
+  slot: z.string().min(1).max(260),
+  template: z.string().max(200),
+  text: z
+    .string()
+    .max(200)
+    .nullable()
+    .refine((t) => t === null || t.trim().length > 0, { message: 'A heading cannot be empty.' }),
+});
+export type SectionHeadingInput = z.infer<typeof sectionHeadingSchema>;
 
 export const inspectionUpdateSchema = z.object({
   status: z.enum(['draft', 'submitted', 'in-review', 'approved', 'rejected']).optional(),

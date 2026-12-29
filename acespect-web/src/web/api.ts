@@ -353,6 +353,9 @@ async function finishLogin(r: unknown): Promise<LoginOutcome> {
   return { kind: "ok", user: full };
 }
 
+/** A deleted photo, as the admin's "Deleted photos" list shows it. */
+export interface DeletedPhoto { photoId: string; url: string; deletedAt: string; deletedBy: string | null; reason: string | null; sectionId: string | null; sectionName: string | null }
+
 export const api = {
   /** First step of sign-in: either signed in, or a second step (MFA code / MFA enrolment) is needed. */
   async loginStep(email: string, password: string): Promise<LoginOutcome> {
@@ -472,6 +475,14 @@ export const api = {
   /** Delete a photo a reviewer added (an inspector's own photo can only be left out of the report). */
   deleteSectionPhoto: (sectionId: string, url: string) =>
     req<unknown>(`/web/sections/${sectionId}/photos/delete`, { method: "POST", body: JSON.stringify({ url }) }),
+  /** Delete a photo (item 11): out of the report, every download and every count; the stored file is kept and an admin can restore it. */
+  softDeletePhoto: (inspectionId: string, url: string, reason?: string) =>
+    req<{ deleted: boolean }>(`/web/inspections/${inspectionId}/photos/soft-delete`, { method: "POST", body: JSON.stringify({ url, ...(reason ? { reason } : {}) }) }),
+  /** The inspection's deleted photos (admin). */
+  deletedPhotos: (inspectionId: string) => req<{ photos: DeletedPhoto[] }>(`/web/inspections/${inspectionId}/photos/deleted`),
+  /** Restore a deleted photo (admin). */
+  restorePhoto: (inspectionId: string, photoId: string) =>
+    req<{ restored: boolean }>(`/web/inspections/${inspectionId}/photos/restore`, { method: "POST", body: JSON.stringify({ photoId }) }),
   /** Bring the photos of an inspection (or one section) to 1024 x 768 and under 200 KB, as new copies; the originals are kept. */
   optimizePhotos: (inspectionId: string, sectionId?: string) =>
     req<PhotoOptimizeResult>(`/web/inspections/${inspectionId}/photos/optimize`, { method: "POST", body: JSON.stringify(sectionId ? { sectionId } : {}) }),
@@ -511,6 +522,10 @@ export const api = {
 
   updateInspection: (id: string, patch: { status?: InspectionStatus; notes?: string; reviewerId?: string | null }) =>
     req<{ inspection: Inspection }>(`/web/inspections/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+
+  /** One of the report's headings for this inspection (item 13): `text` null = back to the template's heading. */
+  setSectionHeading: (id: string, body: { slot: string; template: string; text: string | null }) =>
+    req<{ inspection: Inspection }>(`/web/inspections/${id}/section-headings`, { method: "PATCH", body: JSON.stringify(body) }),
 
   /**
    * The inspector's own draft-editing endpoint (same one the mobile app and

@@ -4,6 +4,7 @@ import { useContext } from "react";
 import { Heading, Para, PhotoGrid, PhotoMetaContext, ReportWordingStyleContext, reportTextStyle, reportTokens, SectionBand, usePhotoNumbering } from "./reportKit";
 import { InlineText } from "./InlineText";
 import { EditableText, ReportEditContext } from "./EditableText";
+import { HeadingText, partSlot } from "./SectionHeading";
 import { markedKeys, markedPhotos, PART_RE, photoKey, PHOTOS_RE } from "../reportParts";
 import { hasInline } from "../textEdits";
 import { PHOTO_REF_GENERAL, photoRefOfDefect, photoRefOfItem, photoRefText, photoRefWords } from "../photoRefs";
@@ -60,7 +61,7 @@ function ConditionTag({ color, label }: { color: string; label: string }) {
  *  and decide which runs of items need to stay together across a page break
  *  (see that function for why). */
 type ParsedItem =
-  | { kind: "heading"; text: string }
+  | { kind: "heading"; text: string; slot?: string }
   | { kind: "roomhead"; text: string }
   | { kind: "floorband"; text: string }
   | { kind: "cond"; color: string; label: string }
@@ -88,7 +89,8 @@ function renderParsedItem(item: ParsedItem, compact: boolean, key: number | stri
     case "heading":
       return (
         <Heading key={key} compact={compact}>
-          {item.text}
+          {/* As the reviewer edited it for this inspection, if they did (item 13). */}
+          <HeadingText slot={item.slot} template={item.text} />
         </Heading>
       );
     case "roomhead":
@@ -365,8 +367,15 @@ export function ReportSection({
   archiveUrl,
   generalPhotos,
   untaggedDefects = true,
+  headingSlot,
+  singleStorey = false,
 }: {
   section: FormSection;
+  /** Where this section's own heading is kept when the reviewer edits it (item 13): default its key; a part of a section printed under
+   *  one of the template's headings gives that heading's place (SectionHeading.tsx partSlot). */
+  headingSlot?: string;
+  /** The property has one storey (report.ts isSingleStorey): its "Ground Floor" sub-heading is not printed. Two storeys print every floor. */
+  singleStorey?: boolean;
   /** The photos printed last. Default: the section's photos that no defect and no PHOTOS mark in its text prints. */
   generalPhotos?: string[];
   /** False: the defects no sentence names are printed with another piece of this section (see reportParts.ts). */
@@ -389,13 +398,13 @@ export function ReportSection({
   // stranded alone at the bottom of a page.
   const parsedItems: ParsedItem[] = [
     // A report type whose template gives a section no heading of its own (Commercial's Warehouse & Production) names it "".
-    ...(showHeading && section.name.trim() ? [{ kind: "heading", text: section.name } as const] : []),
+    ...(showHeading && section.name.trim() ? [{ kind: "heading", text: section.name, slot: headingSlot ?? section.key } as const] : []),
     ...paras.map((p, line): ParsedItem => {
       const condMatch = p.match(CONDITION_TAG_RE);
       if (condMatch) return { kind: "cond", color: condMatch[1], label: condMatch[2] };
       // One of the template's headings inside a section's text (a report that does not reorder its parts prints it where it is).
       const partMatch = p.match(PART_RE);
-      if (partMatch) return { kind: "heading", text: partMatch[1].trim() };
+      if (partMatch) return { kind: "heading", text: partMatch[1].trim(), slot: partSlot(partMatch[1].trim()) };
       const photosMatch = p.match(PHOTOS_RE);
       if (photosMatch) return { kind: "photos", keys: photosMatch[1].split(",").map((k) => k.trim()).filter(Boolean) };
       const roomMatch = p.match(ROOM_HEADING_RE);
@@ -417,6 +426,12 @@ export function ReportSection({
   // structures sit under its one "Sheds / Loading dock ..." heading. Other report types keep every heading -- two rooms may share a name.
   let lastHeading = "";
   const deduped = parsedItems.filter((it) => {
+    // One storey: no "Ground Floor" -- the band (House, Apartment) or the floor's sub-heading under each area (Commercial). It still counts
+    // as the heading above for the rule below, so two areas of the same name keep both their headings, as they did with it printed.
+    if (singleStorey && (it.kind === "floorband" || it.kind === "roomhead") && /^ground floor$/i.test(it.text.trim())) {
+      if (it.kind === "roomhead") lastHeading = "ground floor";
+      return false;
+    }
     if (it.kind !== "heading" && it.kind !== "roomhead") {
       if (!inlineRefs) lastHeading = "";
       return true;

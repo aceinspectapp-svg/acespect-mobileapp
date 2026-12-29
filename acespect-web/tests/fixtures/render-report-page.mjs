@@ -50,23 +50,24 @@ export async function reportPageRenderer(webRoot) {
 
   /**
    * The page's HTML for these sections' answers (by section key; `photos` by section key: the photos uploaded in it, as the server lists
-   * them). Printed as of one fixed day, in UTC, so it is the same on any day.
+   * them). Printed as of one fixed day, in UTC, so it is the same on any day. `extra`: more of the inspection as the server sends it
+   * (e.g. `deletedPhotoIds`); `extra.sectionExtra[key]`: more of that section (e.g. `excludedPhotoUrls`).
    */
-  function render({ inspectionType, propertyType }, answersByKey, photosByKey = {}) {
+  function render({ inspectionType, propertyType }, answersByKey, photosByKey = {}, { sectionExtra = {}, ...extra } = {}) {
     const forms = formsOf(inspectionType, propertyType);
     const keys = [...forms.keys()].sort();
     const sections = keys.map((key, i) => {
       const t = forms.get(key);
       const answers = answersByKey[key] ?? {};
       const d = key === "job-info" ? { reportText: "", damages: [], fields: answers } : flattenSectionToDraft(t.fields, answers, key, { inspectionType, propertyType });
-      return { id: `s${i}`, key, name: t.name, reviewStatus: "approved", reportText: d.reportText, answers, fields: d.fields, photos: photosByKey[key] ?? [], damages: d.damages.map((x, j) => ({ id: `s${i}-d${j}`, ...x })) };
+      return { id: `s${i}`, key, name: t.name, reviewStatus: "approved", reportText: d.reportText, answers, fields: d.fields, photos: photosByKey[key] ?? [], damages: d.damages.map((x, j) => ({ id: `s${i}-d${j}`, ...x })), ...sectionExtra[key] };
     });
     const RealDate = globalThis.Date, realTz = process.env.TZ, realNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
     const FIXED = new RealDate("2026-11-01T12:00:00Z").getTime();
     process.env.TZ = "UTC";
     globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [FIXED])); } static now() { return FIXED; } };
     Object.defineProperty(globalThis, "navigator", { value: { webdriver: true, userAgent: "node" }, configurable: true });
-    globalThis.__REPORT_PAGE_INSPECTION__ = { id: "i", jobNo: "R", address: "1 Test St", suburb: "Testville", client: "C", inspectorId: "u", reviewerId: null, date: "2026-11-01", submittedAt: null, type: TITLES[inspectionType], propertyType: PROPS[propertyType], status: "approved", overallProgress: 100, sections, notes: "", photoArchiveUrl: null };
+    globalThis.__REPORT_PAGE_INSPECTION__ = { id: "i", jobNo: "R", address: "1 Test St", suburb: "Testville", client: "C", inspectorId: "u", reviewerId: null, date: "2026-11-01", submittedAt: null, type: TITLES[inspectionType], propertyType: PROPS[propertyType], status: "approved", overallProgress: 100, sections, notes: "", photoArchiveUrl: null, ...extra };
     // (React says useLayoutEffect does nothing when printed on a server: true, and not this page's concern.)
     const realError = console.error;
     console.error = (...a) => { if (!/useLayoutEffect does nothing on the server/.test(String(a[0]))) realError(...a); };

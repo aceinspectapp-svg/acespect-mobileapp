@@ -22,6 +22,7 @@ import { reportProfileOf } from "../wording/profile";
 import { photoKey } from "../reportParts";
 import { frontPhotoField, frontPhotoPage, frontPhotoPicks, frontPhotosToPrint, isDescriptionSection, keptOnly, withFrontPick, FRONT_PHOTOS_KEY, MAX_FRONT_PHOTOS } from "../photoChoices";
 import { applyEdits, hasEdits } from "../textEdits";
+import { withoutDeletedPhotos } from "../report";
 import {
   flatOrder, moved, photosAt, rotateEdit, SECTION_GROUP_ID, toolGroups, withPhotoAdded, withPhotoMoved, withPhotoRemoved, withPhotosMovedTo, type ToolGroup,
 } from "../photoToolGroups";
@@ -49,7 +50,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 /** What the section looked like before a change, so "Undo" can put it back. */
 type Snapshot = { answers: AnswerTree; photos: string[]; excluded: string[]; meta: Record<string, unknown> };
 type Undo = { id: number; label: string; undo: () => Promise<void> };
-type Ask = { message: string; ok: string; danger?: boolean; resolve: (yes: boolean) => void };
+type Ask = { message: string; ok: string; danger?: boolean; reason?: boolean; resolve: (yes: boolean) => void };
 type MoveAsk = { urls: { url: string; from: ToolGroup }[]; resolve: (to: ToolGroup | null) => void };
 
 const THUMB_KEY = "acespect.reviewer.photoThumbSize";
@@ -68,9 +69,9 @@ const readThumb = (): number => {
  */
 export function ReviewerPhotoPanel({
   inspection,
-  section,
+  section: givenSection,
   template,
-  answers,
+  answers: givenAnswers,
   locked,
   onSaveAnswers,
   onReopen,
@@ -99,7 +100,13 @@ export function ReviewerPhotoPanel({
   /** Removed photos restored in Field Data, not saved yet: still left out until Save Changes, but shown as in the report already. */
   restoring?: string[];
 }) {
-  const { patchSection, patchInspection, editSectionPhoto, revertSectionPhoto, replaceSectionPhoto, deleteSectionPhoto } = useAppData();
+  const { patchSection, patchInspection, editSectionPhoto, revertSectionPhoto, replaceSectionPhoto, softDeletePhoto } = useAppData();
+  // A deleted photo (item 11) is not shown here at all; an admin restores it from "Deleted photos".
+  const deletedKey = (inspection.deletedPhotoIds ?? []).join(",");
+  const { section, answers } = useMemo(() => {
+    const shown = withoutDeletedPhotos({ deletedPhotoIds: deletedKey ? deletedKey.split(",") : [], sections: [givenSection, givenAnswers] });
+    return { section: shown.sections[0] as FormSection, answers: shown.sections[1] as AnswerTree };
+  }, [givenSection, givenAnswers, deletedKey]);
   const sectionKey = section.key ?? section.id;
   const removedKey = (removed ?? []).map(photoKey).sort().join("\n");
   const groups = useMemo(() => {
@@ -194,7 +201,9 @@ export function ReviewerPhotoPanel({
 
   // ---- small helpers ------------------------------------------------------------------------------------------------------------
 
-  const ask = (message: string, ok: string, danger = false) => new Promise<boolean>((resolve) => setAsking({ message, ok, danger, resolve }));
+  const ask = (message: string, ok: string, danger = false, reason = false) => new Promise<boolean>((resolve) => { reasonText.current = ""; setAsking({ message, ok, danger, reason, resolve }); });
+  // What the reviewer typed as the reason in a Delete confirm (item 11); optional.
+  const reasonText = useRef("");
   const pickGroup = (urls: { url: string; from: ToolGroup }[]) => new Promise<ToolGroup | null>((resolve) => setMoveAsk({ urls, resolve }));
 
   /** Runs one change: one at a time, its photos marked as saving, an error shown in plain words, and an undo offered afterwards. */
@@ -416,23 +425,25 @@ export function ReviewerPhotoPanel({
     }, "Swapped a photo", [url]);
   }
 
-  /** Deletes photos a reviewer added (the inspector's own can only be left out). */
+  /**
+   * Deletes photos (item 11): out of the report, the photo downloads and the counts; the stored file is kept and an admin can restore it
+   * from "Deleted photos". Not the same as "Exclude from report", which keeps the photo in the download.
+   */
   async function remove(urls: string[]) {
-    const mine = urls.filter((u) => infoOf(u).addedByReviewer);
-    if (!mine.length) return;
-    const skipped = urls.length - mine.length;
+    if (!urls.length) return;
+    const one = urls.length === 1;
     const yes = await ask(
-      `Delete ${mine.length === 1 ? "this photo" : `these ${mine.length} photos`}? ${mine.length === 1 ? "It was" : "They were"} added by a reviewer, so ${mine.length === 1 ? "it is" : "they are"} removed from the section completely. You can undo this straight after.${skipped ? ` (${plural(skipped, "inspector's photo")} in the selection can only be left out, not deleted, so ${skipped === 1 ? "it is" : "they are"} kept.)` : ""}`,
-      mine.length === 1 ? "Delete photo" : `Delete ${mine.length} photos`,
+      `Delete ${one ? "this photo" : `these ${urls.length} photos`}? ${one ? "It is" : "They are"} removed from the report and from the photo downloads, and ${one ? "its" : "their"} photo ${one ? "number goes" : "numbers go"} to the next photo${one ? "" : "s"}. The file is kept: only an admin can restore ${one ? "it" : "them"}. To keep ${one ? "it" : "them"} in the download but not in the report, use "Exclude from report" instead.`,
+      one ? "Delete photo" : `Delete ${urls.length} photos`,
+      true,
       true,
     );
     if (!yes) return;
+    const reason = reasonText.current.trim();
     await run(async () => {
-      const snap = snapshot();
-      for (const u of mine) await deleteSectionPhoto(inspection.id, section.id, u);
+      for (const u of urls) await softDeletePhoto(inspection.id, u, reason || undefined);
       setSelected([]);
-      return undoTo(snap);
-    }, `Deleted ${plural(mine.length, "photo")}`, mine);
+    }, `Deleted ${plural(urls.length, "photo")}`, urls);
   }
 
   /** Every photo of this section to 1024 x 768 and under 200 KB, as copies (the originals are kept). */
@@ -543,7 +554,6 @@ export function ReviewerPhotoPanel({
   };
 
   const editingInfo = editing ? infoOf(editing) : NO_INFO;
-  const anyAddedSelected = selectedUrls.some((u) => infoOf(u).addedByReviewer);
   const frontSelected = selectedItems.filter((s) => isFrontGroup(s.from)).map((s) => s.url);
 
   // ---- layout -------------------------------------------------------------------------------------------------------------------
@@ -619,14 +629,14 @@ export function ReviewerPhotoPanel({
       {selectedItems.length > 0 && !locked && (
         <div data-selection-bar="" style={{ position: "sticky", top: 0, zIndex: 5, display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap", background: "#1e3a8a", color: "white", borderRadius: "10px", padding: "8px 10px", boxShadow: "0 4px 14px rgba(30,58,138,0.3)" }}>
           <strong style={{ fontSize: "12px", marginRight: "4px" }}>{selectedItems.length} selected</strong>
-          <button type="button" data-action="bulk-out" disabled={busy} onClick={() => void setOut(selectedUrls, true)} style={barBtn}>✕ Leave out</button>
-          <button type="button" data-action="bulk-in" disabled={busy} onClick={() => void setOut(selectedUrls, false)} style={barBtn}>✓ Put back</button>
+          <button type="button" data-action="bulk-out" disabled={busy} onClick={() => void setOut(selectedUrls, true)} style={barBtn} title="Not printed in the report; still in the photo download (under Not in report)">✕ Exclude from report (still downloadable)</button>
+          <button type="button" data-action="bulk-in" disabled={busy} onClick={() => void setOut(selectedUrls, false)} style={barBtn}>✓ Put back in report</button>
           <button type="button" data-action="bulk-rotate-left" disabled={busy} onClick={() => void rotate(selectedUrls, -1)} style={barBtn} title="Rotate left">⟲</button>
           <button type="button" data-action="bulk-rotate-right" disabled={busy} onClick={() => void rotate(selectedUrls, 1)} style={barBtn} title="Rotate right">⟳</button>
           <button type="button" data-action="bulk-large" disabled={busy} onClick={() => void setSizes(selectedUrls, "large")} style={barBtn}>⤢ Large</button>
           <button type="button" data-action="bulk-standard" disabled={busy} onClick={() => void setSizes(selectedUrls, "standard")} style={barBtn}>▭ Standard</button>
           <button type="button" data-action="bulk-move" disabled={busy} onClick={() => void moveTo(selectedItems)} style={barBtn}>↪ Move to…</button>
-          {anyAddedSelected && <button type="button" data-action="bulk-delete" disabled={busy} onClick={() => void remove(selectedUrls)} style={{ ...barBtn, background: "#b91c1c", borderColor: "#fca5a5" }}>🗑 Delete</button>}
+          <button type="button" data-action="bulk-delete" disabled={busy} onClick={() => void remove(selectedUrls)} style={{ ...barBtn, background: "#b91c1c", borderColor: "#fca5a5" }} title="Removed from the report and the photo download; an admin can restore it">🗑 Delete (removed from report and download)</button>
           {/* The Description prints only its front photo, so choosing there is starring; anywhere else it is leaving the others out. */}
           {isDescriptionSection(section) ? (
             frontSelected.length > 0 && (
@@ -794,6 +804,12 @@ export function ReviewerPhotoPanel({
       {asking && (
         <Dialog title="Please confirm" onClose={() => { asking.resolve(false); setAsking(null); }}>
           <p data-confirm-message="" style={{ margin: "0 0 16px", fontSize: "13px", lineHeight: 1.6, color: "#334155" }}>{asking.message}</p>
+          {asking.reason && (
+            <label style={{ display: "block", margin: "0 0 16px", fontSize: "12px", color: "#334155" }}>
+              Reason (optional, shown to admins)
+              <textarea data-delete-reason="" maxLength={500} rows={2} onChange={(e) => { reasonText.current = e.target.value; }} style={{ display: "block", width: "100%", marginTop: "4px", fontSize: "13px", padding: "6px", borderRadius: "6px", border: "1px solid #cbd5e1", boxSizing: "border-box" }} />
+            </label>
+          )}
           <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
             <button type="button" data-action="confirm-cancel" onClick={() => { asking.resolve(false); setAsking(null); }} style={chip}>Cancel</button>
             <button type="button" data-action="confirm-ok" autoFocus onClick={() => { asking.resolve(true); setAsking(null); }} style={{ ...chip, color: "white", fontWeight: 700, background: asking.danger ? "#dc2626" : "#2563eb", borderColor: asking.danger ? "#dc2626" : "#2563eb" }}>{asking.ok}</button>
@@ -1038,7 +1054,7 @@ function Tile({
             <ToolIcon label={size === "large" ? "▭" : "⤢"} title={size === "large" ? "Print at the standard size" : "Print large, on its own row"} action="size" onClick={onSize} disabled={busy} active={size === "large"} />
             <ToolIcon label="↪" title="Move to another group…" action="move" onClick={onMove} disabled={busy} />
             <ToolIcon label="⇄" title="Replace with another file (Undo puts this one back)" action="swap" onClick={() => pick.current?.click()} disabled={busy} />
-            {info.addedByReviewer && <ToolIcon label="🗑" title="Delete this photo you added" action="delete" onClick={onDelete} disabled={busy} danger />}
+            <ToolIcon label="🗑" title="Delete (removed from report and download)" action="delete" onClick={onDelete} disabled={busy} danger />
           </div>
         )}
       </div>
