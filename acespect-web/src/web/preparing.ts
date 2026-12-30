@@ -9,6 +9,8 @@ import { localDay } from "./tableQuery";
 
 /** A prior report's own page: to check it while its inspection is being prepared, and to look it up afterwards. Admins only. */
 export const priorReportPath = (id: string): string => `/admin/inspections/prior-report/${id}`;
+/** Its PDF as it was uploaded, in a tab of its own. */
+export const priorPdfPath = (id: string): string => `${priorReportPath(id)}/pdf`;
 
 /** What is being prepared, as a line of the list. Sent to an inspector it becomes an inspection, and comes with the others. */
 export function preparingLine(p: OriginalSummary): Inspection {

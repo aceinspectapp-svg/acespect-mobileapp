@@ -8,6 +8,7 @@ const paragraph = z.object({
   text: text(20_000),
   priorUpdate: text(20_000).optional(),
   kind: z.enum(['overview', 'item', 'not_inspected', 'info']),
+  page: z.number().int().min(1).max(10_000).optional(),
   photoRefs: z.array(z.string().max(500)).max(50).default([]),
   photos: z.array(photo).max(2000),
 });

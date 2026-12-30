@@ -184,6 +184,8 @@ describe("where it used to be", () => {
     assert.doesNotMatch(src("src/web/components/WebLayout.tsx"), /post-dilapidation/i);
     const app = src("src/App.tsx");
     assert.match(app, /path="\/admin\/inspections\/prior-report\/:id" element=\{<PriorReportPage \/>\}/);
+    assert.match(app, /path="\/admin\/inspections\/prior-report\/:id\/pdf" element=\{<PriorReportPdf \/>\}/);
+    assert.equal(P.priorPdfPath("p1"), "/admin/inspections/prior-report/p1/pdf");
     assert.match(app, /path="\/admin\/post-dilapidation" element=\{<Navigate to=\{statusListPath\("admin", "preparing"\)\} replace \/>\}/);
     assert.match(app, /path="\/admin\/post-dilapidation\/:id" element=\{<OldPriorReportAddress \/>\}/);
     assert.match(app, /path="\/reviewer\/post-dilapidation\/\*" element=\{<Navigate to="\/reviewer\/inspections" replace \/>\}/);

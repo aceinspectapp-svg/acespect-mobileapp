@@ -45,6 +45,7 @@ describe('splitting an original dilapidation report', () => {
     assert.equal(front!.paragraphs[0]!.photos.length, 2);
     assert.equal(left!.notInspected, true);
     assert.equal(gym!.obscuredBy, 'flooring mats and stored goods');
+    assert.deepEqual(result.sections.map((s) => s.paragraphs.map((p) => p.page)), [[3, 3], [4], [4], [5]], 'the page each paragraph starts on');
 
     // The header logo, the footer and the photo on the standard SCOPE page are left out: 3 + 2 + 2 + 1.
     assert.equal(result.photoCount, 8);
@@ -189,6 +190,7 @@ const postDilapReport = (): Promise<Buffer> => testReport(({ doc, page, bold, bo
   body('Please refer to Photographs 2772 to 2791.');
   mixed('The left-hand fence is constructed of metal sheets and is in satisfactory condition. Please refer to Photographs.', 'No visible significant change. Sections were obscured by stored goods. Please refer to Photographs 2772 to 2775.');
   photos(1);
+  page();
   body('At the second panel, there is a crack approximately 1 millimetre wide.');
   bold('The crack has widened to approximately 2 millimetres. Please refer to Photograph 2776.');
   doc.moveDown();
@@ -213,6 +215,7 @@ describe('splitting a post-dilapidation original (the new job is the 3rd inspect
     assert.equal(fences!.paragraphs[1]!.text, 'At the second panel, there is a crack approximately 1 millimetre wide.');
     assert.equal(fences!.paragraphs[1]!.priorUpdate, 'The crack has widened to approximately 2 millimetres. Please refer to Photograph 2776.');
     assert.equal(driveway!.paragraphs[0]!.priorUpdate, undefined);
+    assert.deepEqual([fences!.pages, ...result.sections.map((s) => s.paragraphs.map((p) => p.page))], [[3, 4], [3, 4], [4]], 'not the page its section starts on');
   });
 
   it('reads the first report from the scope', () => {

@@ -125,6 +125,9 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     sections[0]!.title = 'Driveway, corrected';
     const checked = await call('admin', 'PATCH', `${O}/${id}`, { sections, checked: true });
     assert.deepEqual([checked.status, checked.body.original.status, checked.body.original.sections[0].title], [200, 'checked', 'Driveway, corrected']);
+    const pages = (r: Json) => (r.sections as Json[]).map((s) => (s.paragraphs as Json[]).map((p) => p.page as number));
+    assert.ok(pages(first).flat().every((n) => n > 0));
+    assert.deepEqual(pages(checked.body.original), pages(first), 'where each stands in the PDF is kept, for comparing the two');
     // The picture of the site (Public Assets): stored at once, part of the report once the page is saved with it.
     assert.equal((await call('admin', 'POST', `${O}/${id}/site-picture`, form(null, { x: '1' }))).status, 400);
     assert.deepEqual([(await call('admin', 'POST', `${O}/${id}/site-picture`, form('no picture', {}, 'a.jpg', 'image/jpeg')))].map((r) => [r.status, code(r)]), [[422, 'PHOTO_UNREADABLE']]);

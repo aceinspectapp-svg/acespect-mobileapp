@@ -400,7 +400,7 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
           if (p && p.photos.length === 0 && prev?.k === 'line' && gap < it.size * 1.5) { p.text += ` ${t}`; segsOf.get(p)?.push(...it.segs); }
           else if (p && prev === null && p.photos.length === 0 && !/[.:]$/.test(p.text.trim())) { p.text += ` ${t}`; segsOf.get(p)?.push(...it.segs); } // carried on from the last page
           else {
-            para = { id: randomUUID(), text: t, kind: 'item', photoRefs: [], photos: [] };
+            para = { id: randomUUID(), text: t, page: pageNo, kind: 'item', photoRefs: [], photos: [] };
             segsOf.set(para, [...it.segs]);
             sec.paragraphs.push(para);
           }

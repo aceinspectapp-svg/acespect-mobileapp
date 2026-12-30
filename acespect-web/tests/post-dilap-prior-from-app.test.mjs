@@ -15,6 +15,7 @@ after(() => r.close());
 const { priorFromApp } = await r.server.ssrLoadModule("/src/web/postdilap/fromApp.ts");
 const { buildReportHeader } = await r.server.ssrLoadModule("/src/web/report.ts");
 const { sectionsForNewInspection } = await r.server.ssrLoadModule("/src/web/constants/sectionLayout.ts");
+const { lineOf, pageOf } = await r.server.ssrLoadModule("/src/web/postdilap/findInOriginal.ts");
 
 const DILAPIDATION = PROFILES.filter((p) => p.inspectionType === "dilapidation");
 const [HOUSE, , COMMERCIAL, PUBLIC] = DILAPIDATION;
@@ -48,6 +49,27 @@ function body(i) {
   return lines.slice(start, end < 0 ? undefined : end).filter((l) => !fixed.test(l) && !bands.test(l));
 }
 const all = (p, answer) => Object.fromEntries(layout(p).map((k) => [k, answer(k)]));
+
+/** The report page's lines and photos, as CompareWithOriginal.tsx reads them off the screen: a line is the text that stands in one block. */
+function linesOf(html) {
+  const decode = (t) => t.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+  const lines = [], tables = new Set();
+  let at = { tag: "div" };
+  for (const [, close, tag, attrs, text] of html.replace(/<style[\s\S]*?<\/style>/g, "").matchAll(/<(\/?)([a-z0-9]+)((?:"[^"]*"|[^>"])*)>|([^<]+)/gi)) {
+    if (text?.trim()) {
+      let el = at;
+      while (!/^(?:p|li|div|td|th|h[1-4])$/.test(el.tag)) el = el.up;
+      if (lines.at(-1)?.el === el) lines.at(-1).text += decode(text);
+      else lines.push({ el, text: decode(text) });
+    } else if (close) at = at.up;
+    else if (tag === "img") lines.push({ photo: decode(/ src="([^"]*)"/.exec(attrs)[1]) });
+    else if (tag && !/^(?:br|hr|input|meta|link|col|wbr)$/.test(tag) && !attrs.endsWith("/")) {
+      at = { tag, up: at };
+      if (tag === "a" && attrs.includes('href="#')) tables.add(at.up.up);
+    }
+  }
+  return lines.filter((l) => !tables.has(l.el?.up)).map(({ el, ...line }) => line);
+}
 
 describe("everything the report page says is in the prior report, and the other way round", () => {
   for (const p of DILAPIDATION) {
@@ -144,35 +166,39 @@ describe("the parts an inspector answers", () => {
   });
 });
 
+// A house inspected twice: the first report, and its post-dilapidation.
+const para = (id, kind, text, over = {}) => ({ id, kind, text, photoRefs: [], photos: [{ id: `old-${id}`, url: `/api/v1/media/old-${id}`, page: 2 }], ...over });
+const sec = (id, group, title, paragraphs, over = {}) => ({ id, group, title, notInspected: false, photos: [], pages: [3], photoRef: "Please refer to Photographs 1 to 9.", paragraphs, ...over });
+const first = {
+  originalJobNo: "V250001", originalDateText: "Monday, 3 March 2025",
+  meta: { scope: "The project works are next door.\nThe scope for inspection is external.", descriptionOverview: "The property is a house.", reportDateText: "10 March 2025", siteImages: [{ id: "site", url: "/api/v1/media/site", page: 0 }] },
+  sections: [
+    sec("f", "EXTERNAL", "Fences", [para("f1", "overview", "The front fence is in fair condition. Please refer to Photographs 1 to 3."), para("f2", "item", "At the gate there is a crack."), para("f3", "not_inspected", "The rear fence could not be inspected.")], { obscuredBy: "plants" }),
+    sec("k", "INTERNAL", "Kitchen", [para("k1", "overview", "It is in fair condition.")], { level: "Ground Floor" }),
+    sec("g", "INTERNAL", "Internal Areas: general photographs", [], { photos: [{ id: "old-g", url: "/api/v1/media/old-g", page: 0 }] }), // not taken again
+    sec("n", "NOTES", "NOTES", [para("n1", "item", "The owner mentioned a leak.")]),
+  ],
+};
+const pd = (id, name, answers) => ({ id: `s-${id}`, key: `pd_${id}`, name, reviewStatus: "approved", reportText: "x", fields: {}, answers: { baselineSectionId: id, ...answers }, photos: [], damages: [] });
+const second = {
+  ...inspection(HOUSE, {}), baselineReportId: "o1",
+  sections: [
+    { id: "j", key: "job-info", name: "Job Information", reviewStatus: "approved", reportText: "", fields: JOB, answers: JOB, photos: [], damages: [] },
+    pd("description", "Description", { paragraphs: { description: { status: "changed", note: "the house has been painted" } } }),
+    pd("f", "Fences", {
+      obscuredBy: "a trailer", sectionPhotos: [M("s")],
+      paragraphs: { f1: { status: "no_change", photos: [M("a")] }, f2: { status: "changed", note: "the crack is now 3 millimetres wide" }, f3: { status: "inspected_now", note: "the rear fence is in fair condition" } },
+      newObservations: [{ id: "o", location: "Left-hand side", defectType: "__other__:loose palings", preExisting: "no", photos: [M("b")] }],
+    }),
+    pd("k", "Kitchen", { paragraphs: { k1: { status: "not_accessible", note: "" } } }),
+    pd("g", "Internal Areas: general photographs", { paragraphs: {} }),
+    pd("n", "NOTES", { paragraphs: { n1: { status: "repaired" } } }),
+    { id: "c", key: "custom_new shed", name: "New shed", reviewStatus: "approved", reportText: "There is a shed. It is in fair condition.", fields: {}, answers: {}, photos: [], damages: [] },
+    { id: "e", key: "notes", name: "Notes", reviewStatus: "approved", reportText: "This is a post-project inspection.\n\nThe side gate was locked.", fields: {}, answers: {}, photos: [], damages: [] },
+  ],
+};
+
 describe("an inspection that is a post-dilapidation itself: the new job is the 3rd inspection", () => {
-  const para = (id, kind, text, over = {}) => ({ id, kind, text, photoRefs: [], photos: [{ id: `old-${id}`, url: `/api/v1/media/old-${id}`, page: 2 }], ...over });
-  const sec = (id, group, title, paragraphs, over = {}) => ({ id, group, title, notInspected: false, photos: [], pages: [3], photoRef: "Please refer to Photographs 1 to 9.", paragraphs, ...over });
-  const first = {
-    originalJobNo: "V250001", originalDateText: "Monday, 3 March 2025",
-    meta: { scope: "The project works are next door.\nThe scope for inspection is external.", descriptionOverview: "The property is a house.", reportDateText: "10 March 2025", siteImages: [{ id: "site", url: "/api/v1/media/site", page: 0 }] },
-    sections: [
-      sec("f", "EXTERNAL", "Fences", [para("f1", "overview", "The front fence is in fair condition. Please refer to Photographs 1 to 3."), para("f2", "item", "At the gate there is a crack."), para("f3", "not_inspected", "The rear fence could not be inspected.")], { obscuredBy: "plants" }),
-      sec("k", "INTERNAL", "Kitchen", [para("k1", "overview", "It is in fair condition.")], { level: "Ground Floor" }),
-      sec("n", "NOTES", "NOTES", [para("n1", "item", "The owner mentioned a leak.")]),
-    ],
-  };
-  const pd = (id, name, answers) => ({ id: `s-${id}`, key: `pd_${id}`, name, reviewStatus: "approved", reportText: "x", fields: {}, answers: { baselineSectionId: id, ...answers }, photos: [], damages: [] });
-  const second = {
-    ...inspection(HOUSE, {}), baselineReportId: "o1",
-    sections: [
-      { id: "j", key: "job-info", name: "Job Information", reviewStatus: "approved", reportText: "", fields: JOB, answers: JOB, photos: [], damages: [] },
-      pd("description", "Description", { paragraphs: { description: { status: "changed", note: "the house has been painted" } } }),
-      pd("f", "Fences", {
-        obscuredBy: "a trailer", sectionPhotos: [M("s")],
-        paragraphs: { f1: { status: "no_change", photos: [M("a")] }, f2: { status: "changed", note: "the crack is now 3 millimetres wide" }, f3: { status: "inspected_now", note: "the rear fence is in fair condition" } },
-        newObservations: [{ id: "o", location: "Left-hand side", defectType: "__other__:loose palings", preExisting: "no", photos: [M("b")] }],
-      }),
-      pd("k", "Kitchen", { paragraphs: { k1: { status: "not_accessible", note: "" } } }),
-      pd("n", "NOTES", { paragraphs: { n1: { status: "repaired" } } }),
-      { id: "c", key: "custom_new shed", name: "New shed", reviewStatus: "approved", reportText: "There is a shed. It is in fair condition.", fields: {}, answers: {}, photos: [], damages: [] },
-      { id: "e", key: "notes", name: "Notes", reviewStatus: "approved", reportText: "This is a post-project inspection.\n\nThe side gate was locked.", fields: {}, answers: {}, photos: [], damages: [] },
-    ],
-  };
   const made = prior(second, first, "5 January 2027");
   const rows = made.sections.map((s) => [[s.group, s.level, s.title].filter(Boolean).join(" / "), s.obscuredBy, ...s.paragraphs.map((x) => [x.kind, x.text, x.priorUpdate ?? "", x.photos.map((q) => q.id).join()])]);
 
@@ -211,5 +237,102 @@ describe("an inspection that is a post-dilapidation itself: the new job is the 3
     const p = prior({ ...second, sections: second.sections.slice(0, 1) }, { originalJobNo: made.originalJobNo, originalDateText: made.originalDateText, meta: made.meta, sections: made.sections });
     assert.equal(p.sections[0].paragraphs[1].text, "At the gate there is a crack. 22 December 2026. The crack is now 3 millimetres wide.");
     assert.equal(p.sections[0].paragraphs[3].text, "22 December 2026. At the left-hand side there are loose palings.");
+  });
+});
+
+// "Compare with original" on the check page: the original is shown beside the parts, and goes to the one that is asked for.
+describe("each part is found again in the original (findInOriginal.ts)", () => {
+  const n = (t = "") => plain(t).replace(/[^\p{L}\p{N}]+/gu, "");
+  /** Where each section and paragraph is found, with the words of that line. */
+  const find = (lines, sections) => sections.map((s) => {
+    const at = lineOf(lines, sections, s.id);
+    return { s, at, line: lines[at], paragraphs: s.paragraphs.map((p) => ({ p, at: lineOf(lines, sections, s.id, p.id) })).map((x) => ({ ...x, line: lines[x.at] })) };
+  });
+  const holds = (line, text) => n(line?.text).startsWith(n(text).slice(0, 50)) || n(text).startsWith(n(line?.text) || "-");
+
+  for (const p of DILAPIDATION) {
+    const every = new Map(inspectionFor(p).map((s) => [s.key, s.answers]));
+    const forms = r.formsOf(p.inspectionType, p.propertyType);
+    // (The walking answers use one photo in many places; here each has its own, as in an inspection.)
+    const own = (k, a) => JSON.parse(JSON.stringify(a ?? {}).replace(/\/media\//g, `/media/${k}-`));
+    for (const [name, answer] of [["every question answered", (k) => every.get(k)], ...[0, 1, 2].map((v) => [`answers ${v + 1} of 3`, (k) => own(k, walkingAnswers(forms.get(k).fields, v))])]) it(`${p.propertyType}, ${name}`, () => {
+      const i = inspection(p, all(p, answer));
+      const lines = linesOf(r.renderInspection(i));
+      const found = find(lines, prior(i).sections);
+      const headings = new Set(lines.map((l) => n(l.text)));
+      assert.deepEqual(found.filter((f) => (headings.has(n(f.s.title)) ? n(f.line?.text) !== n(f.s.title) : f.at < 0)).map((f) => [f.s.title, f.line]), [], "a section: at its heading, when it has one");
+      assert.deepEqual(found.flatMap((f) => f.paragraphs).filter((x) => n(x.p.text).length >= 15 && !holds(x.line, x.p.text)).map((x) => [x.p.text, x.line]), [], "a paragraph: at its words");
+      assert.ok(found.length > 3 && found.flatMap((f) => f.paragraphs).length > 20);
+    });
+  }
+
+  const room = (floorLevel, location, id) => ({ present: "yes", floorLevel, generalCondition: "fair", photos: [M(`${id}1`)], hasDefects: "yes", damages: [{ damageType: "cracking", location, widthMm: 2, lengthMm: 300, photos: [M(`${id}2`)] }] });
+  const house = inspection(HOUSE, {
+    driveway: { present: "yes", locatedAt: "front_left", material: "concrete", condition: "fair", photos: [M("d0")] },
+    internal_areas: { rooms: { bathroom: room("ground_floor", "the vanity", "a"), laundry: { ...room("1st_floor", "the shower", "b"), roomName: "Bathroom" } } },
+  });
+  const page = linesOf(r.renderInspection(house));
+  const at = (sections, sectionId, paragraphId) => page[lineOf(page, sections, sectionId, paragraphId)];
+
+  it("two rooms with one name: each its own, and in turn when nothing tells them apart", () => {
+    const { sections } = prior(house);
+    const rooms = sections.filter((s) => s.title === "Bathroom");
+    const [first, second] = rooms.map((s) => lineOf(page, sections, s.id));
+    assert.ok(rooms.length === 2 && first < second, `${rooms.length}: ${first}, ${second}`);
+    rooms.forEach((s, k) => assert.match(at(sections, s.id, s.paragraphs.at(-1).id).text, [/vanity/, /shower/][k]));
+    assert.deepEqual(rooms.map((s) => lineOf(page, sections, s.id, s.paragraphs[0].id)).map((l, k) => l > [first, second][k] && (k === 1 || l < second)), [true, true], "the same words, each in its own room");
+    const bare = sections.map((s) => ({ ...s, photos: [], paragraphs: [] }));
+    assert.deepEqual(rooms.map((s) => lineOf(page, bare, s.id)), [first, second]);
+  });
+
+  it("put right on the check page: renamed, corrected, split, moved; and not one that was added there", () => {
+    const { sections } = structuredClone(prior(house));
+    const [driveway] = sections, upstairs = sections.findLast((s) => s.title === "Bathroom"), crack = upstairs.paragraphs.at(-1);
+    const words = crack.text;
+    assert.ok(words.length > 60);
+    upstairs.title = "Ensuite";
+    // (The room above it says the same of its condition, and is not taken for its start.)
+    assert.match(at(sections, upstairs.id).text, /in fair condition/, "without its heading: at its first line");
+    assert.ok(lineOf(page, sections, upstairs.id) > lineOf(page, sections, sections.find((s) => s.title === "Bathroom").id), "upstairs, not the room with the same words");
+    const alike = page.map((l) => (l.photo ? { photo: M("a1") } : l)), same = sections.map((s) => ({ ...s, photos: [], paragraphs: s.paragraphs.map((p) => ({ ...p, photos: p.photos.map((x) => ({ ...x, url: M("a1") })) })) }));
+    assert.equal(lineOf(alike, same, upstairs.id), lineOf(page, sections, upstairs.id), "also when all photos are one picture");
+    crack.text = `In the corner: ${words.slice(12)}`;
+    assert.match(at(sections, upstairs.id, crack.id).text, /shower/, "its first words changed");
+    crack.text = words.slice(20);
+    assert.match(at(sections, upstairs.id, crack.id).text, /shower/, "the second half of a paragraph that was split");
+    crack.text = "Something else altogether";
+    assert.match(at(sections, upstairs.id, crack.id).photo, /b2$/, "its words changed: at its photo");
+    crack.text = words;
+    upstairs.paragraphs.pop();
+    driveway.paragraphs.push(crack);
+    assert.match(at(sections, driveway.id, crack.id).text ?? at(sections, driveway.id, crack.id).photo, /shower|b2$/, "moved to another section");
+    const added = { id: "new", group: "EXTERNAL", title: "New section", notInspected: false, photos: [], pages: [], paragraphs: [{ id: "p", text: "Written on the check page.", kind: "item", photoRefs: [], photos: [] }] };
+    assert.deepEqual([lineOf(page, [...sections, added], "new"), lineOf(page, [...sections, added], "new", "p"), lineOf(page, sections, "not there")], [-1, -1, -1]);
+  });
+
+  it("the report of a post-dilapidation, for a 3rd inspection: the initial wording and the updates", () => {
+    const lines = linesOf(r.renderBody({ inspection: second, construction: null, prePurchase: null, postDilap: first, header: buildReportHeader(second, undefined) }));
+    const found = find(lines, prior(second, first).sections);
+    assert.deepEqual(found.map((f) => [f.s.title, f.line?.text]).filter(([title, line]) => n(title) !== n(line)), []);
+    assert.deepEqual(found.flatMap((f) => f.paragraphs).filter((x) => !holds(x.line, x.p.text || x.p.priorUpdate)).map((x) => [x.p.text || x.p.priorUpdate, x.line]), []);
+  });
+
+  it("a photo is known whatever its link looks like", () => {
+    const { sections } = structuredClone(prior(house));
+    const [driveway] = sections;
+    Object.assign(driveway, { title: "Crossover", paragraphs: [], photos: [{ id: "d0", url: "/api/v1/media/d0?e=1&s=2", page: 0 }] });
+    const other = page.map((l) => (l.photo ? { photo: `http://localhost:4000${l.photo}?e=9&s=8` } : l));
+    assert.match(other[lineOf(other, sections, driveway.id)].photo, /\/d0\?/);
+  });
+
+  it("in a PDF: the page it was read from", () => {
+    const photo = (page) => ({ id: `${page}`, url: "", page });
+    const para = (id, page, ...photos) => ({ id, text: id, kind: "item", page, photoRefs: [], photos: photos.map(photo) });
+    const s = { id: "s", group: "EXTERNAL", title: "Paths", notInspected: false, pages: [4, 5, 9], photos: [photo(5)], paragraphs: [para("a", 4), para("b", 7, 8, 9), para("c")] };
+    assert.deepEqual([undefined, "a", "b", "c"].map((p) => pageOf(s, p)), [4, 4, 7, 9]);
+    // Read before the page was kept: at its first photo, else where the photos before it end.
+    const before = { ...s, paragraphs: s.paragraphs.map(({ page, ...p }) => p) };
+    assert.deepEqual(["a", "b", "c"].map((p) => pageOf(before, p)), [5, 8, 9]);
+    assert.equal(pageOf({ ...s, pages: [], photos: [], paragraphs: [] }), undefined, "added on the check page");
   });
 });

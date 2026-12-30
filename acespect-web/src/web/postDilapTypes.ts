@@ -26,6 +26,8 @@ export interface BaselineParagraph {
   id: string;
   text: string;
   kind: BaselineParagraphKind;
+  /** The page of the original PDF it starts on, for looking it up there. Not set for an in-app original, or one read before this was kept. */
+  page?: number;
   /**
    * Only when the original is itself a post-dilapidation report (this job is the 3rd inspection): what that inspection added to the
    * paragraph (printed in bold there, in italics in the next report). `text` is then the initial observation only -- empty for an item

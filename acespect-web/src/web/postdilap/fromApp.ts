@@ -185,7 +185,7 @@ function sectionsOfPost(insp: Inspection, earlier: InspectionOriginal): Baseline
   return earlier.sections.map((os) => {
     const s = insp.sections.find((x) => isPostDilapKey(slug(x)) && baselineIdOf(slug(x)) === os.id);
     const m = s ? modelFor(earlier, s) : null;
-    if (!m) return { ...os, id: newId(), photos: [], pages: [], paragraphs: os.paragraphs.map((p) => ({ ...p, id: newId(), text: initialWording(p, earlier), priorUpdate: undefined, photos: [] })) };
+    if (!m) return { ...os, id: newId(), photos: [], pages: [], paragraphs: os.paragraphs.map((p) => ({ ...p, id: newId(), text: initialWording(p, earlier), priorUpdate: undefined, photos: [], page: undefined })) };
     const paragraphs = [
       ...m.paragraphs.map((b): BaselineParagraph => ({
         id: newId(),
@@ -198,7 +198,7 @@ function sectionsOfPost(insp: Inspection, earlier: InspectionOriginal): Baseline
       ...m.observations.map((o): BaselineParagraph => ({ id: newId(), text: "", priorUpdate: o.text, kind: "item", photoRefs: [], photos: o.photos.map(photoOf) })),
     ];
     return { ...os, id: newId(), photos: m.sectionPhotos.map(photoOf), pages: [], paragraphs, photoRef: undefined, obscuredBy: (m.obscuredBy ?? os.obscuredBy) || undefined };
-  });
+  }).filter((s) => s.paragraphs.length || s.photos.length); // general photographs that were not taken again: the report says nothing of them
 }
 
 /** What the 2nd inspection was the first to see (an area or a note of its own): in the new report that is in italics, as its updates are. */

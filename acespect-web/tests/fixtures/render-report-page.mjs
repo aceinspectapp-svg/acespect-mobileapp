@@ -23,8 +23,9 @@ export async function reportPageRenderer(webRoot) {
     async load(id) {
       if (id === "\0report-page") {
         return `import { createElement } from "react"; import { MemoryRouter, Routes, Route } from "react-router";
-          import { ReportView } from ${JSON.stringify(resolve(webRoot, "src/web/pages/ReportView.tsx"))};
+          import { ReportBody, ReportView } from ${JSON.stringify(resolve(webRoot, "src/web/pages/ReportView.tsx"))};
           export const page = () => createElement(MemoryRouter, { initialEntries: ["/report/i"] }, createElement(Routes, null, createElement(Route, { path: "/report/:id", element: createElement(ReportView) })));
+          export const body = (props) => createElement(MemoryRouter, null, createElement(ReportBody, props));
           export { renderToStaticMarkup } from "react-dom/server";`;
       }
       if (id === "\0stub-data") {
@@ -37,7 +38,7 @@ export async function reportPageRenderer(webRoot) {
   };
   const server = await createTestServer({ root: webRoot, plugins: [stub] }, createServer);
   const { flattenSectionToDraft } = await server.ssrLoadModule("/src/web/templateFields.ts");
-  const { page, renderToStaticMarkup } = await server.ssrLoadModule("virtual:report-page");
+  const { page, body, renderToStaticMarkup } = await server.ssrLoadModule("virtual:report-page");
 
   const latest = new Map();
   for (const t of JSON.parse(readFileSync(resolve(webRoot, "../acespect-backend/prisma/templates-snapshot.json"), "utf8"))) {
@@ -87,7 +88,9 @@ export async function reportPageRenderer(webRoot) {
     }
   }
   const render = (...answers) => renderInspection(inspectionOf(...answers));
-  return { render, renderInspection, inspectionOf, formsOf, server, close: () => server.close() };
+  /** What stands on the page, for props of its own (a post-dilapidation's report needs the report it is compared with). */
+  const renderBody = (props) => renderToStaticMarkup(body(props));
+  return { render, renderInspection, renderBody, inspectionOf, formsOf, server, close: () => server.close() };
 }
 
 /** The page as plain text, one line per paragraph / cell. */

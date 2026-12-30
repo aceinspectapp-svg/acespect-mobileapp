@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
-import { ArrowDown, ArrowUp, ExternalLink, Image as ImageIcon, Merge, Scissors, Send, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Columns2, ExternalLink, Image as ImageIcon, Merge, Scissors, Send, Trash2 } from "lucide-react";
 import { resolveMediaUrl } from "../../api";
 import { PageShell } from "../../components/WebLayout";
 import { ErrorNote, Field, Modal, btnDanger, btnGhost, btnLink, btnPrimary, sub } from "../../components/QcUi";
@@ -8,7 +8,8 @@ import { inputStyle } from "../../components/SpecForm";
 import { actionButton, Dialog, Field as DialogField, input, plainButton, Problem } from "../../components/Dialog";
 import { dialog } from "../../components/dialogs";
 import { useAppData } from "../../data";
-import { plainDate, priorFileProblem } from "../../preparing";
+import { plainDate, priorFileProblem, priorPdfPath } from "../../preparing";
+import { OriginalPane, SideBySide, type Place } from "../../postdilap/CompareWithOriginal";
 import { newId } from "../../postdilap/fromApp";
 import { APP_SECTIONS, PROPERTY_TYPES, postDilapApi, type Original } from "../../postDilapApi";
 import type { BaselineParagraph, BaselineParagraphKind, BaselinePhoto, BaselineSection } from "../../postDilapTypes";
@@ -18,7 +19,8 @@ import type { BaselineParagraph, BaselineParagraphKind, BaselinePhoto, BaselineS
  *  1. While the server reads the uploaded PDF -- breaks it into sections -> paragraphs -> photos -- the page waits, and then shows the parts
  *     by itself. A file that cannot be read says why, and another one can be chosen.
  *  2. The split is checked and corrected: section names and the app section each matches, paragraphs merged or split, photos moved to the
- *     right paragraph. The wording itself is the prior report's, word for word.
+ *     right paragraph. The wording itself is the prior report's, word for word. "Compare with original" shows the prior report itself beside
+ *     the parts (CompareWithOriginal.tsx).
  *  3. "Checked: send to inspector" makes the inspection: it is in that inspector's Assigned Jobs on the phone, and in the Inspections list.
  * Afterwards the page stays the place to look the prior report up (from "Compared with ..." in the list and on the review page).
  */
@@ -52,8 +54,41 @@ export function PriorReportPage() {
   const [viewer, setViewer] = useState<BaselinePhoto | null>(null);
   const [sending, setSending] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Beside the original: open or not, and what the original was last asked to show (null: not opened yet).
+  const [comparing, setComparing] = useState(false);
+  const [place, setPlace] = useState<Place | null>(null);
+  const parts = useRef<HTMLDivElement>(null);
+  /** The section or paragraph to keep in view when the comparison opens or closes. */
+  const keep = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    keep.current?.scrollIntoView();
+    keep.current = null;
+  }, [comparing]);
+
+  // The links to the photos work for some 15 minutes, and a check can take longer: when a photo fails after that, all get new ones (as in
+  // data.tsx), and what was corrected stays. Not by the clock: that would keep an admin who has left signed in.
+  const linksAt = useRef(0);
+  useEffect(() => {
+    const onPhotoError = (e: Event) => {
+      if (!(e.target instanceof HTMLImageElement) || !e.target.src.includes("/api/v1/media/") || Date.now() - linksAt.current < 10 * 60_000) return;
+      linksAt.current = Date.now();
+      postDilapApi.get(id).then((o) => {
+        const links = new Map([...(o.meta.siteImages ?? []), ...o.sections.flatMap((s) => [...s.photos, ...s.paragraphs.flatMap((p) => p.photos)])].map((p) => [p.id, p.url]));
+        const renewed = <T extends BaselinePhoto>(p: T): T => ({ ...p, url: links.get(p.id) ?? p.url });
+        setViewer((was) => was && renewed(was));
+        setEdit((was) => was && {
+          ...was,
+          meta: { ...was.meta, siteImages: was.meta.siteImages?.map(renewed) },
+          sections: was.sections.map((s) => ({ ...s, photos: s.photos.map(renewed), paragraphs: s.paragraphs.map((p) => ({ ...p, photos: p.photos.map(renewed) })) })),
+        });
+      }, () => undefined);
+    };
+    window.addEventListener("error", onPhotoError, true);
+    return () => window.removeEventListener("error", onPhotoError, true);
+  }, [id]);
 
   const take = useCallback((o: Original) => {
+    linksAt.current = Date.now();
     setOriginal(o);
     setEdit({ originalJobNo: o.originalJobNo, originalDateText: o.originalDateText, originalInspector: o.originalInspector, client: o.client, address: o.address, owner: o.owner, meta: o.meta, sections: o.sections });
     setDirty(false);
@@ -121,6 +156,8 @@ export function PriorReportPage() {
     setError(null);
     try {
       await postDilapApi.replaceFile(id, file);
+      setComparing(false);
+      setPlace(null); // it showed the other file
       take(await postDilapApi.get(id));
       void reloadPreparing();
     } catch (e) {
@@ -190,8 +227,47 @@ export function PriorReportPage() {
     );
   }
 
+  /** Shows a section, one of its paragraphs, or the beginning of the original beside the parts. */
+  const showInOriginal = (sectionId?: string, paragraphId?: string) => {
+    setPlace((p) => ({ n: (p?.n ?? 0) + 1, sections: edit.sections, sectionId, paragraphId }));
+    if (!comparing) keep.current = document.getElementById(`sec-${sectionId}`);
+    setComparing(true);
+  };
+  /** From the list: both sides go there. */
+  const goTo = (sectionId?: string) => {
+    if (sectionId) document.getElementById(`sec-${sectionId}`)?.scrollIntoView();
+    else if (parts.current) parts.current.scrollTop = 0;
+    showInOriginal(sectionId);
+  };
+  const closeComparison = () => {
+    const side = parts.current!;
+    const top = side.getBoundingClientRect().top + 60;
+    keep.current = [...side.querySelectorAll('[id^="sec-"], [data-paragraph]')].filter((e) => e.getBoundingClientRect().top < top).pop() ?? null;
+    setComparing(false);
+  };
+  const list = (
+    <>
+      {comparing && <button type="button" data-compare-start="" onClick={() => goTo()} style={{ ...btnLink, display: "block", padding: "5px 6px", color: "#1a2a4a" }}>First page and details</button>}
+      {edit.sections.map((s, i) => (
+        <a
+          key={s.id} href={`#sec-${s.id}`} onClick={comparing ? (e) => { e.preventDefault(); goTo(s.id); } : undefined}
+          style={{ display: "block", fontSize: 12, padding: "5px 6px", borderRadius: 6, color: "#1a2a4a", textDecoration: "none" }}
+        >
+          {(i === 0 || edit.sections[i - 1]!.group !== s.group || edit.sections[i - 1]!.level !== s.level) && (
+            <div style={{ fontSize: 10, fontWeight: 700, color: "#94a3b8", marginTop: i ? 8 : 0 }}>{s.group}{s.level ? ` · ${s.level}` : ""}</div>
+          )}
+          {s.title}
+          <span style={{ color: "#94a3b8" }}> · {s.paragraphs.length}/{photoCountOf(s)}</span>
+          {!s.app && <span style={{ color: "#b45309" }}> ·?</span>}
+        </a>
+      ))}
+    </>
+  );
+
   const checked = original.status === "checked";
   const sent = original.jobs.length > 0;
+  /** Nothing to compare with once the inspection it was made from is gone. */
+  const comparable = !!(original.sourceInspectionId || original.pdfUrl);
   const prior = [edit.originalJobNo, plainDate(edit.originalDateText)].filter(Boolean).join(", ");
 
   return (
@@ -204,7 +280,7 @@ export function PriorReportPage() {
         <>
           {backButton}
           {original.pdfUrl && (
-            <a data-prior-pdf="" href={resolveMediaUrl(original.pdfUrl)} target="_blank" rel="noreferrer" style={{ ...btnGhost, textDecoration: "none", display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>
+            <a data-prior-pdf="" href={priorPdfPath(id)} target="_blank" rel="noreferrer" style={{ ...btnGhost, textDecoration: "none", display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>
               <ExternalLink size={13} /> Prior report (PDF)
             </a>
           )}
@@ -222,7 +298,30 @@ export function PriorReportPage() {
         </>
       }
     >
+      <SideBySide
+        on={comparing}
+        title={`${sent ? `Prior report ${edit.originalJobNo ?? ""}`.trim() : job}: compare with the original`}
+        buttons={
+          <>
+            {error && <span role="alert" style={{ fontSize: 12, color: "#dc2626" }}>{error}</span>}
+            <button data-compare-save="" style={{ ...btnGhost, whiteSpace: "nowrap" }} disabled={!dirty || saving} onClick={() => save()}>{saving ? "Saving…" : dirty ? "Save changes" : "Saved"}</button>
+            <button data-compare-close="" style={{ ...btnPrimary, whiteSpace: "nowrap" }} onClick={closeComparison}>Close comparison</button>
+          </>
+        }
+        list={list}
+        original={place && <OriginalPane reportId={id} inspectionId={original.sourceInspectionId} name={original.pdfName ?? edit.originalJobNo ?? ""} place={place} />}
+        parts={parts}
+        hint={checked ? "Checked. To change something, close the comparison and reopen it." : "Put right here what differs."}
+      >
       <ErrorNote message={error} />
+      {comparable && !comparing && (
+        <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "0 0 14px" }}>
+          <button data-compare-open="" style={{ ...btnGhost, display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap", color: "#1d4ed8", borderColor: "#93c5fd" }} onClick={() => (place ? setComparing(true) : showInOriginal())}>
+            <Columns2 size={14} /> Compare with original
+          </button>
+          <span style={{ ...sub, fontSize: 12 }}>Opens the original report next to the parts below. “Show in original” does the same for one section.</span>
+        </div>
+      )}
       {original.message && !sent && (
         <p data-prior-message="" style={{ fontSize: 13, color: "#92400e", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 8, padding: "10px 12px", margin: "0 0 14px" }}>{original.message}</p>
       )}
@@ -234,7 +333,7 @@ export function PriorReportPage() {
       )}
 
       <OriginalDetails
-        id={id} edit={edit} disabled={checked} onChange={change} onView={setViewer} onError={setError}
+        id={id} edit={edit} disabled={checked} columns={comparing ? 2 : 3} onChange={change} onView={setViewer} onError={setError}
         publicAssets={original.propertyType === "Public Assets"} totals={`${totals.sections} sections · ${totals.paragraphs} paragraphs · ${totals.photos} photos${edit.meta.totalPhotosQuoted ? ` (the report says ${edit.meta.totalPhotosQuoted} were taken; only the ones printed in it are here)` : ""}`}
       />
 
@@ -249,19 +348,8 @@ export function PriorReportPage() {
         </div>
       )}
 
-      <div style={{ display: "grid", gridTemplateColumns: "220px 1fr", gap: 16, alignItems: "start" }}>
-        <nav style={{ ...box, position: "sticky", top: 12, maxHeight: "calc(100vh - 40px)", overflowY: "auto", padding: 10 }}>
-          {edit.sections.map((s, i) => (
-            <a key={s.id} href={`#sec-${s.id}`} style={{ display: "block", fontSize: 12, padding: "5px 6px", borderRadius: 6, color: "#1a2a4a", textDecoration: "none" }}>
-              {(i === 0 || edit.sections[i - 1]!.group !== s.group || edit.sections[i - 1]!.level !== s.level) && (
-                <div style={{ fontSize: 10, fontWeight: 700, color: "#94a3b8", marginTop: i ? 8 : 0 }}>{s.group}{s.level ? ` · ${s.level}` : ""}</div>
-              )}
-              {s.title}
-              <span style={{ color: "#94a3b8" }}> · {s.paragraphs.length}/{photoCountOf(s)}</span>
-              {!s.app && <span style={{ color: "#b45309" }}> ·?</span>}
-            </a>
-          ))}
-        </nav>
+      <div style={comparing ? undefined : { display: "grid", gridTemplateColumns: "220px 1fr", gap: 16, alignItems: "start" }}>
+        {!comparing && <nav style={{ ...box, position: "sticky", top: 12, maxHeight: "calc(100vh - 40px)", overflowY: "auto", padding: 10 }}>{list}</nav>}
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           {edit.sections.map((s, i) => (
             <SectionEditor
@@ -271,6 +359,8 @@ export function PriorReportPage() {
               count={edit.sections.length}
               disabled={checked}
               onView={setViewer}
+              onShow={comparable ? (paragraphId) => showInOriginal(s.id, paragraphId) : undefined}
+              comparing={comparing}
               setSections={setSections}
             />
           ))}
@@ -290,6 +380,7 @@ export function PriorReportPage() {
           )}
         </div>
       </div>
+      </SideBySide>
 
       {viewer && (
         <Modal title={`Photo from page ${viewer.page || "—"}`} onClose={() => setViewer(null)} width={900}>
@@ -302,14 +393,28 @@ export function PriorReportPage() {
   );
 }
 
+/** The uploaded PDF in a tab of its own. A link to the file works for some minutes only, so it is asked for when the tab opens. */
+export function PriorReportPdf() {
+  const { id = "" } = useParams();
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    postDilapApi.get(id).then((o) => (o.pdfUrl ? window.location.replace(resolveMediaUrl(o.pdfUrl)) : setError("This prior report has no PDF: it was made from an inspection in the app.")), (e) => setError(errText(e)));
+  }, [id]);
+  return <PageShell title="Prior report">{error ? <ErrorNote message={error} /> : <p style={sub}>Opening the PDF…</p>}</PageShell>;
+}
+
 const box: React.CSSProperties = { background: "white", border: "1px solid #e5e7eb", borderRadius: 12, padding: 16 };
 const boxTitle: React.CSSProperties = { fontSize: 11, fontWeight: 700, color: "#64748b", letterSpacing: 0.4, textTransform: "uppercase", marginBottom: 8 };
+/** A box as tall as its words, so that all of them can be read (a browser that does not know this shows the usual box). */
+const wordsStyle: React.CSSProperties = { ...inputStyle, minHeight: 54, lineHeight: 1.45, fieldSizing: "content" };
+const showStyle: React.CSSProperties = { ...btnLink, fontSize: 11 };
 const smallBtn: React.CSSProperties = { ...btnGhost, padding: "4px 8px", fontSize: 11, display: "inline-flex", alignItems: "center", gap: 4 };
 
-function OriginalDetails({ id, edit, disabled, onChange, totals, publicAssets, onView, onError }: {
+function OriginalDetails({ id, edit, disabled, columns, onChange, totals, publicAssets, onView, onError }: {
   id: string;
   edit: Edit;
   disabled: boolean;
+  columns: number;
   onChange: (p: Partial<Edit>) => void;
   totals: string;
   publicAssets: boolean;
@@ -331,7 +436,7 @@ function OriginalDetails({ id, edit, disabled, onChange, totals, publicAssets, o
         <div style={boxTitle}>The prior report</div>
         <div data-prior-totals="" style={sub}>{totals}</div>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${columns}, 1fr)`, gap: 10 }}>
         {field("Prior job number", "originalJobNo")}
         {field("Inspected on", "originalDateText")}
         {box1("Date of the report", edit.meta.reportDateText ?? "", (v) => meta({ reportDateText: v || undefined }), "For example 6 August 2024")}
@@ -346,7 +451,7 @@ function OriginalDetails({ id, edit, disabled, onChange, totals, publicAssets, o
       <div style={{ marginTop: 10 }}>
         <Field label="Description and overview (the new job starts with this; the inspector can edit it)">
           <textarea
-            style={{ ...inputStyle, minHeight: 60 }}
+            style={wordsStyle}
             disabled={disabled}
             value={edit.meta.descriptionOverview ?? ""}
             onChange={(e) => meta({ descriptionOverview: e.target.value })}
@@ -355,7 +460,7 @@ function OriginalDetails({ id, edit, disabled, onChange, totals, publicAssets, o
       </div>
       <div style={{ marginTop: 10 }}>
         <Field label="Project works and scope (the new report prints these under Scope of Inspection and Comments)">
-          <textarea data-prior-scope="" style={{ ...inputStyle, minHeight: 60 }} disabled={disabled} value={edit.meta.scope ?? ""} onChange={(e) => meta({ scope: e.target.value })} />
+          <textarea data-prior-scope="" style={wordsStyle} disabled={disabled} value={edit.meta.scope ?? ""} onChange={(e) => meta({ scope: e.target.value })} />
         </Field>
       </div>
       {(publicAssets || !!edit.meta.siteImages?.length) && (
@@ -409,12 +514,15 @@ function SitePictures({ id, pictures, disabled, onChange, onView, onError }: {
   );
 }
 
-function SectionEditor({ section: s, index, count, disabled, onView, setSections }: {
+function SectionEditor({ section: s, index, count, disabled, comparing, onView, onShow, setSections }: {
   section: BaselineSection;
   index: number;
   count: number;
   disabled: boolean;
+  comparing: boolean;
   onView: (p: BaselinePhoto) => void;
+  /** Shows this section, or one of its paragraphs, in the original beside the parts; left out when there is no original to show. */
+  onShow?: (paragraphId?: string) => void;
   setSections: (f: (all: BaselineSection[]) => BaselineSection[]) => void;
 }) {
   /** Edits this section in place (the callback gets a copy it may change). */
@@ -460,7 +568,7 @@ function SectionEditor({ section: s, index, count, disabled, onView, setSections
     delete caret.current[p0.id];
     update((sec) => {
       const p = sec.paragraphs[pi]!;
-      const second: BaselineParagraph = { id: newId(), text: text.slice(at).trim(), kind: "item", photoRefs: [], photos: [] };
+      const second: BaselineParagraph = { id: newId(), text: text.slice(at).trim(), kind: "item", page: p.page, photoRefs: [], photos: [] };
       p.text = text.slice(0, at).trim();
       sec.paragraphs.splice(pi + 1, 0, second);
     });
@@ -472,6 +580,7 @@ function SectionEditor({ section: s, index, count, disabled, onView, setSections
         <div style={{ flex: "1 1 260px" }}>
           <div style={{ ...sub, marginBottom: 3 }}>
             {s.group}{s.level ? ` · ${s.level}` : ""}{s.parent ? ` · ${s.parent}` : ""}{s.pages.length ? ` · page${s.pages.length > 1 ? "s" : ""} ${s.pages[0]}${s.pages.length > 1 ? `–${s.pages[s.pages.length - 1]}` : ""}` : ""}
+            {onShow && <> · <button type="button" data-show-section="" title="Shows this section in the original report, side by side" style={showStyle} onClick={() => onShow()}>Show in original</button></>}
           </div>
           <input
             style={{ ...inputStyle, fontWeight: 700, fontSize: 14 }}
@@ -554,7 +663,7 @@ function SectionEditor({ section: s, index, count, disabled, onView, setSections
       )}
 
       {s.paragraphs.map((p, pi) => (
-        <div key={p.id} style={{ borderTop: "1px solid #f1f5f9", marginTop: 12, paddingTop: 12 }}>
+        <div key={p.id} data-paragraph="" style={{ borderTop: "1px solid #f1f5f9", marginTop: 12, paddingTop: 12 }}>
           <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6, flexWrap: "wrap" }}>
             <span style={{ fontSize: 11, fontWeight: 700, color: "#64748b" }}>Paragraph {pi + 1}</span>
             <select
@@ -569,6 +678,7 @@ function SectionEditor({ section: s, index, count, disabled, onView, setSections
               {(Object.keys(KIND_LABEL) as BaselineParagraphKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
             </select>
             <span style={sub}><ImageIcon size={11} style={{ verticalAlign: -1 }} /> {p.photos.length}{p.photoRefs.length ? ` · refers to ${p.photoRefs.join("; ")}` : ""}</span>
+            {comparing && onShow && <button type="button" data-show-paragraph="" title="Shows this paragraph in the original report" style={showStyle} onClick={() => onShow(p.id)}>Show in original</button>}
             {!disabled && (
               <span style={{ marginLeft: "auto", display: "flex", gap: 4 }}>
                 <button style={smallBtn} title="Split this paragraph in two where the cursor is" onClick={() => splitParagraph(pi)}><Scissors size={12} /> Split</button>
@@ -606,7 +716,7 @@ function SectionEditor({ section: s, index, count, disabled, onView, setSections
             )}
           </div>
           <textarea
-            style={{ ...inputStyle, minHeight: 54, lineHeight: 1.45 }}
+            style={wordsStyle}
             disabled={disabled}
             value={p.text}
             onChange={(e) => update((sec) => { sec.paragraphs[pi]!.text = e.target.value; })}
@@ -617,7 +727,7 @@ function SectionEditor({ section: s, index, count, disabled, onView, setSections
             <>
               <div style={{ fontSize: 11, color: "#64748b", margin: "6px 0 3px" }}>2nd inspection's update (bold in the prior report; italics in the new one)</div>
               <textarea
-                style={{ ...inputStyle, minHeight: 40, lineHeight: 1.45, fontStyle: "italic" }}
+                style={{ ...wordsStyle, minHeight: 40, fontStyle: "italic" }}
                 disabled={disabled}
                 value={p.priorUpdate ?? ""}
                 onChange={(e) => update((sec) => { sec.paragraphs[pi]!.priorUpdate = e.target.value; })}

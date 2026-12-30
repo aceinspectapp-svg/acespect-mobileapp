@@ -39,6 +39,7 @@ const AdminQcPeople = lazyPage(() => import("./web/pages/admin/AdminQcPeople"), 
 const AdminSubmissionLogs = lazyPage(() => import("./web/pages/admin/AdminSubmissionLogs"), "AdminSubmissionLogs");
 const AdminAuditLog = lazyPage(() => import("./web/pages/admin/AdminAuditLog"), "AdminAuditLog");
 const PriorReportPage = lazyPage(() => import("./web/pages/postdilap/PriorReportPage"), "PriorReportPage");
+const PriorReportPdf = lazyPage(() => import("./web/pages/postdilap/PriorReportPage"), "PriorReportPdf");
 const PreviousStageReports = lazyPage(() => import("./web/pages/previousstage/PreviousStagePages"), "PreviousStageReports");
 const PreviousStageReport = lazyPage(() => import("./web/pages/previousstage/PreviousStagePages"), "PreviousStageReport");
 const ReportView = lazyPage(() => import("./web/pages/ReportView"), "ReportView");
@@ -194,6 +195,7 @@ export default function App() {
             <Route path="/admin/inspections" element={<AdminInspections />} />
             <Route path="/admin/inspections/:id" element={<ReviewerFormView />} />
             <Route path="/admin/inspections/prior-report/:id" element={<PriorReportPage />} />
+            <Route path="/admin/inspections/prior-report/:id/pdf" element={<PriorReportPdf />} />
             {/* Post-dilapidation had a menu item and pages of its own; it is part of Inspections now. */}
             <Route path="/admin/post-dilapidation" element={<Navigate to={statusListPath("admin", "preparing")} replace />} />
             <Route path="/admin/post-dilapidation/:id" element={<OldPriorReportAddress />} />
