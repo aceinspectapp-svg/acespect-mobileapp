@@ -125,6 +125,20 @@ export interface ReportPiece {
   headingSlot?: string;
 }
 
+/** Sections that print under the EXTERNAL band in a report type without an order of its own. */
+const EXTERNAL_KEYS = ["driveway", "paving", "fences", "elevations", "roof"];
+
+/**
+ * The report body (everything but the cover and the description) in print order, each piece with the EXTERNAL / INTERNAL band it prints
+ * under: the template's order for a report type laid out as its template is (orderedPieces), else the sections' own.
+ */
+export function bodyPieces(sections: FormSection[], wording: ReportWording, keyOf: (s: FormSection) => string): ReportPiece[] {
+  return (orderedPieces(sections, wording, keyOf) ?? sections.map((section): ReportPiece => ({ section }))).map((piece) => {
+    const key = keyOf(piece.section);
+    return { ...piece, band: piece.band ?? (EXTERNAL_KEYS.some((k) => key.startsWith(k)) ? "EXTERNAL" : key.startsWith("internal") ? "INTERNAL" : undefined) };
+  });
+}
+
 /** A section's text cut at its PART marks: the heading of each part and its text. Text before the first mark has no heading of its own. */
 export function splitParts(text: string): { title?: string; text: string }[] {
   const parts: { title?: string; lines: string[] }[] = [{ lines: [] }];

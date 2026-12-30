@@ -11,7 +11,7 @@ import type { FormSection, Inspection } from "./mockData";
 import type { InspectionOriginal } from "./postDilapApi";
 import { INSPECTION_TYPES, PROPERTY_TYPES, TEMPLATABLE_SECTIONS } from "./constants/inspectionData";
 import { CONSTRUCTION_STAGES, CONSTRUCTION_STAGE_BY_ID, sectionsForNewInspection, type SeedSection } from "./constants/sectionLayout";
-import { POST_DILAP_PREFIX } from "./postdilap/wording";
+import { onlyPrinted, originalSectionName, POST_DILAP_PREFIX } from "./postdilap/wording";
 import { toSlug } from "./wording/profile";
 
 type Listed = Pick<Inspection, "type" | "propertyType" | "sections" | "baselineReportId">;
@@ -54,7 +54,7 @@ export function expectedSections(inspection: Listed, original?: Original | null)
     return [
       base("job-info"),
       { ...base("description"), key: `${POST_DILAP_PREFIX}description` },
-      ...(original?.sections ?? []).map((s) => ({ key: `${POST_DILAP_PREFIX}${s.id}`, name: s.level ? `${s.title} (${s.level})` : s.title, icon: "📄" })),
+      ...(original?.sections ?? []).filter((s) => !onlyPrinted(s)).map((s) => ({ key: `${POST_DILAP_PREFIX}${s.id}`, name: originalSectionName(s), icon: "📄" })),
       base("notes"),
     ];
   }

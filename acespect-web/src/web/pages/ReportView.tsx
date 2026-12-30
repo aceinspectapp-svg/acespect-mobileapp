@@ -31,7 +31,7 @@ import { printedHeading } from "../wording/types";
 import type { AnswerTree, ConditionSummaryRow } from "../templateFields";
 import { DILAPIDATION_BRAND, PhotoNumberProvider, ReportWordingStyleContext, reportTextStyle, reportTokens, SectionBand } from "../components/reportKit";
 import { ConstructionReportBody, useConstructionReport } from "../construction/ConstructionReport";
-import { orderedPieces, type ReportPiece } from "../reportParts";
+import { bodyPieces, type ReportPiece } from "../reportParts";
 import { PrePurchaseReportBody, usePrePurchaseSections } from "../prepurchase/PrePurchaseReport";
 import { PostDilapReportBody, useInspectionOriginal } from "../postdilap/PostDilapReport";
 
@@ -146,20 +146,16 @@ export function ReportView() {
 
   // Group the approved categories under EXTERNAL / INTERNAL banners, keeping the
   // report order: description → EXTERNAL categories → INTERNAL → notes.
-  const EXTERNAL_IDS = ["driveway", "paving", "fences", "elevations", "roof"];
   type RenderItem = { type: "banner"; label: string } | ({ type: "section"; section: (typeof bodySections)[number] } & Omit<ReportPiece, "section">);
   const renderList: RenderItem[] = [];
   let externalBanner = false;
   let internalBanner = false;
-  const bandOf = (s: (typeof bodySections)[number]) =>
-    EXTERNAL_IDS.some((k) => slug(s).startsWith(k)) ? "EXTERNAL" : slug(s).startsWith("internal") ? "INTERNAL" : undefined;
   // A report type laid out as its template is (Apartment): each of the template's headings in the template's order, wherever the form asks about it.
   const description = bodySections.find((s) => slug(s).startsWith("description"));
-  const pieces: ReportPiece[] =
-    orderedPieces(bodySections.filter((s) => s !== description), reportWording, slug) ?? bodySections.filter((s) => s !== description).map((s) => ({ section: s }));
+  const pieces = bodyPieces(bodySections.filter((s) => s !== description), reportWording, slug);
   if (description) renderList.push({ type: "section", section: description });
   for (const piece of pieces) {
-    const band = piece.band ?? bandOf(piece.section);
+    const band = piece.band;
     if (band === "EXTERNAL" && !externalBanner) {
       renderList.push({ type: "banner", label: "EXTERNAL" });
       externalBanner = true;

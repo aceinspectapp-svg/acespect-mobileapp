@@ -7,6 +7,7 @@ import { useAppData } from "../data";
 import type { Inspection } from "../mockData";
 import { halfDateProblem, officeJobProblem, oneLineAddress, stageReportProblem, takesPreviousReport, withSameNumber, type OfficeDetails } from "../officeJobs";
 import { postDilapApi, type OriginalSummary } from "../postDilapApi";
+import { bringInInspection } from "../postdilap/bringIn";
 import { newInspectionProblem, priorChoices, priorFileProblem, priorReportPath, type PriorChoice } from "../preparing";
 import { previousStageApi } from "../previousStageApi";
 import type { PreviousStageTarget } from "../previousStage/types";
@@ -26,7 +27,7 @@ const link: React.CSSProperties = { border: "none", background: "transparent", p
 export function NewInspectionDialog({ onClose, onSent }: { onClose: () => void; onSent: (notice: string) => void }) {
   const navigate = useNavigate();
   const here = useLocation();
-  const { inspections, reloadPreparing, createOfficeJob, refresh } = useAppData();
+  const { inspections, reloadPreparing, createOfficeJob, refresh, getUser } = useAppData();
   const [typeId, setTypeId] = useState("dilapidation");
   const [propertyId, setPropertyId] = useState("");
   const [stageId, setStageId] = useState("");
@@ -79,7 +80,7 @@ export function NewInspectionDialog({ onClose, onSent }: { onClose: () => void; 
     setError(null);
     try {
       const made = way === "upload" ? await postDilapApi.upload(file!, job)
-        : picked!.kind === "inspection" ? await postDilapApi.fromInspection(picked!.id, job)
+        : picked!.kind === "inspection" ? await bringInInspection(picked!.id, job, getUser)
         : await postDilapApi.fromReport(picked!.id, job);
       void reloadPreparing();
       navigate(priorReportPath(made.id), { state: { back: here.pathname + here.search } });

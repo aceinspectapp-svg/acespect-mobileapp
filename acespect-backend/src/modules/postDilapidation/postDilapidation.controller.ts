@@ -36,7 +36,7 @@ export const postDilapidationController = {
     res.status(202).json({ original: await postDilapidationService.replacePdf(idOf(req), req.file, actor) });
   }),
   fromInspection: asyncHandler(async (req: Request, res: Response) => {
-    res.status(201).json({ original: await postDilapidationService.fromInspection(req.body.inspectionId, actorOf(req), jobOf(req)) });
+    res.status(201).json({ original: await postDilapidationService.fromInspection(req.body.inspectionId, req.body.report, actorOf(req), jobOf(req)) });
   }),
   fromReport: asyncHandler(async (req: Request, res: Response) => {
     res.status(201).json({ original: await postDilapidationService.fromReport(req.body.reportId, actorOf(req), jobOf(req)) });
@@ -47,6 +47,11 @@ export const postDilapidationController = {
   }),
   update: asyncHandler(async (req: Request, res: Response) => {
     res.json({ original: await postDilapidationService.update(idOf(req), req.body, actorOf(req)) });
+  }),
+  sitePicture: asyncHandler(async (req: Request, res: Response) => {
+    actorOf(req);
+    if (!req.file) throw ApiError.badRequest('Choose a picture.');
+    res.status(201).json(await postDilapidationService.sitePicture(idOf(req), req.file));
   }),
   remove: asyncHandler(async (req: Request, res: Response) => {
     res.json(await postDilapidationService.remove(idOf(req), actorOf(req)));

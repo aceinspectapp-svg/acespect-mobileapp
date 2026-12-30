@@ -8,7 +8,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
-import { sampleReport } from './testFixtures';
+import sharp from 'sharp';
+import { sampleReport, testReport } from './testFixtures';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -23,6 +24,7 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
   const { createApp } = await import('../../app');
   const { signAccessToken } = await import('../../utils/jwt');
   const { drainAudit } = await import('../../lib/auditTrail');
+  const { signMediaLinks } = await import('../../lib/mediaLinks');
 
   const tag = `pd${Date.now()}`;
   const roles = { admin: 'ADMIN', rev: 'REVIEWER', rev2: 'REVIEWER', a: 'INSPECTOR', off: 'INSPECTOR' } as const;
@@ -43,7 +45,7 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     return { status: r.status, body: (text ? JSON.parse(text) : {}) as Json };
   };
   const code = (r: { body: Json }) => r.body.error?.code as string | undefined;
-  const form = (file: Buffer | string | null, fields: Record<string, string> = {}, name = 'V240848 report.pdf', type = 'application/pdf') => {
+  const form = (file: Buffer | string | null, fields: Record<string, string> = {}, name = 'V250001 report.pdf', type = 'application/pdf') => {
     const f = new FormData();
     for (const [k, v] of Object.entries(fields)) f.append(k, v);
     if (file) f.append('file', new Blob([typeof file === 'string' ? file : new Uint8Array(file)], { type }), name);
@@ -51,6 +53,7 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
   };
   const O = '/post-dilapidation/originals';
   const pdf = await sampleReport();
+  const picture = await sharp({ create: { width: 320, height: 200, channels: 3, background: 'green' } }).png().toBuffer();
   const reports: string[] = [];
   const inspections: string[] = [];
   /** The report once it has been read. */
@@ -73,21 +76,21 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     reports.push(id);
     assert.deepEqual([up.body.original.status, up.body.original.jobNo, up.body.original.propertyType], ['processing', `${tag}-1`, 'Commercial Properties']);
     const first = await read(id);
-    assert.deepEqual([first.status, first.originalJobNo, first.client, first.address, first.jobNo], ['draft', 'V240848', 'Fulton Hogan', '243 Albert Road, Warragul Vic. 3820', `${tag}-1`]);
+    assert.deepEqual([first.status, first.originalJobNo, first.client, first.address, first.jobNo], ['draft', 'V250001', 'Example Builders', '12 Sample Street, Testville Vic. 3000', `${tag}-1`]);
     assert.ok(first.sections.length >= 4 && first.photoCount > 0, 'broken into its sections, with its photos');
     const waiting = await line(id);
-    assert.deepEqual([waiting?.jobNo, waiting?.status, waiting?.originalJobNo, waiting?.jobCount], [`${tag}-1`, 'draft', 'V240848', 0]);
+    assert.deepEqual([waiting?.jobNo, waiting?.status, waiting?.originalJobNo, waiting?.jobCount], [`${tag}-1`, 'draft', 'V250001', 0]);
     assert.equal('sections' in waiting!, false, 'a line of a list does not carry the report');
 
     // ── admins only: every way of adding or preparing one ──
     const zero = '00000000-0000-4000-8000-000000000000';
     const routes: [string, string, unknown?][] = [
       ['GET', '/post-dilapidation/preparing'], ['GET', O], ['GET', `${O}/${id}`], ['PATCH', `${O}/${id}`, { client: 'X' }], ['DELETE', `${O}/${id}`],
-      ['POST', O, form(pdf, { jobNo: 'X' })], ['POST', `${O}/${id}/file`, form(pdf)], ['POST', `${O}/from-inspection`, { inspectionId: zero }], ['POST', `${O}/from-report`, { reportId: id }],
+      ['POST', O, form(pdf, { jobNo: 'X' })], ['POST', `${O}/${id}/file`, form(pdf)], ['POST', `${O}/from-inspection`, { inspectionId: zero }], ['POST', `${O}/from-report`, { reportId: id }], ['POST', `${O}/${id}/site-picture`, form(picture, {}, 'site.png', 'image/png')],
       ['POST', `${O}/${id}/jobs`, { inspectorId: u.a.id, jobNo: 'X' }], ['POST', `/review/inspections/${zero}/create-post-dilapidation`, { inspectorId: u.a.id }],
     ];
     for (const who of ['rev', 'a'] as const) for (const [method, path, body] of routes) assert.equal((await call(who, method, path, body)).status, 403, `${who} ${method} ${path}`);
-    assert.deepEqual([(await line(id))?.status, (await line(id))?.client], ['draft', 'Fulton Hogan'], 'and nothing changed');
+    assert.deepEqual([(await line(id))?.status, (await line(id))?.client], ['draft', 'Example Builders'], 'and nothing changed');
 
     // ── not a PDF, and a PDF that cannot be read ──
     assert.equal((await call('admin', 'POST', O, form(null, { jobNo: 'X' }))).status, 400);
@@ -106,8 +109,14 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     const again = await call('admin', 'POST', `${O}/${bad.id}/file`, form(pdf, {}, 'right one.pdf'));
     assert.deepEqual([again.status, again.body.original.status, again.body.original.message], [202, 'processing', null]);
     assert.equal(code(await call('admin', 'POST', `${O}/${bad.id}/file`, form(pdf))), 'STILL_READING');
+    const own = await testReport(({ page, body }) => { page(); body('Dilapidation Report'); }, { Title: 'ACE SPECT \u2014 Review Portal' });
+    const made = (await call('admin', 'POST', O, form(own, { jobNo: `${tag}-own` }, 'Report.pdf'))).body.original as Json;
+    reports.push(made.id);
+    const refused = await read(made.id);
+    assert.equal(refused.status, 'failed');
+    assert.match(refused.message, /^This PDF is a report that was made in this app/, 'said plainly, not as a fault of the file');
     const fixed = await read(bad.id);
-    assert.deepEqual([fixed.status, fixed.jobNo, fixed.propertyType, fixed.originalJobNo, fixed.pdfName], ['draft', `${tag}-2`, 'Residential House', 'V240848', 'right one.pdf']);
+    assert.deepEqual([fixed.status, fixed.jobNo, fixed.propertyType, fixed.originalJobNo, fixed.pdfName], ['draft', `${tag}-2`, 'Residential House', 'V250001', 'right one.pdf']);
 
     // ── checked, then sent ──
     const send = (jobNo: string, inspectorId = u.a.id, more: Json = {}) => call('admin', 'POST', `${O}/${id}/jobs`, { inspectorId, jobNo, ...more });
@@ -116,6 +125,18 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     sections[0]!.title = 'Driveway, corrected';
     const checked = await call('admin', 'PATCH', `${O}/${id}`, { sections, checked: true });
     assert.deepEqual([checked.status, checked.body.original.status, checked.body.original.sections[0].title], [200, 'checked', 'Driveway, corrected']);
+    // The picture of the site (Public Assets): stored at once, part of the report once the page is saved with it.
+    assert.equal((await call('admin', 'POST', `${O}/${id}/site-picture`, form(null, { x: '1' }))).status, 400);
+    assert.deepEqual([(await call('admin', 'POST', `${O}/${id}/site-picture`, form('no picture', {}, 'a.jpg', 'image/jpeg')))].map((r) => [r.status, code(r)]), [[422, 'PHOTO_UNREADABLE']]);
+    assert.equal((await call('admin', 'POST', `${O}/${zero}/site-picture`, form(picture, {}, 'site.png', 'image/png'))).status, 404);
+    const site = await call('admin', 'POST', `${O}/${id}/site-picture`, form(picture, {}, 'site.png', 'image/png'));
+    assert.equal(site.status, 201);
+    assert.match(site.body.picture.url, /^\/api\/v1\/media\/[0-9a-f-]{36}\?e=/, 'with a link the page can show');
+    assert.equal((await fetch(new URL(site.body.picture.url, base))).status, 200);
+    const withSite = await call('admin', 'PATCH', `${O}/${id}`, { meta: { ...checked.body.original.meta, siteImages: [site.body.picture] } });
+    assert.deepEqual([withSite.status, withSite.body.original.meta.siteImages.length], [200, 1]);
+    const kept = (await prisma.baselineReport.findUniqueOrThrow({ where: { id } })).meta as Json;
+    assert.deepEqual([kept.siteImages[0].url, kept.scope], [`/api/v1/media/${site.body.picture.id}`, first.meta.scope], 'kept without the signature of the link, beside the rest');
     assert.equal((await line(id))?.status, 'checked', 'still to be sent');
     assert.equal((await send(`${tag}-1`, u.rev.id)).status, 400, 'a reviewer is not an inspector');
     assert.equal((await send(`${tag}-1`, u.off.id)).status, 400, 'nor one whose account is off');
@@ -126,18 +147,18 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     assert.match(both.find((r) => r.status === 409)!.body.error.message, new RegExp(`${tag}-1 was already sent to ${tag} a`));
     const job = await prisma.inspection.findFirstOrThrow({ where: { baselineReportId: id } });
     inspections.push(job.id);
-    assert.deepEqual([job.inspectionType, job.propertyType, job.jobNo, job.client, job.address, job.status, job.inspectorId], ['Dilapidation', 'Commercial Properties', `${tag}-1`, 'Fulton Hogan', '243 Albert Road, Warragul Vic. 3820', 'DRAFT', u.a.id]);
+    assert.deepEqual([job.inspectionType, job.propertyType, job.jobNo, job.client, job.address, job.status, job.inspectorId], ['Dilapidation', 'Commercial Properties', `${tag}-1`, 'Example Builders', '12 Sample Street, Testville Vic. 3000', 'DRAFT', u.a.id]);
     assert.equal(await line(id), undefined, 'no longer to prepare');
     assert.equal(code(await call('admin', 'POST', `${O}/${id}/file`, form(pdf))), 'ALREADY_SENT');
     assert.equal((await call('admin', 'DELETE', `${O}/${id}`)).status, 400);
 
     // The inspector has it under Assigned Jobs, with the prior report as it was checked.
     const assigned = ((await call('a', 'GET', '/inspections/assigned')).body.jobs as Json[]).find((j) => j.id === job.id);
-    assert.deepEqual([assigned?.jobNo, assigned?.baselineReport?.originalJobNo], [`${tag}-1`, 'V240848']);
+    assert.deepEqual([assigned?.jobNo, assigned?.baselineReport?.originalJobNo], [`${tag}-1`, 'V250001']);
     assert.equal((await call('a', 'GET', `/inspections/${job.id}/baseline-report`)).body.original.sections[0].title, 'Driveway, corrected');
 
     // ── in the lists it is a Dilapidation that says what it is compared with ──
-    const prior = { id, jobNo: 'V240848', dateText: first.originalDateText };
+    const prior = { id, jobNo: 'V250001', dateText: first.originalDateText };
     const row = await listed('admin', job.id);
     assert.deepEqual([row?.type, row?.status, row?.priorReport], ['Dilapidation', 'draft', prior]);
     assert.equal(await listed('rev', job.id), undefined, 'a reviewer sees it once it is sent for review');
@@ -154,16 +175,40 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     assert.equal((await listed('admin', plain.id))?.priorReport, null);
 
     // ── "It was done in this app, or uploaded before" ──
-    const fromApp = await call('admin', 'POST', `${O}/from-inspection`, { inspectionId: job.id, jobNo: `${tag}-3`, propertyType: 'Commercial Properties' });
+    // The website sends what the inspection's report prints: only its report page knows the sentences and their headings.
+    const link = `/api/v1/media/${site.body.picture.id}`;
+    const part = (text: string, kind: string, photos: string[] = []): Json => ({ id: crypto.randomUUID(), text, kind, photoRefs: [], photos: photos.map((u) => ({ id: u.split('/').pop()!, url: signMediaLinks(u), page: 0 })) });
+    const area = (group: string, title: string, paragraphs: Json[]): Json => ({ id: crypto.randomUUID(), group, title, notInspected: false, photos: [], pages: [], paragraphs });
+    const report = {
+      originalJobNo: `${tag}-1`, originalDateText: 'Monday, 3 June 2024', originalInspector: 'As printed', client: 'Example Builders', address: '12 Sample Street', owner: null,
+      meta: { reportDateText: '6 June 2024', scope: 'The project works are next door.\n\nThe scope for inspection is external.' },
+      sections: [
+        area('EXTERNAL', ' Fences ', [part('The front fence is in fair condition. Sections were obscured by vegetation. ', 'overview'), part('At the gate there is a crack.', 'item', [link])]),
+        area('INTERNAL', 'Study', [part('There was no access to the study due to a locked door.', 'overview')]),
+      ],
+    };
+    const prepared = { inspectionId: job.id, jobNo: `${tag}-3`, propertyType: 'Commercial Properties' };
+    const fromApp = await call('admin', 'POST', `${O}/from-inspection`, { ...prepared, report });
     assert.equal(fromApp.status, 201);
     reports.push(fromApp.body.original.id);
     assert.deepEqual([fromApp.body.original.status, fromApp.body.original.source, fromApp.body.original.jobNo, fromApp.body.original.originalJobNo], ['draft', 'app', `${tag}-3`, `${tag}-1`]);
-    assert.equal((await call('admin', 'POST', `${O}/from-inspection`, { inspectionId: plain.id, jobNo: 'X' })).status, 400, 'only one that was submitted');
+    const asSent = await prisma.baselineReport.findUniqueOrThrow({ where: { id: fromApp.body.original.id } });
+    const parts = asSent.sections as Json[];
+    assert.deepEqual(parts.map((s) => [s.title, s.obscuredBy, s.notInspected, s.app]), [['Fences', 'vegetation', false, { key: 'fences' }], ['Study', undefined, true, { key: 'internal_areas', instance: 'Study' }]]);
+    assert.deepEqual(parts.map((s) => s.paragraphs.map((p: Json) => p.kind)), [['overview', 'item'], ['not_inspected']], 'the parts keep their kinds; no access is no access');
+    assert.deepEqual([parts[0]!.paragraphs[1].photos[0].url, asSent.photoCount], [link, 1], 'the photo itself, not a link that runs out');
+    assert.deepEqual([asSent.originalInspector, asSent.originalDateText, (asSent.meta as Json).reportDateText], ['As printed', 'Monday, 3 June 2024', '6 June 2024']);
+    // A page opened before the website sent the report: told to reload, never given the text with the app's own marks in it.
+    const old = await call('admin', 'POST', `${O}/from-inspection`, prepared);
+    assert.deepEqual([old.status, old.body.error.message], [400, 'This page is out of date. Reload it, then choose the inspection again.']);
+    assert.equal((await call('admin', 'POST', `${O}/from-inspection`, { ...prepared, report: { sections: [area('EXTERNAL', 'Fences', [part('x', 'heading')])] } })).status, 400);
+    assert.equal((await call('admin', 'POST', `${O}/from-inspection`, { inspectionId: plain.id, jobNo: 'X', report })).status, 400, 'only one that was submitted');
+    assert.equal((await call('admin', 'POST', `${O}/from-inspection`, { inspectionId: zero, jobNo: 'X', report })).status, 404);
     const copy = await call('admin', 'POST', `${O}/from-report`, { reportId: id, jobNo: `${tag}-4`, propertyType: 'Apartment' });
     assert.equal(copy.status, 201);
     reports.push(copy.body.original.id);
     const used = await read(copy.body.original.id);
-    assert.deepEqual([used.status, used.jobNo, used.propertyType, used.originalJobNo, used.sections[0].title, used.jobCount], ['draft', `${tag}-4`, 'Apartment', 'V240848', 'Driveway, corrected', 0], 'with the corrections already made');
+    assert.deepEqual([used.status, used.jobNo, used.propertyType, used.originalJobNo, used.sections[0].title, used.jobCount], ['draft', `${tag}-4`, 'Apartment', 'V250001', 'Driveway, corrected', 0], 'with the corrections already made');
     assert.deepEqual([(await read(id)).status, (await read(id)).jobCount], ['checked', 1], 'the first one is as it was');
     // Sent under another number than planned: the number it was sent with is kept.
     await call('admin', 'PATCH', `${O}/${used.id}`, { checked: true });
@@ -178,11 +223,11 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     await drainAudit();
     const trail = (await prisma.auditEvent.findMany({ where: { actorId: u.admin.id, action: { startsWith: 'post_dilapidation.' } }, select: { action: true, message: true } }));
     for (const action of ['original_uploaded', 'original_replaced', 'original_checked', 'job_created', 'original_from_inspection', 'original_reused', 'original_deleted']) assert.ok(trail.some((e) => e.action === `post_dilapidation.${action}`), action);
-    assert.ok(trail.some((e) => e.message === `Prior report uploaded for post-dilapidation for ${tag}-1: V240848 report.pdf`), JSON.stringify(trail.map((e) => e.message)));
+    assert.ok(trail.some((e) => e.message === `Prior report uploaded for post-dilapidation for ${tag}-1: V250001 report.pdf`), JSON.stringify(trail.map((e) => e.message)));
   } finally {
     server.close();
     await drainAudit();
-    const rows = await prisma.baselineReport.findMany({ where: { id: { in: reports } }, select: { pdfUrl: true, sections: true } });
+    const rows = await prisma.baselineReport.findMany({ where: { id: { in: reports } }, select: { pdfUrl: true, sections: true, meta: true } });
     const media = [...new Set(JSON.stringify(rows).match(/\/api\/v1\/media\/([0-9a-f-]{36})/g)?.map((m) => m.split('/').pop()!) ?? [])];
     await prisma.inspection.deleteMany({ where: { OR: [{ id: { in: inspections } }, { baselineReportId: { in: reports } }] } });
     await prisma.baselineReport.deleteMany({ where: { id: { in: reports } } });

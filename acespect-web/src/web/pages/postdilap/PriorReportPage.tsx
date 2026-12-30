@@ -9,6 +9,7 @@ import { actionButton, Dialog, Field as DialogField, input, plainButton, Problem
 import { dialog } from "../../components/dialogs";
 import { useAppData } from "../../data";
 import { plainDate, priorFileProblem } from "../../preparing";
+import { newId } from "../../postdilap/fromApp";
 import { APP_SECTIONS, PROPERTY_TYPES, postDilapApi, type Original } from "../../postDilapApi";
 import type { BaselineParagraph, BaselineParagraphKind, BaselinePhoto, BaselineSection } from "../../postDilapTypes";
 
@@ -26,11 +27,11 @@ const KIND_LABEL: Record<BaselineParagraphKind, string> = {
   overview: "General description",
   item: "Defect / item",
   not_inspected: "Could not be inspected",
+  info: "Only printed, nothing to answer",
 };
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const photoCountOf = (s: BaselineSection) => s.photos.length + s.paragraphs.reduce((n, p) => n + p.photos.length, 0);
-const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
 
 // ───────────────────────────── Check the split ─────────────────────────────
 
@@ -232,7 +233,10 @@ export function PriorReportPage() {
         </p>
       )}
 
-      <OriginalDetails edit={edit} disabled={checked} onChange={change} totals={`${totals.sections} sections · ${totals.paragraphs} paragraphs · ${totals.photos} photos${edit.meta.totalPhotosQuoted ? ` (the report says ${edit.meta.totalPhotosQuoted} were taken; only the ones printed in it are here)` : ""}`} />
+      <OriginalDetails
+        id={id} edit={edit} disabled={checked} onChange={change} onView={setViewer} onError={setError}
+        publicAssets={original.propertyType === "Public Assets"} totals={`${totals.sections} sections · ${totals.paragraphs} paragraphs · ${totals.photos} photos${edit.meta.totalPhotosQuoted ? ` (the report says ${edit.meta.totalPhotosQuoted} were taken; only the ones printed in it are here)` : ""}`}
+      />
 
       {sent && (
         <div data-prior-jobs="" style={{ ...box, marginBottom: 16 }}>
@@ -302,12 +306,25 @@ const box: React.CSSProperties = { background: "white", border: "1px solid #e5e7
 const boxTitle: React.CSSProperties = { fontSize: 11, fontWeight: 700, color: "#64748b", letterSpacing: 0.4, textTransform: "uppercase", marginBottom: 8 };
 const smallBtn: React.CSSProperties = { ...btnGhost, padding: "4px 8px", fontSize: 11, display: "inline-flex", alignItems: "center", gap: 4 };
 
-function OriginalDetails({ edit, disabled, onChange, totals }: { edit: Edit; disabled: boolean; onChange: (p: Partial<Edit>) => void; totals: string }) {
-  const field = (label: string, key: "originalJobNo" | "originalDateText" | "originalInspector" | "client" | "address" | "owner") => (
+function OriginalDetails({ id, edit, disabled, onChange, totals, publicAssets, onView, onError }: {
+  id: string;
+  edit: Edit;
+  disabled: boolean;
+  onChange: (p: Partial<Edit>) => void;
+  totals: string;
+  publicAssets: boolean;
+  onView: (p: BaselinePhoto) => void;
+  onError: (message: string | null) => void;
+}) {
+  const box1 = (label: string, value: string, set: (v: string) => void, placeholder?: string) => (
     <Field label={label}>
-      <input style={inputStyle} disabled={disabled} value={edit[key] ?? ""} onChange={(e) => onChange({ [key]: e.target.value } as Partial<Edit>)} />
+      <input style={inputStyle} disabled={disabled} value={value} placeholder={placeholder} onChange={(e) => set(e.target.value)} />
     </Field>
   );
+  const field = (label: string, key: "originalJobNo" | "originalDateText" | "originalInspector" | "client" | "address" | "owner") =>
+    box1(label, edit[key] ?? "", (v) => onChange({ [key]: v } as Partial<Edit>));
+  const meta = (patch: Partial<Edit["meta"]>) => onChange({ meta: { ...edit.meta, ...patch } });
+  const first = edit.meta.firstReport;
   return (
     <div style={{ ...box, marginBottom: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
@@ -317,10 +334,14 @@ function OriginalDetails({ edit, disabled, onChange, totals }: { edit: Edit; dis
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
         {field("Prior job number", "originalJobNo")}
         {field("Inspected on", "originalDateText")}
+        {box1("Date of the report", edit.meta.reportDateText ?? "", (v) => meta({ reportDateText: v || undefined }), "For example 6 August 2024")}
         {field("Inspector", "originalInspector")}
         {field("Client", "client")}
         {field("Property", "address")}
         {field("Property owner", "owner")}
+        {/* The prior report is itself a post-dilapidation: the new one names the first report too. */}
+        {first && box1("First report's job number", first.jobNo ?? "", (v) => meta({ firstReport: { ...first, jobNo: v || undefined } }))}
+        {first && box1("First inspection on", first.dateText ?? "", (v) => meta({ firstReport: { ...first, dateText: v || undefined } }), first.reportDateText ? `Its report is dated ${first.reportDateText}` : undefined)}
       </div>
       <div style={{ marginTop: 10 }}>
         <Field label="Description and overview (the new job starts with this; the inspector can edit it)">
@@ -328,10 +349,62 @@ function OriginalDetails({ edit, disabled, onChange, totals }: { edit: Edit; dis
             style={{ ...inputStyle, minHeight: 60 }}
             disabled={disabled}
             value={edit.meta.descriptionOverview ?? ""}
-            onChange={(e) => onChange({ meta: { ...edit.meta, descriptionOverview: e.target.value } })}
+            onChange={(e) => meta({ descriptionOverview: e.target.value })}
           />
         </Field>
       </div>
+      <div style={{ marginTop: 10 }}>
+        <Field label="Project works and scope (the new report prints these under Scope of Inspection and Comments)">
+          <textarea data-prior-scope="" style={{ ...inputStyle, minHeight: 60 }} disabled={disabled} value={edit.meta.scope ?? ""} onChange={(e) => meta({ scope: e.target.value })} />
+        </Field>
+      </div>
+      {(publicAssets || !!edit.meta.siteImages?.length) && (
+        <SitePictures id={id} pictures={edit.meta.siteImages ?? []} disabled={disabled} onChange={(siteImages) => meta({ siteImages })} onView={onView} onError={onError} />
+      )}
+    </div>
+  );
+}
+
+/** Public Assets: the picture of the site with the inspector's mark-up, which the template prints under the scope. */
+function SitePictures({ id, pictures, disabled, onChange, onView, onError }: {
+  id: string;
+  pictures: BaselinePhoto[];
+  disabled: boolean;
+  onChange: (pictures: BaselinePhoto[]) => void;
+  onView: (p: BaselinePhoto) => void;
+  onError: (message: string | null) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const add = async (file: File) => {
+    setBusy(true);
+    onError(null);
+    try {
+      onChange([...pictures, await postDilapApi.sitePicture(id, file)]);
+    } catch (e) {
+      onError(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div data-prior-site-pictures="" style={{ marginTop: 10 }}>
+      <Field label="Picture of the site with the inspector's mark-up (printed under the scope; without one, that part of the report is left out)">
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+          {pictures.map((p, i) => (
+            <div key={p.id} style={{ textAlign: "center" }}>
+              <img src={resolveMediaUrl(p.url)} alt="" onClick={() => onView(p)} style={{ width: 160, height: 110, objectFit: "cover", borderRadius: 6, border: "1px solid #e5e7eb", cursor: "pointer", display: "block" }} />
+              {!disabled && <button type="button" style={{ ...btnLink, color: "#dc2626" }} onClick={() => onChange(pictures.filter((_, j) => j !== i))}>Remove</button>}
+            </div>
+          ))}
+          {!disabled && (
+            <label style={{ ...btnGhost, opacity: busy ? 0.6 : 1 }}>
+              {busy ? "Uploading…" : "Add a picture"}
+              <input data-prior-site-input="" type="file" accept="image/*" disabled={busy} style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void add(f); }} />
+            </label>
+          )}
+          {disabled && !pictures.length && <span style={sub}>None</span>}
+        </div>
+      </Field>
     </div>
   );
 }
@@ -507,6 +580,7 @@ function SectionEditor({ section: s, index, count, disabled, onView, setSections
                       const next = sec.paragraphs[pi + 1]!;
                       const cur = sec.paragraphs[pi]!;
                       cur.text = `${cur.text} ${next.text}`.trim();
+                      if (next.priorUpdate) cur.priorUpdate = [cur.priorUpdate, next.priorUpdate].filter(Boolean).join(" ");
                       cur.photos.push(...next.photos);
                       sec.paragraphs.splice(pi + 1, 1);
                     })}

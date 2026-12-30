@@ -20,7 +20,7 @@ import { ScrollIntoViewContext, useKeyboardAwareScroll } from '../../components/
 import { Button, SegmentedToggle } from '../../components/ui';
 import { mediaUri } from '../../config/api';
 import { colors, radius, spacing } from '../../theme';
-import { findSection, paragraphGaps, sectionKeyFor, sectionStatus, unfinishedIn, useOriginal } from '../../services/postDilap';
+import { findSection, isAsked, paragraphGaps, sectionKeyFor, sectionStatus, unfinishedIn, useOriginal } from '../../services/postDilap';
 import type { BaselineParagraph, BaselinePhoto, NewObservation, ParagraphAnswer, ParagraphStatus, PostDilapAnswers, PreExisting } from '../../types/postDilap';
 
 /**
@@ -148,7 +148,13 @@ export function PostDilapSectionScreen({ navigation, route }: AppScreenProps<'Po
 
               {section.paragraphs.length === 0 && <Text style={styles.muted}>The original has no wording for this section. Add photos, and any new observation, below.</Text>}
 
-              {section.paragraphs.map((p, i) => (
+              {section.paragraphs.map((p, i) => !isAsked(p) ? (
+                <View key={p.id} style={styles.card}>
+                  <Text style={styles.cardKicker}>FROM THE ORIGINAL REPORT · NOTHING TO ANSWER</Text>
+                  <Text style={styles.original}>{p.text}</Text>
+                  <OriginalPhotos photos={p.photos} onView={setViewer} />
+                </View>
+              ) : (
                 <ParagraphCard
                   key={p.id}
                   index={i}

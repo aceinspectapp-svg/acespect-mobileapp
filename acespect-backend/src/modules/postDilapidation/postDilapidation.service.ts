@@ -1,13 +1,11 @@
-import { randomUUID } from 'crypto';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { uploadDocument, uploadPhoto } from '../../lib/storage';
 import { signMediaLinks, stripMediaSignatures } from '../../lib/mediaLinks';
 import { audit } from '../../lib/auditTrail';
 import { ApiError } from '../../utils/ApiError';
-import { splitDilapidationPdf, finishSection, paragraphKind, parseReportDate, photoRefsIn } from './pdfSplit';
-import type { AppSectionLink, BaselineMeta, BaselineParagraph, BaselineSection, PostDilapAnswers } from './types';
-import { nowText, observationText } from './wording';
+import { splitDilapidationPdf, finishSection, MadeByThisApp, parseReportDate, photoRefsIn } from './pdfSplit';
+import type { AppSectionLink, BaselineMeta, BaselineSection } from './types';
 
 /**
  * Post-Dilapidation, office side ("New inspection" on the admin's Inspections page): bring in the prior report -- the "original" here -- as
@@ -168,80 +166,39 @@ async function processPdf(id: string, pdf: Buffer): Promise<void> {
     });
   } catch (err) {
     // eslint-disable-next-line no-console
-    console.error(`[post-dilapidation] could not split original report ${id}`, err);
-    await prisma.baselineReport.update({ where: { id }, data: { status: 'failed', message: `The PDF could not be read: ${err instanceof Error ? err.message : String(err)}`.slice(0, 500) } }).catch(() => undefined);
+    if (!(err instanceof MadeByThisApp)) console.error(`[post-dilapidation] could not split original report ${id}`, err);
+    await prisma.baselineReport.update({ where: { id }, data: { status: 'failed', message: (err instanceof MadeByThisApp ? err.message : `The PDF could not be read: ${err instanceof Error ? err.message : String(err)}`).slice(0, 500) } }).catch(() => undefined);
   }
 }
 
-/** A submitted in-app inspection as an original: each section's report text is its overview paragraph, each defect a paragraph of its own. */
-async function fromInspection(inspectionId: string, actor: Actor, job: NewJob = {}) {
+/**
+ * A submitted inspection of the app as the prior report. What its report says -- the sentences, their order and headings, each paragraph's
+ * photos -- only the website knows: it reads its own report page and sends the parts along (acespect-web/src/web/postdilap/fromApp.ts).
+ */
+async function fromInspection(inspectionId: string, report: BaselineUpdate | undefined, actor: Actor, job: NewJob = {}) {
   const insp = await prisma.inspection.findUnique({
     where: { id: inspectionId },
-    include: { sections: { orderBy: { order: 'asc' }, include: { damages: true } }, inspector: { select: { name: true } } },
+    select: { id: true, jobNo: true, submittedAt: true, date: true, client: true, address: true, suburb: true, inspector: { select: { name: true } } },
   });
   if (!insp) throw ApiError.notFound('Inspection not found');
   if (!insp.submittedAt) throw ApiError.badRequest('Only a submitted inspection can be used as the original');
-  const photo = (url: string) => ({ id: url.split('/').pop() ?? url, url, page: 0 });
-  const sections: BaselineSection[] = [];
-  let photoCount = 0;
-  // A post-dilapidation inspection used as the original: the next job is the 3rd inspection. Its sections are the original's, each
-  // paragraph keeping the initial wording, with this inspection's update as `priorUpdate` (italics in the next report).
-  const earlier = insp.baselineReportId ? await prisma.baselineReport.findUnique({ where: { id: insp.baselineReportId } }) : null;
-  const answersOf = (key: string) => (insp.sections.find((s) => s.key === key)?.answers ?? undefined) as PostDilapAnswers | undefined;
-  const meta: BaselineMeta = {};
-  if (earlier) {
-    const em = earlier.meta as BaselineMeta;
-    // A 4th inspection and on: earlier updates join the initial wording (the template has one italic step).
-    const initial = (p: { text: string; priorUpdate?: string }) => [p.text, p.priorUpdate].filter(Boolean).join(' ');
-    for (const os of earlier.sections as unknown as BaselineSection[]) {
-      const a = answersOf(`pd_${os.id}`);
-      const keep = (urls: string[] | undefined) => (urls ?? []).filter((u) => typeof u === 'string');
-      const paragraphs: BaselineParagraph[] = os.paragraphs.map((p) => {
-        const pa = a?.paragraphs?.[p.id];
-        const update = nowText(pa);
-        return { id: randomUUID(), text: initial(p), ...(update ? { priorUpdate: update } : {}), kind: p.kind, photoRefs: [], photos: keep(pa?.photos).map(photo) };
-      });
-      for (const o of a?.newObservations ?? []) paragraphs.push({ id: randomUUID(), text: '', priorUpdate: observationText(o), kind: 'item', photoRefs: [], photos: keep(o.photos).map(photo) });
-      const section = finishSection({ ...os, id: randomUUID(), photos: keep(a?.sectionPhotos).map(photo), paragraphs, pages: [], ...(a?.obscuredBy ? { obscuredBy: a.obscuredBy } : {}) });
-      photoCount += section.photos.length + paragraphs.reduce((n, p) => n + p.photos.length, 0);
-      sections.push(section);
-    }
-    const d = answersOf('pd_description');
-    const descriptionUpdate = nowText(d?.paragraphs?.description);
-    Object.assign(meta, {
-      purpose: em.purpose,
-      scope: em.scope,
-      descriptionOverview: initial({ text: em.descriptionOverview ?? '', priorUpdate: em.descriptionPriorUpdate }) || undefined,
-      ...(descriptionUpdate ? { descriptionPriorUpdate: descriptionUpdate } : {}),
-      firstReport: { ...(earlier.originalJobNo ? { jobNo: earlier.originalJobNo } : {}), ...(earlier.originalDateText ? { dateText: earlier.originalDateText } : {}) },
-    } satisfies BaselineMeta);
-  }
-  for (const s of insp.sections) {
-    if (['job-info', 'description', 'notes'].includes(s.key)) continue;
-    // A post-dilapidation inspection's own sections were taken above; its added areas (custom_) are read as usual below.
-    if (s.key.startsWith('pd_')) continue;
-    const photos = (Array.isArray(s.photos) ? (s.photos as string[]) : []).filter((u) => typeof u === 'string');
-    const damagePhotos = new Set(s.damages.flatMap((d) => (Array.isArray(d.photos) ? (d.photos as string[]) : [])));
-    const paragraphs: BaselineParagraph[] = [];
-    if (s.reportText.trim()) paragraphs.push({ id: randomUUID(), text: s.reportText.trim(), kind: 'overview', photoRefs: [], photos: photos.filter((u) => !damagePhotos.has(u)).map(photo) });
-    for (const d of s.damages) {
-      const words = [d.location, d.direction, d.type, d.widthMm ? `approximately ${d.widthMm} millimetres wide` : '', d.lengthMm ? `${d.lengthMm} millimetres long` : '', d.notes].filter(Boolean).join(', ');
-      paragraphs.push({ id: randomUUID(), text: words || d.type, kind: 'item', photoRefs: [], photos: (Array.isArray(d.photos) ? (d.photos as string[]) : []).map(photo) });
-    }
-    photoCount += paragraphs.reduce((n, p) => n + p.photos.length, 0);
-    const section = finishSection({ id: randomUUID(), group: /internal|room|kitchen|bath|bed|laundry|living/i.test(s.key) ? 'INTERNAL' : 'EXTERNAL', title: s.name, notInspected: false, photos: [], paragraphs, pages: [] });
-    // finishSection re-derives the kinds from wording; an in-app overview stays an overview.
-    if (section.paragraphs[0] && s.reportText.trim()) section.paragraphs[0].kind = paragraphKind(section.paragraphs[0].text, true);
-    section.app = suggestAppSection(section) ?? { key: s.key };
-    sections.push(section);
-  }
-  const description = insp.sections.find((s) => s.key === 'description');
+  // A page of the website that was opened before it sent them: the saved text alone holds the app's own marks, not what the client read.
+  if (!report?.sections) throw ApiError.badRequest('This page is out of date. Reload it, then choose the inspection again.');
+  const sections = cleanSections(report.sections).map((s) => {
+    const app = suggestAppSection(s) ?? s.app;
+    return finishSection({ ...s, ...(app ? { app } : {}) }, { keepKinds: true });
+  });
   const row = await prisma.baselineReport.create({
     data: {
-      source: 'app', status: 'draft', sourceInspectionId: insp.id, originalJobNo: insp.jobNo, originalDate: insp.date,
-      originalDateText: insp.date.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Australia/Melbourne' }),
-      originalInspector: insp.inspector?.name ?? null, client: insp.client, address: [insp.address, insp.suburb].filter(Boolean).join(', ') || null,
-      meta: toJson(earlier ? meta : ({ descriptionOverview: description?.reportText || undefined } satisfies BaselineMeta)), sections: toJson(sections), photoCount, createdById: actor.id, ...newJob(job),
+      source: 'app', status: 'draft', sourceInspectionId: insp.id, originalDate: insp.date,
+      message: sections.length ? null : "Nothing to compare with was found in this inspection's report. Add the sections by hand, or delete this inspection and choose another prior report.",
+      originalJobNo: report.originalJobNo || insp.jobNo,
+      originalDateText: report.originalDateText || insp.date.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Australia/Melbourne' }),
+      originalInspector: report.originalInspector || (insp.inspector?.name ?? null),
+      client: report.client || insp.client,
+      address: report.address || [insp.address, insp.suburb].filter(Boolean).join(', ') || null,
+      owner: report.owner || null,
+      meta: toJson(stripMediaSignatures(report.meta ?? {})), sections: toJson(sections), photoCount: photosIn(sections), createdById: actor.id, ...newJob(job),
     },
   });
   void audit({ category: 'web', actor: { id: actor.id, role: actor.role }, action: 'post_dilapidation.original_from_inspection', target: { type: 'baseline_report', id: row.id }, inspectionId: insp.id, message: `Inspection ${insp.jobNo ?? insp.id} used as the prior report${whose(job)}` });
@@ -298,16 +255,15 @@ export interface BaselineUpdate {
   checked?: boolean;
 }
 
-/** Signed links (…?e=&s=) are stripped before saving: the stored copy keeps plain /api/v1/media/:id URLs. */
-const unsign = (url: string): string => stripMediaSignatures(url);
+const photosIn = (sections: BaselineSection[]): number => sections.reduce((n, s) => n + s.photos.length + s.paragraphs.reduce((m, p) => m + p.photos.length, 0), 0);
 
+/** As they are stored: signed photo links (…?e=&s=) become plain /api/v1/media/:id ones again. */
 function cleanSections(sections: BaselineSection[]): BaselineSection[] {
-  return sections.map((s) => {
-    const paragraphs = s.paragraphs.map((p) => ({ ...p, text: p.text.trim(), photoRefs: photoRefsIn(p.text), photos: p.photos.map((ph) => ({ ...ph, url: unsign(ph.url) })) }));
+  return stripMediaSignatures(sections).map((s) => {
+    const paragraphs = s.paragraphs.map((p) => ({ ...p, text: p.text.trim(), photoRefs: photoRefsIn(p.text) }));
     return {
       ...s,
       title: s.title.trim() || 'Untitled section',
-      photos: s.photos.map((ph) => ({ ...ph, url: unsign(ph.url) })),
       paragraphs,
       notInspected: paragraphs.length > 0 && paragraphs.every((p) => p.kind === 'not_inspected'),
     };
@@ -320,7 +276,7 @@ async function update(id: string, input: BaselineUpdate, actor: Actor) {
   if (r.status === 'processing') throw ApiError.badRequest('The report is still being read. Try again in a moment.');
   if (input.checked && r.status === 'failed') throw ApiError.badRequest('This file could not be read. Choose another file first.');
   const sections = input.sections ? cleanSections(input.sections) : undefined;
-  const photoCount = sections?.reduce((n, s) => n + s.photos.length + s.paragraphs.reduce((m, p) => m + p.photos.length, 0), 0);
+  const photoCount = sections && photosIn(sections);
   if (input.checked && sections && sections.length === 0) throw ApiError.badRequest('There are no sections to send to the inspector.');
   const date = input.originalDateText !== undefined ? parseReportDate(input.originalDateText ?? undefined) ?? null : undefined;
   await prisma.baselineReport.update({
@@ -332,7 +288,7 @@ async function update(id: string, input: BaselineUpdate, actor: Actor) {
       ...(input.client !== undefined ? { client: input.client } : {}),
       ...(input.address !== undefined ? { address: input.address } : {}),
       ...(input.owner !== undefined ? { owner: input.owner } : {}),
-      ...(input.meta ? { meta: toJson(input.meta) } : {}),
+      ...(input.meta ? { meta: toJson(stripMediaSignatures(input.meta)) } : {}),
       ...(sections ? { sections: toJson(sections), photoCount } : {}),
       ...(input.checked === true ? { status: 'checked', checkedById: actor.id, checkedAt: new Date() } : input.checked === false ? { status: 'draft', checkedById: null, checkedAt: null } : {}),
     },
@@ -341,6 +297,15 @@ async function update(id: string, input: BaselineUpdate, actor: Actor) {
     void audit({ category: 'web', actor: { id: actor.id, role: actor.role }, action: input.checked ? 'post_dilapidation.original_checked' : 'post_dilapidation.original_reopened', target: { type: 'baseline_report', id: id }, message: input.checked ? 'Prior report checked by the office' : 'Prior report reopened for changes' });
   }
   return get(id);
+}
+
+/** Stores a picture of the site (Public Assets). It becomes part of the prior report when the page is saved with it. */
+async function sitePicture(id: string, file: { buffer: Buffer; originalname: string; mimetype: string }) {
+  const r = await prisma.baselineReport.findUnique({ where: { id }, select: { originalJobNo: true } });
+  if (!r) throw ApiError.notFound('Prior report not found');
+  const ext = /\.([a-z0-9]{2,5})$/i.exec(file.originalname)?.[1]?.toLowerCase() ?? 'jpg';
+  const p = await uploadPhoto(file.buffer, file.mimetype || 'image/jpeg', ext, undefined, undefined, undefined, storageFolder(r.originalJobNo, id));
+  return signMediaLinks({ picture: { id: p.id, url: p.url, page: 0 } });
 }
 
 async function remove(id: string, actor: Actor) {
@@ -424,4 +389,4 @@ async function forViewer(inspectionId: string) {
   return { ...inspectorView(job.baselineReport), pdfUrl: signMediaLinks({ url: job.baselineReport.pdfUrl }, 24 * 60).url };
 }
 
-export const postDilapidationService = { uploadPdf, replacePdf, fromInspection, fromReport, list, preparing, get, update, remove, createJob, forInspector, forViewer };
+export const postDilapidationService = { uploadPdf, replacePdf, fromInspection, fromReport, list, preparing, get, update, sitePicture, remove, createJob, forInspector, forViewer };

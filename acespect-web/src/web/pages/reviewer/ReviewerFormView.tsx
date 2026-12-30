@@ -2380,7 +2380,7 @@ export function ReviewerFormView() {
                       Report Content
                     </label>
                     <div style={{ background: "white", border: "1px solid #e5e7eb", borderRadius: "10px", padding: "16px 18px", borderLeft: "3px solid #2563eb" }}>
-                      {postDilapOriginal ? <PostDilapPreview section={selectedSection} original={postDilapOriginal} /> : <p style={{ fontSize: "12px", color: "#94a3b8", margin: 0 }}>Loading…</p>}
+                      {postDilapOriginal ? <PostDilapPreview section={selectedSection} original={postDilapOriginal} inspection={inspection} /> : <p style={{ fontSize: "12px", color: "#94a3b8", margin: 0 }}>Loading…</p>}
                     </div>
                   </div>
                 ) : (selectedSection.key ?? selectedSection.id).startsWith("job-info") ? (

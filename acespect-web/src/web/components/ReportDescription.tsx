@@ -1,16 +1,13 @@
 import { useContext, type ReactNode } from "react";
 import type { Inspection } from "../mockData";
-import type { TextEdits } from "../textEdits";
 import { DESCRIPTION_PHOTO_PLACEHOLDER, PHOTOGRAPHS_NOTE } from "../report";
 import { Note, Para, Placeholder, PhotoGrid, PhotoMetaContext, reportTextStyle, SectionBand, usePhotoNumbering } from "./reportKit";
 import { reportProfileOf } from "../wording/profile";
 import { OriginalPhotosPending, useOriginalPhotosLink } from "./OriginalPhotosLink";
-import { wordingFor } from "../wording/registry";
-import { scopeOfInspectionSentences } from "../descriptionScope";
+import { descriptionWords } from "../descriptionWords";
 import { dilapidationMethodFor, printsAgreement } from "../reportAgreement";
 import { InlineText } from "./InlineText";
 import { EditableText, ReportEditContext } from "./EditableText";
-import { notApplicableSentence } from "../notApplicable";
 import { frontPhotosToPrint } from "../photoChoices";
 
 /** How many distinct photos the inspection has. A defect's photos are also in its section's photo list, so each photo is counted once (by its address, ignoring any signing query). */
@@ -47,30 +44,17 @@ export interface DescriptionBlock {
  * so the editor offers exactly the sentences that print.
  */
 export function useDescriptionContent(inspection: Inspection, reportText: string) {
-  const rawParas = reportText
-    .split(/\n{2,}|\n/)
-    .map((p) => p.trim())
-    .filter(Boolean);
   const property = `${inspection.address}, ${inspection.suburb}`;
+  const { description, wording, paras, fields: f, works, scope, areas, overrides, propertyNote, notApplicable: naSentence } = descriptionWords(inspection, reportText);
 
   // The front-of-property photo lives here, not on the cover (which the reference report never puts one on -- see ReportCover). Read
   // straight off this same section's own front photo question (photoChoices.ts).
-  const description = inspection.sections.find((s) => (s.key ?? s.id).startsWith("description"));
-  const wording = wordingFor(reportProfileOf(inspection.type, inspection.propertyType));
-  // What Job Information adds to the description's first sentence (Commercial: the business name / signage).
-  const jobInfo = (inspection.sections.find((s) => (s.key ?? s.id).startsWith("job-info"))?.answers as Record<string, unknown> | null | undefined) ?? {};
-  const paras = wording.descriptionLead && rawParas.length ? [wording.descriptionLead(rawParas[0]!, jobInfo), ...rawParas.slice(1)] : rawParas;
   // The Residential form's "front_elevation" photo; the Apartment form's is its "Building & street overview pics" (the first of them);
   // Public Assets' is the first of its "Site & Assets Overview" photo sequence; Commercial Properties' the first of its "Street views".
   // Or the photos of that question the reviewer starred instead (up to 4, side by side); never one left out of the report.
   const frontPhotos = frontPhotosToPrint(description);
   const totalPhotos = countReportPhotos(inspection);
 
-  // Scope, Safety and Limitations fields (projectSiteAddress, siteSide, siteDirection, scopeForInspection, ...) live in this section's
-  // own `fields` -- populated by the generic per-field fallback in templateFields.ts since they're deliberately excluded from the composed
-  // property-description paragraph. Reading them here lets this block show the reference report's actual filled-in sentence instead of
-  // an unfilled "[direction] / [compass point]" placeholder whenever the inspector has answered them.
-  const f = (description?.fields as Record<string, unknown> | null | undefined) ?? {};
   // The link to THIS job's photo folder is generated from its job number (backend: inspectionFolderUrl) and wins; a link a reviewer
   // pasted by hand (fields.photoArchiveUrl) is the fallback for when storage isn't set up. With no photos there is nothing to link to.
   const generatedArchiveUrl = totalPhotos > 0 ? inspection.photoArchiveUrl ?? "" : "";
@@ -80,20 +64,8 @@ export function useDescriptionContent(inspection: Inspection, reportText: string
   const fullDownloadUrl = originals.url || photoArchiveUrl;
   // "For a full download of N photographs": with the zip link, N is what the zip holds (every photo of the inspection).
   const fullDownloadCount = originals.url ? originals.count : totalPhotos;
-  // A report type can word the works and scope sentences itself (Public Assets does); the others keep the standard ones (descriptionScope.ts).
-  const surveyParts = (inspection.sections.find((s) => (s.key ?? s.id) === "elevations")?.answers as { parts?: unknown } | null | undefined)?.parts;
-  // Each survey part by its name, with its road or lane when the name does not already say it ("Part B - Laneway beside no. 24 (Gwynne Lane)").
-  const areaNames = (Array.isArray(surveyParts) ? (surveyParts as Record<string, unknown>[]) : []).map((p, i) => {
-    const name = str(p?.partName) || `Part ${String.fromCharCode(65 + i)}`;
-    const road = str(p?.roadName);
-    return road && !name.toLowerCase().includes(road.toLowerCase()) ? `${name} (${road})` : name;
-  });
-  const { works, scope, areas } = scopeOfInspectionSentences(wording, f, Array.isArray(surveyParts) ? surveyParts.length : 0, areaNames);
 
   const count = fullDownloadCount > 0 ? ` of ${fullDownloadCount} photographs` : "";
-  const overrides = ((description?.textEdits as TextEdits | null | undefined)?.blocks ?? {}) as Record<string, string>;
-  const naSentence = notApplicableSentence(inspection.sections ?? []);
-  const propertyNote = wording.propertyNote?.(jobInfo) ?? "";
   const block = (b: Omit<DescriptionBlock, "override">): DescriptionBlock => (b.key in overrides ? { ...b, override: overrides[b.key] } : b);
   const blocks: DescriptionBlock[] = [
     ...(propertyNote ? [block({ key: "property", label: "About the property", band: "Description and Overview", standard: propertyNote })] : []),

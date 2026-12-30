@@ -14,13 +14,16 @@ const router = Router();
 const office = requireRole('ADMIN');
 // Original reports are long (80+ pages, hundreds of photos).
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 120 * 1024 * 1024, files: 1, fields: 5 } });
-const receivePdf = (req: Request, res: Response, next: NextFunction) =>
-  upload.single('file')(req, res, (err?: unknown) => {
+const uploadPicture = multer({ storage: multer.memoryStorage(), limits: { fileSize: 40 * 1024 * 1024, files: 1, fields: 5 } });
+const receive = (one: multer.Multer, tooLarge: string, what: string) => (req: Request, res: Response, next: NextFunction) =>
+  one.single('file')(req, res, (err?: unknown) => {
     const code = (err as { code?: string } | undefined)?.code;
-    if (code === 'LIMIT_FILE_SIZE') return next(new ApiError(413, 'That file is larger than 120 MB. A prior report can be at most 120 MB.', 'FILE_TOO_LARGE'));
-    if (code === 'LIMIT_UNEXPECTED_FILE' || code === 'LIMIT_FILE_COUNT') return next(ApiError.badRequest('Upload one PDF, in the field "file".'));
+    if (code === 'LIMIT_FILE_SIZE') return next(new ApiError(413, tooLarge, 'FILE_TOO_LARGE'));
+    if (code === 'LIMIT_UNEXPECTED_FILE' || code === 'LIMIT_FILE_COUNT') return next(ApiError.badRequest(`Upload one ${what}, in the field "file".`));
     return next(err);
   });
+const receivePdf = receive(upload, 'That file is larger than 120 MB. A prior report can be at most 120 MB.', 'PDF');
+const receivePicture = receive(uploadPicture, 'That picture is larger than 40 MB.', 'picture');
 
 router.get('/preparing', requireAuth, office, c.preparing);
 router.get('/originals', requireAuth, office, c.list);
@@ -31,6 +34,7 @@ router.get('/originals/:id', requireAuth, office, c.get);
 router.patch('/originals/:id', requireAuth, office, validate(baselineUpdateSchema), c.update);
 router.delete('/originals/:id', requireAuth, office, c.remove);
 router.post('/originals/:id/file', requireAuth, office, receivePdf, c.replaceFile);
+router.post('/originals/:id/site-picture', requireAuth, office, receivePicture, c.sitePicture);
 router.post('/originals/:id/jobs', requireAuth, office, validate(createJobSchema), c.createJob);
 
 export const postDilapidationRouter = router;

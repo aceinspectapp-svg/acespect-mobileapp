@@ -159,6 +159,20 @@ test('after a section is left unfinished, Next goes to the one after it, not bac
   await ui.stop();
 });
 
+test('a line that is only printed again is shown, without buttons, and does not keep the section open', async () => {
+  const ui = await startApp((native) => {
+    const start = { ...paragraph('w'), kind: 'info', text: 'The following observations commenced from the south end.' };
+    native.server['/inspections/job1/baseline-report'] = { original: { id: 'o1', meta: {}, sections: [{ ...section('s1', 'Footpaths'), paragraphs: [start, paragraph('p1')] }] } };
+  });
+  ui.draft.setTop({ assignmentId: 'job1', baselineReportId: 'o1', inspectionTypeId: 'dilapidation', propertyTypeId: 'public_assets' });
+  await ui.show(ui.React.createElement(ui.PostDilapSectionScreen, { route: { params: { baselineSectionId: 's1', title: 'Footpaths', order: 3 } }, navigation: { navigate() {}, push() {}, goBack() {}, popToTop() {} } }));
+  assert.match(ui.text(), /FROM THE ORIGINAL REPORT · NOTHING TO ANSWERThe following observations commenced from the south end\./);
+  assert.equal(ui.text().split('No visible significant change').length - 1, 1); // paragraph 2's
+  await ui.tap('No visible significant change');
+  assert.equal(ui.draft.getSection('pd_s1').status, 'complete');
+  await ui.stop();
+});
+
 test('a section that is not finished marks its unfinished paragraphs, and Keep going goes to the first', async () => {
   const ui = await openJob();
   await ui.openSection();

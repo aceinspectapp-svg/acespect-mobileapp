@@ -15,8 +15,11 @@ export interface BaselinePhoto {
   page: number;
 }
 
-/** What an original paragraph is: a general description, a defect / item, or a note that the area could not be inspected. */
-export type BaselineParagraphKind = 'overview' | 'item' | 'not_inspected';
+/**
+ * What an original paragraph is: a general description, a defect / item, a note that the area could not be inspected, or a line that is
+ * only printed, with nothing to answer (where a public assets survey starts and which way it goes).
+ */
+export type BaselineParagraphKind = 'overview' | 'item' | 'not_inspected' | 'info';
 
 /** One paragraph of the original, word for word, with the photos printed under it. */
 export interface BaselineParagraph {
@@ -76,11 +79,16 @@ export interface BaselineMeta {
   totalPhotosQuoted?: number;
   /**
    * Set when the original is itself a post-dilapidation report, so this job is the 3rd inspection: the first (initial) report it was
-   * compared with, as its scope names it. Paragraphs then carry `priorUpdate`.
+   * compared with, as its scope names it. Paragraphs then carry `priorUpdate`. `dateText`: the day of that inspection;
+   * `reportDateText`: the date of its report, where the scope gives that one.
    */
-  firstReport?: { jobNo?: string; dateText?: string };
+  firstReport?: { jobNo?: string; dateText?: string; reportDateText?: string };
   /** The 2nd inspection's update to the Description and Overview (3rd inspection only). */
   descriptionPriorUpdate?: string;
+  /** The date of the prior report itself ("6 August 2024"), which the new report's scope names; its inspection date is `originalDateText`. */
+  reportDateText?: string;
+  /** Public Assets: the picture of the site with the inspector's mark-up, printed under the scope. */
+  siteImages?: BaselinePhoto[];
 }
 
 // ---------------------------------------------------------------- B. What the inspector records ----------------------------------------

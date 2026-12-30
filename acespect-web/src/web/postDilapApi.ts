@@ -1,5 +1,5 @@
 import { req, reqForm } from "./api";
-import type { BaselineMeta, BaselineSection } from "./postDilapTypes";
+import type { BaselineMeta, BaselinePhoto, BaselineSection } from "./postDilapTypes";
 
 /**
  * Preparing a post-dilapidation (admins only): its prior report -- the "original" here: an uploaded PDF, split up, or an inspection done in
@@ -83,14 +83,21 @@ export const postDilapApi = {
     form.append("file", file);
     return reqForm<{ original: OriginalSummary }>(`/post-dilapidation/originals/${id}/file`, form).then((d) => d.original);
   },
-  fromInspection: (inspectionId: string, job: NewJob) =>
-    req<{ original: OriginalSummary }>("/post-dilapidation/originals/from-inspection", { method: "POST", body: JSON.stringify({ inspectionId, ...job }) }).then((d) => d.original),
+  /** `report`: what the inspection's report says (postdilap/fromApp.ts), as its page prints it. */
+  fromInspection: (inspectionId: string, report: OriginalUpdate, job: NewJob) =>
+    req<{ original: OriginalSummary }>("/post-dilapidation/originals/from-inspection", { method: "POST", body: JSON.stringify({ inspectionId, report, ...job }) }).then((d) => d.original),
   /** A copy of a report uploaded before, with the corrections made to it. */
   fromReport: (reportId: string, job: NewJob) =>
     req<{ original: OriginalSummary }>("/post-dilapidation/originals/from-report", { method: "POST", body: JSON.stringify({ reportId, ...job }) }).then((d) => d.original),
   get: (id: string) => req<{ original: Original }>(`/post-dilapidation/originals/${id}`).then((d) => d.original),
   update: (id: string, body: OriginalUpdate) =>
     req<{ original: Original }>(`/post-dilapidation/originals/${id}`, { method: "PATCH", body: JSON.stringify(body) }).then((d) => d.original),
+  /** Stores a picture of the site (Public Assets); it is part of the report once the page is saved with it. */
+  sitePicture: (id: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return reqForm<{ picture: BaselinePhoto }>(`/post-dilapidation/originals/${id}/site-picture`, form).then((d) => d.picture);
+  },
   remove: (id: string) => req<{ deleted: boolean }>(`/post-dilapidation/originals/${id}`, { method: "DELETE" }),
   createJob: (id: string, body: { inspectorId: string; jobNo: string; propertyType?: string }) =>
     req<{ job: { id: string; jobNo: string; status: string } }>(`/post-dilapidation/originals/${id}/jobs`, { method: "POST", body: JSON.stringify(body) }).then((d) => d.job),

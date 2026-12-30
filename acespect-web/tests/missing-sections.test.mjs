@@ -101,10 +101,16 @@ describe("construction stages", () => {
 });
 
 describe("post-dilapidation made from an original report", () => {
-  const original = { sections: [{ id: "s1", title: "Front Fence" }, { id: "s2", title: "Kitchen", level: "Ground Floor" }] };
+  const part = (id, title, over = {}) => ({ id, group: "EXTERNAL", title, photos: [], paragraphs: [{ id: `${id}-1`, kind: "overview", text: "In fair condition.", photos: [] }], ...over });
+  const original = { sections: [part("s1", "Front Fence"), part("s2", "Kitchen", { group: "INTERNAL", level: "Ground Floor" })] };
   const i = job(["job-info", "pd_description", "pd_s1"], { baselineReportId: "o1" });
   it("the original's own sections are expected, not the house list", () => {
     assert.deepEqual(missingSections(i, original).map((s) => [s.key, s.name]), [["pd_s2", "Kitchen (Ground Floor)"], ["notes", "Notes / Post Project / Defects"]]);
+  });
+  it("the previous report's notes are asked about too; a section with nothing to answer never is", () => {
+    const printed = part("s3", "Survey", { paragraphs: [{ id: "w", kind: "info", text: "The survey started at the gate.", photos: [] }] });
+    const notes = part("n", "NOTES", { group: "NOTES" });
+    assert.deepEqual(missingSections(i, { sections: [original.sections[0], printed, notes] }).map((s) => [s.key, s.name]), [["pd_n", "Notes of the previous report"], ["notes", "Notes / Post Project / Defects"]]);
   });
   it("before the original is loaded, only the sections every such job has", () => assert.deepEqual(keys(missingSections(i, undefined)), ["notes"]));
 });
