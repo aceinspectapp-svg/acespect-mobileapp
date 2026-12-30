@@ -142,7 +142,7 @@ export function ReportView() {
   // Body = non-cover sections the reviewer has APPROVED (real data from the backend).
   const bodySections = inspection.sections
     .filter((s) => !slug(s).startsWith("job-info"))
-    .filter((s) => s.reviewStatus === "approved" && s.reportText.trim().length > 0);
+    .filter((s) => s.reviewStatus === "approved" && (s.reportText.trim().length > 0 || (reportWording.descriptionPhotosOnly === true && slug(s).startsWith("description"))));
 
   // Group the approved categories under EXTERNAL / INTERNAL banners, keeping the
   // report order: description → EXTERNAL categories → INTERNAL → notes.

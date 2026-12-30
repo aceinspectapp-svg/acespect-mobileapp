@@ -223,7 +223,9 @@ describe("4. the upper roof seen from the ground: the template's OH&S sentences 
     it(`${key} (${prop}): upper roof from the scaffold, safe gutter access, N/A parapet: no OH&S sentences`, () => {
       const r = { upperRoofFrom: val(prop, key, "upperRoofFrom", /scaffold/i), safeAccessGuttering: val(prop, key, "safeAccessGuttering", /^yes/i), parapetFlashing: val(prop, key, "parapetFlashing", /n\/a/i) };
       const { model, html } = render(prefix, prop, { [key]: r });
-      assert.ok(!model.tables.some((t) => t.groups.some((g) => g.items.some((i) => i.after))));
+      // Only where the roof was inspected from, which its status does not say.
+      assert.equal(afterOf(model, "Roof covering"), "The upper roof covering was inspected from the scaffold.");
+      for (const row of ["Roof gutters", "Roof flashing", "Parapet flashing / capping"]) assert.equal(afterOf(model, row), undefined, row);
       assert.doesNotMatch(text(html), /OH&S constraints/);
     });
   }

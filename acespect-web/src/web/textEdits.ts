@@ -52,7 +52,8 @@ const COND_RE = /^COND::(#[0-9a-fA-F]{6})::(.+)$/;
 const ROOM_RE = /^ROOMHEAD::(.+)$/;
 const DEFECT_RE = /^(DEFECT::\d+::)([\s\S]*)$/;
 const ITEM_RE = /^(ITEM::(.+?)::(?:(?:ok|progress|defect|note|notcomplete|na)::)?)([\s\S]*)$/;
-const NOTE_RE = /^(NOTE::)([\s\S]*)$/;
+// A Construction Stage section's lines besides its rows: a note, what prints under a row, and the section's own Notes box (construction/compose.ts TAGS).
+const NOTE_RE = /^((?:NOTE|AFTER|SECTIONNOTES)::)([\s\S]*)$/;
 const BULLET_RE = /^(BULLET::)([\s\S]*)$/;
 const FLOOR_HEADINGS = ["GROUND FLOOR", "FIRST FLOOR", "SECOND FLOOR", "BASEMENT"];
 const FLOOR_LINE_RE = /^(?:LEVEL \d+|[A-Z]+ FLOOR|LOWER GROUND|MEZZANINE)$/;

@@ -1,6 +1,7 @@
 import type { AnswerTree, AnswerValue, TemplateField } from "../templateFields";
 import { asString, asStringArray, isGateSatisfied, otherAnswerText, withPeriod } from "../templateFields";
 import { gradeOf, shortConditionLabel } from "../conditionGrades";
+import { saysNothing } from "../saysNothing";
 
 /**
  * The building blocks every report type's wording is written from: reading an
@@ -85,6 +86,9 @@ export function lower(s: string): string {
 export const KEEP_CAPITAL = "\u200d";
 export const stripKeepMarks = (s: string): string => s.split(KEEP_CAPITAL).join("");
 
+/** Typed words put inside a sentence: on one line, without the full stop they were ended with. */
+export const typedPhrase = (typed: string): string => typed.replace(/\s+/g, " ").replace(/[.\s]+$/, "").trim();
+
 /** Words that make a typed phrase a place ("Collins Street", "Highlands Estate"), so its capitals are real. */
 const PLACE_WORDS = new Set([
   "street", "st", "road", "rd", "avenue", "ave", "drive", "dr", "court", "ct", "lane", "place", "pl", "crescent", "cres", "highway", "hwy", "boulevard",
@@ -141,6 +145,23 @@ export function joinList(items: string[]): string {
 }
 
 /** Stitches already-worded clause fragments with a trailing "and" and no comma -- e.g. ["with a pitched roof", "a covering of concrete tiles"] -> "with a pitched roof and a covering of concrete tiles", matching how the reference template's sentences run several prepositional clauses together. */
+/**
+ * "The property is a warehouse signed as Galle Logistics, facing north ..." -- the business name / signage is asked in Job
+ * Information, so the Description page adds it to the description's first sentence. A paragraph that already says what the building is
+ * signed as (a reviewer retyped it with the name in it) is left as it is.
+ */
+export function signedAsLead(paragraph: string, jobInfo: Record<string, unknown>): string {
+  const business = typeof jobInfo.businessName === "string" ? jobInfo.businessName.trim() : "";
+  const first = paragraph.split(/(?<=\.)\s/)[0]!;
+  if (!business || saysNothing(business) || /\bsigned as\b/i.test(first) || first.includes(business)) return paragraph;
+  return paragraph.replace(/^(The property is (?:an?|the) [^,.]+?)(?=,|\.)/, (said) => `${said} signed as ${business}`);
+}
+
+/** "garage", "garage or shed", "garage, carport or shed" -- a list after "There is no". */
+export function joinOr(items: string[]): string {
+  return items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`;
+}
+
 export function joinClauses(clauses: string[]): string {
   if (clauses.length === 0) return "";
   if (clauses.length === 1) return clauses[0];
@@ -244,6 +265,17 @@ export const DIRECTION_ADVERBS: Record<string, string> = {
   diagonal: "diagonally",
 };
 
+/** What only a crack records on the form: its severity, and where it starts and ends. */
+const CRACK_ANSWERS = ["sub_cracking", "crackStartLocation", "crackEndLocation"];
+
+/**
+ * A defect saved with no type chosen, in a list that asks for one ("Defect Type"): the report says "a defect" -- not "a crack", which
+ * nobody recorded. A list that never asks for a type holds cracks only, and a record that still holds a crack's own answers is one.
+ */
+export function isUntypedDefect(defect: AnswerTree, damageTypeField: TemplateField | undefined): boolean {
+  return !!damageTypeField && !asString(defect.damageType) && !CRACK_ANSWERS.some((k) => asString(defect[k]).trim());
+}
+
 /** How one recorded defect reads in a sentence -- `phrase` for "there is ___", `noun` for the follow-up "The ___ is approximately 5mm wide". */
 export function damageWording(rawType: string, typeLabel: string, subLabel: string): { phrase: string; noun: string; plural: boolean } {
   // The original seed's four types: "leaning" and "other" don't read naturally as bare nouns ("there is a leaning", "there is an other"), so they get a noun to sit on.
@@ -270,9 +302,9 @@ export function damageWording(rawType: string, typeLabel: string, subLabel: stri
  * defect's own photos directly under its sentence (ReportSection.tsx).
  * Sections whose damage-list has a
  * `damageType` field describe each record as whatever type was actually
- * recorded; sections whose damage-list has no `damageType` at all (Paving &
- * Paths, Fences, Retaining Walls in the original seed -- those only ever
- * track cracks) keep "crack" as a fixed default.
+ * recorded ("a defect" when none was chosen); sections whose damage-list has
+ * no `damageType` at all (Paving & Paths, Fences, Retaining Walls in the
+ * original seed -- those only ever track cracks) keep "crack" as a fixed default.
  */
 export function damageSentences(
   inst: AnswerTree,
@@ -297,7 +329,7 @@ export function damageSentences(
       const rawType = asString(d.damageType);
       // An "Other" type is stored as "__other__:<text>" -- use what was typed ("" typed means nothing was said: a plain "defect").
       const typedType = otherAnswerText(rawType);
-      const wordingType = typedType === undefined ? rawType : typedType ? "__custom__" : "other";
+      const wordingType = isUntypedDefect(d, damageTypeField) ? "other" : typedType === undefined ? rawType : typedType ? "__custom__" : "other";
       const typeLabel = typedType
         ? lower(typedCase(typedType))
         : damageTypeField && rawType
@@ -476,7 +508,7 @@ export function scopeAndSafetyParagraphs(inst: AnswerTree): string[] {
     out.push(notes ? `${said} ${withPeriod(notes.replace(/\s*\n+\s*/g, " "))}` : said);
   }
   if (yesNo(inst, "safetyIssues")) {
-    const notes = asString(inst.safetyIssuesNotes).trim();
+    const notes = (asString(inst.safetyIssuesNotes) || asString(inst.safetyIssuesDescribe)).trim(); // (Pre-Purchase: "Describe safety issues")
     out.push(`There were safety issues at the property.${notes ? ` ${capitalize(withPeriod(notes.replace(/\s*\n+\s*/g, " ")))}` : ""}`);
   }
   return out;

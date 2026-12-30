@@ -11,7 +11,7 @@ import type { ConditionSummaryRow } from "../templateFields";
 import { asString, buildDefectNote, isGateSatisfied, otherAnswerText, withPeriod } from "../templateFields";
 import { gradeOf } from "../conditionGrades";
 import type { Composer } from "./shared";
-import { LOCATION_STARTS_WITH_PREPOSITION_RE, article, capitalize, conditionOf, defectOffsets, joinList, lower, many, observedSentence, one, scopeAndSafetyParagraphs, stripKeepMarks, typedCase, withThe } from "./shared";
+import { LOCATION_STARTS_WITH_PREPOSITION_RE, article, capitalize, conditionOf, defectOffsets, joinList, lower, many, observedSentence, one, scopeAndSafetyParagraphs, stripKeepMarks, typedCase, typedPhrase, withThe } from "./shared";
 import { residentialHouseComposers as house } from "./dilapidation.residential_house";
 import { templateDamageSentences } from "./templateDamage";
 import type { ReportWording } from "./types";
@@ -231,6 +231,14 @@ function photosHere(inst: AnswerTree, ...keys: string[]): string {
   return urls.length ? `PHOTOS::${[...new Set(urls)].join(",")}` : "";
 }
 
+/** One of the survey's choices ("South end", "North"), or what was typed in the "If Other" box under it. */
+function chosenOrTyped(itemFields: TemplateField[], inst: AnswerTree, key: string): string {
+  const label = one(itemFields, inst, [key]).trim();
+  return /^other$/i.test(label) ? lower(typedCase(typedPhrase(asString(inst[`${key}Other`])))) : lower(label);
+}
+/** "the south end", "the corner of High Street"; a street's name, a number or "near the pit" takes no "the". */
+const thePlace = (place: string): string => (/^[A-Z0-9]/.test(place) || LOCATION_STARTS_WITH_PREPOSITION_RE.test(place) ? place : withThe(place));
+
 /**
  * One survey part. Its photos print where they belong: the part's start and end photos under its opening sentences, each category's wide
  * photos under that category's sentence (before its defects, each printed with its own photos), each street asset's photos under it, and
@@ -246,22 +254,22 @@ const surveyPart: Composer = (inst, itemFields, label) => {
   if (partName) blocks.push(`ROOMHEAD::${partName}`);
 
   // "The following observations commenced from the south end at 3m past house 5 and proceeded north to the north end at the corner."
-  const start = clean(one(itemFields, inst, ["surveyStart"]));
+  const start = chosenOrTyped(itemFields, inst, "surveyStart");
   const startRef = asString(inst.startRef).trim();
-  const heading = clean(one(itemFields, inst, ["surveyDirection"]));
-  const end = clean(one(itemFields, inst, ["surveyEnd"]));
+  const heading = chosenOrTyped(itemFields, inst, "surveyDirection");
+  const end = chosenOrTyped(itemFields, inst, "surveyEnd");
   const endRef = asString(inst.endRef).trim();
   // "The following observations commenced from {name of road / lane} and proceeded {north} to the {north end} at {3 metres past house number}."
   const roadName = asString(inst.roadName).trim();
-  const startBit = start ? ` at ${withThe(lower(start))}${startRef ? ` (${startRef})` : ""}` : startRef ? ` at ${startRef}` : "";
-  const from = roadName ? `${roadName}${startBit}` : start ? `${withThe(lower(start))}${startRef ? ` at ${startRef}` : ""}` : startRef;
-  const to = end ? `${withThe(lower(end))}${endRef ? ` at ${endRef}` : ""}` : endRef;
+  const startBit = start ? ` at ${thePlace(start)}${startRef ? ` (${startRef})` : ""}` : startRef ? ` at ${startRef}` : "";
+  const from = roadName ? `${roadName}${startBit}` : start ? `${thePlace(start)}${startRef ? ` at ${startRef}` : ""}` : startRef;
+  const to = end ? `${thePlace(end)}${endRef ? ` at ${endRef}` : ""}` : endRef;
   // Which way the road or lane runs.
-  const runs = clean(one(itemFields, inst, ["runsDirection"]));
-  if (runs) blocks.push(`The road / lane runs ${lower(runs)}.`);
+  const runs = chosenOrTyped(itemFields, inst, "runsDirection");
+  if (runs) blocks.push(`The road / lane runs ${runs}.`);
   const walkPieces: string[] = [];
   if (from) walkPieces.push(`commenced from ${from}`);
-  const proceeded = [heading ? `proceeded ${lower(heading)}` : to ? "proceeded" : "", to ? `to ${to}` : ""].filter(Boolean).join(" ");
+  const proceeded = [heading ? `proceeded ${heading}` : to ? "proceeded" : "", to ? `to ${to}` : ""].filter(Boolean).join(" ");
   if (proceeded) walkPieces.push(proceeded);
   if (walkPieces.length) blocks.push(`The following observations ${walkPieces.join(" and ")}.`);
   blocks.push(photosHere(inst, "startEndPhotos", "endPhotos"));

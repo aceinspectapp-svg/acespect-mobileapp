@@ -2,7 +2,7 @@
 // construction stage (house and apartment) as its whole report, and every other report type (Dilapidation, Investigations, Pre-Purchase
 // House) as its cover and each section's text, defects and printed section -- 3 sets of answers that walk through every
 // option, with text and numbers present and empty (tests/fixtures/render-other-reports.mjs). Compared with what main 1dc7a6b printed
-// (tests/fixtures/other-stages-report-hashes.json).
+// (tests/fixtures/other-stages-report-hashes.json), with the changes made on purpose since, each named in that file's note.
 // If another report type's wording is changed on purpose later, regenerate the fixture from that change's base.
 //
 // Run with: npm test

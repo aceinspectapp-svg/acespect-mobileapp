@@ -13,6 +13,7 @@ import { alignFeedback } from './align-dilap-feedback-dec22-2026';
 import { alignSection as alignPartlyNa } from './align-partial-inspection-na-dec2026';
 import { alignCrackPhotos } from './align-crack-photos-dec24-2026';
 import { alignManagerDec24Part3 } from './align-manager-dec24-3-2026';
+import { alignIfOtherBoxes } from './align-if-other-boxes-dec2026';
 
 type Row = { inspectionType: string; propertyType: string; sectionKey: string; fields: Field[] };
 const snapshot: Row[] = JSON.parse(readFileSync(join(__dirname, '..', '..', 'prisma', 'templates-snapshot.json'), 'utf-8'));
@@ -52,6 +53,8 @@ test('run on the forms as they were, it makes exactly the snapshot', () => {
     alignCrackPhotos({ inspectionType: it, propertyType: pt }, section, f);
     // ... and Dec 24 part 3: the roof's "Comments are based on" (House), "Appliances" in the rooms' obscured lists.
     alignManagerDec24Part3({ inspectionType: it, propertyType: pt }, section, f);
+    // ... and Dec 29: an "If Other" box for the weather and the Public Assets survey questions that had none.
+    alignIfOtherBoxes({ inspectionType: it, propertyType: pt }, section, f);
     assert.equal(JSON.stringify(f), JSON.stringify(row(`${it}/${pt}`, section).fields), k);
   }
   assert.deepEqual(floorChanged.sort(), ['commercial_properties internal_areas', 'commercial_properties pool_spa', 'public_assets internal_areas', 'residential_house internal_areas']);

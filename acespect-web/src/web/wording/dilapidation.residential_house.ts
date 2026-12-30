@@ -25,8 +25,10 @@ import {
   handedSide,
   hasAnswer,
   isNotPresent,
+  isUntypedDefect,
   joinClauses,
   joinList,
+  joinOr,
   keyOf,
   labelFor,
   lower,
@@ -40,6 +42,7 @@ import {
   typicalCondition,
   proposedWorksParagraph,
   scopeAndSafetyParagraphs,
+  signedAsLead,
   yesNo,
 } from "./shared";
 import type { ReportWording } from "./types";
@@ -200,7 +203,8 @@ export function houseDamageSentences(
 
       let np: string; // the noun phrase after "there is"
       let plural = false;
-      const isCrack = typedType === undefined && (!rawType || rawType === "cracking" || rawType === "crack" || !damageTypeField);
+      const untyped = isUntypedDefect(d, damageTypeField);
+      const isCrack = typedType === undefined && !untyped && (!rawType || rawType === "cracking" || rawType === "crack" || !damageTypeField);
       if (isCrack) {
         // A typed severity that already says "crack" ("stress crack") must not become "a stress crack crack".
         const named = /\bcrack(s|ing)?$/i.test(sub);
@@ -208,7 +212,7 @@ export function houseDamageSentences(
         np = `${article(adjectives || "crack")} ${adjectives ? `${adjectives}${named ? "" : " "}` : ""}${named ? "" : "crack"}`.replace(/\s+$/, "");
       } else if (rawType === "leaning") {
         np = "a leaning defect"; // the original seed's types
-      } else if (rawType === "other") {
+      } else if (untyped || rawType === "other") {
         np = "a defect";
       } else if (typedType !== undefined) {
         const typed = lower(typedCase(typedType)) || "defect";
@@ -721,6 +725,21 @@ const make_elevations = (nov: boolean): Composer => (inst, itemFields, label) =>
   return houseTail(parts, itemFields, inst, nov ? NOV2026 : undefined);
 };
 
+const LOWER_ROOF_NOT_INSPECTED = "The lower level roofing was not inspected.";
+
+/** The heading and sentence of an elevation the inspector answered was not inspected: "Left Elevation" / "The left elevation was not inspected." */
+export function elevationNotInspected(label: string, said = "was not inspected"): string {
+  return `ROOMHEAD::${capitalize(lower(label))} Elevation\n\nThe ${lower(label)} elevation ${said}.`;
+}
+
+/** "Was this elevation inspected? No" and "Was this part of the roof inspected? No", with the names the report gives each. */
+function notInspected(sectionKey: string, inst: AnswerTree, _itemFields: TemplateField[], label: string): string | undefined {
+  if (asString(inst.inScope) !== "no") return undefined;
+  if (sectionKey === "elevations") return elevationNotInspected(label);
+  if (sectionKey === "roof_chimneys") return /lower/i.test(label) ? LOWER_ROOF_NOT_INSPECTED : "The roof covering was not inspected.";
+  return undefined;
+}
+
 /** What the roof status choices say in the report. */
 export function roofStatusSentence(status: string): string {
   const s = status.toLowerCase();
@@ -755,7 +774,10 @@ const make_roofChimneys = (nov: boolean): Composer => (inst, itemFields, label) 
   // Everything on this roof is "not applicable" (single storey, apartment): nothing to say.
   if (status.length > 0 && status.every((x) => /^not applicable/i.test(x)) && !asString(inst.notes) && !many(itemFields, inst, ["generalCondition"]).length) return "";
   const covering = materialWords(many(itemFields, inst, ["coveringType"]).map(lower));
-  const noted = many(itemFields, inst, ["generalCondition", "generalObservations"]);
+  // "General Condition" is what was noted on some forms and the roof's grade on others (Poor, Fair ...). A grade is said once, as the
+  // condition, and what was observed is asked on its own ("General Observations").
+  const graded = itemFields.some((f) => f.key === "generalCondition" && f.type === "color-select");
+  const noted = many(itemFields, inst, graded ? ["generalObservations"] : ["generalCondition", "generalObservations"]);
   const satisfactoryToFair = noted.some((n) => /^satisfactory to fair with typical weathering$/i.test(n));
   const others = noted.filter((n) => !/^satisfactory to fair with typical weathering$/i.test(n));
   const chimney = others.filter((n) => /^chimney appears/i.test(n)).map((n) => `${capitalize(n)}.`);
@@ -1029,6 +1051,8 @@ function movementFindings(line: string): string {
 
 /** What a saved Dilapidation House paragraph prints as today: the garage sentence, the statements above the rooms, a single storey house's floor heading. */
 function savedLines(sectionKey: string, lines: string[], description?: AnswerTree): string[] {
+  // A single storey house has no lower level roofing: "No" on its tab ("Was this part of the roof inspected?") says nothing about the house.
+  if (sectionKey === "roof_chimneys") return isSingleStorey(description) ? lines.map((line) => (line === LOWER_ROOF_NOT_INSPECTED ? "" : line)) : lines;
   if (sectionKey === "garage_carport_sheds") {
     // "There is a garage to the house at the front, ..." -- the word "attached" was missing. How it is attached, when the inspector typed
     // it ("connected to the house"), is left as it is.
@@ -1266,6 +1290,21 @@ const ABSENCE: Record<string, string> = {
 };
 
 /**
+ * Those sentences for some of the items only: the others were answered N/A, which is not "No" (types.ts absenceOf). "There is no carport or
+ * shed to the property." / "There is no paving to the left-hand side or rear of the block."
+ */
+function absenceOf(sectionKey: string, itemKeys: string[]): string | undefined {
+  if (sectionKey === "garage_carport_sheds") return noneToTheProperty(["garage", "carport", "shed"].filter((k) => itemKeys.includes(k)));
+  if (sectionKey === "paving_paths") {
+    const sides = itemKeys.map((k) => { const s = handedSide(k); return /-hand$/.test(s) ? `${s} side` : s; });
+    return `There is no paving to the ${joinOr(sides)} of the block.`;
+  }
+  return undefined;
+}
+/** "There is no carport or shed to the property." ("" when the sentence names none of the items). */
+export const noneToTheProperty = (names: string[]): string => (names.length ? `There is no ${joinOr(names)} to the property.` : "");
+
+/**
  * The project-works sentence on the Description page. For a residential property it is the standard one ("The project works are
  * to the property at {address}, which is at the ..."); for any other kind of works the report says "The project works are the
  * Highlands Estate Stage 450, Mickleham, which is at the rear - approximately west - of the site of this inspection."
@@ -1321,6 +1360,10 @@ export const dilapidationResidentialHouse: ReportWording = {
   plainFields: { notes: ["additionalNotes"] },
   noSummarySections: ["description"],
   absentSlotSections: ["fences"],
+  notInspected,
+  absenceOf,
+  // "If house converted to business: business name / signage" (Job Information): "The property is a single storey house signed as ..."
+  descriptionLead: signedAsLead,
   damageSentences: houseDamageSentencesNov2026,
   // The Condition Summary names a room as its heading does: the template's name for a standard room ("Entry and Hallway", "Toilet").
   instanceLabel: (sectionKey, label) => (sectionKey === "internal_areas" ? TEMPLATE_ROOM_NAMES[label.toLowerCase()] ?? label : label),

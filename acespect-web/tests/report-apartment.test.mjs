@@ -113,12 +113,19 @@ describe("Apartment: EXTERNAL (template lines 31-118)", () => {
     assert.deepEqual(paras(draft("fences", none)), ["There are no fences surrounding this property."]);
   });
 
-  it("says nothing of what the inspector could not see ('Not inspected'), and no 'There are no fences surrounding this property.' then", () => {
-    assert.equal(draft("driveway", { present: "not_inspected" }).reportText, "");
-    assert.equal(draft("paving_paths", { areas: { front: { present: "not_inspected" } } }).reportText, "");
-    assert.equal(draft("garage_carport_sheds", { structures: { garage: { present: "not_inspected" } } }).reportText, "");
-    assert.equal(draft("fences", { items: { front: { present: "not_inspected" }, left: { present: "not_inspected" }, rear: { present: "not_inspected" }, right: { present: "not_inspected" } } }).reportText, "");
-    assert.deepEqual(paras(draft("fences", { items: { front: { present: "no" }, left: { present: "not_inspected" } } })), ["There is no front fence."]);
+  it("says what was not inspected ('Not inspected', Dec 2026: the answer reached no report), and no 'There are no fences surrounding this property.' then", () => {
+    assert.deepEqual(paras(draft("driveway", { present: "not_inspected" })), ["The driveway was not inspected."]);
+    assert.deepEqual(paras(draft("paving_paths", { areas: { front: { present: "not_inspected" }, left: { present: "not_inspected" }, rear: { present: "no" } } })), ["The paving to the front of the block was not inspected.", "The paving to the left-hand side of the block was not inspected."]);
+    assert.deepEqual(paras(draft("garage_carport_sheds", { structures: { garage: { present: "not_inspected" }, carport: { present: "no" }, loading_bay: { present: "not_inspected" }, shed: { present: "not_inspected" } } })), [
+      "PART::Garage/Carport/Loading Bay",
+      "The garage was not inspected.",
+      "PART::Garage/Carport/Loading Bay",
+      "The loading bay was not inspected.",
+      "PART::Any other free standing Structures",
+      "The shed was not inspected.",
+    ]);
+    assert.deepEqual(paras(draft("fences", { items: { front: { present: "not_inspected" }, left: { present: "not_inspected" }, rear: { present: "not_inspected" }, right: { present: "not_inspected" } } })), ["front", "left-hand", "rear", "right-hand"].map((side) => `The ${side} fence was not inspected.`));
+    assert.deepEqual(paras(draft("fences", { items: { front: { present: "no" }, left: { present: "not_inspected" } } })), ["There is no front fence.", "The left-hand fence was not inspected."]);
   });
 
   it("Retaining walls: 'There is a retaining wall on the left side of the property, running from the front to the rear. ...'", () => {

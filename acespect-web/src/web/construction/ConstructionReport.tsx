@@ -13,7 +13,7 @@ import { itemName, optionText, withItemName } from "./printCase";
 import { STANDARDS_PARAGRAPHS, STANDARDS_TITLE } from "./standardsText";
 import { constructionPurpose } from "./stages";
 import {
-  ITEM_STATUSES, buildConstructionReport, type AttachedList, type ChecklistTable, type ConstructionReportModel, type DefectEntry, type ItemStatus, type SectionInput,
+  ITEM_STATUSES, buildConstructionReport, jobInfoComments, type AttachedList, type ChecklistTable, type ConstructionReportModel, type DefectEntry, type ItemStatus, type SectionInput,
 } from "./reportModel";
 
 const isConstruction = (inspection?: Inspection) => !!inspection && /construction/i.test(inspection.type);
@@ -26,8 +26,9 @@ export function useConstructionReport(inspection?: Inspection, opts?: { includeU
   const all = !!opts?.includeUnapproved;
   const [model, setModel] = useState<ConstructionReportModel | null | undefined>(isConstruction(inspection) ? undefined : null);
   // Rebuilt whenever a section's text, answers (a photo added to a defect) or left-out photos change, so the preview follows every edit.
+  const jobInfoSection = inspection?.sections.find((s) => (s.key ?? s.id).startsWith("job-info"));
   const key = inspection
-    ? `${all ? "all" : "approved"}:${inspection.id}:${inspection.sections.map((s) => `${s.key ?? s.id}:${s.reviewStatus}:${s.reportText.length}:${(s.excludedPhotoUrls ?? []).join("|")}:${JSON.stringify(s.answers ?? null)}`).join(",")}`
+    ? `${all ? "all" : "approved"}:${inspection.id}:${inspection.sections.map((s) => `${s.key ?? s.id}:${s.reviewStatus}:${s.reportText.length}:${(s.excludedPhotoUrls ?? []).join("|")}:${JSON.stringify(s.answers ?? null)}`).join(",")}:${JSON.stringify((jobInfoSection?.fields as Record<string, unknown> | undefined)?.comments ?? null)}`
     : "";
 
   useEffect(() => {
@@ -35,6 +36,7 @@ export function useConstructionReport(inspection?: Inspection, opts?: { includeU
     let cancelled = false;
     const profile = reportProfileOf(inspection.type, inspection.propertyType);
     const sections = inspection.sections.filter((s) => !(s.key ?? s.id).startsWith("job-info"));
+    const jobInfoForm = jobInfoSection ? fetchActiveTemplate(inspection.type, inspection.propertyType, "job-info").catch(() => null) : null;
     Promise.all(
       sections.map(async (s) => {
         const sectionKey = s.key ?? s.id;
@@ -53,10 +55,12 @@ export function useConstructionReport(inspection?: Inspection, opts?: { includeU
         };
         return input;
       }),
-    ).then((inputs) => {
+    ).then(async (inputs) => {
+      const form = (await jobInfoForm)?.fields as TemplateField[] | undefined;
       if (cancelled) return;
-      const jobInfo = inspection.sections.find((s) => (s.key ?? s.id).startsWith("job-info"));
-      setModel(buildConstructionReport(inputs, (jobInfo?.answers as AnswerTree | null | undefined) ?? null, { apartment: profile.propertyType === "apartment" }));
+      const answers = (jobInfoSection?.answers as AnswerTree | null | undefined) ?? null;
+      const comments = jobInfoComments(answers, jobInfoSection?.fields as Record<string, unknown> | undefined, form);
+      setModel(buildConstructionReport(inputs, answers, { apartment: profile.propertyType === "apartment", comments }));
     });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps

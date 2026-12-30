@@ -111,6 +111,6 @@ describe("a section from the phone that is all N/A", () => {
     assert.equal(hasNotApplicable(answers), true);
     assert.equal(hasNotApplicable({ sides: { front: { inScope: "yes" } } }), false);
     assert.equal(text(tpl("dilapidation", "residential_house", "elevations"), answers), "");
-    assert.equal(notApplicableSentence([{ name: "Elevations", answers }]), "Elevations (Front, Left, Rear and Right) was not applicable to this inspection due to the inspection limitations.");
+    assert.equal(notApplicableSentence([{ name: "Elevations", answers }]), "Elevations (Front, Left, Rear and Right) were not applicable to this inspection due to the inspection limitations.");
   });
 });

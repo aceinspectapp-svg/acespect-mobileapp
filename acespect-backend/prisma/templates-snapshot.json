@@ -6777,7 +6777,7 @@
     "propertyType": "apartment",
     "sectionKey": "job-info",
     "name": "Job Information",
-    "version": 2,
+    "version": 3,
     "fields": [
       {
         "key": "jobNumber",
@@ -6856,6 +6856,19 @@
         "required": true
       },
       {
+        "key": "weatherOther",
+        "type": "textarea",
+        "label": "If Other — please specify",
+        "order": 6,
+        "required": true,
+        "gate": {
+          "fieldKey": "weather",
+          "equalsAny": [
+            "other"
+          ]
+        }
+      },
+      {
         "key": "stageOption",
         "gate": {
           "equals": "pre_pour",
@@ -6863,7 +6876,7 @@
         },
         "type": "pill-select",
         "label": "Stage",
-        "order": 6,
+        "order": 7,
         "options": [
           {
             "label": "Pre-pour for slab",
@@ -6884,7 +6897,7 @@
         },
         "type": "pill-select",
         "label": "Stage",
-        "order": 7,
+        "order": 8,
         "options": [
           {
             "label": "Slab Down",
@@ -6905,7 +6918,7 @@
         },
         "type": "pill-select",
         "label": "Stage",
-        "order": 8,
+        "order": 9,
         "options": [
           {
             "label": "Frame",
@@ -6922,7 +6935,7 @@
         },
         "type": "pill-select",
         "label": "Stage",
-        "order": 9,
+        "order": 10,
         "options": [
           {
             "label": "Slab and Frame",
@@ -6943,7 +6956,7 @@
         },
         "type": "pill-select",
         "label": "Stage",
-        "order": 10,
+        "order": 11,
         "options": [
           {
             "label": "Practical Completion — appliances not yet installed",
@@ -6977,7 +6990,7 @@
         },
         "type": "textarea",
         "label": "Comments",
-        "order": 11,
+        "order": 12,
         "placeholder": "Anything to flag about this job"
       }
     ]
@@ -35712,7 +35725,7 @@
     "propertyType": "residential_house",
     "sectionKey": "job-info",
     "name": "Job Information",
-    "version": 2,
+    "version": 3,
     "fields": [
       {
         "key": "jobNumber",
@@ -35791,6 +35804,19 @@
         "required": true
       },
       {
+        "key": "weatherOther",
+        "type": "textarea",
+        "label": "If Other — please specify",
+        "order": 6,
+        "required": true,
+        "gate": {
+          "fieldKey": "weather",
+          "equalsAny": [
+            "other"
+          ]
+        }
+      },
+      {
         "key": "stageOption",
         "gate": {
           "equals": "pre_pour",
@@ -35798,7 +35824,7 @@
         },
         "type": "pill-select",
         "label": "Stage",
-        "order": 6,
+        "order": 7,
         "options": [
           {
             "label": "Pre-pour for slab",
@@ -35819,7 +35845,7 @@
         },
         "type": "pill-select",
         "label": "Stage",
-        "order": 7,
+        "order": 8,
         "options": [
           {
             "label": "Slab Down",
@@ -35840,7 +35866,7 @@
         },
         "type": "pill-select",
         "label": "Stage",
-        "order": 8,
+        "order": 9,
         "options": [
           {
             "label": "Frame",
@@ -35857,7 +35883,7 @@
         },
         "type": "pill-select",
         "label": "Stage",
-        "order": 9,
+        "order": 10,
         "options": [
           {
             "label": "Slab and Frame",
@@ -35878,7 +35904,7 @@
         },
         "type": "pill-select",
         "label": "Stage",
-        "order": 10,
+        "order": 11,
         "options": [
           {
             "label": "Practical Completion — appliances not yet installed",
@@ -35912,7 +35938,7 @@
         },
         "type": "textarea",
         "label": "Comments",
-        "order": 11,
+        "order": 12,
         "placeholder": "Anything to flag about this job"
       }
     ]
@@ -63904,7 +63930,7 @@
     "propertyType": "apartment",
     "sectionKey": "job-info",
     "name": "Job Information",
-    "version": 10,
+    "version": 11,
     "fields": [
       {
         "key": "jobNumber",
@@ -63994,6 +64020,19 @@
           }
         ],
         "required": true
+      },
+      {
+        "key": "weatherOther",
+        "type": "textarea",
+        "label": "If Other — please specify",
+        "order": 8,
+        "required": true,
+        "gate": {
+          "fieldKey": "weather",
+          "equalsAny": [
+            "other"
+          ]
+        }
       }
     ]
   },
@@ -79348,7 +79387,7 @@
     "propertyType": "public_assets",
     "sectionKey": "elevations",
     "name": "Elevations",
-    "version": 20,
+    "version": 21,
     "fields": [
       {
         "key": "parts",
@@ -79410,10 +79449,23 @@
             "required": true
           },
           {
+            "key": "runsDirectionOther",
+            "type": "textarea",
+            "label": "If Other, please define",
+            "order": 4,
+            "required": true,
+            "gate": {
+              "fieldKey": "runsDirection",
+              "equalsAny": [
+                "item2"
+              ]
+            }
+          },
+          {
             "key": "surveyStart",
             "type": "pill-select",
             "label": "Survey commenced at",
-            "order": 4,
+            "order": 5,
             "options": [
               {
                 "label": "South end",
@@ -79435,17 +79487,30 @@
             "required": true
           },
           {
+            "key": "surveyStartOther",
+            "type": "textarea",
+            "label": "If Other, please define",
+            "order": 6,
+            "required": true,
+            "gate": {
+              "fieldKey": "surveyStart",
+              "equalsAny": [
+                "item3"
+              ]
+            }
+          },
+          {
             "key": "startRef",
             "type": "text",
             "label": "Start reference (e.g. 3m past boundary of house no. / crossover / corner / intersection)",
-            "order": 5,
+            "order": 7,
             "required": true
           },
           {
             "key": "surveyDirection",
             "type": "pill-select",
             "label": "And proceeded",
-            "order": 6,
+            "order": 8,
             "options": [
               {
                 "label": "North",
@@ -79467,10 +79532,23 @@
             "required": true
           },
           {
+            "key": "surveyDirectionOther",
+            "type": "textarea",
+            "label": "If Other, please define",
+            "order": 9,
+            "required": true,
+            "gate": {
+              "fieldKey": "surveyDirection",
+              "equalsAny": [
+                "item3"
+              ]
+            }
+          },
+          {
             "key": "surveyEnd",
             "type": "pill-select",
             "label": "To end point of survey",
-            "order": 7,
+            "order": 10,
             "options": [
               {
                 "label": "North end",
@@ -79492,24 +79570,37 @@
             "required": true
           },
           {
+            "key": "surveyEndOther",
+            "type": "textarea",
+            "label": "If Other, please define",
+            "order": 11,
+            "required": true,
+            "gate": {
+              "fieldKey": "surveyEnd",
+              "equalsAny": [
+                "item3"
+              ]
+            }
+          },
+          {
             "key": "endRef",
             "type": "text",
             "label": "End reference (e.g. 3m past boundary of house no. / crossover / corner / intersection)",
-            "order": 8,
+            "order": 12,
             "required": true
           },
           {
             "key": "endPhotos",
             "type": "photos",
             "label": "Wide view photos looking back (end, min 4)",
-            "order": 9,
+            "order": 13,
             "required": false
           },
           {
             "key": "otherDescription",
             "type": "textarea",
             "label": "Other description",
-            "order": 10,
+            "order": 14,
             "required": true,
             "maxLength": 500
           },
@@ -79517,7 +79608,7 @@
             "key": "itemsPresent",
             "type": "chip-multiselect",
             "label": "What is present on this part? (select all that apply)",
-            "order": 11,
+            "order": 15,
             "options": [
               {
                 "label": "Footpaths and Crossovers",
@@ -79559,7 +79650,7 @@
             },
             "type": "chip-multiselect",
             "label": "Material overview",
-            "order": 12,
+            "order": 16,
             "options": [
               {
                 "label": "Concrete",
@@ -79598,7 +79689,7 @@
             },
             "type": "photos",
             "label": "Wide photos at start (min 4)",
-            "order": 13,
+            "order": 17,
             "required": false,
             "sectionLetter": "Footpaths & Crossovers"
           },
@@ -79610,7 +79701,7 @@
             },
             "type": "color-select",
             "label": "Condition overview",
-            "order": 14,
+            "order": 18,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -79640,7 +79731,7 @@
             "key": "footpaths_hasDefects",
             "type": "yesno",
             "label": "Any damage / defects?",
-            "order": 15,
+            "order": 19,
             "required": true,
             "options": [
               {
@@ -79711,7 +79802,7 @@
             },
             "type": "damage-list",
             "label": "Most significant items",
-            "order": 16,
+            "order": 20,
             "repeat": {
               "addable": true,
               "requireWhen": {
@@ -80142,7 +80233,7 @@
             },
             "type": "pill-select",
             "label": "Cracking / gaps / other deterioration",
-            "order": 17,
+            "order": 21,
             "options": [
               {
                 "label": "No significant cracking/damage",
@@ -80188,7 +80279,7 @@
             },
             "type": "textarea",
             "label": "Other (define)",
-            "order": 18,
+            "order": 22,
             "required": true,
             "sectionLetter": "Footpaths & Crossovers"
           },
@@ -80200,7 +80291,7 @@
             },
             "type": "chip-multiselect",
             "label": "Sections were obscured by",
-            "order": 19,
+            "order": 23,
             "options": [
               {
                 "value": "not_obscured",
@@ -80240,7 +80331,7 @@
             },
             "type": "repeating-group",
             "label": "Street assets",
-            "order": 20,
+            "order": 24,
             "repeat": {
               "addable": true,
               "presentation": "strip",
@@ -80462,7 +80553,7 @@
             },
             "type": "chip-multiselect",
             "label": "Material overview",
-            "order": 21,
+            "order": 25,
             "options": [
               {
                 "label": "Grass",
@@ -80501,7 +80592,7 @@
             },
             "type": "photos",
             "label": "Wide photos at start (min 4)",
-            "order": 22,
+            "order": 26,
             "required": false,
             "sectionLetter": "Nature Strip, Light Posts, Signage, Trees"
           },
@@ -80513,7 +80604,7 @@
             },
             "type": "color-select",
             "label": "Condition overview",
-            "order": 23,
+            "order": 27,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -80543,7 +80634,7 @@
             "key": "naturestrip_hasDefects",
             "type": "yesno",
             "label": "Any damage / defects?",
-            "order": 24,
+            "order": 28,
             "required": true,
             "options": [
               {
@@ -80614,7 +80705,7 @@
             },
             "type": "damage-list",
             "label": "Most significant items",
-            "order": 25,
+            "order": 29,
             "repeat": {
               "addable": true,
               "requireWhen": {
@@ -81045,7 +81136,7 @@
             },
             "type": "pill-select",
             "label": "Cracking / gaps / other deterioration",
-            "order": 26,
+            "order": 30,
             "options": [
               {
                 "label": "No significant cracking/damage",
@@ -81083,7 +81174,7 @@
             },
             "type": "textarea",
             "label": "Other (define)",
-            "order": 27,
+            "order": 31,
             "required": true,
             "sectionLetter": "Nature Strip, Light Posts, Signage, Trees"
           },
@@ -81095,7 +81186,7 @@
             },
             "type": "chip-multiselect",
             "label": "Sections were obscured by",
-            "order": 28,
+            "order": 32,
             "options": [
               {
                 "value": "not_obscured",
@@ -81131,7 +81222,7 @@
             },
             "type": "repeating-group",
             "label": "Street assets",
-            "order": 29,
+            "order": 33,
             "repeat": {
               "addable": true,
               "presentation": "strip",
@@ -81353,7 +81444,7 @@
             },
             "type": "chip-multiselect",
             "label": "Material overview",
-            "order": 30,
+            "order": 34,
             "options": [
               {
                 "label": "Concrete",
@@ -81392,7 +81483,7 @@
             },
             "type": "photos",
             "label": "Wide photos at start (min 4)",
-            "order": 31,
+            "order": 35,
             "required": false,
             "sectionLetter": "Kerbs & Channel"
           },
@@ -81404,7 +81495,7 @@
             },
             "type": "color-select",
             "label": "Condition overview",
-            "order": 32,
+            "order": 36,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -81434,7 +81525,7 @@
             "key": "kerbs_hasDefects",
             "type": "yesno",
             "label": "Any damage / defects?",
-            "order": 33,
+            "order": 37,
             "required": true,
             "options": [
               {
@@ -81505,7 +81596,7 @@
             },
             "type": "damage-list",
             "label": "Most significant items",
-            "order": 34,
+            "order": 38,
             "repeat": {
               "addable": true,
               "requireWhen": {
@@ -81936,7 +82027,7 @@
             },
             "type": "pill-select",
             "label": "Cracking / gaps / other deterioration",
-            "order": 35,
+            "order": 39,
             "options": [
               {
                 "label": "No significant cracking/damage",
@@ -81982,7 +82073,7 @@
             },
             "type": "textarea",
             "label": "Other (define)",
-            "order": 36,
+            "order": 40,
             "required": true,
             "sectionLetter": "Kerbs & Channel"
           },
@@ -81994,7 +82085,7 @@
             },
             "type": "chip-multiselect",
             "label": "Sections were obscured by",
-            "order": 37,
+            "order": 41,
             "options": [
               {
                 "value": "not_obscured",
@@ -82030,7 +82121,7 @@
             },
             "type": "repeating-group",
             "label": "Street assets",
-            "order": 38,
+            "order": 42,
             "repeat": {
               "addable": true,
               "presentation": "strip",
@@ -82252,7 +82343,7 @@
             },
             "type": "chip-multiselect",
             "label": "Material overview",
-            "order": 39,
+            "order": 43,
             "options": [
               {
                 "label": "Concrete",
@@ -82291,7 +82382,7 @@
             },
             "type": "photos",
             "label": "Wide photos at start (min 4)",
-            "order": 40,
+            "order": 44,
             "required": false,
             "sectionLetter": "Road Surface & Parking Bays"
           },
@@ -82303,7 +82394,7 @@
             },
             "type": "color-select",
             "label": "Condition overview",
-            "order": 41,
+            "order": 45,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -82333,7 +82424,7 @@
             "key": "roadsurface_hasDefects",
             "type": "yesno",
             "label": "Any damage / defects?",
-            "order": 42,
+            "order": 46,
             "required": true,
             "options": [
               {
@@ -82404,7 +82495,7 @@
             },
             "type": "damage-list",
             "label": "Most significant items",
-            "order": 43,
+            "order": 47,
             "repeat": {
               "addable": true,
               "requireWhen": {
@@ -82835,7 +82926,7 @@
             },
             "type": "pill-select",
             "label": "Cracking / gaps / other deterioration",
-            "order": 44,
+            "order": 48,
             "options": [
               {
                 "label": "No significant cracking/damage",
@@ -82881,7 +82972,7 @@
             },
             "type": "textarea",
             "label": "Other (define)",
-            "order": 45,
+            "order": 49,
             "required": true,
             "sectionLetter": "Road Surface & Parking Bays"
           },
@@ -82893,7 +82984,7 @@
             },
             "type": "repeating-group",
             "label": "Street assets",
-            "order": 46,
+            "order": 50,
             "repeat": {
               "addable": true,
               "presentation": "strip",
@@ -83115,7 +83206,7 @@
             },
             "type": "pill-select",
             "label": "Painted line markings are",
-            "order": 47,
+            "order": 51,
             "options": [
               {
                 "label": "Worn",
@@ -83141,7 +83232,7 @@
             },
             "type": "yesno",
             "label": "Guard rails along roadways",
-            "order": 48,
+            "order": 52,
             "options": [
               {
                 "label": "Yes",
@@ -83163,7 +83254,7 @@
             },
             "type": "damage-list",
             "label": "Guard Rails — details",
-            "order": 49,
+            "order": 53,
             "repeat": {
               "addable": true,
               "presentation": "strip",
@@ -83587,7 +83678,7 @@
             },
             "type": "photos",
             "label": "Guard Rails — wide photos",
-            "order": 50,
+            "order": 54,
             "required": false,
             "sectionLetter": "Road Surface & Parking Bays"
           },
@@ -83599,7 +83690,7 @@
             },
             "type": "yesno",
             "label": "Retaining walls",
-            "order": 51,
+            "order": 55,
             "options": [
               {
                 "label": "Yes",
@@ -83621,7 +83712,7 @@
             },
             "type": "damage-list",
             "label": "Retaining Walls — details",
-            "order": 52,
+            "order": 56,
             "repeat": {
               "addable": true,
               "presentation": "strip",
@@ -84045,7 +84136,7 @@
             },
             "type": "photos",
             "label": "Retaining Walls — wide photos",
-            "order": 53,
+            "order": 57,
             "required": false,
             "sectionLetter": "Road Surface & Parking Bays"
           },
@@ -84057,7 +84148,7 @@
             },
             "type": "yesno",
             "label": "Bridges",
-            "order": 54,
+            "order": 58,
             "options": [
               {
                 "label": "Yes",
@@ -84079,7 +84170,7 @@
             },
             "type": "damage-list",
             "label": "Bridges — details",
-            "order": 55,
+            "order": 59,
             "repeat": {
               "addable": true,
               "presentation": "strip",
@@ -84503,7 +84594,7 @@
             },
             "type": "photos",
             "label": "Bridges — wide photos",
-            "order": 56,
+            "order": 60,
             "required": false,
             "sectionLetter": "Road Surface & Parking Bays"
           },
@@ -84515,7 +84606,7 @@
             },
             "type": "textarea",
             "label": "Other (add page with tables and notes)",
-            "order": 57,
+            "order": 61,
             "required": true,
             "maxLength": 500,
             "sectionLetter": "Road Surface & Parking Bays"
@@ -84528,7 +84619,7 @@
             },
             "type": "chip-multiselect",
             "label": "Sections were obscured by",
-            "order": 58,
+            "order": 62,
             "options": [
               {
                 "value": "not_obscured",
@@ -84564,7 +84655,7 @@
             },
             "type": "chip-multiselect",
             "label": "Material overview",
-            "order": 59,
+            "order": 63,
             "options": [
               {
                 "label": "Timber palings",
@@ -84603,7 +84694,7 @@
             },
             "type": "photos",
             "label": "Wide photos at start (min 4)",
-            "order": 60,
+            "order": 64,
             "required": false,
             "sectionLetter": "Left Side Fences & Walls of Laneway"
           },
@@ -84615,7 +84706,7 @@
             },
             "type": "color-select",
             "label": "Condition overview",
-            "order": 61,
+            "order": 65,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -84645,7 +84736,7 @@
             "key": "fenceleft_hasDefects",
             "type": "yesno",
             "label": "Any damage / defects?",
-            "order": 62,
+            "order": 66,
             "required": true,
             "options": [
               {
@@ -84716,7 +84807,7 @@
             },
             "type": "damage-list",
             "label": "Most significant items",
-            "order": 63,
+            "order": 67,
             "repeat": {
               "addable": true,
               "requireWhen": {
@@ -85155,7 +85246,7 @@
             },
             "type": "pill-select",
             "label": "Cracking / gaps / other deterioration",
-            "order": 64,
+            "order": 68,
             "options": [
               {
                 "label": "No significant cracking/damage",
@@ -85197,7 +85288,7 @@
             },
             "type": "textarea",
             "label": "Other (define)",
-            "order": 65,
+            "order": 69,
             "required": true,
             "sectionLetter": "Left Side Fences & Walls of Laneway"
           },
@@ -85209,7 +85300,7 @@
             },
             "type": "chip-multiselect",
             "label": "Sections were obscured by",
-            "order": 66,
+            "order": 70,
             "options": [
               {
                 "value": "not_obscured",
@@ -85245,7 +85336,7 @@
             },
             "type": "repeating-group",
             "label": "Street assets",
-            "order": 67,
+            "order": 71,
             "repeat": {
               "addable": true,
               "presentation": "strip",
@@ -85467,7 +85558,7 @@
             },
             "type": "chip-multiselect",
             "label": "Material overview",
-            "order": 68,
+            "order": 72,
             "options": [
               {
                 "label": "Timber palings",
@@ -85506,7 +85597,7 @@
             },
             "type": "photos",
             "label": "Wide photos at start (min 4)",
-            "order": 69,
+            "order": 73,
             "required": false,
             "sectionLetter": "Right Side Fences & Walls of Laneway"
           },
@@ -85518,7 +85609,7 @@
             },
             "type": "color-select",
             "label": "Condition overview",
-            "order": 70,
+            "order": 74,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -85548,7 +85639,7 @@
             "key": "fenceright_hasDefects",
             "type": "yesno",
             "label": "Any damage / defects?",
-            "order": 71,
+            "order": 75,
             "required": true,
             "options": [
               {
@@ -85619,7 +85710,7 @@
             },
             "type": "damage-list",
             "label": "Most significant items",
-            "order": 72,
+            "order": 76,
             "repeat": {
               "addable": true,
               "requireWhen": {
@@ -86058,7 +86149,7 @@
             },
             "type": "pill-select",
             "label": "Cracking / gaps / other deterioration",
-            "order": 73,
+            "order": 77,
             "options": [
               {
                 "label": "No significant cracking/damage",
@@ -86100,7 +86191,7 @@
             },
             "type": "textarea",
             "label": "Other (define)",
-            "order": 74,
+            "order": 78,
             "required": true,
             "sectionLetter": "Right Side Fences & Walls of Laneway"
           },
@@ -86112,7 +86203,7 @@
             },
             "type": "chip-multiselect",
             "label": "Sections were obscured by",
-            "order": 75,
+            "order": 79,
             "options": [
               {
                 "value": "not_obscured",
@@ -86148,7 +86239,7 @@
             },
             "type": "repeating-group",
             "label": "Street assets",
-            "order": 76,
+            "order": 80,
             "repeat": {
               "addable": true,
               "presentation": "strip",
@@ -86370,7 +86461,7 @@
             },
             "type": "chip-multiselect",
             "label": "Material overview",
-            "order": 77,
+            "order": 81,
             "options": [
               {
                 "label": "Concrete",
@@ -86409,7 +86500,7 @@
             },
             "type": "photos",
             "label": "Wide photos at start (min 4)",
-            "order": 78,
+            "order": 82,
             "required": false,
             "sectionLetter": "Laneway Surface"
           },
@@ -86421,7 +86512,7 @@
             },
             "type": "color-select",
             "label": "Condition overview",
-            "order": 79,
+            "order": 83,
             "options": [
               {
                 "label": "Satisfactory with typical wear and tear",
@@ -86451,7 +86542,7 @@
             "key": "lanesurface_hasDefects",
             "type": "yesno",
             "label": "Any damage / defects?",
-            "order": 80,
+            "order": 84,
             "required": true,
             "options": [
               {
@@ -86522,7 +86613,7 @@
             },
             "type": "damage-list",
             "label": "Most significant items",
-            "order": 81,
+            "order": 85,
             "repeat": {
               "addable": true,
               "requireWhen": {
@@ -86953,7 +87044,7 @@
             },
             "type": "pill-select",
             "label": "Cracking / gaps / other deterioration",
-            "order": 82,
+            "order": 86,
             "options": [
               {
                 "label": "No significant cracking/damage",
@@ -86999,7 +87090,7 @@
             },
             "type": "textarea",
             "label": "Other (define)",
-            "order": 83,
+            "order": 87,
             "required": true,
             "sectionLetter": "Laneway Surface"
           },
@@ -87011,7 +87102,7 @@
             },
             "type": "chip-multiselect",
             "label": "Sections were obscured by",
-            "order": 84,
+            "order": 88,
             "options": [
               {
                 "value": "not_obscured",
@@ -87047,7 +87138,7 @@
             },
             "type": "repeating-group",
             "label": "Street assets",
-            "order": 85,
+            "order": 89,
             "repeat": {
               "addable": true,
               "presentation": "strip",
@@ -87269,7 +87360,7 @@
             },
             "type": "pill-select",
             "label": "Painted line markings are",
-            "order": 86,
+            "order": 90,
             "options": [
               {
                 "label": "NA",

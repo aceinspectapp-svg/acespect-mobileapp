@@ -3,6 +3,7 @@
 // four covers each (tests/fixtures/render-ppi-apartment.mjs), compared with tests/fixtures/ppi-apartment-report-hashes.json:
 //   before -- everything before the ending, as main fa7e735 printed it;
 //   hashes -- the whole body, ending included.
+// (Both with the changes made on purpose since, each named in that file's note.)
 // If the Apartment report is changed on purpose later, regenerate the fixture from that change's base.
 //
 // Run with: npm test

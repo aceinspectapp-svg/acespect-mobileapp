@@ -4,7 +4,8 @@
 //
 // B. The Pool and Spa Safety Disclaimer prints only when a pool or spa is recorded (1f31e40). Compared with the same page at f4c589a,
 //    the commit before, with #127 (the Condition Summary sub-heading, now in main) applied (fixtures/ppi-house-page-before-1f31e40.json): with no pool (No, or nothing answered) only the disclaimer's 7
-//    lines are gone; with a pool, and with Not applicable (no pool section printed), the page is exactly as it was.
+//    lines are gone; with a pool, and with Not applicable (no pool section printed), the page is exactly as it was. (The wording changed on
+//    purpose since is in that file too, named in its note.)
 // C. "Cracking photos" (driveway, fences, paving; align-crack-photos-dec24-2026.ts), answered: they print in that section's General
 //    photographs, with its other photos, and every photo number and "Please refer to Photograph(s) ..." line still matches. The
 //    original-photos zip reads those same numbers (with-backend/photo-numbers-zip.test.mjs, in a browser).
