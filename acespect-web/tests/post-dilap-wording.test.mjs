@@ -135,6 +135,91 @@ describe("post-dilapidation wording", () => {
   });
 });
 
+describe("a note as it was typed", () => {
+  for (const [typed, printed] of [
+    ["paving has sunk 20mm\nthe gate is new", "Paving has sunk 20mm. The gate is new."],
+    ["the crack has widened. it runs to the kerb", "The crack has widened. It runs to the kerb."],
+    ["same crack.\r\n\r\n- loose tile\n- broken tile\n", "Same crack. Loose tile. Broken tile."],
+    ["paint is peeling\nand the gate leans", "Paint is peeling and the gate leans."], // one sentence over two lines
+    ["the fence,\nthe gate,", "The fence, the gate."],
+    ["moved approx. two mm. wide at the top... now stable", "Moved approx. two mm. wide at the top... now stable."],
+    ["crack of 2 mm. and 300 mm. long. the gate leans", "Crack of 2 mm. and 300 mm. long. The gate leans."],
+    ["damp? yes", "Damp? Yes."],
+    ["Already a sentence.", "Already a sentence."],
+    ["iPad photos only", "iPad photos only."],
+    [" -\n. ", ""],
+    [undefined, ""],
+  ]) it(JSON.stringify(typed ?? "nothing"), () => assert.equal(w.typedSentences(typed), printed));
+
+  it("prints like that wherever a note prints", () => {
+    const note = "sunk 20mm\nthe gate is new";
+    const now = (status) => w.generatedNow({ status, note });
+    assert.equal(now("changed"), "Sunk 20mm. The gate is new.");
+    assert.equal(now("inspected_now"), "Sunk 20mm. The gate is new.");
+    assert.equal(now("no_change"), "No visible significant change. Sunk 20mm. The gate is new.");
+    assert.equal(now("repaired"), "Repaired. Sunk 20mm. The gate is new.");
+    assert.equal(now("not_accessible"), "Not accessible at the time of this inspection. Sunk 20mm. The gate is new.");
+    assert.equal(w.nowText({ status: "changed", note, wording: "as the reviewer typed it" }), "as the reviewer typed it");
+  });
+});
+
+describe('a note that only names what was removed ("the garage")', () => {
+  const shed = para("s1", "overview", "There is a shed with two roller doors. The left-hand fence has timber pickets and a gate.");
+  const say = (status, note) => updates({ ...section, title: "Garage", paragraphs: [shed] }, { paragraphs: { s1: { status, note } } })[0];
+  for (const [note, printed] of [
+    ["The garage", "The garage has been removed."], // the section's own heading
+    ["shed", "The shed has been removed."],
+    ["2 pickets", "2 pickets have been removed."],
+    ["one picket.", "One picket has been removed."],
+    ["both roller doors", "Both roller doors have been removed."],
+    ["old timber fence & gate", "The old timber fence and gate have been removed."],
+    ["gate\nfence", "The gate and fence have been removed."],
+    ["part of the fence", "Part of the fence has been removed."],
+    ["section of fence", "A section of fence has been removed."],
+    ["most of the pickets", "Most of the pickets have been removed."],
+    ["the neighbour's shed", "The neighbour's shed has been removed."],
+    // Anything else keeps the words as typed, after the answer.
+    ["at the rear", "Removed. At the rear."],
+    ["left side", "Removed. Left side."],
+    ["the pergola", "Removed. The pergola."], // not in the original
+    ["new gate", "Removed. New gate."],
+    ["timber and brick fence", "Removed. Timber and brick fence."], // one fence, not two things
+    ["no fence", "Removed. No fence."],
+    ["the builder took the shed", "Removed. The builder took the shed."],
+    ["the shed has been demolished", "The shed has been demolished."],
+  ]) it(`${JSON.stringify(note)} \u2192 ${printed}`, () => assert.equal(say("removed", note), printed));
+
+  it("the same for what was repaired; not for the other answers", () => {
+    assert.equal(say("repaired", "gate"), "The gate has been repaired.");
+    assert.equal(say("repaired", "painted"), "Repaired. Painted.");
+    assert.equal(say("not_accessible", "the shed"), "Not accessible at the time of this inspection. The shed.");
+    assert.equal(say("changed", "the shed"), "The shed.");
+  });
+});
+
+describe("what the reviewer is told is still to complete", () => {
+  const s = { ...section, paragraphs: ["a", "b", "c", "d", "e", "f", "g"].map((id) => para(id, id === "g" ? "info" : "item", "The gate.")) };
+  it("a paragraph without an answer, and an answer that says nothing without its note", () => {
+    const paragraphs = { a: { status: "changed", note: " " }, b: { status: "removed" }, c: { status: "inspected_now" }, d: { status: "changed", wording: "The gate was painted." }, e: { status: "repaired" } };
+    assert.deepEqual(w.unanswered(s, { paragraphs }), [
+      'Paragraph 1: "Changed" without a note of what has changed',
+      'Paragraph 2: "Removed" without a note of what was removed',
+      'Paragraph 3: "Inspected now" without a note of what was seen',
+      "Paragraph 6 has no answer",
+    ]);
+  });
+  it("a new item that is not finished", () => {
+    const paragraphs = Object.fromEntries(s.paragraphs.map((p) => [p.id, { status: "no_change" }]));
+    const done = { location: "Gate", defectType: "Crack", preExisting: "no", photos: ["/a"] };
+    assert.deepEqual(w.unanswered(s, { paragraphs, newObservations: [done, {}, { ...done, defectType: "other" }, { ...done, defectType: "__other__: " }, { preExisting: "no", wording: "There is a new gate.", photos: ["/a"] }] }), [
+      "New observation 2 still needs where it is, what it is and a photo",
+      'New observation 2: "visible in the original photos?" not answered',
+      "New observation 3 still needs what it is",
+      "New observation 4 still needs what it is",
+    ]);
+  });
+});
+
 describe("a new item, as the office words it", () => {
   const say = (location, defectType, element, more = {}) => w.generatedObservation({ id: "x", location, defectType, element, preExisting: "no", ...more });
   for (const [sentence, ...typed] of [
@@ -154,6 +239,10 @@ describe("a new item, as the office words it", () => {
     ["At the garage the downpipe is missing.", "garage", "Missing", "downpipe"],
     ["At the driveway there is a crack to the concrete slab approximately 1 millimetre wide and 1 metre long.", "Driveway", "Crack", "concrete slab", { widthMm: 1, lengthMm: 1000 }],
     ["At the driveway there is a crack approximately 1.5 millimetres wide and 1.25 metres long. It runs to the kerb.", "Driveway", "Crack", "", { widthMm: 1.5, lengthMm: 1250, notes: "it runs to the kerb" }],
+    ["At the parapet there is a crack approximately 0.25 millimetres wide. It runs to the kerb. Seen from the street.", "parapet", "Crack", "", { widthMm: 0.25, notes: "it runs to the kerb\nseen from the street" }],
+    ["At the porch there is a new item.", "porch", "other"], // "Other" picked, nothing typed for it
+    ["At the porch there is a new item to the post.", "porch", "Other", "post"], // ... as the first version of the form saved it
+    ["At the porch there is an other pipe.", "porch", "__other__:other pipe"],
   ]) it(sentence, () => assert.equal(say(...typed), sentence));
 
   it("says so when the previous photos already show it, or when that cannot be told", () => {

@@ -1,7 +1,7 @@
 import type { FormSection } from "../mockData";
 import type { InspectionOriginal } from "../postDilapApi";
 import type { BaselineMeta, BaselineParagraph, BaselinePhoto, BaselineSection, NewObservation, ParagraphAnswer, ParagraphStatus, PostDilapAnswers, PreExisting } from "../postDilapTypes";
-import { article, capitalize, LOCATION_STARTS_WITH_PREPOSITION_RE, lower, stripKeepMarks, typedCase, typedPhrase, withThe } from "../wording/shared";
+import { article, capitalize, joinList, LOCATION_STARTS_WITH_PREPOSITION_RE, lower, stripKeepMarks, typedCase, typedPhrase, withThe } from "../wording/shared";
 
 /**
  * Post-dilapidation report wording, as Houspect's three office templates set it out (ACESPECT Post Dilapidation Office Template Nov 2026,
@@ -47,6 +47,48 @@ const sentence = (s: string | undefined) => {
   return /[.!?]$/.test(first) ? first : `${first}.`;
 };
 const join = (...parts: (string | undefined)[]) => parts.map((p) => (p ?? "").trim()).filter(Boolean).join(" ");
+
+/** After these a full stop does not end the sentence ("approx. two metres"); after "mm." only where the words carry on ("2 mm. wide"). */
+const ABBREVIATED = /(?:^|[\s(])(?:approx|appx|e\.g|eg|i\.e|ie|etc|incl|excl|max|min|vs|st|rd|ave)$/i;
+const UNIT = /(?:^|[\s\d])(?:mm|cm|m)$/i;
+/** A new line is a new sentence, unless the line before stops half-way ("the gate, the latch,") or this one only carries it on ("and the gate"). */
+const STOPS_HALF_WAY = /[,;:\u2013\u2014-]$/;
+const CARRIES_ON = /^(?:(?:and|or|but|nor|of|which|than|due to|because|wide|long|deep|high|thick|across|apart)\b|(?:to|by|x) \d)/;
+
+/**
+ * What the inspector typed, as sentences: "paving has sunk 20mm\nthe gate is new" → "Paving has sunk 20mm. The gate is new." Every line is a
+ * sentence with its capital and its full stop, and so is each sentence inside a line. The words themselves stay as typed.
+ */
+export function typedSentences(typed: string | undefined): string {
+  const lines = (typed ?? "").split("\n").map((l) => l.replace(/\s+/g, " ").trim().replace(/^[-*\u2022\u2013] /, "")).filter((l) => /[\p{L}\d]/u.test(l));
+  const sentences: string[] = [];
+  for (const line of lines) {
+    const last = sentences[sentences.length - 1];
+    if (last && (STOPS_HALF_WAY.test(last) || CARRIES_ON.test(line))) sentences[sentences.length - 1] = `${last} ${line}`;
+    else sentences.push(line);
+  }
+  return sentences.map((s) => {
+    const words = s.replace(/[\s,;\u2013\u2014-]+$/, "")
+      .replace(/^[a-z](?![A-Z])/, (c) => c.toUpperCase())
+      .replace(/([.!?]["'\u2019\u201d)\]]*\s)([a-z])(?![A-Z])/g, (all, stop: string, letter: string, at: number, whole: string) => {
+        const before = whole.slice(0, at);
+        const goesOn = ABBREVIATED.test(before) || before.endsWith(".") || (UNIT.test(before) && CARRIES_ON.test(whole.slice(at + stop.length)));
+        return goesOn ? all : `${stop}${letter.toUpperCase()}`;
+      });
+    return /[.!?:\u2026]["'\u2019\u201d)\]]*$/.test(words) ? words : `${words}.`;
+  }).join(" ");
+}
+
+/**
+ * A line of an ordinary section in a post-dilapidation report: an area the inspector added, or this inspection's own notes. The template has
+ * no condition labels (the area's sentence says its condition), and what was typed reads as sentences.
+ */
+export function ordinaryLine(line: string): string {
+  if (line.startsWith("COND::")) return "";
+  const mark = /^DEFECT::\d+::/.exec(line)?.[0] ?? "";
+  return !mark && /^[A-Z]+::/.test(line) ? line : mark + typedSentences(line.slice(mark.length));
+}
+
 /** Typed words put inside a sentence: lower case but for names and places, without the full stop they were ended with. */
 const inside = (typed: string | undefined) => stripKeepMarks(lower(typedCase(typedPhrase(typed ?? ""))));
 
@@ -96,18 +138,58 @@ const SAYS_REPAIRED = /\brepair/i;
 const SAYS_REMOVED = /\b(?:removed|demolished|dismantled|taken (?:down|away|out)|no longer|gone)\b/i;
 const SAYS_NOT_INSPECTED = /\bnot (?:be )?(?:inspected|accessed|accessible|viewed|seen)\b|\bno access\b|\binaccessible\b|\bprevented access\b/i;
 
-/** The update for one original paragraph, before any reviewer rewording. `exceptFor`: the changed items its "no change" leaves out. */
-export function generatedNow(a: ParagraphAnswer | undefined, exceptFor = 0): string {
-  const note = sentence(a?.note);
+/** Words that only say which one or how many: "the old fence at the front", "2 pickets", "the left-hand side of the wall". */
+const WHICH_ONE = new Set(("the a an this these its of in on at to near along one two three four five six seven eight nine ten both all some several many most half part parts " +
+  "section sections piece pieces side sides end ends corner corners top bottom front rear back left right hand upper lower north south east west northern southern eastern western " +
+  "whole entire old existing original previous small large big first second").split(" "));
+/** ... and what it is made of or was like, which the original may have worded differently. */
+const KIND = /^(?:timber|wood(?:en)?|metal|steel|iron|brick|concrete|glass|plastic|loose|broken|damaged|cracked)$/i;
+/** Words that say more than which thing it is: the note is then left as it was typed. */
+const SAYS_MORE = /\b(?:no|not|none|never|now|is|are|was|were|be|been|being|has|have|had|there|here|which|that|it|they|still|only|also|can|could|will|would|new|same|by|for|with|without|from)\b/i;
+/** "most of the pickets", "part of the fence". */
+const SOME_OF = /^(?:the )?(part|section|piece|one|1|parts|sections|pieces|both|several|many|two|three|four|five|six|seven|eight|nine|ten|\d+|half|most|all|some) of /i;
+const stem = (word: string) => word.toLowerCase().replace(/s$/, "").replace(/e$/, "");
+
+/**
+ * "The garage" → "The garage has been removed.", "2 pickets" → "2 pickets have been removed.": a note that only names what was removed (or
+ * repaired) is finished into a sentence. "" when it says anything else. The thing itself has to be in the original (`about`: its heading and
+ * its paragraph), and the other words there too, or only say which one; after "the" they may be any ("the neighbour's shed").
+ */
+function finishedNote(note: string | undefined, about: string, done: "removed" | "repaired"): string {
+  const own = new Set((about.toLowerCase().match(/[a-z]+/g) ?? []).map(stem));
+  const things = inside((note ?? "").replace(/\s*\n\s*/g, ", ")).split(/\s*(?:,|&|\band\b)\s*/).filter(Boolean);
+  const onlyNamed = (thing: string) => {
+    const words = thing.match(/[a-z0-9]+/gi) ?? [];
+    const name = headOf(thing).match(/[a-z]+/gi)?.pop() ?? "";
+    const theOne = /^the /.test(thing) && words.length <= 6 && !/ (?:the|an?|this|these|its|his|her|their|our|my)\b/.test(thing);
+    return !SAYS_MORE.test(thing) && !LOCATION_STARTS_WITH_PREPOSITION_RE.test(thing) && !(things.length > 1 && KIND.test(name)) // "timber and brick fence"
+      && own.has(stem(name)) && !WHICH_ONE.has(name.toLowerCase()) && !/^(?:areas?|places?|cent(?:re|er)|middle|\w{3,}(?:ed|ly))$/i.test(name)
+      && words.every((w) => /^\d+$/.test(w) || WHICH_ONE.has(w.toLowerCase()) || KIND.test(w) || own.has(stem(w)) || (theOne && !/ed$/i.test(w)));
+  };
+  if (things.length === 0 || !things.every((thing) => onlyNamed(thing.replace(SOME_OF, "")))) return "";
+  const [thing] = things as [string];
+  const amountOf = SOME_OF.exec(thing)?.[1]?.toLowerCase();
+  // "part of the pickets has", "two of the pickets have", "most of the fence has", "most of the pickets have".
+  const several = things.length > 1 || (amountOf && !/^(?:half|most|all|some)$/.test(amountOf) ? !/^(?:part|section|piece|one|1)$/.test(amountOf) : isPlural(thing.replace(SOME_OF, "")));
+  const first = /^(?:section|piece) of /i.test(thing) ? `a ${thing}` : HAS_ARTICLE.test(thing) || /^(?:both|all|most|half|parts?|sections|pieces)\b/i.test(thing) ? thing : withThe(thing);
+  return `${capitalize(joinList([first, ...things.slice(1)]))} ${several ? "have" : "has"} been ${done}.`;
+}
+
+/**
+ * The update for one original paragraph, before any reviewer rewording. `exceptFor`: the changed items its "no change" leaves out. `about`:
+ * what the original says there, for a note that only names the thing.
+ */
+export function generatedNow(a: ParagraphAnswer | undefined, exceptFor = 0, about = ""): string {
+  const note = typedSentences(a?.note);
   switch (a?.status) {
     case "no_change":
       return join(exceptFor ? exceptForItems(exceptFor) : "No visible significant change.", note);
     case "changed":
       return note || "Changed since the previous inspection.";
     case "repaired":
-      return SAYS_REPAIRED.test(note) ? note : join("Repaired.", note);
+      return SAYS_REPAIRED.test(note) ? note : finishedNote(a.note, about, "repaired") || join("Repaired.", note);
     case "removed":
-      return SAYS_REMOVED.test(note) ? note : join("Removed.", note);
+      return SAYS_REMOVED.test(note) ? note : finishedNote(a.note, about, "removed") || join("Removed.", note);
     case "not_accessible":
       return SAYS_NOT_INSPECTED.test(note) ? note : join("Not accessible at the time of this inspection.", note);
     case "inspected_now":
@@ -117,7 +199,7 @@ export function generatedNow(a: ParagraphAnswer | undefined, exceptFor = 0): str
   }
 }
 
-export const nowText = (a: ParagraphAnswer | undefined, exceptFor = 0) => (a?.wording?.trim() ? a.wording.trim() : generatedNow(a, exceptFor));
+export const nowText = (a: ParagraphAnswer | undefined, exceptFor = 0, about = "") => (a?.wording?.trim() ? a.wording.trim() : generatedNow(a, exceptFor, about));
 
 // ---------------------------------------------------------------- New items ----------------------------------------
 
@@ -129,7 +211,7 @@ const PRE_EXISTING_SENTENCE: Record<PreExisting, string> = {
 };
 
 const amount = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
-const size = (n: number | undefined) => (n === undefined || !Number.isFinite(n) || n <= 0 ? "" : n >= 1000 ? amount(+(n / 1000).toFixed(2), "metre") : amount(+n.toFixed(1), "millimetre"));
+const size = (n: number | undefined) => (n === undefined || !Number.isFinite(n) || n <= 0 ? "" : n >= 1000 ? amount(+(n / 1000).toFixed(2), "metre") : amount(+n.toFixed(2), "millimetre"));
 
 /** The phone's list of new items, as a sentence says them. */
 const ITEM_PHRASE: Record<string, string> = {
@@ -147,7 +229,7 @@ const COUNTED_ING = /(?:opening|railing|ceiling|awning|fitting|building|covering
 /** The thing itself in a typed phrase: "loose bricks" of "loose bricks to the parapet", "new paving" of "new paving constructed of concrete". */
 const headOf = (phrase: string) =>
   phrase.split(/,|\s(?:to|in|into|on|at|of|between|near|along|with|without|from|around|under|over|above|below|behind|inside|outside|across|through|due|where|that|which|and|or)\s/i)[0]!.trim()
-    .replace(/\s+(?:[a-z]+ed|broken|built|made|bent|torn|worn)$/i, "")
+    .replace(/\s+(?!(?:shed|bed)$)(?:[a-z]+ed|broken|built|made|bent|torn|worn)$/i, "")
     .replace(/(\w*[^\Wsui]s)\s+[a-z]+ing$/i, "$1");
 const isPlural = (phrase: string) => /s$/i.test(headOf(phrase)) && !/(?:ss|us|is|\bgas)$/i.test(headOf(phrase));
 
@@ -165,11 +247,14 @@ function atPlace(location: string | undefined): string {
   return LOCATION_STARTS_WITH_PREPOSITION_RE.test(where) ? capitalize(where) : `At ${withThe(where)}`;
 }
 
+/** What a new item is, as it was picked or typed: "" while "Other" is picked and nothing is typed for it. */
+export const newItemName = (o: Pick<NewObservation, "defectType">): string => (o.defectType ?? "").replace(/^(?:__other__:|other$)/i, "");
+
 /** A new item as the office words it: "At the south end there are dents to the cladding." */
 export function generatedObservation(o: NewObservation): string {
   const place = atPlace(o.location);
   const element = inside(o.element);
-  const typed = inside((o.defectType ?? "").replace(/^__other__:/, ""));
+  const typed = inside(newItemName(o));
   const dims = [size(o.widthMm) && `${size(o.widthMm)} wide`, size(o.lengthMm) && `${size(o.lengthMm)} long`].filter(Boolean).join(" and ");
   let said: string;
   let measured = "";
@@ -187,7 +272,7 @@ export function generatedObservation(o: NewObservation): string {
     const to = element && !named.includes(element.toLowerCase()) ? ` to ${withThe(element)}` : "";
     said = `${phrase ? `there is ${phrase}` : typed ? thereIs(typed) : "there is a new item"}${to}${dims ? ` approximately ${dims}` : ""}`;
   }
-  return join(sentence(join(place, said)), measured, sentence(o.notes), o.preExisting ? PRE_EXISTING_SENTENCE[o.preExisting] : "");
+  return join(sentence(join(place, said)), measured, typedSentences(o.notes), o.preExisting ? PRE_EXISTING_SENTENCE[o.preExisting] : "");
 }
 
 export const observationText = (o: NewObservation) => (o.wording?.trim() ? o.wording.trim() : generatedObservation(o));
@@ -262,9 +347,9 @@ export function sectionModel(section: BaselineSection, answers: PostDilapAnswers
     const a = answers?.paragraphs?.[p.id];
     const reworded = a?.wording?.trim();
     const { words, introduces } = parts(p);
-    const generated = p.kind === "info" ? "" : generatedNow(a, p === speaks ? exceptFor : 0);
+    const generated = p.kind === "info" ? "" : generatedNow(a, p === speaks ? exceptFor : 0, `${section.title} ${p.text} ${p.priorUpdate ?? ""}`);
     // The description of the property says nothing when nothing changed.
-    const said = reworded || (section.id === DESCRIPTION_ID && a?.status === "no_change" ? sentence(a.note) : generated);
+    const said = reworded || (section.id === DESCRIPTION_ID && a?.status === "no_change" ? typedSentences(a.note) : generated);
     const answered = p.kind !== "info" && !!(a?.status || reworded);
     const inTheWay = p === asked[0] && !said.includes(obscured) ? obscured : "";
     const update = join(answered ? said : "", inTheWay);
@@ -336,13 +421,26 @@ export function modelFor(original: InspectionOriginal, s: Pick<FormSection, "id"
 /** An area the inspector added that the original did not have (a custom section): inside or outside? */
 export const isInternalArea = (s: Pick<FormSection, "key" | "name">): boolean => /internal|room|kitchen|bath|bed|laundry|living|toilet|ensuite|hall|office|gym|stair|lounge|dining|study/i.test(`${s.key ?? ""} ${s.name ?? ""}`);
 
-/** Everything the inspector has not answered, for the reviewer's "still to complete" note. */
+/** What the phone asks a note for with these answers ("Changed" says nothing without what has changed). */
+const NOTE_SAYS: Partial<Record<ParagraphStatus, string>> = { changed: "what has changed", removed: "what was removed", inspected_now: "what was seen" };
+
+/**
+ * What the inspector left open, for the reviewer's "still to complete" note: the same rules as the phone's "Not finished yet" (its
+ * services/postDilap.ts). A paragraph or an item the reviewer has worded needs no words from the inspector.
+ */
 export function unanswered(section: BaselineSection, a: PostDilapAnswers | undefined): string[] {
   const out: string[] = [];
   section.paragraphs.forEach((p, i) => {
-    if (p.kind !== "info" && !a?.paragraphs?.[p.id]?.status) out.push(`Paragraph ${i + 1} has no answer`);
+    if (p.kind === "info") return;
+    const answer = a?.paragraphs?.[p.id];
+    const says = answer?.status && NOTE_SAYS[answer.status];
+    if (!answer?.status) out.push(`Paragraph ${i + 1} has no answer`);
+    else if (says && !answer.note?.trim() && !answer.wording?.trim()) out.push(`Paragraph ${i + 1}: "${STATUS_LABEL[answer.status]}" without a note of ${says}`);
   });
   (a?.newObservations ?? []).forEach((o, i) => {
+    const worded = !!o.wording?.trim();
+    const needs = [!worded && !o.location?.trim() && "where it is", !worded && !newItemName(o).trim() && "what it is", !o.photos?.length && "a photo"].filter((x): x is string => !!x);
+    if (needs.length) out.push(`New observation ${i + 1} still needs ${joinList(needs)}`);
     if (!o.preExisting) out.push(`New observation ${i + 1}: "visible in the original photos?" not answered`);
   });
   return out;

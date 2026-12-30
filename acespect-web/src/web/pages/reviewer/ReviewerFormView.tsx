@@ -2449,17 +2449,14 @@ export function ReviewerFormView() {
                     }}>
                       {textEditingFor === selectedSection.id ? textEditorFor(selectedSection, selectedSection) : (
                         <>
-                          {selectedSection.reportText
-                            .split(/\n{2,}|\n/)
-                            .map((p) => p.trim())
-                            .filter(Boolean)
-                            .map((p, j) => (
-                              <p key={j} style={{ fontSize: "13px", lineHeight: 1.7, color: "#374151", margin: "0 0 10px", textAlign: "justify" }}>
-                                <ReportEditContext.Provider value={editApiFor(selectedSection)}>
-                                  <EditableText text={p} onSave={(next) => saveLineOf(selectedSection, j, next)} />
-                                </ReportEditContext.Provider>
-                              </p>
-                            ))}
+                          {/* As they print (savedText.ts), one for one with the saved lines. */}
+                          {printedLines(inspection, selectedSection).map((p, j) => p && (
+                            <p key={j} style={{ fontSize: "13px", lineHeight: 1.7, color: "#374151", margin: "0 0 10px", textAlign: "justify" }}>
+                              <ReportEditContext.Provider value={editApiFor(selectedSection)}>
+                                <EditableText text={p} onSave={(next) => saveLineOf(selectedSection, j, next)} />
+                              </ReportEditContext.Provider>
+                            </p>
+                          ))}
                           {editTextButton(selectedSection)}
                         </>
                       )}

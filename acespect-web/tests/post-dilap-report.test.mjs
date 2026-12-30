@@ -13,7 +13,8 @@ const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const server = await createTestServer({ root: webRoot });
 after(() => server.close());
 const { PostDilapReportBody } = await server.ssrLoadModule("/src/web/postdilap/PostDilapReport.tsx");
-const { buildReportHeader } = await server.ssrLoadModule("/src/web/report.ts");
+const { buildReportHeader, withoutRetiredSentences } = await server.ssrLoadModule("/src/web/report.ts");
+const { linesForEditing, printedText, unprintedFixedLines } = await server.ssrLoadModule("/src/web/savedText.ts");
 const { missingSections } = await server.ssrLoadModule("/src/web/missingSections.ts");
 
 const para = (id, kind, text, over = {}) => ({ id, kind, text, photoRefs: [], photos: [], ...over });
@@ -96,6 +97,19 @@ describe("the printed post-dilapidation report", () => {
     assert.deepEqual(printed.slice(printed.indexOf("[3]") + 1, printed.indexOf("INTERNAL")), ["Water tank", "There is a water tank."]);
     const html = renderToStaticMarkup(createElement(PostDilapReportBody, { inspection: inspection([shed]), original: original([]), header: buildReportHeader(inspection([]), { name: "S", licenseNumber: "" }) }));
     assert.match(html, /<div style="font-weight:700">(?:(?!<strong>)[\s\S])*?There is a water tank\./);
+  });
+
+  it("the added area's lines and this inspection's notes print as sentences, without the condition label", () => {
+    const shed = approved("c", "custom_1", "Water tank", { reportText: "COND::#16a34a::New\n\nThere is a water tank.\n\nclient asked for it\n\nthe lid was locked. it is new" });
+    const notes = approved("e2", "notes", "Notes", { reportText: "owner was present\nthe street was being resurfaced." });
+    const i = inspection([fencesNow, shed, notes]);
+    const printed = body(withoutRetiredSentences(i), original([fences]));
+    assert.deepEqual(printed.slice(printed.indexOf("Water tank")), ["Water tank", "There is a water tank.", "Client asked for it.", "The lid was locked. It is new.", "NOTES", "Owner was present.", "The street was being resurfaced."]);
+    // The review page's editor has the same sentences, and the label as it is saved: shown as a line that does not print.
+    assert.deepEqual(linesForEditing(i, shed), ["COND::#16a34a::New", "There is a water tank.", "Client asked for it.", "The lid was locked. It is new."]);
+    assert.deepEqual([...unprintedFixedLines(i, shed)], ["COND::#16a34a::New"]);
+    // Every other report has its own wording for these.
+    for (const s of [shed, notes]) assert.equal(printedText({ ...i, baselineReportId: null }, s), s.reportText);
   });
 
   it("NOTES: once, at the end; the previous report's with their updates, then this inspection's in bold", () => {

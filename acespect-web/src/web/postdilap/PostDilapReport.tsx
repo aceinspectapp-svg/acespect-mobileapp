@@ -25,6 +25,7 @@ import {
   isNotes,
   isPostDilapKey,
   modelFor,
+  newItemName,
   onlyPrinted,
   originalReportPhrase,
   originalSectionFor,
@@ -494,7 +495,7 @@ export function PostDilapReviewPanel({ section, original, locked, onSave }: {
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" }}>
             <div><label style={label}>Where</label><input style={input} disabled={locked} value={o.location ?? ""} onChange={(e) => setObs(i, { location: e.target.value })} /></div>
             <div><label style={label}>Element</label><input style={input} disabled={locked} value={o.element ?? ""} onChange={(e) => setObs(i, { element: e.target.value })} /></div>
-            <div><label style={label}>What it is</label><input style={input} disabled={locked} value={(o.defectType ?? "").replace(/^__other__:/, "")} onChange={(e) => setObs(i, { defectType: e.target.value })} /></div>
+            <div><label style={label}>What it is</label><input style={input} disabled={locked} value={newItemName(o)} onChange={(e) => setObs(i, { defectType: e.target.value && `__other__:${e.target.value}` })} /></div>
             <div>
               <label style={label}>Visible in the original photos?</label>
               <select style={input} disabled={locked} value={o.preExisting ?? ""} onChange={(e) => setObs(i, { preExisting: (e.target.value || undefined) as PreExisting | undefined })}>
@@ -502,8 +503,8 @@ export function PostDilapReviewPanel({ section, original, locked, onSave }: {
                 {(Object.keys(PRE_EXISTING_LABEL) as PreExisting[]).map((k) => <option key={k} value={k}>{PRE_EXISTING_LABEL[k]}</option>)}
               </select>
             </div>
-            <div><label style={label}>Width (mm)</label><input style={input} disabled={locked} type="number" value={o.widthMm ?? ""} onChange={(e) => setObs(i, { widthMm: e.target.value === "" ? undefined : Number(e.target.value) })} /></div>
-            <div><label style={label}>Length (mm)</label><input style={input} disabled={locked} type="number" value={o.lengthMm ?? ""} onChange={(e) => setObs(i, { lengthMm: e.target.value === "" ? undefined : Number(e.target.value) })} /></div>
+            <div><label style={label}>Width (mm)</label><input style={input} disabled={locked} type="number" min={0} step="any" value={o.widthMm ?? ""} onChange={(e) => setObs(i, { widthMm: e.target.value === "" ? undefined : Number(e.target.value) })} /></div>
+            <div><label style={label}>Length (mm)</label><input style={input} disabled={locked} type="number" min={0} step="any" value={o.lengthMm ?? ""} onChange={(e) => setObs(i, { lengthMm: e.target.value === "" ? undefined : Number(e.target.value) })} /></div>
           </div>
           <label style={label}>Notes</label>
           <textarea style={{ ...input, minHeight: 36 }} disabled={locked} value={o.notes ?? ""} onChange={(e) => setObs(i, { notes: e.target.value })} />

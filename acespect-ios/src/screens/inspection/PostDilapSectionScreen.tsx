@@ -46,7 +46,8 @@ const PRE_EXISTING: { value: PreExisting; label: string }[] = [
   { value: 'yes', label: 'Yes' },
   { value: 'unsure', label: 'Unsure' },
 ];
-const DEFECT_TYPES = ['Crack', 'Chip / spall', 'Damage', 'Stain / water mark', 'Movement / gap', 'Missing', 'Other'].map((l) => ({ value: l, label: l }));
+/** "Other" is not in this list: the picker adds its own, with a box to type what it is (`allowOther`). */
+const DEFECT_TYPES = ['Crack', 'Chip / spall', 'Damage', 'Stain / water mark', 'Movement / gap', 'Missing'].map((l) => ({ value: l, label: l }));
 
 /** "Show the original photo next to the new one": off when nothing changed, suggested on when something did. */
 const suggestShowOriginal = (s: ParagraphStatus) => s === 'changed' || s === 'repaired' || s === 'removed';
@@ -290,6 +291,14 @@ function ParagraphCard({ index, paragraph: p, answer, isDescription, photoPath, 
               status: s,
               ...(answer?.showOriginal === undefined || status !== s ? { showOriginal: suggestShowOriginal(s) } : {}),
             });
+            // The note was written for the answer before; the report would print it with this one.
+            const note = answer?.note?.trim();
+            if (status && status !== s && note) {
+              Alert.alert('Keep the note?', `"${note}"\n\nThe answer is now "${options.find((o) => o.value === s)!.label}", and the report prints the note with it.`, [
+                { text: 'Keep', style: 'cancel' },
+                { text: 'Clear', style: 'destructive', onPress: () => onChange({ note: '' }) },
+              ]);
+            }
           }}
         />
       </View>
@@ -301,11 +310,12 @@ function ParagraphCard({ index, paragraph: p, answer, isDescription, photoPath, 
             value={answer?.note ?? ''}
             onChangeText={(v) => onChange({ note: v })}
             multiline
-            placeholder={status === 'no_change' ? 'Anything worth adding (optional)' : undefined}
+            placeholder={status === 'no_change' ? 'Anything worth adding (optional)' : status === 'removed' ? 'e.g. The garage has been removed' : undefined}
           />
         </View>
       )}
-      {!!status && !isDescription && status !== 'not_accessible' && (
+      {/* Also for "Not accessible now": photos taken before the answer changed are in the report, so they have to be seen, and can be removed. */}
+      {!!status && !isDescription && (
         <>
           <PhotosFieldRenderer
             field={{ key: 'photos', label: wantsPhotos ? 'New photos' : 'New photos (optional)', type: 'photos', order: 0 }}
@@ -313,9 +323,29 @@ function ParagraphCard({ index, paragraph: p, answer, isDescription, photoPath, 
             onChange={(v) => onChange((a) => ({ photos: applyChange(a.photos, v) as string[] }))}
             path={photoPath}
           />
-          {p.photos.length > 0 && <ShowOriginalSwitch value={!!answer?.showOriginal} onChange={(v) => onChange({ showOriginal: v })} />}
+          {p.photos.length > 0 && status !== 'not_accessible' && <ShowOriginalSwitch value={!!answer?.showOriginal} onChange={(v) => onChange({ showOriginal: v })} />}
         </>
       )}
+    </View>
+  );
+}
+
+/** A typed size as a number ("0.5", "0,5", ".5", "1,200"); undefined for an empty box, or anything that is not one number. */
+function sizeOf(typed: string): number | undefined {
+  const t = typed.trim().replace(/\s*mm$/i, '');
+  const plain = /^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d*)?$/.test(t) ? t.replace(/,/g, '') : t.replace(',', '.');
+  return /^(?:\d+\.?\d*|\.\d+)$/.test(plain) ? Number(plain) : undefined;
+}
+
+/** A size in millimetres. The box keeps what is typed ("0." on the way to "0.5"); the answer is the number it says so far. */
+function SizeInput({ label, value, onChange }: { label: string; value: number | undefined; onChange: (v: number | undefined) => void }) {
+  const [typed, setTyped] = useState<string>();
+  const shown = typed !== undefined && sizeOf(typed) === value ? typed : value?.toString() ?? '';
+  return (
+    <View style={{ flex: 1 }}>
+      <FieldLabel>{label}</FieldLabel>
+      <PlainTextInput keyboardType="numeric" value={shown} onChangeText={(v) => { setTyped(v); onChange(sizeOf(v)); }} />
+      {value === undefined && /[^\s.,]/.test(shown) && <Text style={styles.sizeHint}>One number only, e.g. 2.5</Text>}
     </View>
   );
 }
@@ -327,10 +357,6 @@ function ObservationCard({ index, observation: o, photoPath, onChange, onRemove 
   onChange: (patch: Patch<NewObservation>) => void;
   onRemove: () => void;
 }) {
-  const num = (v: string) => {
-    const n = Number(v.replace(',', '.'));
-    return v.trim() === '' || Number.isNaN(n) ? undefined : n;
-  };
   const place = photoPath.slice(0, -1);
   const unfinished = useMissing().has(place);
   return (
@@ -348,16 +374,10 @@ function ObservationCard({ index, observation: o, photoPath, onChange, onRemove 
       <FieldLabel>Element</FieldLabel>
       <PlainTextInput value={o.element ?? ''} onChangeText={(v) => onChange({ element: v })} placeholder="e.g. Plasterboard wall, concrete panel" />
       <FieldLabel required>What it is</FieldLabel>
-      <PillSelect options={DEFECT_TYPES} value={o.defectType} onChange={(v) => onChange({ defectType: v })} allowOther />
+      <PillSelect options={DEFECT_TYPES} value={o.defectType === 'Other' ? 'other' : o.defectType} onChange={(v) => onChange({ defectType: v })} allowOther />
       <View style={{ flexDirection: 'row', gap: spacing.md }}>
-        <View style={{ flex: 1 }}>
-          <FieldLabel>Width (mm)</FieldLabel>
-          <PlainTextInput keyboardType="numeric" value={o.widthMm?.toString() ?? ''} onChangeText={(v) => onChange({ widthMm: num(v) })} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <FieldLabel>Length (mm)</FieldLabel>
-          <PlainTextInput keyboardType="numeric" value={o.lengthMm?.toString() ?? ''} onChangeText={(v) => onChange({ lengthMm: num(v) })} />
-        </View>
+        <SizeInput label="Width (mm)" value={o.widthMm} onChange={(v) => onChange({ widthMm: v })} />
+        <SizeInput label="Length (mm)" value={o.lengthMm} onChange={(v) => onChange({ lengthMm: v })} />
       </View>
       <FieldLabel>Notes</FieldLabel>
       <PlainTextInput value={o.notes ?? ''} onChangeText={(v) => onChange({ notes: v })} multiline />
@@ -391,6 +411,7 @@ const styles = StyleSheet.create({
   thumb: { width: 96, height: 72, borderRadius: radius.sm, marginRight: spacing.sm, backgroundColor: colors.surfaceAlt },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.sm },
   switchLabel: { flex: 1, fontSize: 13, color: colors.textSecondary },
+  sizeHint: { fontSize: 12, color: colors.danger, marginTop: spacing.xs },
   viewer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)' },
   viewerImage: { width: '100%', height: '80%' },
   viewerHint: { color: '#fff', textAlign: 'center', marginTop: spacing.md, fontSize: 12 },

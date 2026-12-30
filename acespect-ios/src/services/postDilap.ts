@@ -143,10 +143,13 @@ export function paragraphGaps(a: ParagraphAnswer | undefined): string[] {
   return [];
 }
 
+/** What a new observation is, as it was picked or typed: '' while "Other" is picked and nothing is typed for it. */
+const itemName = (o: NewObservation): string => (o.defectType ?? '').replace(/^(?:__other__:|other$)/i, '').trim();
+
 export function observationGaps(o: NewObservation): string[] {
   const gaps: string[] = [];
   if (!o.location?.trim()) gaps.push('where it is');
-  if (!o.defectType?.trim()) gaps.push('what it is');
+  if (!itemName(o)) gaps.push('what it is');
   if (!o.preExisting) gaps.push('whether it shows in the original photos');
   if (!o.photos?.length) gaps.push('a photo');
   return gaps;

@@ -8,22 +8,24 @@
  * Which paragraphs, and how, is the report type's own rule (`savedLines`, wording/types.ts). Pure functions; tested in
  * tests/house-internal-and-garage-lines.test.mjs.
  */
+import { ordinaryLine } from "./postdilap/wording";
 import type { AnswerTree } from "./templateFields";
 import { anatomy, joinLines, splitLines } from "./textEdits";
 import { reportProfileOf } from "./wording/profile";
 import { wordingFor } from "./wording/registry";
 
 interface SavedSection { id?: string; key?: string; reportText: string; answers?: unknown }
-interface SavedInspection { type?: string; propertyType?: string; sections: SavedSection[] }
+interface SavedInspection { type?: string; propertyType?: string; baselineReportId?: string | null; sections: SavedSection[] }
 
 const keyOf = (s: SavedSection): string => s.key ?? s.id ?? "";
 
 /** What each paragraph of a section's saved text prints as today, one for one ("" = no longer printed). */
 export function printedLines(inspection: SavedInspection, section: SavedSection, lines: string[] = splitLines(section.reportText)): string[] {
   const wording = wordingFor(reportProfileOf(inspection.type ?? "", inspection.propertyType ?? ""));
-  if (!wording.savedLines) return lines;
   const description = inspection.sections.find((s) => keyOf(s).startsWith("description"))?.answers as AnswerTree | null | undefined;
-  return wording.savedLines(keyOf(section), lines, description ?? undefined);
+  const own = wording.savedLines ? wording.savedLines(keyOf(section), lines, description ?? undefined) : lines;
+  // A post-dilapidation report has two ordinary sections in it: the areas the inspector added, and this inspection's notes.
+  return inspection.baselineReportId && /^(?:custom_|notes)/.test(keyOf(section)) ? own.map(ordinaryLine) : own;
 }
 
 /** A section's saved text as it prints today (the very same string when nothing in it changed). */
