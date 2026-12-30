@@ -226,10 +226,13 @@ function blockSide(side: string): string {
   return s === "left" || s === "right" ? `the ${s}-hand side of the block` : `the ${s} of the block`;
 }
 const lines = (...parts: string[]): string => parts.filter(Boolean).join("\n\n");
+/** "Is there a fence to this side? Not inspected": neither there nor not there, and the report says so ("The front fence was not inspected."). */
+const notSeen = (inst: AnswerTree): boolean => asString(inst.present) === "not_inspected";
 
 /** Lines 31-35: "There is no driveway." / "The driveway is to the [front] of the block and is constructed of [concrete]. It is in satisfactory condition with typical wear and tear. Sections of the driveway were obscured by [a parked vehicle]." */
 const drivewayLine: Composer = (inst, f) => {
   if (asString(inst.present) === "no") return "There is no driveway.";
+  if (notSeen(inst)) return "The driveway was not inspected.";
   if (asString(inst.present) !== "yes") return "";
   const where = lower(one(f, inst, ["location"]));
   const material = lower(one(f, inst, ["material"]));
@@ -241,7 +244,8 @@ const drivewayLine: Composer = (inst, f) => {
 
 /** Lines 38-45, one side of the block: "There is paving to the [front] of the block, constructed of [pavers]. It is in satisfactory condition with typical wear and tear. Sections of the paving were obscured by [..]." */
 const pavingLine: Composer = (inst, f, label) => {
-  if (asString(inst.present) !== "yes") return ""; // none, or not inspected
+  if (notSeen(inst)) return `The paving to ${blockSide(label)} was not inspected.`;
+  if (asString(inst.present) !== "yes") return ""; // none
   const materials = many(f, inst, ["material"]).map(lower);
   const word = conditionOf(f, inst).word;
   const lead = `There is paving to ${blockSide(label)}${materials.length ? `, constructed of ${joinList(materials)}` : ""}.${word ? ` It is in ${word} condition${typically(word, "wear and tear")}.` : ""}${obstructionsSentence(f, inst, "paving")}`;
@@ -252,7 +256,8 @@ const pavingLine: Composer = (inst, f, label) => {
 const fenceLine: Composer = (inst, f, label) => {
   const side = handedSide(label);
   if (isNotPresent(inst)) return `There is no ${side} fence.`;
-  if (asString(inst.present) !== "yes") return ""; // not inspected
+  if (notSeen(inst)) return `The ${side} fence was not inspected.`;
+  if (asString(inst.present) !== "yes") return "";
   const materials = many(f, inst, ["material"]).map(lower);
   const word = conditionOf(f, inst).word;
   const said = [materials.length ? `is constructed of ${joinList(materials)}` : "", word ? `is in ${word} condition${typically(word, "weathering")}` : ""].filter(Boolean);
@@ -280,8 +285,9 @@ const retainingWallLine: Composer = (inst, f) => {
  * [shelving]. A parked car obscured part of the hardstand."
  */
 const structureLine: Composer = (inst, f, label) => {
-  if (asString(inst.present) !== "yes") return ""; // none, or not inspected
   const name = lower(label);
+  if (notSeen(inst)) return lines(part(/shed/.test(name) ? PART.structures : PART.garage), `The ${name} was not inspected.`);
+  if (asString(inst.present) !== "yes") return ""; // none
   const located = lower(one(f, inst, ["locatedAt"]));
   const walls = many(f, inst, ["walls"]).map(lower);
   const roofs = many(f, inst, ["roof"]).map(lower).map((r) => (r === "tile" ? "tiled" : r));

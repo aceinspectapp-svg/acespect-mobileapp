@@ -2,6 +2,13 @@ import type { AnswerTree, ConditionSummaryRow, TemplateField } from "../template
 import type { Composer } from "./shared";
 import type { ReportProfile } from "./profile";
 
+/** Section-level answers written ahead of the section's items; `keys` are the questions it uses up. */
+export interface SectionLeadIn {
+  sectionKey: string;
+  keys: ReadonlySet<string>;
+  compose(scope: AnswerTree, templateFields: TemplateField[]): string;
+}
+
 /**
  * Everything the report generator needs to know that depends on WHICH report is being written.
  * Each report type has exactly one of these (see registry.ts); nothing in the generator picks
@@ -25,7 +32,9 @@ export interface ReportWording {
   /** True for a section whose fields are flat (no repeating group) and which its composer writes in one go. */
   isFlatComposed(sectionKey: string, templateFields: TemplateField[]): boolean;
   /** Section-level answers composed into prose ahead of the section's items (Internal Areas). */
-  leadIn?: { sectionKey: string; keys: ReadonlySet<string>; compose(scope: AnswerTree, templateFields: TemplateField[]): string };
+  leadIn?: SectionLeadIn;
+  /** The same for the Notes, in a report type whose Internal Areas open with their own. */
+  notesLeadIn?: SectionLeadIn;
   /** A section whose items are grouped under a heading each time the floor changes. */
   floorGrouped?: { sectionKey: string; heading(label: string): string };
   /** Classification-only answers per section, never printed as "Label: value." lines. */
@@ -36,6 +45,17 @@ export interface ReportWording {
   noSummarySections: string[];
   /** Sections where a fixed slot marked "not present" gets its own sentence ("There is no front fence."). */
   absentSlotSections: string[];
+  /**
+   * What a section says of an item the inspector answered was not inspected ("Was this elevation inspected? No", "Available for
+   * Inspection? No"), its heading included: "The left elevation was not inspected." Undefined or "": the item is left out.
+   */
+  notInspected?(sectionKey: string, inst: AnswerTree, itemFields: TemplateField[], label: string): string | undefined;
+  /**
+   * The section's "there is none" sentence (`absence`) when some of its items were answered N/A, which is not "No": it names only the
+   * items answered No ("There is no carport or shed to the property."), given by their keys. Undefined or "": nothing is said, and the
+   * N/A items are listed in the Scope of Inspection (notApplicable.ts).
+   */
+  absenceOf?(sectionKey: string, itemKeys: string[]): string | undefined;
   /** How this report type writes a recorded defect, where it differs from the shared wording (used for a defect list that no item narrates, e.g. Notes). */
   damageSentences?(inst: AnswerTree, itemFields: TemplateField[], options?: { key?: string; indexOffset?: number }): string;
   /** Condition Summary rows for one item of a section, when a report type grades several categories per item. Undefined: the standard single row. */
@@ -61,6 +81,14 @@ export interface ReportWording {
   savedLines?(sectionKey: string, lines: string[], description?: AnswerTree): string[];
   /** The Description's first paragraph with what Job Information adds to it (Commercial: "The property is a warehouse signed as ..."). */
   descriptionLead?(paragraph: string, jobInfo: Record<string, unknown>): string;
+  /** A sentence of its own under the description, from what Job Information says of the property ("The property is currently being used as a business."). "": none. */
+  propertyNote?(jobInfo: Record<string, unknown>): string;
+  /**
+   * True for a report type whose form asks only for photos in its Description (Investigations). Its Description page prints without a
+   * written description -- the front photo, the property's note, the photographs notice, the N/A items -- and without the template's
+   * fill-in placeholders for what the form never asks.
+   */
+  descriptionPhotosOnly?: boolean;
   /**
    * False for a report type whose template has no Pool and Spa Safety Disclaimer (Apartment). Default: printed after the pool section
    * when it records a pool or spa (poolSpaPresence.ts).

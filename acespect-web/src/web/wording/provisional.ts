@@ -20,6 +20,9 @@ export function provisionalWording(profile: ReportProfile): ReportWording {
     leadIn: INTERNAL_AREAS_LEAD_IN,
     sectionTitle: undefined,
     savedLines: undefined,
+    notInspected: undefined,
+    absenceOf: undefined,
+    descriptionLead: undefined,
     profile,
     status: "provisional",
     // Each repeated item's photos print under it (PPI House has no repeated items, so its report is unchanged by this).

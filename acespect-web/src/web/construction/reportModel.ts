@@ -11,8 +11,8 @@
  * Pure functions (no React), so the web page, the PDF and the tests share one model.
  */
 import type { AnswerTree, TemplateField } from "../templateFields";
-import { asString } from "../templateFields";
-import { defectItemName, headingMap, headingOf, photosIn } from "./words";
+import { asString, isGateSatisfied } from "../templateFields";
+import { cap, defectItemName, headingMap, headingOf, photosIn, sentence } from "./words";
 import { GENERAL, PURPOSE, SECTION_ORDER, STAGES, coverTitleOf, kindOfKey, stageOfSectionKeys, type StageId } from "./stages";
 import { ITEM_STATUSES, SECTION_PHOTOS, TAGS, type ItemStatus } from "./compose";
 import library from "./codeLibrary.json";
@@ -334,7 +334,19 @@ const norm = (s: string) => s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0
 
 // ───────────────────────── The whole report ─────────────────────────
 
-export function buildConstructionReport(sections: SectionInput[], jobInfo: AnswerTree | null, opts: { apartment?: boolean } = {}): ConstructionReportModel | null {
+/**
+ * Job Information's "Comments" ("Anything to flag about this job", asked up to the Frame stage): printed with the report's Notes. `saved` is
+ * the section's own values: the inspector's, until a reviewer types over them (blank included). The inspector's comments do not print when
+ * the form no longer asks for them (the stage was changed after they were typed).
+ */
+export function jobInfoComments(answers: AnswerTree | null | undefined, saved: Record<string, unknown> | null | undefined, form?: TemplateField[]): string {
+  const inspectors = asString(answers?.comments).trim();
+  const kept = typeof saved?.comments === "string" ? saved.comments.trim() : inspectors;
+  const asked = form?.find((f) => f.key === "comments");
+  return kept === inspectors && answers && asked && !isGateSatisfied(asked, answers) ? "" : kept;
+}
+
+export function buildConstructionReport(sections: SectionInput[], jobInfo: AnswerTree | null, opts: { apartment?: boolean; /** Job Information's comments (jobInfoComments). */ comments?: string } = {}): ConstructionReportModel | null {
   const stage = stageOfSectionKeys(sections.map((s) => s.key));
   if (!stage) return null;
   const meta = STAGES[stage];
@@ -543,6 +555,9 @@ export function buildConstructionReport(sections: SectionInput[], jobInfo: Answe
   const appliances = stage === "pci" ? pciAppliances(status) : "";
   if (appliances) notes.splice(Math.min(1, notes.length), 0, appliances);
   notes.push(...siteNotes);
+  // Each line typed is its own sentence, unless a comma or colon leads into the next.
+  const comments = (opts.comments ?? "").split(/\s*\n\s*/).filter((l) => l.trim()).reduce((said, line) => (!said ? cap(line.trim()) : /[,;:]$/.test(said) ? `${said} ${line.trim()}` : `${sentence(said)} ${cap(line.trim())}`), "");
+  if (comments) notes.push(sentence(comments));
   const printedNotes = uniqueNotes(notes);
 
   return {

@@ -138,6 +138,7 @@ const EXPECTED = [
   { field: "alfrescoSlab", answer: /^Infill later — refer notes$/, note: "The alfresco slab is to be infilled later." },
   { field: "poolFormed", answer: /^Refer notes$/, note: "The inground pool is noted for attention." },
   { field: "inGroundPool", answer: /^Refer notes$/, note: "The inground pool is noted for attention." },
+  { field: "boundaryPegs", answer: /^None visible$/, note: "No boundary survey pegs were visible at the time of inspection." },
   { field: "footingDepths", answer: /^Could not see$/, note: "The footing depths could not be seen at the time of inspection." },
   { field: "excessWater", answer: /^Could not see$/, note: "The footings could not be seen to check for excess water at the time of inspection." },
   { field: "polythene", answer: /^Covered in backfill$/, note: "The polyethylene could not be checked as it is covered in backfill." },
