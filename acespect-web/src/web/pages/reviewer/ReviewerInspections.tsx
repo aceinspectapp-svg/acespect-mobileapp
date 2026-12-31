@@ -5,6 +5,7 @@ import { statusConfigOf } from "../../mockData";
 import { countStatus, LIST_TABLE_KEY, matchesStatus, REVIEWER_TABS, type StatusFilter } from "../../inspectionStatus";
 import { splitReviewerQueue } from "../../reviewerQueue";
 import { StatusTabs, useStatusTab } from "../../components/StatusTabs";
+import { InspectionType } from "../../components/InspectionType";
 import { SentFromPhone } from "../../components/SentFromPhone";
 import { useAppData } from "../../data";
 import { ChangedCount } from "../../components/ReviewRound";
@@ -50,6 +51,7 @@ export function ReviewerInspections() {
       i.address.toLowerCase().includes(q) ||
       i.suburb.toLowerCase().includes(q) ||
       i.client.toLowerCase().includes(q) ||
+      (i.priorReport?.jobNo ?? "").toLowerCase().includes(q) ||
       getInspectorName(i.inspectorId).toLowerCase().includes(q);
     return matchesTab && matchesSearch;
   });
@@ -255,18 +257,7 @@ export function ReviewerInspections() {
 
                 {/* Type */}
                 <td style={{ padding: "13px 16px" }}>
-                  <span
-                    style={{
-                      fontSize: "12px",
-                      color: "#64748b",
-                      background: "#f1f5f9",
-                      padding: "3px 10px",
-                      borderRadius: "8px",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {ins.type}
-                  </span>
+                  <InspectionType inspection={ins} />
                 </td>
 
                 {/* Status */}

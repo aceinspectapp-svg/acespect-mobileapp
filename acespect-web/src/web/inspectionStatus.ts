@@ -1,16 +1,19 @@
-import { isReturned, type Inspection } from "./mockData";
+import { isReturned, PREPARING_STATUS, RETURNED_STATUS, STATUS_CONFIG, type Inspection } from "./mockData";
 
 /**
  * What the inspections lists are filtered by and the dashboards count. Both come from here, so a count on a dashboard and the list it
  * opens are always the same inspections. The status itself is worked out by the server (backend modules/web/shownStatus.ts).
  */
-export type StatusFilter = "all" | "draft" | "returned" | "submitted" | "in-review" | "approved" | "revision" | "unassigned";
+export type StatusFilter = "all" | "preparing" | "draft" | "returned" | "submitted" | "in-review" | "approved" | "revision" | "unassigned";
 
-type Listed = Pick<Inspection, "status" | "returned" | "sections" | "reviewerId">;
+type Listed = Pick<Inspection, "status" | "returned" | "sections" | "reviewerId" | "preparing">;
 
 export function matchesStatus(i: Listed, filter: StatusFilter): boolean {
+  // Still being prepared by an admin (preparing.ts): no inspector has it yet, so it is in none of the statuses of an inspection.
+  if (i.preparing) return filter === "all" || filter === "preparing";
   switch (filter) {
     case "all": return true;
+    case "preparing": return false;
     // A returned inspection is stored as a draft, but it is not one: it is waiting for its inspector to correct it.
     case "draft": return i.status === "draft" && !isReturned(i);
     case "returned": return isReturned(i);
@@ -33,6 +36,7 @@ export interface StatusTab {
 }
 
 const TAB = {
+  preparing: { key: "preparing", label: "To prepare", hint: "Not sent to an inspector yet" },
   draft: { key: "draft", label: "Draft", hint: "Not sent for review yet" },
   returned: { key: "returned", label: "Returned", hint: "Back with the inspector" },
   submitted: { key: "submitted", label: "Submitted", hint: "Awaiting a reviewer" },
@@ -42,7 +46,7 @@ const TAB = {
 } as const satisfies Record<string, StatusTab>;
 
 /** The admin's Inspections page, and the counts at the top of the admin dashboard. */
-export const ADMIN_TABS: readonly StatusTab[] = [{ key: "all", label: "All", hint: "All time" }, TAB.draft, TAB.returned, TAB.submitted, TAB.inReview, TAB.approved];
+export const ADMIN_TABS: readonly StatusTab[] = [{ key: "all", label: "All", hint: "All time" }, TAB.preparing, TAB.draft, TAB.returned, TAB.submitted, TAB.inReview, TAB.approved];
 /** The reviewer's Inspections page. One a reviewer has is never "Submitted", so in its place: the ones nobody has taken yet. */
 export const REVIEWER_TABS: readonly StatusTab[] = [
   { key: "all", label: "All", hint: "Assigned to you" },
@@ -50,6 +54,16 @@ export const REVIEWER_TABS: readonly StatusTab[] = [
   TAB.inReview, TAB.approved, TAB.returned, TAB.revision,
 ];
 export const INSPECTOR_TABS: readonly StatusTab[] = [{ key: "all", label: "All", hint: "All your inspections" }, TAB.draft, { ...TAB.returned, hint: "Sent back to you to correct" }, TAB.submitted, TAB.inReview, TAB.approved];
+
+/** The colours of a status, as its badge has them (mockData.ts); one that is not a status has the portal's own. */
+export function statusColors(key: StatusFilter): { color: string; bg: string } {
+  switch (key) {
+    case "preparing": return PREPARING_STATUS.draft;
+    case "returned": return RETURNED_STATUS;
+    case "all": case "revision": case "unassigned": return { color: "#1a2a4a", bg: "#f1f5f9" };
+    default: return STATUS_CONFIG[key];
+  }
+}
 
 /** Where the header sort and filters of each role's list are kept for the visit (TableHeaderControls' useTableQuery). */
 export const LIST_TABLE_KEY = { admin: "acespect.table.admin-inspections", reviewer: "acespect.table.reviewer-inspections" } as const;

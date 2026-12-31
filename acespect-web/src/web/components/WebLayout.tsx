@@ -3,7 +3,7 @@ import { TableHeaderRow, type HeaderControl } from "./TableHeaderControls";
 import { Link, Outlet, useNavigate, useLocation } from "react-router";
 import {
   LayoutDashboard, FileText, Users, Settings, LogOut,
-  Bell, BarChart3, ClipboardCheck, ShieldCheck, Bug, ScrollText, UserPlus, GitCompare, Layers,
+  Bell, BarChart3, ClipboardCheck, ShieldCheck, Bug, ScrollText, UserPlus, Layers,
 } from "lucide-react";
 import { AcespectLogo } from "../../components/AcespectLogo";
 import { useAppData } from "../data";
@@ -14,7 +14,6 @@ const ROLE_NAV: Record<Role, { to: string; icon: React.ElementType; label: strin
   reviewer: [
     { to: "/reviewer/dashboard",   icon: LayoutDashboard, label: "Dashboard" },
     { to: "/reviewer/inspections", icon: ClipboardCheck,  label: "Inspections" },
-    { to: "/reviewer/post-dilapidation", icon: GitCompare, label: "Post-dilapidation" },
   ],
   inspector: [
     { to: "/inspector/dashboard", icon: LayoutDashboard, label: "Dashboard" },
@@ -23,7 +22,6 @@ const ROLE_NAV: Record<Role, { to: string; icon: React.ElementType; label: strin
   admin: [
     { to: "/admin/dashboard",   icon: LayoutDashboard, label: "Dashboard" },
     { to: "/admin/inspections", icon: ClipboardCheck,  label: "Inspections" },
-    { to: "/admin/post-dilapidation", icon: GitCompare, label: "Post-dilapidation" },
     { to: "/admin/previous-stage", icon: Layers, label: "Previous stage report" },
     { to: "/admin/templates",   icon: FileText,         label: "Templates" },
     { to: "/qc",              icon: ShieldCheck,      label: "QC" },

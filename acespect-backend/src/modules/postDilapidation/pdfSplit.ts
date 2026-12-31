@@ -5,13 +5,16 @@ import type { BaselineMeta, BaselineParagraph, BaselineParagraphKind, BaselinePh
 /**
  * Splits an original Houspect dilapidation report (a PDF made from Word) into sections -> paragraphs -> photos, by layout alone -- no AI:
  *
- *  - a bold ALL CAPS line ("EXTERNAL", "INTERNAL") starts a group;
+ *  - a bold ALL CAPS line ("EXTERNAL", "INTERNAL") starts a group; the first of them is where the findings start. A Public Assets report
+ *    has neither: its findings start at its first part ("PART A: FRONTAGE TO PROJECT SITE") or first heading, after the picture of the site,
+ *    which is kept (`meta.siteImages`);
  *  - any other bold line on its own ("Driveway", "Gym Area 1") starts a section; two bold lines in a row make the first a level
  *    ("Ground Floor" then "Entry & Sitting Area");
  *  - "Front Elevation (south)" and the like (underlined, not bold) start a section under the heading before it ("Main structure");
  *  - a section's first "Please refer to Photographs ..." line is kept apart as its photo line;
  *  - lines closer together than one and a half lines make one paragraph, and the photos printed under a paragraph (up to the next one)
  *    are its photos; a paragraph that runs onto the next page is joined up;
+ *  - the date of the report is the one that stands alone at the top of its first page (the inspection's own date is further down);
  *  - the page header and footer, and everything from the standard SCOPE / CONDITIONS pages on, are left out;
  *  - when the original is itself a Post Dilapidation Report (the new job is the 3rd inspection), the bold text inside its paragraphs is
  *    that inspection's update: it is kept apart as `priorUpdate`, and a bold line that reads as a sentence is not taken for a heading.
@@ -58,10 +61,23 @@ type Item = Line | Img;
 
 const ELEVATION = /^(front|left|rear|right|back|side|north|south|east|west)\b[\w\s'-]*\belevation\b/i;
 const PHOTO_REFS = /Photo(?:graph)?s?\s+((?:\d{2,4}(?:\s*(?:to|-|–)\s*\d{2,4})?(?:\s*,\s*|\s+and\s+)?)+)/gi;
-const NOT_INSPECTED = /could not be (?:inspected|accessed|viewed|seen)|unable to be (?:inspected|accessed|viewed)|prevented access|was not accessible|were not accessible|not accessible at the time|no access (?:was|could)|not inspected/i;
-const OVERVIEW = /^(?:satisfactory|fair|poor|good|average)\b[^.]*\bcondition|\b(?:is|are) in (?:a )?(?:satisfactory|fair|poor|good|average)\b[^.]*\bcondition/i;
-const OBSCURED = /(sections?\s+(?:were\s+|was\s+)?obscured\s+by\s+[^.]*)\./i;
-const STOP_HEADINGS = /^(SCOPE|CONDITIONS FOR THE PROVISION OF THE REPORT|\d+\.\s*PURPOSE OF INSPECTION)$/i;
+const PHOTO_LINE = /^(?:please )?refer to photo/i;
+const NOT_INSPECTED = /could not be (?:inspected|accessed|viewed|seen)|unable to be (?:inspected|accessed|viewed)|prevented access|was not accessible|were not accessible|not accessible at the time|there (?:was|is) no access|no access (?:was|could)|not inspected/i;
+const OVERVIEW = /^(?:satisfactory|fair|poor|good|average)\b[^.]*\bcondition|\b(?:(?:is|are)|constructed of\b[^.]*?) in (?:a )?(?:satisfactory|fair|poor|good|average)\b[^.]*\bcondition/i;
+/** "The most significant items are:": a sentence that introduces the items under it. */
+const INTRODUCES_ITEMS = /(?:^|[.!?]["\u201d)]?\s+)[A-Z][^.!?]*\b(?:items?|defects?|cracks?|damages?|observations?|following|follows)\b[^.!?]*:$/;
+/** "Sections (of the fence) were obscured by stored goods." / "Observations of the structure were limited by ..." -> what was in the way. */
+const OBSCURED = /\b(?:sections?|parts?|areas?|observations?)\s+(?:of\s+[\w\s/&'\u2019-]{1,60}?\s+)?(?:(?:were|was|are|is)\s+)?(?:partly\s+|partially\s+)?(?:obscured|obstructed|limited)(?:\s*(?:\/|or|and)\s*(?:obscured|obstructed|limited))?\s+by\s+([^.]*?)\s*(?=\.|$|please refer to photo)/i;
+// "CONDITIONS FOR THE PROVISION OF THE REPORT", and "... AND SCOPE" since the Nov 2026 templates.
+const STOP_HEADINGS = /^(?:SCOPE|CONDITIONS FOR THE PROVISION OF THE REPORT\b.*|\d+\.\s*PURPOSE OF INSPECTION)$/i;
+/** Where a public assets survey starts and which way it goes: printed again as it is, with nothing to compare. */
+const SURVEY_WALK = /^(?:The following observations (?:commenced|proceeded)|The road \/ lane runs)\b/i;
+const PART = /^PART [A-Z0-9]{1,2}\b/i;
+const FRONT_SCOPE = 'SCOPE OF INSPECTION AND COMMENTS';
+/** The lines above the picture of the site, under the scope: they are not part of it. */
+const SITE_PICTURE = /^(?:Image of\b|Site (?:image|map)\b|(?:Inspector )?mark[\s-]?up (?:of|by)\b|North is approximately\b)/i;
+/** A date on a line of its own: "6 August 2024", "Friday, 14 June 2024". */
+const DATE_ALONE = /^(?:[A-Za-z]+day,?\s+)?\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]+,?\s+\d{4}$/i;
 const COVER_FIELDS: Record<string, keyof SplitCover | keyof BaselineMeta | 'ourReference'> = {
   'client': 'client',
   'your reference': 'yourReference',
@@ -105,18 +121,23 @@ export function photoRefsIn(text: string): string[] {
 }
 
 export function paragraphKind(text: string, first: boolean): BaselineParagraphKind {
-  if (NOT_INSPECTED.test(text)) return 'not_inspected';
-  return first || OVERVIEW.test(text) ? 'overview' : 'item';
+  const introduction = INTRODUCES_ITEMS.exec(text)?.[0];
+  // An introduction with nothing before it says nothing that could have changed.
+  if (SURVEY_WALK.test(text) || introduction === text) return 'info';
+  // One that gives a condition was inspected, even where a part of it was not ("... wear and tear. Cabinet under stairs, not inspected.").
+  if (NOT_INSPECTED.test(text) && !OVERVIEW.test(text)) return 'not_inspected';
+  return first || introduction || OVERVIEW.test(text) ? 'overview' : 'item';
 }
 
 /**
  * The first report a post-dilapidation original was compared with, from its scope: "The initial observations in Houspect Report
- * V230412 dated 27 March 2023, are provided ..." -> { jobNo: 'V230412', dateText: '27 March 2023' }.
+ * V230412 dated 27 March 2023, are provided ..." -> { jobNo: 'V230412', reportDateText: '27 March 2023' }. Only "inspection date ..." is
+ * the day of the inspection (`dateText`), which the 3rd-inspection template asks for.
  */
-export function firstReportIn(scope: string | undefined): { jobNo?: string; dateText?: string } | undefined {
-  const m = scope?.match(/initial observations in Houspect Report\s*(V[\w-]*\d)?[\s,]*(?:\(|dated|inspection date)?\s*((?:[A-Za-z]+,?\s+)?\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]+\s+\d{4})?/i);
+export function firstReportIn(scope: string | undefined): BaselineMeta['firstReport'] {
+  const m = scope?.match(/initial observations in Houspect Report\s*(V?[A-Z-]*\d[\w-]{3,})?[\s,]*(?:\(|dated|(inspection date))?\s*((?:[A-Za-z]+,?\s+)?\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]+\s+\d{4}|[A-Za-z]{3,9}\s+\d{4})?/i);
   if (!m) return undefined;
-  return { ...(m[1] ? { jobNo: m[1] } : {}), ...(m[2] ? { dateText: m[2].trim() } : {}) };
+  return { ...(m[1] ? { jobNo: m[1] } : {}), ...(m[3] ? { [m[2] ? 'dateText' : 'reportDateText']: m[3].trim() } : {}) };
 }
 
 /** "Tuesday, 30 July 2024" -> that date (midday UTC, so no time zone moves it to another day). */
@@ -135,18 +156,47 @@ const mul = (a: number[], b: number[]): number[] => [
   a[4]! * b[0]! + a[5]! * b[2]! + b[4]!, a[4]! * b[1]! + a[5]! * b[3]! + b[5]!,
 ];
 
-/** Fills in per-section details that depend on all its paragraphs. */
-export function finishSection(s: BaselineSection): BaselineSection {
-  s.paragraphs.forEach((p, i) => {
+/** The report was made by this app: reading its PDF would only guess at what the app knows exactly. */
+export class MadeByThisApp extends Error {
+  constructor() {
+    super('This PDF is a report that was made in this app, so it does not have to be read. Delete this inspection, press "New inspection" again and find the prior inspection itself, under "It was done in this app, or uploaded before".');
+  }
+}
+
+/** The lines that say where a survey starts go with the first heading after them: nobody has to open a section with nothing to answer. */
+function withLeadIns(sections: BaselineSection[]): BaselineSection[] {
+  return sections.filter((s, i) => {
+    const next = sections[i + 1];
+    if (!next || next.group !== s.group || s.paragraphs.length === 0 || s.paragraphs.some((p) => !SURVEY_WALK.test(p.text))) return true;
+    next.paragraphs.unshift(...s.paragraphs);
+    next.photos.unshift(...s.photos);
+    next.pages = [...new Set([...s.pages, ...next.pages])];
+    return false;
+  });
+}
+
+/**
+ * Fills in per-section details that depend on all its paragraphs. `keepKinds`: the sender knows which paragraphs are general descriptions,
+ * defects or only printed (an inspection of the app); only what could not be inspected is then read from the words.
+ */
+export function finishSection(s: BaselineSection, opts: { keepKinds?: boolean } = {}): BaselineSection {
+  // The first paragraph describes the section, unless the section is a list of notes.
+  let first = !/^NOTES?$/i.test(s.group);
+  s.paragraphs.forEach((p) => {
     p.text = tidy(p.text);
     if (p.priorUpdate !== undefined) p.priorUpdate = tidy(p.priorUpdate) || undefined;
-    // The latest wording decides: "could not be inspected" at the 2nd inspection is what the 3rd inspector has to look at.
-    p.kind = paragraphKind(p.priorUpdate || p.text, i === 0);
+    // The latest wording decides: "could not be inspected" at the 2nd inspection is what the 3rd inspector has to look at. An update like
+    // "No visible significant change." does not tell a general description from an item: there the paragraph's own words do.
+    const own = paragraphKind(p.text, first);
+    const latest = p.priorUpdate ? paragraphKind(p.priorUpdate, first) : own;
+    const kind = latest === 'item' && p.text && own !== 'not_inspected' ? own : latest;
+    if (!SURVEY_WALK.test(p.text)) first = false;
+    if (!opts.keepKinds || (kind === 'not_inspected' && p.kind !== 'info')) p.kind = kind;
     p.photoRefs = photoRefsIn(`${p.text} ${p.priorUpdate ?? ''}`);
   });
   s.notInspected = s.paragraphs.length > 0 && s.paragraphs.every((p) => p.kind === 'not_inspected');
   const obscured = s.paragraphs.map((p) => (p.priorUpdate?.match(OBSCURED) ?? p.text.match(OBSCURED))?.[1]).find(Boolean);
-  if (obscured) s.obscuredBy = tidy(obscured.replace(/^sections?\s+(?:were\s+|was\s+)?obscured\s+by\s+/i, ''));
+  if (obscured) s.obscuredBy = tidy(obscured);
   s.pages = [...new Set(s.pages)].sort((a, b) => a - b);
   return s;
 }
@@ -173,6 +223,15 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
   let para: BaselineParagraph | null = null;
   let lastCover: string | null = null;
   let frontKey: string | null = null;
+  // Under the scope, the lines and the picture of the site have started.
+  let sitePicture = false;
+  /** A Public Assets report, by what its first pages say it is about. */
+  const publicAssets = () => /\bpublic assets\b/i.test(`${meta.purpose ?? ''} ${front['DESCRIPTION AND OVERVIEW'] ?? ''} ${front[FRONT_SCOPE] ?? ''}`);
+  /** Adds words to a heading of the first pages; a new paragraph starts on a line of its own. */
+  const addFront = (to: Record<string, string>, key: string, words: string, fresh: boolean) => {
+    const said = to[key] ?? '';
+    to[key] = said ? `${said}${fresh ? '\n' : ' '}${tidy(words)}` : tidy(words);
+  };
   // A bold heading just seen, with nothing under it yet: if another bold heading follows, it was a level ("Ground Floor").
   let headingOnly: { title: string } | null = null;
 
@@ -184,6 +243,8 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
   };
 
   try {
+    const about = (await doc.getMetadata().catch(() => null))?.info as { Title?: unknown } | undefined;
+    if (/^ACE SPECT\b/i.test(String(about?.Title ?? ''))) throw new MadeByThisApp();
     for (let pageNo = 1; pageNo <= doc.numPages && !done; pageNo++) {
       const page = await doc.getPage(pageNo);
       const [, , , pageH] = page.view as number[];
@@ -265,6 +326,7 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
           if (!started) {
             if (/^post[\s-]*dilapidation report\b/i.test(t)) postDilap = true;
             if (pageNo === 1) {
+              if (!lastCover && DATE_ALONE.test(t) && parseReportDate(t)) { meta.reportDateText = t.replace(/^[A-Za-z]+day,?\s+/i, ''); continue; }
               const m = t.match(COVER_LABEL);
               if (m) {
                 lastCover = m[1]!.toLowerCase();
@@ -273,23 +335,35 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
               } else if (lastCover && it.x > 150 && it.size < 14) setCover(cover, meta, lastCover, t, true);
               continue;
             }
-            if (it.bold && /^EXTERNAL$/i.test(t)) { started = true; group = 'EXTERNAL'; prev = it; continue; }
-            if (it.bold && isCaps(t)) { frontKey = t; front[t] = ''; continue; }
-            if (frontKey) {
-              if (postDilap) {
-                const plain = it.segs.filter((g) => !g.bold).map((g) => g.text).join(' ');
-                const bold = it.segs.filter((g) => g.bold).map((g) => g.text).join(' ');
-                front[frontKey] = tidy(`${front[frontKey]} ${plain}`);
-                if (bold.trim()) frontBold[frontKey] = tidy(`${frontBold[frontKey] ?? ''} ${bold}`);
-              } else front[frontKey] = tidy(`${front[frontKey]} ${t}`);
+            // The findings start at EXTERNAL, or at INTERNAL where only the inside was inspected.
+            if (it.bold && /^(?:EXTERNAL|INTERNAL)$/i.test(t)) { started = true; group = t.toUpperCase(); prev = it; continue; }
+            const carriesOn: boolean = prev ? prev.k === 'line' && prev.y - it.y < it.size * 1.5 : !/[.:]$/.test(front[frontKey ?? ''] ?? '');
+            if (frontKey === FRONT_SCOPE && publicAssets()) {
+              if (it.bold && PART.test(t)) { started = true; group = t.toUpperCase(); prev = it; continue; }
+              // Without a part's name: at where the survey starts, or at the first heading. The line itself is read below.
+              started = SURVEY_WALK.test(t) || (it.bold && !isCaps(t) && !carriesOn && t.length < 70 && !/[.:,;]$|[.!?]\s/.test(t) && !SITE_PICTURE.test(t));
+              if (started) group = 'PUBLIC ASSETS';
             }
-            continue;
+            if (!started) {
+              if (frontKey === FRONT_SCOPE && SITE_PICTURE.test(t)) sitePicture = true;
+              else if (it.bold && isCaps(t)) { frontKey = t; front[t] = ''; sitePicture = false; }
+              else if (frontKey && !sitePicture) {
+                if (postDilap) {
+                  const plain = it.segs.filter((g) => !g.bold).map((g) => g.text).join(' ');
+                  const bold = it.segs.filter((g) => g.bold).map((g) => g.text).join(' ');
+                  if (plain.trim()) addFront(front, frontKey, plain, !carriesOn);
+                  if (bold.trim()) addFront(frontBold, frontKey, bold, false);
+                } else addFront(front, frontKey, t, !carriesOn);
+              }
+              prev = it;
+              continue;
+            }
           }
           // In a post-dilapidation original, a bold line that reads as a sentence, or carries on the paragraph above, is an update.
           const continuing = !!para && prev?.k === 'line' && prev.y - it.y < it.size * 1.5;
-          const heading = it.bold && (!postDilap || (!continuing && t.length < 70 && !/[.:,;]$/.test(t) && !/^please refer/i.test(t)));
+          const heading = it.bold && !PHOTO_LINE.test(t) && (!postDilap || (!continuing && t.length < 70 && !/[.:,;]$/.test(t)));
           if (heading && STOP_HEADINGS.test(t)) { done = true; break; }
-          if (heading && isCaps(t)) { group = t; level = undefined; para = null; headingOnly = null; cur = null; prev = it; continue; }
+          if (heading && (isCaps(t) || PART.test(t))) { group = t.toUpperCase(); level = undefined; para = null; headingOnly = null; cur = null; prev = it; continue; }
           if (heading) {
             const sec = cur as BaselineSection | null;
             if (headingOnly && sec && sec.paragraphs.length === 0 && sec.photos.length === 0 && !sec.photoRef) {
@@ -316,7 +390,7 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
           if (!cur) newSection(group || 'General', pageNo);
           const sec = cur as unknown as BaselineSection;
           if (!sec.pages.includes(pageNo)) sec.pages.push(pageNo);
-          if (/^please refer to photo/i.test(t) && !para && sec.paragraphs.length === 0 && !sec.photoRef) {
+          if (PHOTO_LINE.test(t) && !para && sec.paragraphs.length === 0 && !sec.photoRef) {
             sec.photoRef = t;
             prev = it;
             continue;
@@ -326,23 +400,27 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
           if (p && p.photos.length === 0 && prev?.k === 'line' && gap < it.size * 1.5) { p.text += ` ${t}`; segsOf.get(p)?.push(...it.segs); }
           else if (p && prev === null && p.photos.length === 0 && !/[.:]$/.test(p.text.trim())) { p.text += ` ${t}`; segsOf.get(p)?.push(...it.segs); } // carried on from the last page
           else {
-            para = { id: randomUUID(), text: t, kind: 'item', photoRefs: [], photos: [] };
+            para = { id: randomUUID(), text: t, page: pageNo, kind: 'item', photoRefs: [], photos: [] };
             segsOf.set(para, [...it.segs]);
             sec.paragraphs.push(para);
           }
           prev = it;
         } else {
-          if (!started || !cur) continue;
-          const sec = cur as BaselineSection;
-          if (!sec.pages.includes(pageNo)) sec.pages.push(pageNo);
+          // The picture of the site with the inspector's mark-up, which only the Public Assets template prints again.
+          const ofSite = !started && sitePicture && publicAssets();
+          const sec = cur as BaselineSection | null;
+          if (!ofSite && (!started || !sec)) continue;
+          if (sec && !sec.pages.includes(pageNo)) sec.pages.push(pageNo);
           const jpeg = await imageToJpeg(page, it.objId);
           if (!jpeg) continue;
           // The photo takes its place now; it is stored alongside the rest of the reading (a few at a time) and filled in when done.
           const photo: BaselinePhoto = { id: '', url: '', page: pageNo };
           const p = para as BaselineParagraph | null;
-          if (p) p.photos.push(photo);
-          else sec.photos.push(photo);
-          photoCount += 1;
+          if (ofSite) (meta.siteImages ??= []).push(photo);
+          else {
+            (p ?? sec!).photos.push(photo);
+            photoCount += 1;
+          }
           await storing.add(() => storePhoto(jpeg, pageNo).then((stored) => { photo.id = stored.id; photo.url = stored.url; }));
           prev = it;
         }
@@ -355,7 +433,7 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
   }
 
   meta.descriptionOverview = front['DESCRIPTION AND OVERVIEW'] || undefined;
-  meta.scope = tidy(`${front['SCOPE OF INSPECTION AND COMMENTS'] ?? ''} ${frontBold['SCOPE OF INSPECTION AND COMMENTS'] ?? ''}`) || undefined;
+  meta.scope = [front[FRONT_SCOPE], frontBold[FRONT_SCOPE]].filter(Boolean).join('\n') || undefined;
   if (postDilap) {
     meta.firstReport = firstReportIn(meta.scope) ?? {};
     if (frontBold['DESCRIPTION AND OVERVIEW']) meta.descriptionPriorUpdate = frontBold['DESCRIPTION AND OVERVIEW'];
@@ -375,7 +453,8 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
   delete cover.ourReference;
   cover.originalDate = parseReportDate(cover.originalDateText);
 
-  return { cover, meta, sections: sections.filter((s) => s.paragraphs.length || s.photos.length || s.photoRef).map(finishSection), pageCount: doc.numPages, photoCount };
+  const found = sections.filter((s) => s.paragraphs.length || s.photos.length || s.photoRef).map((s) => finishSection(s));
+  return { cover, meta, sections: withLeadIns(found), pageCount: doc.numPages, photoCount };
 }
 
 function setCover(cover: SplitCover & { ourReference?: string }, meta: BaselineMeta, label: string, value: string, more: boolean): void {

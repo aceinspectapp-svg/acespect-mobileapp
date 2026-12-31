@@ -278,6 +278,11 @@ model Inspection {
   submittedFromPhoneAt DateTime?
   /// The first reviewer it was given to, kept when it is passed to another reviewer (set by a database trigger whenever reviewerId is set).
   originalReviewerId String?
+  /// Made by the office in "New inspection" and sent to its inspector with Job Information filled in: the admin who made it
+  /// (web/officeInspection.service.ts). Null for one an inspector started, and for a post-dilapidation.
+  preparedById    String?
+  /// When its inspector first opened an office-made one, on the phone or on the website. Until then the office can change or cancel it.
+  openedAt        DateTime?
 
   /// Set only on a Post-Dilapidation job: the earlier, already-submitted
   /// inspection this one is being assessed against. Its presence (not a
@@ -1600,6 +1605,10 @@ model BaselineReport {
   pdfUrl        String?
   pdfName       String?
   sourceInspectionId String?
+  /// The post-dilapidation inspection it is being prepared for ("New inspection" on the website): its job number and property type. Until
+  /// it is sent to an inspector (which makes the inspection) this row is its line under "To prepare".
+  jobNo         String?
+  propertyType  String?
   /// Report details that are not columns (your reference, weather, purpose, description and overview, scope ...).
   meta          Json     @default("{}")
   /// BaselineSection[]: the original's sections in report order, each with its paragraphs and photos.

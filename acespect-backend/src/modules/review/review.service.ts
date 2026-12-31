@@ -47,10 +47,10 @@ async function getJob(id: string) {
   return job;
 }
 
-/** Inspector picker for the "push as Post-Dilapidation baseline" dashboard action. */
+/** Who a post-dilapidation can be sent to: inspectors who can sign in and use Houspect on the phone (the same rule as "Send to…"). */
 async function listInspectors() {
   return prisma.user.findMany({
-    where: { role: 'INSPECTOR' },
+    where: { role: 'INSPECTOR', isActive: true, houspectAccess: true },
     select: { id: true, name: true, email: true },
     orderBy: { name: 'asc' },
   });

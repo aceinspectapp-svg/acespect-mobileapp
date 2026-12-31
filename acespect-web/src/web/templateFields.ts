@@ -147,10 +147,13 @@ export async function fetchActiveTemplate(
   // A post-dilapidation section (`pd_<original section id>`, postdilap/wording.ts) is the original report's paragraphs, never a template:
   // asking would only earn a 404 (and a "request rejected" line in the audit log) for every one of them.
   if (sectionKey.startsWith("pd_")) return null;
+  // An area the inspector added ("custom_garden_shed") has no form of its own: the phone fills it in with the one "custom_structure" form.
+  // Asked for by its own key it was never found, so its text stayed the phone's raw list of questions and answers.
+  const formKey = sectionKey.startsWith("custom_") ? "custom_structure" : sectionKey;
   try {
     const token = getToken();
     const res = await fetchWithRefresh(
-      `${API_BASE}/templates/active/${encodeURIComponent(toSlug(inspectionType))}/${encodeURIComponent(toSlug(propertyType))}/${encodeURIComponent(sectionKey)}`,
+      `${API_BASE}/templates/active/${encodeURIComponent(toSlug(inspectionType))}/${encodeURIComponent(toSlug(propertyType))}/${encodeURIComponent(formKey)}`,
       { headers: token ? { Authorization: `Bearer ${token}` } : {} },
     );
     if (!res.ok) return null;

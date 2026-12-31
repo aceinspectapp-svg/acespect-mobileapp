@@ -115,7 +115,7 @@ describe("the Send to… dialog", () => {
     assert.equal((page.slice(ret - 200, send).match(/\{canReturn && \(/g) ?? []).length, 2, "same permission as Return");
     assert.match(page, /api\.sendTo\(inspection\.id, target\.id, reason\)/);
     assert.match(page, /if \(!res\.inspection\) \{ navigate\("\/reviewer\/dashboard"\); return; \}/);
-    assert.match(page, /\{history\?\.people && <InspectionPeople history=\{history\} \/>\}/);
+    assert.match(page, /\{history\?\.people && <InspectionPeople history=\{history\} also=\{/);
     assert.match(page, /inspection\.withInspectorId \? `Sent to \$\{getUser\(inspection\.withInspectorId\)\?\.name \?\? "another inspector"\}` : `Returned to \$\{inspectorName\}`/);
   });
 });

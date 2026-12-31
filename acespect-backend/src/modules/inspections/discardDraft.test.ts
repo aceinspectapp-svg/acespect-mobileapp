@@ -7,7 +7,7 @@ process.env.JWT_REFRESH_SECRET ||= 'y'.repeat(32);
 
 import type { DiscardFacts } from './discardDraft';
 const PHONE_DRAFT: DiscardFacts = {
-  status: 'DRAFT', baselineInspectionId: null, returnedAt: null, returnCount: 0, reviewerId: null, submittedAt: null,
+  status: 'DRAFT', preparedById: null, baselineReportId: null, baselineInspectionId: null, returnedAt: null, returnCount: 0, reviewerId: null, submittedAt: null,
   finalVersions: 0, reviewJobs: 0, reviewSummary: false, transferRequests: 0, reviewedSections: 0, jobHasAssignment: false, qcProject: false,
 };
 
@@ -18,6 +18,8 @@ test("a phone's own unfinished copy may go; anything that may matter to someone 
     [{ status: 'IN_REVIEW' }, 'NOT_A_DRAFT'],
     [{ submittedAt: new Date() }, 'NOT_A_DRAFT'],
     [{ baselineInspectionId: 'b1' }, 'ASSIGNMENT'],
+    [{ baselineReportId: 'b2' }, 'ASSIGNMENT'],
+    [{ preparedById: 'admin' }, 'ASSIGNMENT'],
     [{ jobHasAssignment: true }, 'JOB_HAS_ASSIGNMENT'],
     [{ returnedAt: new Date() }, 'RETURNED'],
     [{ returnCount: 1 }, 'RETURNED'],

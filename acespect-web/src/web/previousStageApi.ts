@@ -47,9 +47,11 @@ export interface PreviousStageUpdate {
 
 export const previousStageApi = {
   list: () => req<{ reports: PreviousStageSummary[] }>("/previous-stage/reports").then((d) => d.reports),
-  create: (target: PreviousStageTarget, file: File | null, clientText: string) => {
+  /** `inspectionId`: the job the office has just made for that stage ("New inspection"), which the report then belongs to at once. */
+  create: (target: PreviousStageTarget, file: File | null, clientText: string, inspectionId?: string) => {
     const form = new FormData();
     form.append("target", target);
+    if (inspectionId) form.append("inspectionId", inspectionId);
     if (clientText.trim()) form.append("clientText", clientText);
     if (file) form.append("file", file);
     return reqForm<{ report: PreviousStageSummary }>("/previous-stage/reports", form).then((d) => d.report);

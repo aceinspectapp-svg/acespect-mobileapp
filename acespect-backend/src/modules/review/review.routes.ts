@@ -21,11 +21,11 @@ router.post(
   validate(decisionSchema),
   reviewController.decide,
 );
-// "Push" a submitted inspection to an inspector as a Post-Dilapidation baseline.
+// "Push" a submitted inspection to an inspector as a Post-Dilapidation baseline. Admins only, like every way of adding one (postDilapidation).
 router.post(
   '/inspections/:id/create-post-dilapidation',
   requireAuth,
-  reviewers,
+  requireRole('ADMIN'),
   validate(createPostDilapidationSchema),
   reviewController.createPostDilapidation,
 );

@@ -4,33 +4,11 @@ import { useContext } from "react";
 import { Heading, Para, PhotoGrid, PhotoMetaContext, ReportWordingStyleContext, reportTextStyle, reportTokens, SectionBand, usePhotoNumbering } from "./reportKit";
 import { InlineText } from "./InlineText";
 import { EditableText, ReportEditContext } from "./EditableText";
-import { HeadingText, partSlot } from "./SectionHeading";
-import { markedKeys, markedPhotos, PART_RE, photoKey, PHOTOS_RE } from "../reportParts";
+import { HeadingText } from "./SectionHeading";
+import { describeDamage, parseReportLines, unplacedPhotos, type ParsedItem } from "../reportItems";
+import { markedPhotos } from "../reportParts";
 import { hasInline } from "../textEdits";
 import { PHOTO_REF_GENERAL, photoRefOfDefect, photoRefOfItem, photoRefText, photoRefWords } from "../photoRefs";
-
-// Internal Areas' floor headings (see the report type's wording (src/web/wording/) internal_areas
-// composer) are injected as plain uppercase lines within the section's flat
-// reportText, not as a separate structured field -- matched here by their
-// fixed, known text so they can render as the reference's own tan/khaki
-// bar instead of an ordinary paragraph.
-const FLOOR_HEADINGS = ["GROUND FLOOR", "FIRST FLOOR", "SECOND FLOOR", "BASEMENT"];
-// A floor the inspector named (an apartment's "LEVEL 7", a "THIRD FLOOR"), written the same way.
-const FLOOR_LINE_RE = /^(?:LEVEL \d+|[A-Z]+ FLOOR|LOWER GROUND|MEZZANINE)$/;
-
-// Matches the report type's wording (src/web/wording/) `conditionTag()` -- a composer-emitted
-// "COND::#hex::Label" paragraph standing in for a structured condition tag,
-// since reportText is stored as flat text rather than JSON. Applying the
-// report's own New/Satisfactory/Fair/Average/Poor grading inline (not just
-// as unused SCOPE-appendix boilerplate) is something neither Houspect
-// reference report actually does either -- this is a deliberate improvement.
-const CONDITION_TAG_RE = /^COND::(#[0-9a-fA-F]{6})::(.+)$/;
-
-// Matches the report type's wording (src/web/wording/) internal_areas composer -- each room's name
-// comes through as its own "ROOMHEAD::Bedroom 4" paragraph so it can render
-// as a bold heading (matching the reference report's own per-room style)
-// instead of being folded into the sentence itself ("Bedroom 4 is in...").
-const ROOM_HEADING_RE = /^ROOMHEAD::(.+)$/;
 
 function ConditionTag({ color, label }: { color: string; label: string }) {
   const c = conditionTagColors(color);
@@ -55,29 +33,6 @@ function ConditionTag({ color, label }: { color: string; label: string }) {
     </div>
   );
 }
-
-/** One parsed line of `reportText`, tagged by what it renders as -- built up
- *  before rendering so {@link groupForPagination} can see the whole sequence
- *  and decide which runs of items need to stay together across a page break
- *  (see that function for why). */
-type ParsedItem =
-  | { kind: "heading"; text: string; slot?: string }
-  | { kind: "roomhead"; text: string }
-  | { kind: "floorband"; text: string }
-  | { kind: "cond"; color: string; label: string }
-  | { kind: "defect"; index: number; text: string; line?: number }
-  | { kind: "item"; heading: string; text: string; line?: number }
-  | { kind: "photos"; keys: string[]; lead?: { text: string; line?: number } }
-  | { kind: "bullet"; text: string; line?: number }
-  | { kind: "para"; text: string; line?: number };
-
-// Matches the report type's wording (src/web/wording/) damageSentences -- one tagged paragraph per recorded defect, where `index` is that defect's position in the section's damage list, so its own photos can be printed right under its sentence.
-const DEFECT_RE = /^DEFECT::(\d+)::([\s\S]*)$/;
-// Construction Stage report text: one checklist row (its short name in bold, then its sentence), and a sentence that is printed under the report's Notes.
-const ITEM_RE = /^ITEM::(.+?)::(?:(?:ok|progress|defect|note|notcomplete|na)::)?([\s\S]*)$/;
-const NOTE_RE = /^NOTE::([\s\S]*)$/;
-// One sentence of a list of sentences, printed as a bullet (Pre-Purchase / Apartment: "General Comments", as the template's Notes are).
-const BULLET_RE = /^BULLET::([\s\S]*)$/;
 
 function renderParsedItem(item: ParsedItem, compact: boolean, key: number | string, section: Pick<FormSection, "photos" | "damages" | "answers" | "textEdits">) {
   const damages = section.damages;
@@ -186,20 +141,6 @@ function ItemPhotos({ photos, compact, at, lead, refKey, refs }: { photos: strin
   );
 }
 
-/** The section's photos that are not a defect's own -- the ones its general photo grid prints. */
-export function generalPhotosOf(section: Pick<FormSection, "photos" | "damages">): string[] {
-  const withDefects = new Set(section.damages.flatMap((d) => d.photos.map(photoKey)));
-  return section.photos.filter((url) => !withDefects.has(photoKey(url)));
-}
-
-/** `photos` without those the section's text prints under an item (its PHOTOS marks). */
-function withoutMarked(photos: string[], section: FormSection): string[] {
-  const keys = markedKeys(section.reportText);
-  if (keys.length === 0) return photos;
-  const marked = new Set(markedPhotos(section, keys).map(photoKey));
-  return photos.filter((url) => !marked.has(photoKey(url)));
-}
-
 /** The section's own general photos (not tied to a defect) -- printed after the defects, with their own photo numbers. */
 function GeneralPhotos({ photos, compact, refs }: { photos: string[]; compact: boolean; refs?: Record<string, string> }) {
   const numbering = usePhotoNumbering(photos, "general");
@@ -218,6 +159,9 @@ function GeneralPhotos({ photos, compact, refs }: { photos: string[]; compact: b
     </div>
   );
 }
+
+/** Kept here too for the pages that already take it from here. */
+export { generalPhotosOf } from "../reportItems";
 
 /** The muted line a group of photos is introduced with. */
 const REF_STYLE = { margin: "0 0 4px", fontSize: "0.92em", color: reportTokens.inkMuted } as const;
@@ -291,19 +235,6 @@ function groupForPagination(items: ParsedItem[]): ParsedItem[][] {
     }
   }
   return groups;
-}
-
-/** Turn a damage record into a report sentence. */
-function describeDamage(d: DamageRecord): string {
-  const descriptor = `${d.direction ? d.direction.toLowerCase() + " " : ""}${d.type.toLowerCase()}`;
-  const dims: string[] = [];
-  if (d.widthMm > 0) dims.push(`approximately ${d.widthMm}mm wide`);
-  if (d.lengthMm > 0) dims.push(`approximately ${d.lengthMm}mm long`);
-  let s = `At ${d.location}, there is a ${descriptor}`;
-  if (dims.length) s += `, ${dims.join(" and ")}`;
-  s += ".";
-  if (d.notes) s += ` ${d.notes}`;
-  return s;
 }
 
 /** "All photographs for Driveway (full archive): Click here" -- the reviewer selects only some photos for the report; this reaches the rest. */
@@ -400,55 +331,7 @@ export function ReportSection({
     .filter(Boolean);
   const printed = printLines ? printLines(paras) : paras;
 
-  // The section's own heading joins the same grouping pass as the parsed
-  // paragraphs below (see groupForPagination) so it, too, can't be
-  // stranded alone at the bottom of a page.
-  const parsedItems: ParsedItem[] = [
-    // A report type whose template gives a section no heading of its own (Commercial's Warehouse & Production) names it "".
-    ...(showHeading && heading.trim() ? [{ kind: "heading", text: heading, slot: headingSlot ?? section.key } as const] : []),
-    // `line` is the paragraph's place in the SAVED text (click-to-edit saves there), so a paragraph that is not printed keeps its number.
-    ...printed.map((p, line) => ({ p, line })).filter(({ p }) => p).map(({ p, line }): ParsedItem => {
-      const condMatch = p.match(CONDITION_TAG_RE);
-      if (condMatch) return { kind: "cond", color: condMatch[1], label: condMatch[2] };
-      // One of the template's headings inside a section's text (a report that does not reorder its parts prints it where it is).
-      const partMatch = p.match(PART_RE);
-      if (partMatch) return { kind: "heading", text: partMatch[1].trim(), slot: partSlot(partMatch[1].trim()) };
-      const photosMatch = p.match(PHOTOS_RE);
-      if (photosMatch) return { kind: "photos", keys: photosMatch[1].split(",").map((k) => k.trim()).filter(Boolean) };
-      const roomMatch = p.match(ROOM_HEADING_RE);
-      if (roomMatch) return { kind: "roomhead", text: roomMatch[1] };
-      const defectMatch = p.match(DEFECT_RE);
-      if (defectMatch) return { kind: "defect", index: Number(defectMatch[1]), text: defectMatch[2].trim(), line };
-      const itemMatch = p.match(ITEM_RE);
-      if (itemMatch) return { kind: "item", heading: itemMatch[1], text: itemMatch[2].trim(), line };
-      const bulletMatch = p.match(BULLET_RE);
-      if (bulletMatch) return { kind: "bullet", text: bulletMatch[1].trim(), line };
-      const noteMatch = p.match(NOTE_RE);
-      if (noteMatch) return { kind: "para", text: noteMatch[1].trim(), line };
-      if (FLOOR_HEADINGS.includes(p) || FLOOR_LINE_RE.test(p)) return { kind: "floorband", text: p };
-      return { kind: "para", text: p, line };
-    }),
-  ];
-  // A heading the same as the one right above it (the template's heading right under the section's own) is printed once. In the
-  // Industrial-Commercial template (inline photo references) the same holds for the last heading above, with text in between: two
-  // structures sit under its one "Sheds / Loading dock ..." heading. Other report types keep every heading -- two rooms may share a name.
-  let lastHeading = "";
-  const deduped = parsedItems.filter((it) => {
-    // One storey: no "Ground Floor" -- the band (House, Apartment) or the floor's sub-heading under each area (Commercial). It still counts
-    // as the heading above for the rule below, so two areas of the same name keep both their headings, as they did with it printed.
-    if (singleStorey && (it.kind === "floorband" || it.kind === "roomhead") && /^ground floor$/i.test(it.text.trim())) {
-      if (it.kind === "roomhead") lastHeading = "ground floor";
-      return false;
-    }
-    if (it.kind !== "heading" && it.kind !== "roomhead") {
-      if (!inlineRefs) lastHeading = "";
-      return true;
-    }
-    const text = it.text.trim().toLowerCase();
-    if (!text || text === lastHeading) return false;
-    lastHeading = text;
-    return true;
-  });
+  const deduped = parseReportLines(printed, { heading: showHeading ? heading : "", headingSlot: headingSlot ?? section.key, singleStorey, inlineRefs });
   // The Industrial-Commercial template: a part's sentence ends with its photo reference and its photos follow it, so the paragraph
   // right before a part's photos becomes their lead-in.
   const items: ParsedItem[] = [];
@@ -492,7 +375,7 @@ export function ReportSection({
       {/* The section's general photographs come last, after every defect -- without the defects' own photos, already printed under each defect.
           (The phone lists every photo taken in the section, defect photos included, so the report would otherwise print those twice.)
           Photos already printed under their item (a PHOTOS mark) are not printed again. */}
-      <GeneralPhotos photos={generalPhotos ?? withoutMarked(generalPhotosOf(section), section)} compact={compact} refs={section.textEdits?.blocks} />
+      <GeneralPhotos photos={generalPhotos ?? unplacedPhotos(section)} compact={compact} refs={section.textEdits?.blocks} />
 
       {section.photos.length === 0 && section.damages.length === 0 && paras.length === 0 && (
         <p style={{ color: reportTokens.inkFaint, fontStyle: "italic" }}>No content recorded for this category.</p>

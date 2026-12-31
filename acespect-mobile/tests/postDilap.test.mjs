@@ -127,6 +127,96 @@ test('a photo that cannot be saved shows an error and is not added', async () =>
   await ui.stop();
 });
 
+/** A size box of the only new observation on the screen; `key` types into it one character at a time, as a person does. */
+const sizeBox = (ui, label) => ui.find((n) => n.type?.name === 'SizeInput' && n.props.label === label).findByType('TextInput');
+const key = async (ui, label, typed) => { for (const c of typed) await ui.act(async () => sizeBox(ui, label).props.onChangeText(sizeBox(ui, label).props.value + c)); };
+
+test('a size keeps its decimals while it is typed: "0.5" is a half, not five', async () => {
+  const ui = await openJob();
+  await ui.openSection();
+  await ui.tap('New observation (not in the original)');
+  const now = () => ui.answers().newObservations[0];
+  for (const [typed, width] of [['0.5', 0.5], ['12.5', 12.5], ['0,5', 0.5], ['.5', 0.5], ['1.50', 1.5], ['3', 3], ['1,200', 1200], ['2 mm', 2]]) {
+    await ui.act(async () => sizeBox(ui, 'Width (mm)').props.onChangeText(''));
+    assert.equal(now().widthMm, undefined);
+    await key(ui, 'Width (mm)', typed);
+    assert.equal(now().widthMm, width, typed);
+    assert.equal(sizeBox(ui, 'Width (mm)').props.value, typed);
+    assert.doesNotMatch(ui.text(), /One number only/);
+  }
+  await key(ui, 'Length (mm)', '1.25');
+  assert.deepEqual([now().widthMm, now().lengthMm], [2, 1.25]);
+  // Not one number: it is never made into another one, and the box says so.
+  await ui.act(async () => sizeBox(ui, 'Width (mm)').props.onChangeText(''));
+  await key(ui, 'Width (mm)', '2-3');
+  assert.equal(now().widthMm, undefined);
+  assert.equal(sizeBox(ui, 'Width (mm)').props.value, '2-3');
+  assert.match(ui.text(), /One number only, e\.g\. 2\.5/);
+  // Opened again: the saved number.
+  await ui.show(null);
+  await ui.openSection();
+  assert.equal(sizeBox(ui, 'Length (mm)').props.value, '1.25');
+  await ui.stop();
+});
+
+test('"Other" is there once, opens the box to type what it is, and is not finished without it', async () => {
+  const ui = await openJob();
+  await ui.openSection();
+  await ui.tap('New observation (not in the original)');
+  assert.equal(ui.text().split('Other').length - 1, 1);
+  await ui.tap('Other');
+  const needs = async () => { await ui.tap('Done with this section'); const { message } = ui.native.lastAlert(); await ui.answer('Keep going'); return /New observation 1: ([^\n]*)/.exec(message)[1]; };
+  assert.equal(await needs(), 'where it is, what it is, whether it shows in the original photos, a photo');
+  await ui.type('Please specify', 'broken pipe');
+  assert.equal(ui.answers().newObservations[0].defectType, '__other__:broken pipe');
+  assert.equal(await needs(), 'where it is, whether it shows in the original photos, a photo');
+  // Saved by the app before, whose first "Other" had no box.
+  ui.draft.setAnswers('pd_s2', { baselineSectionId: 's2', newObservations: [{ id: 'o', location: 'Gate', defectType: 'Other', preExisting: 'no', photos: ['file:///docs/a.jpg'] }] });
+  await ui.openSection('s2');
+  assert.equal(ui.inputs('Please specify').length, 1);
+  assert.equal(await needs(), 'what it is');
+  await ui.stop();
+});
+
+test('"Not accessible now" leaves the photos taken before in sight, and they can be removed', async () => {
+  const ui = await openJob();
+  await ui.openSection();
+  await ui.tap('Changed');
+  await ui.addPhoto('New photos', 'a');
+  await ui.tap('Not accessible now');
+  const answer = () => Object.values(ui.answers().paragraphs)[0];
+  const [uri] = answer().photos;
+  assert.equal(answer().showOriginal, false);
+  await ui.press(ui.buttons('Remove photo', ui.photos('New photos (optional)'))[0]);
+  await ui.answer('Remove');
+  assert.deepEqual(answer().photos, []);
+  assert.ok(!ui.sent().includes(uri));
+  await ui.stop();
+});
+
+test('a note written for another answer is asked about when the answer changes', async () => {
+  const ui = await openJob();
+  await ui.openSection();
+  const answer = () => Object.values(ui.answers().paragraphs)[0];
+  await ui.tap('Changed');
+  await ui.tap('Repaired'); // no note yet: nothing to ask
+  assert.equal(ui.native.alerts.length, 0);
+  await ui.type(undefined, 'Sunk 20mm');
+  await ui.tap('No visible significant change');
+  assert.equal(ui.native.lastAlert().title, 'Keep the note?');
+  assert.equal(ui.native.lastAlert().message, '"Sunk 20mm"\n\nThe answer is now "No visible significant change", and the report prints the note with it.');
+  assert.deepEqual([answer().status, answer().note], ['no_change', 'Sunk 20mm']); // closing the question keeps it
+  await ui.answer('Keep');
+  assert.equal(answer().note, 'Sunk 20mm');
+  await ui.tap('No visible significant change'); // the same answer again
+  assert.equal(ui.native.alerts.length, 0);
+  await ui.tap('Removed');
+  await ui.answer('Clear');
+  assert.deepEqual([answer().status, answer().note], ['removed', '']);
+  assert.equal(ui.inputs('e.g. The garage has been removed').length, 1);
+  await ui.stop();
+});
+
 test('leaving part-way keeps everything: Back, the phone\'s own back, and going to the background', async () => {
   const ui = await openJob();
   await ui.openSection();
@@ -156,6 +246,20 @@ test('after a section is left unfinished, Next goes to the one after it, not bac
   assert.equal(await next(), 's3');
   for (let i = 0; ui.went.at(-1) !== 'ReportSummary'; i++) { assert.ok(i < 5); await next(); }
   assert.equal(await next(), 's1');
+  await ui.stop();
+});
+
+test('a line that is only printed again is shown, without buttons, and does not keep the section open', async () => {
+  const ui = await startApp((native) => {
+    const start = { ...paragraph('w'), kind: 'info', text: 'The following observations commenced from the south end.' };
+    native.server['/inspections/job1/baseline-report'] = { original: { id: 'o1', meta: {}, sections: [{ ...section('s1', 'Footpaths'), paragraphs: [start, paragraph('p1')] }] } };
+  });
+  ui.draft.setTop({ assignmentId: 'job1', baselineReportId: 'o1', inspectionTypeId: 'dilapidation', propertyTypeId: 'public_assets' });
+  await ui.show(ui.React.createElement(ui.PostDilapSectionScreen, { route: { params: { baselineSectionId: 's1', title: 'Footpaths', order: 3 } }, navigation: { navigate() {}, push() {}, goBack() {}, popToTop() {} } }));
+  assert.match(ui.text(), /FROM THE ORIGINAL REPORT · NOTHING TO ANSWERThe following observations commenced from the south end\./);
+  assert.equal(ui.text().split('No visible significant change').length - 1, 1); // paragraph 2's
+  await ui.tap('No visible significant change');
+  assert.equal(ui.draft.getSection('pd_s1').status, 'complete');
   await ui.stop();
 });
 

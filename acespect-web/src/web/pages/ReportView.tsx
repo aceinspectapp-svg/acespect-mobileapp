@@ -3,8 +3,8 @@ import { useNavigate, useParams } from "react-router";
 import { InlineText } from "../components/InlineText";
 import { canEditInspection } from "../reviewerQueue";
 import { ArrowLeft, Printer, Download, FileText, Lock } from "lucide-react";
-import type { FormSection } from "../mockData";
-import { buildReportHeader, isSingleStorey, withExcludedPhotosRemoved, withoutDeletedPhotos, withoutRetiredSentences } from "../report";
+import type { FormSection, Inspection } from "../mockData";
+import { buildReportHeader, type ReportHeader, isSingleStorey, withExcludedPhotosRemoved, withoutDeletedPhotos, withoutRetiredSentences } from "../report";
 import { useAppData, useInspectionDetail } from "../data";
 import { openReportFile, prepareReports, reportFileName, signInAgainHref, type ReadyReport } from "../reportFile";
 import { SignInAgainError } from "../reportJob";
@@ -31,9 +31,11 @@ import { printedHeading } from "../wording/types";
 import type { AnswerTree, ConditionSummaryRow } from "../templateFields";
 import { DILAPIDATION_BRAND, PhotoNumberProvider, ReportWordingStyleContext, reportTextStyle, reportTokens, SectionBand } from "../components/reportKit";
 import { ConstructionReportBody, useConstructionReport } from "../construction/ConstructionReport";
-import { orderedPieces, type ReportPiece } from "../reportParts";
+import type { ConstructionReportModel } from "../construction/reportModel";
+import { bodyPieces, type ReportPiece } from "../reportParts";
 import { PrePurchaseReportBody, usePrePurchaseSections } from "../prepurchase/PrePurchaseReport";
 import { PostDilapReportBody, useInspectionOriginal } from "../postdilap/PostDilapReport";
+import type { InspectionOriginal } from "../postDilapApi";
 
 /** No headings of the inspection's own (item 13): the template's throughout. */
 const NO_HEADINGS: Record<string, string> = {};
@@ -55,10 +57,6 @@ export function ReportView() {
   // Printed without "No defects were observed.", which an older saved section text can still hold (report.ts).
   // Deleted photos (item 11) are never printed, numbered or counted.
   const inspection = useMemo(() => (loaded ? withoutRetiredSentences(withoutDeletedPhotos(loaded)) : loaded), [loaded]);
-  // One storey: no "Ground Floor" sub-heading (report.ts isSingleStorey).
-  const singleStorey = !!inspection && isSingleStorey(inspection);
-  // The report type decides which wording applies (see wording/registry.ts).
-  const reportWording = wordingFor(reportProfileOf(inspection?.type ?? "", inspection?.propertyType ?? ""));
   // A Construction Stage inspection has its own report layout (undefined while its templates load).
   const construction = useConstructionReport(inspection);
   // Pre-Purchase / Apartment is laid out as the Construction reports are (undefined while its templates load, null for any other report).
@@ -138,58 +136,6 @@ export function ReportView() {
   }
 
   const r = buildReportHeader(inspection, getUser(inspection.inspectorId));
-
-  // Body = non-cover sections the reviewer has APPROVED (real data from the backend).
-  const bodySections = inspection.sections
-    .filter((s) => !slug(s).startsWith("job-info"))
-    .filter((s) => s.reviewStatus === "approved" && (s.reportText.trim().length > 0 || (reportWording.descriptionPhotosOnly === true && slug(s).startsWith("description"))));
-
-  // Group the approved categories under EXTERNAL / INTERNAL banners, keeping the
-  // report order: description → EXTERNAL categories → INTERNAL → notes.
-  const EXTERNAL_IDS = ["driveway", "paving", "fences", "elevations", "roof"];
-  type RenderItem = { type: "banner"; label: string } | ({ type: "section"; section: (typeof bodySections)[number] } & Omit<ReportPiece, "section">);
-  const renderList: RenderItem[] = [];
-  let externalBanner = false;
-  let internalBanner = false;
-  const bandOf = (s: (typeof bodySections)[number]) =>
-    EXTERNAL_IDS.some((k) => slug(s).startsWith(k)) ? "EXTERNAL" : slug(s).startsWith("internal") ? "INTERNAL" : undefined;
-  // A report type laid out as its template is (Apartment): each of the template's headings in the template's order, wherever the form asks about it.
-  const description = bodySections.find((s) => slug(s).startsWith("description"));
-  const pieces: ReportPiece[] =
-    orderedPieces(bodySections.filter((s) => s !== description), reportWording, slug) ?? bodySections.filter((s) => s !== description).map((s) => ({ section: s }));
-  if (description) renderList.push({ type: "section", section: description });
-  for (const piece of pieces) {
-    const band = piece.band ?? bandOf(piece.section);
-    if (band === "EXTERNAL" && !externalBanner) {
-      renderList.push({ type: "banner", label: "EXTERNAL" });
-      externalBanner = true;
-    }
-    if (band === "INTERNAL" && !internalBanner) {
-      renderList.push({ type: "banner", label: "INTERNAL" });
-      internalBanner = true;
-    }
-    renderList.push({ type: "section", ...piece });
-  }
-
-  // Page order after the cover: the Description block first (Description and
-  // Overview, Photographs, Scope of Inspection and Comments), then the
-  // Condition Summary, then every other category. The Description section is
-  // pulled out of the list here so it can sit above the summary.
-  const descriptionItem = renderList.find((it) => it.type === "section" && slug(it.section).startsWith("description"));
-  const restList = renderList.filter((it) => it !== descriptionItem);
-
-  // Executive Summary (Condition Summary page) -- one category per approved
-  // section that actually has condition-graded rows (derived and stored at
-  // save time, see templateFields.ts's ConditionSummaryRow); Description
-  // and Notes never produce any, so they're naturally excluded without
-  // needing their own filter here.
-  const conditionSummaryCategories: ConditionSummaryCategory[] = bodySections
-    .map((s) => ({
-      sectionName: headingText(inspection?.sectionHeadings, s.key, reportWording.sectionTitle?.(slug(s), s.answers as AnswerTree | undefined) || s.name),
-      anchorId: sectionAnchorId(s.id),
-      rows: (s.fields as unknown as { conditionSummary?: ConditionSummaryRow[] }).conditionSummary ?? [],
-    }))
-    .filter((c) => c.rows.length > 0);
 
   // Not reviewed yet (back with the inspector, or a section other than Job Information not approved -- reportReview.ts, the rule the server
   // applies too): no report body
@@ -368,6 +314,83 @@ export function ReportView() {
           ...(construction || prePurchase ? {} : DILAPIDATION_BRAND),
         }}
       >
+        <ReportBody inspection={inspection} construction={construction} prePurchase={prePurchase} postDilap={postDilap} header={r} canEditText={canEditText} />
+      </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * What stands on the report's page: the cover, every approved section, and the closing pages. ReportView shows it only when the report may be
+ * shown. The check page of a post-dilapidation shows it next to the parts that were made from it (postdilap/CompareWithOriginal.tsx).
+ */
+export function ReportBody({ inspection, construction, prePurchase, postDilap, header: r, canEditText = false }: {
+  /** As it prints: without the deleted photos and the retired sentences. */
+  inspection: Inspection;
+  /** The layout of its own a report type has; null for a report without it. */
+  construction: ConstructionReportModel | null;
+  prePurchase: FormSection[] | null;
+  postDilap: InspectionOriginal | null;
+  header: ReportHeader;
+  canEditText?: boolean;
+}) {
+  const navigate = useNavigate();
+  const { currentUser } = useAppData();
+  // One storey: no "Ground Floor" sub-heading (report.ts isSingleStorey).
+  const singleStorey = isSingleStorey(inspection);
+  // The report type decides which wording applies (see wording/registry.ts).
+  const reportWording = wordingFor(reportProfileOf(inspection.type ?? "", inspection.propertyType ?? ""));
+  // Body = non-cover sections the reviewer has APPROVED (real data from the backend).
+  const bodySections = inspection.sections
+    .filter((s) => !slug(s).startsWith("job-info"))
+    .filter((s) => s.reviewStatus === "approved" && (s.reportText.trim().length > 0 || (reportWording.descriptionPhotosOnly === true && slug(s).startsWith("description"))));
+
+  // Group the approved categories under EXTERNAL / INTERNAL banners, keeping the
+  // report order: description → EXTERNAL categories → INTERNAL → notes.
+  type RenderItem = { type: "banner"; label: string } | ({ type: "section"; section: (typeof bodySections)[number] } & Omit<ReportPiece, "section">);
+  const renderList: RenderItem[] = [];
+  let externalBanner = false;
+  let internalBanner = false;
+  // A report type laid out as its template is (Apartment): each of the template's headings in the template's order, wherever the form asks about it.
+  const description = bodySections.find((s) => slug(s).startsWith("description"));
+  const pieces = bodyPieces(bodySections.filter((s) => s !== description), reportWording, slug);
+  if (description) renderList.push({ type: "section", section: description });
+  for (const piece of pieces) {
+    const band = piece.band;
+    if (band === "EXTERNAL" && !externalBanner) {
+      renderList.push({ type: "banner", label: "EXTERNAL" });
+      externalBanner = true;
+    }
+    if (band === "INTERNAL" && !internalBanner) {
+      renderList.push({ type: "banner", label: "INTERNAL" });
+      internalBanner = true;
+    }
+    renderList.push({ type: "section", ...piece });
+  }
+
+  // Page order after the cover: the Description block first (Description and
+  // Overview, Photographs, Scope of Inspection and Comments), then the
+  // Condition Summary, then every other category. The Description section is
+  // pulled out of the list here so it can sit above the summary.
+  const descriptionItem = renderList.find((it) => it.type === "section" && slug(it.section).startsWith("description"));
+  const restList = renderList.filter((it) => it !== descriptionItem);
+
+  // Executive Summary (Condition Summary page) -- one category per approved
+  // section that actually has condition-graded rows (derived and stored at
+  // save time, see templateFields.ts's ConditionSummaryRow); Description
+  // and Notes never produce any, so they're naturally excluded without
+  // needing their own filter here.
+  const conditionSummaryCategories: ConditionSummaryCategory[] = bodySections
+    .map((s) => ({
+      sectionName: headingText(inspection?.sectionHeadings, s.key, reportWording.sectionTitle?.(slug(s), s.answers as AnswerTree | undefined) || s.name),
+      anchorId: sectionAnchorId(s.id),
+      rows: (s.fields as unknown as { conditionSummary?: ConditionSummaryRow[] }).conditionSummary ?? [],
+    }))
+    .filter((c) => c.rows.length > 0);
+
+  return (
+    <>
         {/* The reviewer's own headings for this inspection (item 13), printed in place of the template's. */}
         <ReportHeadingsContext.Provider value={inspection.sectionHeadings ?? NO_HEADINGS}>
         {postDilap ? (
@@ -465,9 +488,7 @@ export function ReportView() {
           </>
         )}
         </ReportHeadingsContext.Provider>
-      </div>
-      )}
-    </div>
+    </>
   );
 
   function renderSection(s: (typeof bodySections)[number], i: number, piece?: Omit<ReportPiece, "section">) {

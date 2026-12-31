@@ -4,7 +4,7 @@ import { webController } from './web.controller';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import { assignSchema, changeRoleSchema, createUserSchema, deactivateUserSchema, damageUpdateSchema, photoEditSchema, photoInfoSchema, photoOptimizeSchema, photoUrlSchema,
-  photoReplaceSchema, photosDeleteSchema, photosRestoreSchema, transferRespondSchema, inspectionUpdateSchema, sectionHeadingSchema, sectionUpdateSchema, userUpdateSchema, houspectAccessSchema } from './web.schemas';
+  photoReplaceSchema, photosDeleteSchema, photosRestoreSchema, transferRespondSchema, inspectionUpdateSchema, sectionHeadingSchema, sectionUpdateSchema, userUpdateSchema, houspectAccessSchema, officeInspectionSchema, officeInspectionChangeSchema } from './web.schemas';
 import { stripSignedMediaLinks } from '../../middleware/stripMediaSignatures';
 
 const router = Router();
@@ -30,6 +30,10 @@ router.post('/inspections/:id/transfer-requests', requireAuth, reviewers, webCon
 router.post('/transfer-requests/:id/respond', requireAuth, reviewers, validate(transferRespondSchema), webController.respondTransfer);
 router.delete('/transfer-requests/:id', requireAuth, reviewers, webController.cancelTransfer);
 router.get('/inspections', requireAuth, webController.listInspections);
+// "New inspection" (officeInspection.service.ts): an admin makes one for an inspector, and changes or cancels it until they have opened it.
+router.post('/inspections', requireAuth, admins, validate(officeInspectionSchema), webController.createOfficeInspection);
+router.patch('/inspections/:id/office-job', requireAuth, admins, validate(officeInspectionChangeSchema), webController.changeOfficeInspection);
+router.delete('/inspections/:id/office-job', requireAuth, admins, webController.cancelOfficeInspection);
 router.get('/inspections/:id', requireAuth, webController.getInspection);
 router.get('/inspections/:id/original-report', requireAuth, webController.originalReport);
 router.get('/inspections/:id/previous-stage', requireAuth, previousStageController.forViewer);

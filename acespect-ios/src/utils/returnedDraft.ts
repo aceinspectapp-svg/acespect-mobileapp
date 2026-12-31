@@ -43,6 +43,26 @@ export function withLocalPhotos<T>(value: T, localById: Map<string, string>): T 
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v : undefined);
 
+/** Today on this phone, as a date question holds it: "2026-12-29". */
+export function todayIso(now = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * One the office made without a date is dated the day it is started on this phone, as an inspection begun here is
+ * (JobInformationScreen.tsx): also when the inspector never opens Job Information. One with a date keeps it.
+ */
+export function withStartDate(inspection: ReturnedInspectionFull, today = todayIso()): ReturnedInspectionFull {
+  if (!inspection.fromOffice || inspection.returnedAt) return inspection;
+  return {
+    ...inspection,
+    sections: inspection.sections.map((s) =>
+      s.key !== 'job-info' || !s.answers || s.answers.inspectionDate !== undefined
+        ? s
+        : { ...s, answers: { ...s.answers, inspectionDate: today }, fields: { ...s.fields, inspectionDate: today } }),
+  };
+}
+
 /** Turns the server's copy (with local photo files already swapped in) into a draft this phone can resume. */
 export function snapshotFromReturned(inspection: ReturnedInspectionFull): DraftSnapshot {
   const inspectionTypeId = INSPECTION_TYPES.find((t) => t.title === inspection.inspectionType)?.id ?? 'dilapidation';
@@ -65,6 +85,7 @@ export function snapshotFromReturned(inspection: ReturnedInspectionFull): DraftS
       // A Post-Dilapidation job reads its baseline (or its original report) through its own (assigned) id.
       ...(inspection.baselineInspectionId ? { assignmentId: inspection.id, baselineInspectionId: inspection.baselineInspectionId } : {}),
       ...(inspection.baselineReportId ? { assignmentId: inspection.id, baselineReportId: inspection.baselineReportId } : {}),
+      ...(inspection.fromOffice ? { fromOffice: true } : {}),
       inspectionType: inspection.inspectionType,
       propertyType: inspection.propertyType,
       inspectionTypeId,

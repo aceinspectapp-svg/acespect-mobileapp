@@ -59,6 +59,27 @@ for (const a of APPS) {
       assert.equal(items[2].route, "PostDilapSection");
     });
 
+    it("a line that is only printed asks nothing, and a section of such lines alone is not listed", async () => {
+      const pd = await fresh(a);
+      const info = para("w", { kind: "info", text: "The following observations commenced from the south end." });
+      const mixed = section("a", "PART A: FRONTAGE", { paragraphs: [info, para("a-p1")] });
+      assert.deepEqual(pd.sectionGaps(mixed, { baselineSectionId: "a", paragraphs: {} }), ["Paragraph 2: an answer"]);
+      assert.equal(pd.sectionStatus(mixed, { baselineSectionId: "a", paragraphs: { "a-p1": { status: "no_change" } } }), "complete");
+      const alone = section("b", "PART A: FRONTAGE", { paragraphs: [info] });
+      const listed = (...sections) => pd.postDilapGroups({ ...original(), sections }).flatMap((g) => g.sections.map((s) => s.id));
+      assert.deepEqual(listed(alone, mixed), ["job_information", "pd_description", "pd_a", "notes_defects", "report_signoff"]);
+      assert.ok(listed({ ...alone, photos: [{ id: "x", url: "/x.jpg", page: 1 }] }).includes("pd_b"), "with photos there is something to look at again");
+    });
+
+    it("the previous report's notes are listed beside this inspection's own", async () => {
+      const o = original();
+      o.sections.unshift(section("n", "NOTES", { title: "NOTES" }));
+      const groups = (await fresh(a)).postDilapGroups(o);
+      assert.deepEqual(groups.map((g) => g.title), ["Job Information", "Description & Overview", "EXTERNAL", "INTERNAL · Ground Floor", "Notes & Post Project", "Review & Submit"]);
+      assert.deepEqual(groups[4].sections.map((s) => [s.id, s.number, s.title]), [["pd_n", 6, "Notes of the previous report"], ["notes_defects", 7, "Notes / Post Project / Defects"]]);
+      assert.equal(groups[5].sections[0].number, 8);
+    });
+
     it("a section is complete only when every paragraph is answered, with a note where one is needed", async () => {
       const pd = await fresh(a);
       const s = section("a", "EXTERNAL");
@@ -69,6 +90,10 @@ for (const a of APPS) {
       assert.deepEqual(pd.sectionGaps(s, ans({ status: "changed", note: "  " })), ["Paragraph 1: a note"]);
       assert.equal(pd.sectionStatus(s, ans({ status: "changed", note: "Wider now" })), "complete");
       assert.deepEqual(pd.sectionGaps(s, { ...ans({ status: "no_change" }), newObservations: [{ id: "n1" }] }), ["New observation 1: where it is, what it is, whether it shows in the original photos, a photo"]);
+      // "Other" says nothing until it is typed what it is.
+      const item = (defectType) => pd.sectionGaps(s, { ...ans({ status: "no_change" }), newObservations: [{ id: "n1", location: "Gate", defectType, preExisting: "no", photos: ["/a"] }] });
+      for (const nothing of ["other", "Other", "__other__:", "__other__: "]) assert.deepEqual(item(nothing), ["New observation 1: what it is"], nothing);
+      for (const said of ["Crack", "__other__:other pipe"]) assert.deepEqual(item(said), [], said);
     });
 
     it("is fetched with the job, and the phone's saved copy is used when there is no signal", async () => {

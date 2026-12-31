@@ -133,6 +133,8 @@ const CATEGORIES: Category[] = [
   { prefix: "roadsurface", heading: "Road surface and Parking bays", wear: "typical shrinkage cracks and wear and tear", obscuredNoun: "", sentence: overview("The road surface and parking bays", "are") },
   { prefix: "lanesurface", heading: "Laneway surface", wear: "typical shrinkage cracks and wear and tear", obscuredNoun: "", sentence: overview("The laneway surface", "is") },
 ];
+/** The headings inside a survey part; any other room-like heading in the text is a part's own name. */
+export const SURVEY_HEADINGS: ReadonlySet<string> = new Set(CATEGORIES.map((c) => c.heading));
 
 /** Singular and plural wording for each kind of street asset, as the form lists them. */
 const ASSET_WORDS: [RegExp, string, string][] = [

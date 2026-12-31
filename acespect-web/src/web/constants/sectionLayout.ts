@@ -277,7 +277,25 @@ export function sectionsForNewInspection(inspectionTypeId: string, propertyTypeI
   });
 }
 
-/** What the new draft's Job Information starts with: for Construction Stage, the chosen stage (the template's stage choices are gated on it). */
-export function jobInfoAnswersForNewInspection(inspectionTypeId: string, stageId?: string): Record<string, unknown> | undefined {
-  return inspectionTypeId === "construction_stage" && stageId ? { constructionStage: stageId } : undefined;
+/**
+ * What the new draft's Job Information starts with: the details already typed to start it, and for Construction Stage the chosen stage (the
+ * template's stage choices are gated on it). A construction stage asks for the inspector's initials, the other types for the name, as the
+ * phone fills them in (JobInformationScreen).
+ */
+export function jobInfoAnswersForNewInspection(
+  inspectionTypeId: string,
+  stageId: string | undefined,
+  typed: { jobNo: string; client: string; address: string; suburb: string; date: string; inspector: string },
+): Record<string, string> {
+  const construction = inspectionTypeId === "construction_stage";
+  const initials = typed.inspector.split(/[\s._-]+/).filter(Boolean).slice(0, 3).map((w) => w[0].toUpperCase()).join("");
+  const answers = {
+    jobNumber: typed.jobNo.trim(),
+    clientName: typed.client.trim(),
+    inspectionAddress: [typed.address.trim(), typed.suburb.trim()].filter(Boolean).join(", "),
+    inspectionDate: typed.date,
+    assignedInspector: construction ? initials : typed.inspector.trim(),
+    constructionStage: construction ? stageId ?? "" : "",
+  };
+  return Object.fromEntries(Object.entries(answers).filter(([, v]) => v !== ""));
 }
