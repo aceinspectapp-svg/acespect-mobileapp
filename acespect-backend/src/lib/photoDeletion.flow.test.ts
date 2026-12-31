@@ -28,6 +28,8 @@ test('delete and restore a photo: web and phone', { skip }, async () => {
   const { inspectionsService } = await import('../modules/inspections/inspections.service');
   const { syncSectionSchema } = await import('../modules/inspections/inspections.schemas');
   const { reportStamp } = await import('./reportStamp');
+  // No website runs in this test: its build version, as the deployed site's version.json would give it (reportWebVersion.ts).
+  (await import('./reportWebVersion')).reportWebVersion.read = async () => 'abc0000000000000001';
 
   const tag = `pd${Date.now()}${Math.floor(Math.random() * 1000)}`;
   const user = (role: string, n: string) => prisma.user.create({ data: { email: `${tag}-${n}@example.test`, name: `${n} ${tag}`, role: role as never, passwordHash: 'x' } });

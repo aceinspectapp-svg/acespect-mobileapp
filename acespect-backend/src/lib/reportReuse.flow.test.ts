@@ -20,6 +20,8 @@ async function setUp() {
   process.env.JWT_ACCESS_SECRET ||= 'x'.repeat(32);
   process.env.JWT_REFRESH_SECRET ||= 'y'.repeat(32);
   const { prisma } = await import('./prisma');
+  // No website runs in this test: its build version, as the deployed site's version.json would give it (reportWebVersion.ts).
+  (await import('./reportWebVersion')).reportWebVersion.read = async () => 'abc0000000000000001';
   const tag = `ru${Date.now()}${Math.floor(Math.random() * 1000)}`;
   const mk = (role: 'REVIEWER' | 'INSPECTOR') => prisma.user.create({ data: { email: `${tag}-${role.toLowerCase()}@example.test`, name: `${tag} ${role}`, role, passwordHash: 'x' } });
   const [reviewer, inspector] = [await mk('REVIEWER'), await mk('INSPECTOR')];
@@ -50,7 +52,7 @@ test('the fingerprint changes with whatever the report is made from, and not whe
   const stamp = async () => (await reportStamp(id)).stamp;
   try {
     const s0 = await stamp();
-    assert.match(s0, /^[0-9a-f]{64}$/);
+    assert.match(s0 ?? '', /^[0-9a-f]{64}$/);
     assert.equal(await stamp(), s0, 'the same while nothing changes');
     const read = await reportStamp(id);
     assert.equal(read.inspection?.jobNo, `VIC-${tag}`, 'the row it was made from comes with it (the file header is printed from it)');

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { prisma } from './prisma';
+import { webBuildVersion } from './reportWebVersion';
 
 /**
  * A fingerprint of everything an inspection's report is made from, so a PDF or Word file made a little earlier can be handed out again
@@ -12,8 +13,9 @@ import { prisma } from './prisma';
  * change to any of these gives a different fingerprint.
  *
  * Deliberately on the safe side: a change that would not show in the report (a template of another report type, say) also counts, which
- * only means the file is made again. What it cannot see is a new version of the website itself (the report's layout code); a file is kept
- * for at most 30 minutes (FILE_TTL_MS), so that window is short.
+ * only means the file is made again. It also covers the deployed website's build version (reportWebVersion.ts): the report's wording and
+ * layout are the website's code, so a web deploy gives every report a new fingerprint. When that version cannot be read there is no
+ * fingerprint (`stamp` undefined): the file is made again, and never handed out again (reportJobs.ts).
  *
  * Returns the inspection row it read as well: whatever the file prints from the row itself (the header and footer details) is to be taken
  * from that very read, so a file never carries a fingerprint newer than what it was made from. (The report page is opened afterwards, so
@@ -24,7 +26,7 @@ export async function reportStamp(inspectionId: string) {
     where: { id: inspectionId },
     include: { sections: { include: { damages: true }, orderBy: [{ order: 'asc' }, { id: 'asc' }] } },
   });
-  if (!inspection) return { stamp: 'missing', inspection: null };
+  if (!inspection) return { stamp: 'missing' as string | undefined, inspection: null };
   const userIds = [
     inspection.inspectorId,
     inspection.reviewerId,
@@ -33,7 +35,8 @@ export async function reportStamp(inspectionId: string) {
     inspection.lastSavedById,
     inspection.originalReviewerId,
   ].filter((v): v is string => !!v);
-  const [users, templates, baselineInspection, baselineReport, previousStage, photoDeletions] = await Promise.all([
+  const [web, users, templates, baselineInspection, baselineReport, previousStage, photoDeletions] = await Promise.all([
+    webBuildVersion(),
     prisma.user.findMany({ where: { id: { in: [...new Set(userIds)] } }, select: { id: true, updatedAt: true }, orderBy: { id: 'asc' } }),
     prisma.inspectionTemplate.aggregate({ _max: { updatedAt: true }, _count: { _all: true } }),
     inspection.baselineInspectionId
@@ -48,7 +51,9 @@ export async function reportStamp(inspectionId: string) {
   ]);
   // Added only while it has deleted photos, so every other fingerprint stays the same.
   const deletions = photoDeletions.length ? { photoDeletions } : {};
-  return { stamp: stampOf({ v: 1, inspection, users, templates, baselineInspection, baselineReport, previousStage, ...deletions }), inspection };
+  // No website version, no fingerprint: an earlier file may have been made by another build of the website.
+  if (!web) return { stamp: undefined as string | undefined, inspection };
+  return { stamp: stampOf({ v: 2, web, inspection, users, templates, baselineInspection, baselineReport, previousStage, ...deletions }) as string | undefined, inspection };
 }
 
 /** The fingerprint of a value: dates as their time, everything else as JSON. */

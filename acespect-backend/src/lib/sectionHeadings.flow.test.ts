@@ -19,6 +19,8 @@ test('set, reset, who may, audited, and the zips are named by it', { skip }, asy
   const { webService } = await import('../modules/web/web.service');
   const { inspectionsService } = await import('../modules/inspections/inspections.service');
   const { reportStamp } = await import('./reportStamp');
+  // No website runs in this test: its build version, as the deployed site's version.json would give it (reportWebVersion.ts).
+  (await import('./reportWebVersion')).reportWebVersion.read = async () => 'abc0000000000000001';
 
   const tag = `sh${Date.now()}${Math.floor(Math.random() * 1000)}`;
   const user = (role: string, n: string) => prisma.user.create({ data: { email: `${tag}-${n}@example.test`, name: `${n} ${tag}`, role: role as never, passwordHash: 'x' } });

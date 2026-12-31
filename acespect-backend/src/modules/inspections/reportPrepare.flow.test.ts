@@ -19,6 +19,8 @@ async function setUp() {
   process.env.JWT_ACCESS_SECRET ||= 'x'.repeat(32);
   process.env.JWT_REFRESH_SECRET ||= 'y'.repeat(32);
   const { prisma } = await import('../../lib/prisma');
+  // No website runs in this test: its build version, as the deployed site's version.json would give it (reportWebVersion.ts).
+  (await import('../../lib/reportWebVersion')).reportWebVersion.read = async () => 'abc0000000000000001';
   const { createApp } = await import('../../app');
   const { signAccessToken } = await import('../../utils/jwt');
   const { reportMakers } = await import('./reportStart');
@@ -239,6 +241,78 @@ test('nothing is made while the report is locked by a final version, when it is 
     reportLock.countListed = count;
     if (before === undefined) delete process.env.REPORT_PREPARE;
     else process.env.REPORT_PREPARE = before;
+    await t.cleanUp();
+  }
+});
+
+test('a web deploy: a file made by the earlier website is not handed out after it; a website version that cannot be read: made again, and the asker still gets it', { skip }, async () => {
+  const t = await setUp();
+  const { reportWebVersion } = await import('../../lib/reportWebVersion');
+  const { reportStamp } = await import('../../lib/reportStamp');
+  const ask = async (format: 'pdf' | 'docx') => {
+    const res = await fetch(`${t.base}/inspections/${t.id}/report-jobs`, { method: 'POST', headers: t.headers, body: JSON.stringify({ format }) });
+    return ((await res.json()) as { job: { id: string; reused?: boolean; state: string } }).job;
+  };
+  const download = (jobId: string) => fetch(`${t.base}/inspections/${t.id}/report-jobs/${jobId}/file`, { headers: t.headers });
+  try {
+    await t.prisma.section.updateMany({ where: { inspectionId: t.id }, data: { reviewStatus: 'APPROVED' } });
+    const v1 = (await reportStamp(t.id)).stamp;
+    assert.ok(v1);
+    const first = await ask('pdf');
+    await t.until(1, 'PDF');
+    t.calls[0]!.finish();
+    await t.settle();
+    assert.equal((await ask('pdf')).reused, true, 'the same website: handed out again');
+
+    // The website is deployed again: a new fingerprint, and the earlier file is not handed out.
+    reportWebVersion.read = async () => 'abc0000000000000002';
+    assert.notEqual((await reportStamp(t.id)).stamp, v1);
+    const after = await ask('pdf');
+    assert.notEqual(after.reused, true);
+    assert.notEqual(after.id, first.id);
+    await t.until(2, 'PDF made again after the deploy');
+    t.calls[1]!.finish();
+    await t.settle();
+
+    // Deployed while a file is being made: that file is out of date.
+    const during = await ask('docx');
+    await t.until(3, 'Word');
+    reportWebVersion.read = async () => 'abc0000000000000003';
+    t.calls[2]!.finish();
+    await t.settle();
+    assert.equal(((await (await download(during.id)).json()) as { error: { code: string } }).error.code, 'REPORT_OUTDATED');
+
+    // The version cannot be read: no fingerprint; each request makes the file, and the person who asked gets it.
+    reportWebVersion.read = async () => null;
+    assert.equal((await reportStamp(t.id)).stamp, undefined);
+    const blind = await ask('pdf');
+    await t.until(4, 'PDF without a website version');
+    t.calls[3]!.finish();
+    await t.settle();
+    const got = await download(blind.id);
+    assert.equal(got.status, 200, 'the person who asked gets the file');
+    assert.equal(Buffer.from(await got.arrayBuffer()).toString(), 'pdf file');
+    const again = await ask('pdf');
+    assert.notEqual(again.reused, true, 'but it is never handed out again');
+    await t.until(5, 'made again');
+    t.calls[4]!.finish();
+    await t.settle();
+
+    // Readable when the job starts, unreadable when it is done: given to the asker, never handed out again.
+    reportWebVersion.read = async () => 'abc0000000000000003';
+    const half = await ask('docx');
+    await t.until(6, 'Word');
+    reportWebVersion.read = async () => null;
+    t.calls[5]!.finish();
+    await t.settle();
+    assert.equal((await download(half.id)).status, 200);
+    reportWebVersion.read = async () => 'abc0000000000000003';
+    assert.notEqual((await ask('docx')).reused, true);
+    await t.until(7, 'made again');
+    t.calls[6]!.finish();
+    await t.settle();
+  } finally {
+    reportWebVersion.read = async () => 'abc0000000000000001';
     await t.cleanUp();
   }
 });

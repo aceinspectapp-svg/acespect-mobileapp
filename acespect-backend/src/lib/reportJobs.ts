@@ -141,7 +141,11 @@ export function startReportJob(input: {
   meta?: Record<string, unknown>;
   /** The fingerprint of the inspection now (reportStamp.ts). Without one the job is neither handed out again nor joined by one with. */
   stamp?: string;
-  /** The fingerprint again, taken when the file is done: a different one marks the job `outdated`. A failure to read it does too. */
+  /**
+   * The fingerprint again, taken when the file is done: a different one marks the job `outdated`. One that cannot be taken (undefined:
+   * the website version or the database could not be read) leaves the job without a fingerprint, so its file goes to whoever asked for it
+   * but is never handed out again.
+   */
   stampNow?: () => Promise<string | undefined>;
   make: MakeReport;
 }): { job: ReportJob; joined: boolean; reused?: boolean } {
@@ -188,9 +192,11 @@ export function startReportJob(input: {
       // Checked before the job is marked done, so it is never handed out in between.
       if (input.stamp && input.stampNow) {
         const now = await input.stampNow().catch(() => undefined);
-        if (now !== input.stamp) {
+        if (now === undefined) {
+          delete job.stamp;
+        } else if (now !== input.stamp) {
           job.outdated = true;
-          console.warn(`[report] ${job.format} ${job.inspectionId}: the inspection changed while the file was being made; it is not handed out`);
+          console.warn(`[report] ${job.format} ${job.inspectionId}: the inspection or the website changed while the file was being made; it is not handed out`);
         }
       }
       job.state = 'done';

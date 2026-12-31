@@ -1,4 +1,7 @@
 {
+  "routes": [
+    { "route": "/version.json", "headers": { "cache-control": "no-store" } }
+  ],
   "navigationFallback": {
     "rewrite": "/index.html",
     "exclude": ["/assets/*", "/*.{css,js,png,jpg,jpeg,gif,svg,ico,webp,woff,woff2,json,txt}"]
