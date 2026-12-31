@@ -241,7 +241,7 @@ export function InspectionSectionsScreen({
           </View>
         )}
         {sectionGroups.map((group) => (
-          <View key={group.title}>
+          <View key={group.sections[0]?.id ?? group.title}>
             <Text style={styles.groupTitle}>{group.title.toUpperCase()}</Text>
             {group.sections.map((section) => {
               const status = sectionStatus(section);

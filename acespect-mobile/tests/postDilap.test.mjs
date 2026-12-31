@@ -420,7 +420,7 @@ const obscured = (ui) => ui.find((n) => n.type?.name === 'ChipMultiSelectFieldRe
 test('what is in the way now: the buttons of the ordinary form, "Not obscured" alone, or typed', async () => {
   const ui = await openJob({ app: { key: 'driveway' } });
   await ui.openSection();
-  assert.deepEqual(obscured(ui), ['Not obscured', 'Vegetation', 'Parked car', 'Trailer', 'Caravan', 'Stored goods', 'Other']);
+  assert.deepEqual(obscured(ui), ['Not obscured', 'Vegetation', 'Leaf litter', 'Parked car', 'Trailer', 'Caravan', 'Stored goods', 'Other']);
   for (const p of ui.paragraphs()) await ui.tap('No visible significant change', p);
   assert.deepEqual(await ui.missing(), ['Is the area obscured now?']);
   await ui.tap('Parked car');
@@ -458,6 +458,63 @@ for (const [property, first, buttons, where, example] of [
     await ui.stop();
   });
 }
+
+test('each kind of area has what its template names in the way of it, and every button of the ordinary form', async () => {
+  const ui = await startApp();
+  const of = (property, extra) => ui.obscuredOptions(property, section('x', 'Area', extra));
+  for (const [property, title, named, extra] of [
+    ['residential_house', 'Driveway', ['Parked car', 'Vegetation', 'Leaf litter', 'Stored goods'], { app: { key: 'driveway' } }],
+    ['residential_house', 'Paving', ['Parked car', 'Vegetation', 'Leaf litter', 'Stored goods'], { app: { key: 'paving_paths' } }],
+    ['residential_house', 'Pool / Spa', ['Water'], { app: { key: 'pool_spa' } }],
+    ['residential_house', 'Decking', ['Pot plants', 'Outdoor furniture', 'Stored goods'], {}],
+    ['residential_house', 'Balcony', ['Furniture', 'Pot plants', 'Stored goods'], { group: 'INTERNAL', level: 'First Floor' }],
+    ['apartment', 'Unit 3', ['Shelving', 'Work benches', 'Equipment', 'Machinery', 'Stored goods', 'Pallets'], { group: 'INTERNAL' }],
+    ['commercial_properties', 'Paving / Parking areas / Basement car parks', ['Parked cars', 'Vegetation', 'Stored goods'], { app: { key: 'paving_paths' } }],
+    ['commercial_properties', 'Warehouse', ['Shelving', 'Bench', 'Equipment / machinery', 'Stored goods', 'Pallets'], { group: 'WAREHOUSE AND PRODUCTION AREAS - FLOORS', band: 'INTERNAL' }],
+    ['commercial_properties', 'WAREHOUSE ROOF UNDERSIDE AND FRAME', ['Sarking'], { group: 'WAREHOUSE ROOF UNDERSIDE AND FRAME', band: 'INTERNAL' }],
+    ['commercial_properties', 'Reception', ['Furniture', 'Shelving'], { group: 'OFFICES AND STAFF FACILITIES', band: 'INTERNAL' }],
+    ['public_assets', 'Footpaths and Crossovers', ['Leaf litter', 'Overgrown grass'], { app: { key: 'paving_paths' } }],
+    ['public_assets', 'Kerbs and Channel', ['Overgrown grass', 'Parked vehicles'], { group: 'PART A: FRONTAGE' }],
+  ]) {
+    const buttons = of(property, { title, ...extra });
+    assert.deepEqual(named.filter((b) => !buttons.includes(b)), [], `${property}, ${title}`);
+    assert.equal(new Set(buttons).size, buttons.length);
+  }
+  assert.ok(!of('residential_house', { title: 'Fences' }).includes('Water') && !of('commercial_properties', { title: 'Office wall' }).includes('Sarking'));
+  // (The one combined answer of old, "Parked cars / trailer / caravan", is three buttons.)
+  const obstructions = (fields) => (fields ?? []).flatMap((f) => [...(/obscured|obstruct/i.test(`${f.key} ${f.label}`) ? (f.options ?? []).map((o) => o.label) : []), ...obstructions(f.itemFields)]);
+  const surveyed = { residential_house: 8, apartment: 3, commercial_properties: 7 };
+  for (const [property, areas] of Object.entries(surveyed)) {
+    const forms = new Map();
+    for (const t of TEMPLATES.filter((x) => x.inspectionType === 'dilapidation' && x.propertyType === property)) if ((forms.get(t.sectionKey)?.version ?? -1) < t.version) forms.set(t.sectionKey, t);
+    const asked = ['driveway', 'paving_paths', 'fences', 'retaining_walls', 'garage_carport_sheds', 'elevations', 'internal_areas', ...(property === 'residential_house' ? ['pool_spa'] : [])];
+    const lists = asked.map((key) => [key, [...new Set(obstructions(forms.get(key)?.fields))].filter((b) => !/^(?:Not obscured|Other)$| \/ trailer \/ /.test(b))]).filter(([, list]) => list.length);
+    assert.ok(lists.length >= areas, `${property}: ${lists.length} areas`);
+    for (const [key, list] of lists) {
+      const inside = key === 'internal_areas';
+      assert.deepEqual(list.filter((b) => !of(property, inside ? { group: 'INTERNAL' } : { app: { key } }).includes(b)), [], `${property}, ${key}`);
+    }
+  }
+  await ui.stop();
+});
+
+test('a Commercial report: its parts are the headings of the list, each area named with its floor', async () => {
+  const ui = await startApp();
+  const inside = (id, group, title, level) => section(id, title, { group, band: 'INTERNAL', ...(level ? { level, levelBelow: true } : {}) });
+  const FLOORS = 'WAREHOUSE AND PRODUCTION AREAS - FLOORS';
+  const original = { id: 'o1', meta: {}, sections: [
+    section('d', 'Driveway'), section('k', 'Kitchen', { group: 'INTERNAL', level: 'Ground Floor' }), inside('w0', FLOORS, 'Warehouse', 'Ground Floor'), inside('w1', FLOORS, 'Warehouse', 'First Floor'),
+    inside('r', 'WAREHOUSE ROOF UNDERSIDE AND FRAME', 'WAREHOUSE ROOF UNDERSIDE AND FRAME'), inside('o', 'OFFICES AND STAFF FACILITIES', 'Office', 'Ground Floor'),
+  ] };
+  const groups = ui.postDilapGroups(original).slice(2, -2);
+  assert.deepEqual(groups.map((g) => [g.title, ...g.sections.map((s) => s.title)]), [
+    ['EXTERNAL', 'Driveway'], ['INTERNAL · Ground Floor', 'Kitchen'], [FLOORS, 'Warehouse (Ground Floor)', 'Warehouse (First Floor)'],
+    ['WAREHOUSE ROOF UNDERSIDE AND FRAME', 'WAREHOUSE ROOF UNDERSIDE AND FRAME'], ['OFFICES AND STAFF FACILITIES', 'Office (Ground Floor)'],
+  ]);
+  // The screen and the office get the same name.
+  assert.equal(groups[2].sections[1].routeParams.title, 'Warehouse (First Floor)');
+  await ui.stop();
+});
 
 test('Job Information: only a post-dilapidation of public assets has no business name or signage', async () => {
   const ui = await startApp();

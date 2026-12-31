@@ -1,7 +1,7 @@
 import type { FormSection } from "../mockData";
 import type { InspectionOriginal } from "../postDilapApi";
 import type { BaselineMeta, BaselineParagraph, BaselinePhoto, BaselineSection, NewObservation, ParagraphAnswer, ParagraphStatus, PostDilapAnswers, PreExisting } from "../postDilapTypes";
-import { article, capitalize, joinList, LOCATION_STARTS_WITH_PREPOSITION_RE, lower, obstructionPhrase, stripKeepMarks, typedCase, typedPhrase, withThe } from "../wording/shared";
+import { article, capitalize, joinList, KEEP_CAPITAL, LOCATION_STARTS_WITH_PREPOSITION_RE, lower, obstructionPhrase, stripKeepMarks, typedCase, typedPhrase, withThe } from "../wording/shared";
 
 /**
  * Post-dilapidation report wording, as Houspect's three office templates set it out (ACESPECT Post Dilapidation Office Template Nov 2026,
@@ -82,10 +82,12 @@ export function typedSentences(typed: string | undefined): string {
 
 /**
  * A line of an ordinary section in a post-dilapidation report: an area the inspector added, or this inspection's own notes. The template has
- * no condition labels (the area's sentence says its condition), and what was typed reads as sentences.
+ * no condition labels (the area's sentence says its condition), no note that says what kind of inspection this is ("Post project?" in the
+ * notes of a commercial property: the title and the scope say it), and what was typed reads as sentences.
  */
-export function ordinaryLine(line: string): string {
-  if (line.startsWith("COND::")) return "";
+export function ordinaryLine(saved: string): string {
+  if (saved.startsWith("COND::")) return "";
+  const line = saved.replace(/^This is a (?:pre|post)-project inspection\.(?:\s+|$)/i, ""); // (what follows it in the same paragraph stays)
   const mark = /^DEFECT::\d+::/.exec(line)?.[0] ?? "";
   return !mark && /^[A-Z]+::/.test(line) ? line : mark + typedSentences(line.slice(mark.length));
 }
@@ -247,11 +249,38 @@ function thereIs(phrase: string): string {
   return `there ${isPlural(phrase) ? "are" : "is"} ${bare ? "" : `${article(phrase)} `}${phrase}`;
 }
 
-/** "At the south end" / "Above the front window" / "" when no place was given. */
+/**
+ * A place as it was typed, each part of it on its own ("Warehouse, North wall" -> "warehouse, north wall"). A street number reads as the
+ * templates have it ("at No. 9"), also when only the number was typed: public assets are asked for the street number.
+ */
+function placeWords(typed: string | undefined): string {
+  const text = typedPhrase(typed ?? "").replace(/^[\s,\u2013-]+|[\s,\u2013-]+$/g, "");
+  if (/^\d+[a-z]?$/i.test(text)) return `No. ${text}`;
+  return text
+    .replace(/(\d[A-Z]|(?<=\s)[A-Z])(?![\w'])|\b([A-Z]{1,2})(?=\d)/g, `$1$2${KEEP_CAPITAL}`) // "12A Smith Street", "Block B", "Column C4"
+    .split(/(\s*,\s*(?!\d{3}\b)|\s+[-\u2013]\s+)/)
+    .map((part, i) => (i % 2 ? part : inside(part)))
+    .join("")
+    .replace(/\bno\.?\s*(?=\d)/gi, "No. ");
+}
+
+const PART_ENDS = String.raw`(?=$|,|\s[-\u2013]\s|\s(?:in|on|at|near|to|and|or|of|by|from|beside|behind|above|below|under|over|opposite|outside|inside|next|facing)\b)`;
+/** A name takes no "the": "At unit 3", "At No. 9", "At 12 Smith Street", "At both sides of the gate" -- but "At the level 2 corridor". */
+const IS_NAME = new RegExp([
+  String.raw`^(?:all|both|each|every|several|some|various|most|many|multiple|one|two|three|four|five|six)\b`,
+  String.raw`^(?:Nos?\.|\d[\d,.]*[A-Za-z]?(?:\s*[-\u2013/]\s*\d+[A-Za-z]?)?)\s`,
+  String.raw`^(?:(?!(?:of|in|on|at|to|near|by|from|the|and|or|between|outside|inside|opposite|behind|beside|above|below|under|over|facing|next)\s)[^\s,]+\s){1,4}(?:\d+[A-Za-z]?|[A-Z]{1,2}\d*)${PART_ENDS}`,
+  String.raw`^(?:[A-Z][\w']*\s)+(?:Street|St|Road|Rd|Avenue|Ave|Crescent|Cres|Parade|Grove|Boulevard)${PART_ENDS}`,
+].join("|"));
+const the = (words: string) => (IS_NAME.test(words) ? words : withThe(words));
+/** More ways to begin a place than the ordinary forms' own list has. */
+const BEGINS_A_PLACE = /^(?:by|against|to|from|towards?|beneath|underneath|alongside|throughout|halfway|midway)\s/i;
+
+/** "At the south end" / "Above the front window" / "At the warehouse, north wall," / "" when no place was given. */
 function atPlace(location: string | undefined): string {
-  const where = inside(location);
+  const where = placeWords(location);
   if (!where) return "";
-  return LOCATION_STARTS_WITH_PREPOSITION_RE.test(where) ? capitalize(where) : `At ${withThe(where)}`;
+  return `${LOCATION_STARTS_WITH_PREPOSITION_RE.test(where) || BEGINS_A_PLACE.test(where) ? capitalize(where) : `At ${the(where)}`}${/,(?!\d{3}\b)/.test(where) ? "," : ""}`;
 }
 
 /** What a new item is, as it was picked or typed: "" while "Other" is picked and nothing is typed for it. */
@@ -267,7 +296,7 @@ export function generatedObservation(o: NewObservation): string {
   let measured = "";
   if (typed === "missing" || SAYS_IS.test(typed)) {
     // "the vent cover is broken", "the downpipe is missing": the measurements stand on their own.
-    const what = element ? withThe(element) : "an item";
+    const what = element ? the(element) : "an item";
     said = typed === "missing" ? `${what} ${isPlural(what) ? "are" : "is"} missing`
       : /^(?:is|are|was|were|has|have)\b/i.test(typed) ? `${what} ${typed}`
       : HAS_ARTICLE.test(typed) || /^there\b/i.test(typed) ? typed : `the ${typed}`;
@@ -276,7 +305,7 @@ export function generatedObservation(o: NewObservation): string {
     const phrase = ITEM_PHRASE[typed];
     // The element, unless the place or the typed words name it already ("at the southwest corner downpipe there are dents").
     const named = `${place} ${typed}`.toLowerCase();
-    const to = element && !named.includes(element.toLowerCase()) ? ` to ${withThe(element)}` : "";
+    const to = element && !named.includes(element.toLowerCase()) ? ` to ${the(element)}` : "";
     said = `${phrase ? `there is ${phrase}` : typed ? thereIs(typed) : "there is a new item"}${to}${dims ? ` approximately ${dims}` : ""}`;
   }
   return join(sentence(join(place, said)), measured, typedSentences(o.notes), o.preExisting ? PRE_EXISTING_SENTENCE[o.preExisting] : "");
@@ -296,7 +325,8 @@ const typedObscured = (t: string) => inside(t.replace(/^\s*sections?\s+(?:were\s
 export function obscuredWords(a: PostDilapAnswers | undefined): string {
   if (!a?.obscuredNow) return typedObscured(a?.obscuredBy ?? "");
   const picked = a.obscuredNow.filter((v) => v !== NOT_OBSCURED && v !== "other");
-  return joinList(picked.map((v) => (v.startsWith(OTHER) ? typedObscured(v.slice(OTHER.length)) : obstructionPhrase(v))).filter(Boolean));
+  // "Equipment / machinery" is two things in the sentence, as in the ordinary report of a commercial property.
+  return joinList(picked.flatMap((v) => (v.startsWith(OTHER) ? [typedObscured(v.slice(OTHER.length))] : obstructionPhrase(v).split(/\s+\/\s+/))).filter(Boolean));
 }
 
 /** "Sections were obscured by stored goods." -- the original reports' own phrase. */
@@ -472,9 +502,32 @@ export const onlyPrinted = (s: BaselineSection): boolean =>
 /** The previous report's NOTES: an opinion is given on them like on every other section; they print under the one NOTES heading at the end. */
 export const isNotes = (s: Pick<BaselineSection, "group">): boolean => /^NOTES?$/i.test(s.group ?? "");
 
-/** An original section in a list of sections: "Kitchen (Ground Floor)". */
-export const originalSectionName = (s: Pick<BaselineSection, "group" | "title" | "level">): string =>
-  isNotes(s) ? "Notes of the previous report" : s.level ? `${s.title} (${s.level})` : s.title;
+/** Outside or inside: the band a section stands in, also under a heading of its own in it ("OFFICES AND STAFF FACILITIES"). */
+export const bandOf = (s: Pick<BaselineSection, "group" | "band">): string => (s.band ?? s.group).toUpperCase();
+/** The heading sections are listed under: "INTERNAL · Ground Floor". A floor that stands under its area is not part of it. */
+export const groupOf = (s: Pick<BaselineSection, "group" | "level" | "levelBelow">): string => `${s.group}${s.level && !s.levelBelow ? ` \u00b7 ${s.level}` : ""}`;
+/** What a section is called there: "Kitchen", "Warehouse (Ground Floor)". */
+export const titleOf = (s: Pick<BaselineSection, "title" | "level" | "levelBelow">): string => (s.level && s.levelBelow ? `${s.title} (${s.level})` : s.title);
+
+/** An original section in a list of sections alone: "Kitchen (Ground Floor)", "Warehouse - floors (Ground Floor)". */
+export function originalSectionName(s: Pick<BaselineSection, "group" | "band" | "title" | "level">): string {
+  if (isNotes(s)) return "Notes of the previous report";
+  // "WAREHOUSE AND PRODUCTION AREAS - FLOORS": the same areas stand under "... - WALLS, WINDOWS AND DOORS" as well.
+  const of = s.band && s.title.toUpperCase() !== s.group.toUpperCase() ? / - (.+)$/.exec(s.group)?.[1] : undefined;
+  return `${s.title}${of ? ` - ${of.toLowerCase()}` : ""}${s.level ? ` (${s.level})` : ""}`;
+}
+
+/** Those names by section key: the phone sends "Bathroom" for the one on each floor. Still the same name: with its heading. */
+export function originalNames(original: Pick<InspectionOriginal, "sections">): Map<string, string> {
+  const all = original.sections.map(originalSectionName);
+  return new Map(original.sections.map((s, i) => [`${POST_DILAP_PREFIX}${s.id}`, all.indexOf(all[i]!) === all.lastIndexOf(all[i]!) ? all[i]! : `${all[i]} \u00b7 ${s.group}`]));
+}
+
+/** An inspection with its sections under those names. */
+export function withOriginalNames<T extends { sections: FormSection[] }>(inspection: T, original: Pick<InspectionOriginal, "sections">): T {
+  const names = originalNames(original);
+  return { ...inspection, sections: inspection.sections.map((s) => { const name = names.get(s.key ?? s.id); return name ? { ...s, name } : s; }) };
+}
 
 /** A section with nothing in it prints nothing, not even its heading. */
 export const saysSomething = (m: SectionModel): boolean => m.paragraphs.length + m.observations.length + m.allPhotos.length > 0 || !!m.obscured;
@@ -506,8 +559,17 @@ export function modelFor(original: InspectionOriginal, s: Pick<FormSection, "id"
   return sectionModel(section, answers, { excluded: new Set((s.excludedPhotoUrls ?? []).map((u) => u.split("?")[0]!)), third: !!original.meta.firstReport });
 }
 
-/** An area the inspector added that the original did not have (a custom section): inside or outside? */
-export const isInternalArea = (s: Pick<FormSection, "key" | "name">): boolean => /internal|room|kitchen|bath|bed|laundry|living|toilet|ensuite|hall|office|gym|stair|lounge|dining|study/i.test(`${s.key ?? ""} ${s.name ?? ""}`);
+const OUTSIDE = /external|outside|garage|carport|car ?park|parking|driveway|yard|garden|shed|fence|pergola/i;
+const INSIDE = new RegExp([
+  "internal|room|kitchen|bath|bed|laundry|living|toilet|ensuite|hall|office|gym|stair|lounge|dining|study|basement|cellar|attic|pantry|wardrobe",
+  "corridor|passage|foyer|reception|lobby|landing|warehouse|production|mezzanine|amenities", // apartment buildings and commercial properties
+  String.raw`\b(?:unit|apartment|flat|suite|shop|tenancy|level) \d`,
+].join("|"), "i");
+/** An area the inspector added that the original did not have (a custom section), by its name: inside ("Unit 5", "Mezzanine") or outside ("Garden shed")? */
+export const isInternalArea = (s: Pick<FormSection, "key" | "name">): boolean => {
+  const name = `${s.key ?? ""} ${s.name ?? ""}`;
+  return INSIDE.test(name) && !OUTSIDE.test(name);
+};
 
 /** What the phone asks a comment for with these answers ("Changed" says nothing without what has changed: a comment, or a new defect). */
 const COMMENT_ON: Partial<Record<ParagraphStatus, string>> = { changed: "what has changed", removed: "what was removed", inspected_now: "what was seen" };
@@ -643,6 +705,8 @@ export function scopeParagraphs(o: Original, photoCount: number, v: TemplateVari
       : { text: `The initial observations in ${originalReportPhrase(o)}, are provided followed by`, bold: latest };
   const added = typedSentences(o.meta.extras?.scopeChanges);
   const changes: ScopeParagraph[] = added || found ? [{ text: added, bold: found }] : [];
+  // "... to the following two areas:" points at the parts further down: an addition printed right after the colon would read as those areas.
+  if (changes.length && rest.length) rest[rest.length - 1] = rest[rest.length - 1]!.replace(/:$/, ".");
   return [
     { text: works },
     ...(v.publicAssets

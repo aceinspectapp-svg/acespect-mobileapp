@@ -50,8 +50,12 @@ export interface BaselineSection {
   id: string;
   /** "EXTERNAL", "INTERNAL", ... as printed (ALL CAPS group heading). */
   group: string;
+  /** "EXTERNAL" or "INTERNAL", when the group is a heading of its own inside it ("OFFICES AND STAFF FACILITIES" of a Commercial report). */
+  band?: string;
   /** "Ground Floor" / "First Floor" when the original splits by level. */
   level?: string;
+  /** The level stands under the title ("Warehouse", then "Ground Floor": a Commercial report), not above the rooms. */
+  levelBelow?: boolean;
   /** A heading the section sits under, e.g. "Main structure" for "Front Elevation (south)". */
   parent?: string;
   title: string;

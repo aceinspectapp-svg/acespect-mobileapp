@@ -50,6 +50,16 @@ describe("an area the inspector added", () => {
     });
   }
 
+  it("post-dilapidation of public assets: the notes without their question, whatever was typed", async () => {
+    const { label } = snapshot.filter((t) => t.inspectionType === "dilapidation" && t.propertyType === "public_assets" && t.sectionKey === "notes").at(-1).fields[0];
+    const now = async (typed, over) => {
+      const notes = { id: "n", key: "notes", name: "Notes", reviewStatus: "pending", reportText: `${label}: ${typed}.`, fields: {}, answers: { publicAssetSafetyMatters: typed }, photos: [], damages: [] };
+      return (await composePhoneSections({ ...inspection("Dilapidation", "Public Assets"), sections: [notes], ...over })).inspection.sections[0].reportText;
+    };
+    assert.equal(await now("loose paver at the bus stop, a trip hazard", { baselineReportId: "o" }), "loose paver at the bus stop, a trip hazard.");
+    assert.match(await now("loose paver", {}), /^Any safety matters\?/); // an ordinary report keeps the text it has
+  });
+
   it("a type without that form keeps the text it has", async () => {
     const i = inspection("Pre-Purchase", "Residential House");
     const { inspection: now, changed } = await composePhoneSections(i);

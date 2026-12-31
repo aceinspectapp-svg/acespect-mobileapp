@@ -105,6 +105,77 @@ describe('splitting an original dilapidation report', () => {
   });
 });
 
+/**
+ * What the reader makes of the findings of a report: "# X" a heading, ">" the line with the photo numbers, "=" a heading right under the
+ * one before it, the rest are paragraphs. Each section as "INTERNAL > group / floor / title (floor below it): paragraphs".
+ */
+async function outline(lines: string[], about = 'The property is a building.'): Promise<string[]> {
+  const pdf = await testReport(({ doc, page, bold, body }) => {
+    page();
+    page();
+    bold('DESCRIPTION AND OVERVIEW');
+    body(about);
+    doc.moveDown();
+    bold('SCOPE OF INSPECTION AND COMMENTS');
+    body('The scope is the site.');
+    page();
+    for (const l of lines) {
+      if (l === '>') body('Please refer to Photographs 0010 to 0012.');
+      else if (l.startsWith('= ')) bold(l.slice(2));
+      else {
+        doc.moveDown();
+        (l.startsWith('# ') ? bold : body)(l.replace(/^# /, ''));
+      }
+    }
+  });
+  return (await splitDilapidationPdf(pdf, store)).sections.map((s) =>
+    `${s.band ? `${s.band} > ` : ''}${[s.group, s.levelBelow ? '' : s.level, s.title].filter(Boolean).join(' / ')}${s.levelBelow ? ` (${s.level})` : ''}: ${s.paragraphs.length}${s.photoRef ? ' + photo line' : ''}`);
+}
+
+describe('the headings of each property type', () => {
+  const ok = 'Satisfactory condition with typical wear and tear.';
+  const layouts: [string, string[], string[]][] = [
+    ['House: rooms on their floors, a floor with words of its own among them',
+      ['# INTERNAL', '# Ground Floor', '# Lounge', ok, '# First Floor', 'The first floor was added in 2010.', '# Bedroom 1', ok, '# Basement', ok, '# Second Floor', '# Attic', ok],
+      ['INTERNAL / Ground Floor / Lounge: 1', 'INTERNAL / First Floor: 1', 'INTERNAL / First Floor / Bedroom 1: 1', 'INTERNAL / Basement: 1', 'INTERNAL / Second Floor / Attic: 1']],
+    ['House: a room with only photos is not the area of the floor after it',
+      ['# INTERNAL', '# Entry', '>', '# First Floor', '# Bedroom 1', ok],
+      ['INTERNAL / Entry: 0 + photo line', 'INTERNAL / First Floor / Bedroom 1: 1']],
+    ['Apartment: units on a floor',
+      ['# INTERNAL', '# First Floor', '# Unit 3', '# Bedroom', ok, '# Bathroom', ok, '# Unit 4', '# Bedroom', ok, '# Second Floor', '# Stairwell / Landing', ok],
+      ['INTERNAL / First Floor - Unit 3 / Bedroom: 1', 'INTERNAL / First Floor - Unit 3 / Bathroom: 1', 'INTERNAL / First Floor - Unit 4 / Bedroom: 1', 'INTERNAL / Second Floor / Stairwell / Landing: 1']],
+    ['Apartment: floors in a unit',
+      ['# INTERNAL', '# Unit 3', '# Ground Floor', '# Kitchen', ok, '# First Floor', '# Bedroom', ok, '# Unit 4', '# Ground Floor', '# Kitchen', ok],
+      ['INTERNAL / Unit 3 - Ground Floor / Kitchen: 1', 'INTERNAL / Unit 3 - First Floor / Bedroom: 1', 'INTERNAL / Unit 4 - Ground Floor / Kitchen: 1']],
+    ['Commercial: the floors under each area, inside INTERNAL',
+      ['# EXTERNAL', '# Driveway', ok, '# INTERNAL', '# WAREHOUSE AND PRODUCTION AREAS - WALLS, WINDOWS AND DOORS', '# Warehouse', '>', '# Ground Floor', ok, 'A crack.', '# First Floor', ok, '# Production Area', '>', '# Ground Floor', ok,
+        '# WAREHOUSE ROOF UNDERSIDE AND FRAME', '>', ok, '# NOTES', 'The lift room was locked.'],
+      ['EXTERNAL / Driveway: 1', 'INTERNAL > WAREHOUSE AND PRODUCTION AREAS - WALLS, WINDOWS AND DOORS / Warehouse (Ground Floor): 2 + photo line', 'INTERNAL > WAREHOUSE AND PRODUCTION AREAS - WALLS, WINDOWS AND DOORS / Warehouse (First Floor): 1',
+        'INTERNAL > WAREHOUSE AND PRODUCTION AREAS - WALLS, WINDOWS AND DOORS / Production Area (Ground Floor): 1 + photo line', 'INTERNAL > WAREHOUSE ROOF UNDERSIDE AND FRAME / WAREHOUSE ROOF UNDERSIDE AND FRAME: 1 + photo line', 'NOTES / NOTES: 1']],
+    ['Commercial: an area with words of its own before its floors, one without floors, one with a floor left empty',
+      ['# INTERNAL', '# OFFICES AND STAFF FACILITIES', '# Offices', '>', ok, '# Ground Floor', ok, '# First Floor', ok, '# Toilets', ok, '# Staff Rooms / Kitchens', '>', '# Ground Floor', '# First Floor', ok],
+      ['INTERNAL > OFFICES AND STAFF FACILITIES / Offices: 1 + photo line', 'INTERNAL > OFFICES AND STAFF FACILITIES / Offices (Ground Floor): 1', 'INTERNAL > OFFICES AND STAFF FACILITIES / Offices (First Floor): 1',
+        'INTERNAL > OFFICES AND STAFF FACILITIES / Toilets: 1', 'INTERNAL > OFFICES AND STAFF FACILITIES / Staff Rooms / Kitchens (First Floor): 1 + photo line']],
+    ['Commercial: rooms under the floors, as in the other templates',
+      ['# INTERNAL', '# OFFICES AND STAFF FACILITIES', '# Ground Floor', '# Reception', ok, '# First Floor', '# Office 1', ok, '# Office 2', ok],
+      ['INTERNAL > OFFICES AND STAFF FACILITIES / Ground Floor / Reception: 1', 'INTERNAL > OFFICES AND STAFF FACILITIES / First Floor / Office 1: 1', 'INTERNAL > OFFICES AND STAFF FACILITIES / First Floor / Office 2: 1']],
+    ['a heading too long for its line goes on in the next one; the one right under a long heading does not',
+      ['# INTERNAL', '# WAREHOUSE AND PRODUCTION AREAS - WALLS, WINDOWS AND DOORS', '= Warehouse', ok, '# WAREHOUSE AND PRODUCTION AREAS - WALLS, WINDOWS, ROLLER DOORS AND LOADING BAYS', ok],
+      ['INTERNAL > WAREHOUSE AND PRODUCTION AREAS - WALLS, WINDOWS AND DOORS / Warehouse: 1', 'INTERNAL > WAREHOUSE AND PRODUCTION AREAS - WALLS, WINDOWS, ROLLER DOORS AND LOADING BAYS / WAREHOUSE AND PRODUCTION AREAS - WALLS, WINDOWS, ROLLER DOORS AND LOADING BAYS: 1']],
+  ];
+  for (const [name, lines, expected] of layouts) it(name, async () => assert.deepEqual(await outline(lines), expected));
+
+  it('Public Assets: the parts, also with long names', async () => {
+    assert.deepEqual(await outline([
+      '# PART A: FRONTAGE TO PROJECT SITE AT SMITH STREET FROM NO. 14 TO THE CORNER OF MAIN ROAD', 'The following observations commenced from the south end.', '# Footpaths and Crossovers', ok,
+      '# Part B: Laneway or road to the side or rear of the project site, from no. 14 to Main Road', '= Laneway surface', ok,
+    ], 'The inspection is for Public Assets to Smith Street.'), [
+      'PART A: FRONTAGE TO PROJECT SITE AT SMITH STREET FROM NO. 14 TO THE CORNER OF MAIN ROAD / Footpaths and Crossovers: 2',
+      'PART B: LANEWAY OR ROAD TO THE SIDE OR REAR OF THE PROJECT SITE, FROM NO. 14 TO MAIN ROAD / Laneway surface: 1',
+    ]);
+  });
+});
+
 describe('reading the wording', () => {
   it('reads photo numbers as written', () => {
     assert.deepEqual(photoRefsIn('Please refer to Photographs 0353, 0355 and 0356'), ['0353, 0355 and 0356']);
@@ -169,6 +240,14 @@ describe('suggesting the app section', () => {
     assert.deepEqual(suggestAppSection({ group: 'EXTERNAL', title: 'Roof Covering' }), { key: 'roof_chimneys' });
     assert.deepEqual(suggestAppSection({ group: 'INTERNAL', title: 'Gym Area 1' }), { key: 'internal_areas', instance: 'Gym Area 1' });
     assert.equal(suggestAppSection({ group: 'EXTERNAL', title: 'Something else' }), undefined);
+  });
+  it('knows what is inside from the band, whatever word a room has in its name', () => {
+    const inside = (title: string) => suggestAppSection({ group: 'OFFICES AND STAFF FACILITIES', band: 'INTERNAL', title });
+    for (const title of ['Warehouse', 'WAREHOUSE ROOF UNDERSIDE AND FRAME', 'Pathology', 'Space 4', 'Production Area']) assert.deepEqual(inside(title), { key: 'internal_areas', instance: title });
+    assert.deepEqual([inside('Basement car park'), inside('Garage')], [{ key: 'paving_paths' }, { key: 'garage_carport_sheds' }], 'but these have their own');
+    const outside = (title: string) => suggestAppSection({ group: 'EXTERNAL', title })?.key;
+    assert.deepEqual(['Paving / Parking areas / Basement car parks', 'Garage/Carport/Loading Bay', 'Sheds / Loading dock and any other structures', 'Fences and Retaining Walls', 'Roof Covering and Chimney', 'Pool/Spa'].map(outside),
+      ['paving_paths', 'garage_carport_sheds', 'garage_carport_sheds', 'fences', 'roof_chimneys', 'pool_spa']);
   });
 });
 

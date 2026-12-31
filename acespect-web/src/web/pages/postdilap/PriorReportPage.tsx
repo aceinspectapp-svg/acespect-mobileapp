@@ -11,6 +11,7 @@ import { useAppData } from "../../data";
 import { plainDate, priorFileProblem, priorPdfPath } from "../../preparing";
 import { OriginalPane, SideBySide, type Place } from "../../postdilap/CompareWithOriginal";
 import { newId } from "../../postdilap/fromApp";
+import { groupOf, titleOf } from "../../postdilap/wording";
 import { APP_SECTIONS, PROPERTY_TYPES, postDilapApi, type Original } from "../../postDilapApi";
 import type { BaselineParagraph, BaselineParagraphKind, BaselinePhoto, BaselineSection, JobExtras } from "../../postDilapTypes";
 
@@ -257,10 +258,10 @@ export function PriorReportPage() {
           key={s.id} href={`#sec-${s.id}`} onClick={comparing ? (e) => { e.preventDefault(); goTo(s.id); } : undefined}
           style={{ display: "block", fontSize: 12, padding: "5px 6px", borderRadius: 6, color: "#1a2a4a", textDecoration: "none" }}
         >
-          {(i === 0 || edit.sections[i - 1]!.group !== s.group || edit.sections[i - 1]!.level !== s.level) && (
-            <div style={{ fontSize: 10, fontWeight: 700, color: "#94a3b8", marginTop: i ? 8 : 0 }}>{s.group}{s.level ? ` · ${s.level}` : ""}</div>
+          {(i === 0 || groupOf(edit.sections[i - 1]!) !== groupOf(s)) && (
+            <div style={{ fontSize: 10, fontWeight: 700, color: "#94a3b8", marginTop: i ? 8 : 0 }}>{groupOf(s)}</div>
           )}
-          {s.title}
+          {titleOf(s)}
           <span style={{ color: "#94a3b8" }}> · {s.paragraphs.length}/{photoCountOf(s)}</span>
           {!s.app && <span style={{ color: "#b45309" }}> ·?</span>}
         </a>
@@ -386,7 +387,7 @@ export function PriorReportPage() {
           {!checked && (
             <button
               style={{ ...btnGhost, alignSelf: "flex-start" }}
-              onClick={() => setSections((all) => [...all, { id: newId(), group: all[all.length - 1]?.group ?? "EXTERNAL", title: "New section", notInspected: false, photos: [], paragraphs: [], pages: [] }])}
+              onClick={() => setSections((all) => [...all, { id: newId(), group: all[all.length - 1]?.group ?? "EXTERNAL", band: all[all.length - 1]?.band, title: "New section", notInspected: false, photos: [], paragraphs: [], pages: [] }])}
             >
               + Add a section
             </button>

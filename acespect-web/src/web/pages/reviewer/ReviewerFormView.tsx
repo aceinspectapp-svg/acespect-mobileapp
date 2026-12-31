@@ -24,6 +24,7 @@ import { canChangeOfficeJob, oneLineAddress } from "../../officeJobs";
 import { getReportLock } from "../../finalReports";
 import { useAppData, useInspectionDetail } from "../../data";
 import { PostDilapPreview, PostDilapReviewPanel, isPostDilapKey, useInspectionOriginal } from "../../postdilap/PostDilapReport";
+import { withOriginalNames } from "../../postdilap/wording";
 import { AuditHistoryButton } from "../../components/AuditHistoryButton";
 import { StatusBadge } from "../../components/WebLayout";
 import { ReportCover } from "../../components/ReportCover";
@@ -104,10 +105,13 @@ function SectionListItem({
   pendingItems = [],
   mark = null,
   round = 0,
+  wholeName = false,
 }: {
   section: FormSection;
   isSelected: boolean;
   onClick: () => void;
+  /** The name over as many lines as it needs: the parts of an original report differ only at the end ("Warehouse - walls ... (First Floor)"). */
+  wholeName?: boolean;
   /** Changed / added by the inspector in the current review round (reviewRound.ts). */
   mark?: "changed" | "new" | null;
   round?: number;
@@ -142,14 +146,15 @@ function SectionListItem({
     >
       <span style={{ fontSize: "18px", lineHeight: 1, flexShrink: 0 }}>{section.icon}</span>
       <div style={{ flex: 1, overflow: "hidden" }}>
-        <p style={{
+        <p title={section.name} style={{
           fontSize: "13px",
           fontWeight: isSelected ? 600 : 500,
           color: isSelected ? "#2563eb" : "#1a2a4a",
           margin: 0,
           overflow: "hidden",
           textOverflow: "ellipsis",
-          whiteSpace: "nowrap",
+          whiteSpace: wholeName ? "normal" : "nowrap",
+          overflowWrap: wholeName ? "anywhere" : undefined, // "Garage/Carport/Loading Bay" has one long word
         }}>
           {section.name}
         </p>
@@ -946,7 +951,10 @@ export function ReviewerFormView() {
     getReportLock(id).then((l) => { if (live) setReportLocked(l); }).catch(() => { if (live) setReportLocked(null); });
     return () => { live = false; };
   }, [id]);
-  const { inspection, loadingDetail } = useInspectionDetail(id);
+  const { inspection: loaded, loadingDetail } = useInspectionDetail(id);
+  // Post-dilapidation made from an original report: its `pd_` sections are reviewed against the original's paragraphs (postdilap/).
+  const { original: postDilapOriginal } = useInspectionOriginal(loaded);
+  const inspection = useMemo(() => (loaded && postDilapOriginal ? withOriginalNames(loaded, postDilapOriginal) : loaded), [loaded, postDilapOriginal]);
   // Returned / sent back for review, round by round: the banner and the "New in round N" marks (reviewRound.ts).
   const [history, setHistory] = useState<InspectionHistory | null>(null);
   useEffect(() => {
@@ -959,8 +967,6 @@ export function ReviewerFormView() {
   const [areasW, setAreasW] = usePersistedWidth("reviewer.areasWidth", 220);
   const [reportW, setReportW] = usePersistedWidth("reviewer.reportWidth", 360);
   const constructionModel = useConstructionReport(inspection, { includeUnapproved: true });
-  // Post-dilapidation made from an original report: its `pd_` sections are reviewed against the original's paragraphs (postdilap/).
-  const { original: postDilapOriginal } = useInspectionOriginal(inspection);
 
   const [selectedSectionId, setSelectedSectionId] = useState<string>("");
   const [reviewComments, setReviewComments] = useState<Record<string, string>>({});
@@ -1965,6 +1971,7 @@ export function ReviewerFormView() {
                   pendingItems={pendingItemsFor(s)}
                   mark={changeMark(s, inspection.returnCount, resubmission?.addedKeys)}
                   round={inspection.returnCount ?? 0}
+                  wholeName={!!postDilapOriginal}
                 />
               ))
             )}

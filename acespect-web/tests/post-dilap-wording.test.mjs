@@ -229,6 +229,8 @@ describe("what is in the way now", () => {
     [{ obscuredNow: ["Vegetation"] }, "Sections were obscured by vegetation."],
     [{ obscuredNow: ["Parked car", "Vegetation", "other", "__other__:Sections were obscured by A skip."] }, "Sections were obscured by a parked car, vegetation and a skip."],
     [{ obscuredNow: ["Furniture", "other"] }, "Sections were obscured by furniture."],
+    [{ obscuredNow: ["Equipment / machinery"] }, "Sections were obscured by equipment and machinery."], // two things, as the ordinary Commercial report has them
+    [{ obscuredNow: ["Shelving", "Bench", "Equipment / machinery"] }, "Sections were obscured by shelving, a bench, equipment and machinery."],
     [{ obscuredNow: ["Not obscured"] }, ""],
     [{ obscuredNow: [] }, ""],
     [undefined, ""],
@@ -249,6 +251,30 @@ describe("what is in the way now", () => {
     const old = { baselineSectionId: "s1", obscuredBy: "plants" };
     assert.deepEqual(w.withObscured(old, "yes", "a skip"), { baselineSectionId: "s1", obscuredBy: undefined, obscuredNow: ["other", "__other__:a skip"] });
     assert.deepEqual(["no", "", "yes"].map((state) => w.withObscured(old, state).obscuredNow), [["Not obscured"], undefined, ["other"]]);
+  });
+});
+
+describe("the names of the original's sections", () => {
+  const at = (title, over = {}) => ({ ...section, id: title, group: "INTERNAL", title, ...over });
+  const FLOORS = { group: "WAREHOUSE AND PRODUCTION AREAS - FLOORS", band: "INTERNAL" };
+  const below = { level: "Ground Floor", levelBelow: true };
+  for (const [s, group, title, name] of [
+    [at("Fences", { group: "EXTERNAL" }), "EXTERNAL", "Fences", "Fences"],
+    [at("Kitchen", { level: "Ground Floor" }), "INTERNAL \u00b7 Ground Floor", "Kitchen", "Kitchen (Ground Floor)"],
+    // Commercial: the floor stands under the area, and the same areas come twice.
+    [at("Warehouse", { ...FLOORS, ...below }), FLOORS.group, "Warehouse (Ground Floor)", "Warehouse - floors (Ground Floor)"],
+    [at("Office", { group: "OFFICES AND STAFF FACILITIES", band: "INTERNAL", ...below }), "OFFICES AND STAFF FACILITIES", "Office (Ground Floor)", "Office (Ground Floor)"],
+    [at(FLOORS.group, FLOORS), FLOORS.group, FLOORS.group, FLOORS.group],
+    [at("Notes", { group: "NOTES" }), "NOTES", "Notes", "Notes of the previous report"],
+  ]) it(name, () => assert.deepEqual([w.groupOf(s), w.titleOf(s), w.originalSectionName(s)], [group, title, name]));
+
+  it("the reviewer's list has them, also for what the phone sent under a shorter name; the rest of the inspection is as it was", () => {
+    const rooms = [at("Bathroom", { id: "b0", level: "Ground Floor" }), at("Bathroom", { id: "b1", level: "First Floor" }), at("General photographs", { id: "g1", ...FLOORS, group: "WAREHOUSE" }), at("General photographs", { id: "g2", ...FLOORS, group: "OFFICES" })];
+    const sent = { status: "submitted", sections: [{ id: "j", key: "job-info", name: "Job Information" }, ...rooms.map((s) => ({ id: `s-${s.id}`, key: `pd_${s.id}`, name: s.title })), { id: "c", key: "custom_1", name: "Shed" }] };
+    const named = w.withOriginalNames(sent, { sections: rooms });
+    assert.deepEqual(named.sections.map((s) => s.name), ["Job Information", "Bathroom (Ground Floor)", "Bathroom (First Floor)", "General photographs \u00b7 WAREHOUSE", "General photographs \u00b7 OFFICES", "Shed"]);
+    assert.deepEqual({ ...named, sections: named.sections.map(({ name, ...s }) => s) }, { ...sent, sections: sent.sections.map(({ name, ...s }) => s) });
+    assert.equal(sent.sections[1].name, "Bathroom");
   });
 });
 
@@ -356,8 +382,28 @@ describe("a new item, as the office words it", () => {
     ["At the porch there is a new item.", "porch", "other"], // "Other" picked, nothing typed for it
     ["At the porch there is a new item to the post.", "porch", "Other", "post"], // ... as the first version of the form saved it
     ["At the porch there is an other pipe.", "porch", "__other__:other pipe"],
-    ["Outside no. 7 there is a crack approximately 6 millimetres wide.", "Outside no. 7", "Crack", "", { widthMm: 6 }],
+    ["Outside No. 7 there is a crack approximately 6 millimetres wide.", "Outside no. 7", "Crack", "", { widthMm: 6 }],
   ]) it(sentence, () => assert.equal(say(...typed), sentence));
+
+  // What the question asks for differs per property type, and so do the places typed: a numbered place, a street number and a street take no "the".
+  for (const [property, places] of Object.entries({
+    "a house": [
+      ["Kitchen", "At the kitchen"], ["Bedroom 2", "At bedroom 2"], ["Bedroom 2, North wall", "At bedroom 2, north wall,"], ["Garage, Rear wall", "At the garage, rear wall,"],
+      ["corner of bedroom 2", "At the corner of bedroom 2"], ["Both sides of the chimney", "At both sides of the chimney"], ["To the left of the door", "To the left of the door"], ["2nd panel", "At the 2nd panel"],
+    ],
+    "an apartment": [
+      ["Unit 3", "At unit 3"], ["Unit 3B", "At unit 3B"], ["Unit 3 - Bedroom", "At unit 3 - bedroom"], ["Unit 3 balcony", "At the unit 3 balcony"], ["Level 2", "At level 2"], ["Level 2 corridor", "At the level 2 corridor"],
+      ["Basement car park, Bay 12", "At the basement car park, bay 12,"], ["Block A, stairwell", "At block A, stairwell,"], ["Column C4", "At column C4"],
+    ],
+    "a commercial property": [
+      ["Warehouse, North wall", "At the warehouse, north wall,"], ["Office 2 on the first floor", "At office 2 on the first floor"], ["Production area, near the roller door", "At the production area, near the roller door,"], ["Mezzanine", "At the mezzanine"],
+    ],
+    "public assets": [
+      ["9", "At No. 9"], ["12A", "At No. 12A"], ["no 12", "At No. 12"], ["Outside No. 9", "Outside No. 9"], ["12A Smith Street", "At 12A Smith Street"], ["9-11 Smith Street", "At 9-11 Smith Street"], ["Smith Street, north side", "At Smith Street, north side,"],
+      ["Smith Street footpath", "At the Smith Street footpath"], ["Corner of Smith Street and Example Lane", "At the corner of Smith Street and Example Lane"], ["Nature strip outside no. 5", "At the nature strip outside No. 5"], ["Light post 12", "At light post 12"],
+      ["Left side of the road", "At the left side of the road"], ["1,200 mm from the kerb", "At 1,200 mm from the kerb"],
+    ],
+  })) it(`the place, for ${property}`, () => assert.deepEqual(places.map(([typed]) => say(typed, "Crack").replace(/ there is a crack\.$/, "")), places.map(([, printed]) => printed)));
 
   it("says so when the previous photos already show it, or when that cannot be told", () => {
     assert.equal(say("gate", "Crack", "", { preExisting: "yes" }), "At the gate there is a crack. This appears to be visible in the photographs of the previous report.");
@@ -401,6 +447,9 @@ describe("the scope, from the original's own", () => {
     assert.deepEqual(w.scopeParagraphs({ ...o, meta: { ...o.meta, extras: { clientConcerns: "x", scopeChanges: " " } } }, 120, standard), w.scopeParagraphs(original, 120, standard));
     const areas = w.scopeParagraphs({ ...o, meta: { scope: `${WORKS}\nThe scope for inspection is public assets to the following area:\n1. Part A: Frontage`, extras } }, 5, { publicAssets: true, third: false });
     assert.deepEqual(areas.slice(2, 4), [{ text: "1. Part A: Frontage" }, { text: "The rear fence is added. The pool is left out.", bold: "" }]);
+    // "... to the following two areas:" with the parts only further down: what was added must not read as those areas.
+    const said = (more, found) => w.scopeParagraphs({ ...o, meta: { scope: `${WORKS}\nThe scope for inspection is public assets to the following two areas:`, extras: more } }, 5, { publicAssets: true, third: false }, found)[1].text.split(" ").slice(-2).join(" ");
+    assert.deepEqual([said(extras), said({}, "The lane was closed."), said({}), said({ clientConcerns: "x" })], ["two areas.", "two areas.", "two areas:", "two areas:"]);
   });
 
   it("the inspector's words on the scope and the limitations, only with the answer that asks for them", () => {

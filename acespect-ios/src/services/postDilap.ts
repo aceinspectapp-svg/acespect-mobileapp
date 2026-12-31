@@ -123,7 +123,9 @@ export function findSection(o: InspectorOriginal, baselineSectionId: string): Ba
 }
 
 /** The group heading the hub shows a section under, e.g. "INTERNAL · Ground Floor". */
-export const groupTitleOf = (s: BaselineSection) => `${s.group}${s.level ? ` · ${s.level}` : ''}`;
+export const groupTitleOf = (s: BaselineSection) => `${s.group}${s.level && !s.levelBelow ? ` · ${s.level}` : ''}`;
+/** What a section is called: "Kitchen", or "Warehouse (Ground Floor)" where the floor stands under the area (Commercial). */
+export const titleOf = (s: BaselineSection) => (s.level && s.levelBelow ? `${s.title} (${s.level})` : s.title);
 
 /** A line that is only printed again ("The following observations commenced from ...") has nothing to compare, so nothing to answer. */
 export const isAsked = (p: BaselineParagraph): boolean => p.kind !== 'info';
@@ -235,10 +237,11 @@ export function sectionStatus(section: BaselineSection, a: PostDilapAnswers | un
 const GROUNDS = ['Vegetation', 'Stored goods'];
 const WALLS = ['Vegetation', 'Appliances', 'Trailer', 'Caravan', 'Sheds', 'Stored goods'];
 const PUBLIC = ['Overgrown grass', 'Parked vehicles', 'Stored goods', 'Vegetation'];
-/** The "Obscured by" buttons of the ordinary Dilapidation forms, by property type and area (`outside`: any other area outside). */
+/** The "Obscured by" buttons of the ordinary Dilapidation forms and what the templates name, by property type and area (`outside`: any other area outside). */
 const OBSCURED_BY: Record<string, Record<string, string[]>> = {
   residential_house: {
-    driveway: ['Vegetation', 'Parked car', 'Trailer', 'Caravan', 'Stored goods'],
+    driveway: ['Vegetation', 'Leaf litter', 'Parked car', 'Trailer', 'Caravan', 'Stored goods'],
+    paving_paths: ['Vegetation', 'Leaf litter', 'Parked car', 'Stored goods'],
     elevations: WALLS,
     garage_carport_sheds: ['Shelving', 'Stored goods', 'Parked car/s'],
     internal_areas: ['Furniture', 'Stored goods', 'Appliances'],
@@ -253,6 +256,7 @@ const OBSCURED_BY: Record<string, Record<string, string[]>> = {
   },
   commercial_properties: {
     driveway: ['Vegetation', 'Parked cars', 'Trailer', 'Caravan', 'Stored goods'],
+    paving_paths: ['Vegetation', 'Parked cars', 'Stored goods'],
     elevations: WALLS,
     garage_carport_sheds: ['Shelving', 'Stored goods', 'Parked car/s', 'Parked vehicles'],
     internal_areas: ['Shelving', 'Bench', 'Equipment / machinery', 'Pallets', 'Stored goods', 'Appliances'],
@@ -260,9 +264,17 @@ const OBSCURED_BY: Record<string, Record<string, string[]>> = {
   },
   public_assets: { paving_paths: [...PUBLIC, 'Leaf litter'], outside: PUBLIC },
 };
+/** What else can be in the way in one kind of area, by its heading. */
+const ALSO: [RegExp, string[]][] = [
+  [/\bpool|\bspa\b/i, ['Water']],
+  [/\bdeck|balcon|\bveranda|\bpergola|\bpatio|\bterrace/i, ['Pot plants', 'Outdoor furniture']],
+  [/\boffice|\breception|\bstaff\b/i, ['Furniture']],
+  [/roof underside/i, ['Sarking']],
+];
 export function obscuredOptions(propertyTypeId: string | undefined, s: BaselineSection): string[] {
   const areas = OBSCURED_BY[propertyTypeId ?? ''] ?? OBSCURED_BY.residential_house!;
-  return areas[s.app?.key ?? ''] ?? areas[/^INTERNAL/i.test(s.group) ? 'internal_areas' : 'outside'] ?? areas.outside!;
+  const usual = areas[s.app?.key ?? ''] ?? areas[/^INTERNAL/i.test(s.band ?? s.group) ? 'internal_areas' : 'outside'] ?? areas.outside!;
+  return [...new Set([...usual, ...ALSO.flatMap(([heading, words]) => (heading.test(`${s.group} ${s.title}`) ? words : []))])];
 }
 
 /** Job Information of a post-dilapidation job: public assets (roads, footpaths) have no business name or signage to record. */
@@ -286,7 +298,8 @@ export function postDilapGroups(o: InspectorOriginal): InspectionSectionGroup[] 
   let n = 1;
   const item = (s: BaselineSection): InspectionSectionItem => {
     n += 1;
-    return { id: sectionKeyFor(s.id), number: n, title: s.title, route: 'PostDilapSection', routeParams: { baselineSectionId: s.id, title: s.title, order: n } };
+    const title = titleOf(s);
+    return { id: sectionKeyFor(s.id), number: n, title, route: 'PostDilapSection', routeParams: { baselineSectionId: s.id, title, order: n } };
   };
   const groups: InspectionSectionGroup[] = [
     { title: 'Job Information', sections: [{ id: 'job_information', number: 1, title: 'Job Information', route: 'JobInformation' }] },

@@ -24,8 +24,8 @@ import { getPhotoNumber } from '../../services/photoNumbers';
 import { photoFileGone, uploadedUrl } from '../../services/syncManager';
 import { colors, radius, spacing } from '../../theme';
 import {
-  asksObscured, findSection, isAsked, NOT_OBSCURED, obscuredNow, obscuredOptions, obscuredWords, observationGaps, paragraphGaps, recordedAtEnd, recordedWith,
-  sectionKeyFor, sectionStatus, unfinishedIn, useOriginal, whereWords,
+  asksObscured, findSection, groupTitleOf, isAsked, NOT_OBSCURED, obscuredNow, obscuredOptions, obscuredWords, observationGaps, paragraphGaps, recordedAtEnd,
+  recordedWith, sectionKeyFor, sectionStatus, unfinishedIn, useOriginal, whereWords,
 } from '../../services/postDilap';
 import {
   POST_DILAP_DESCRIPTION_ID, type BaselineMeta, type BaselineParagraph, type BaselinePhoto, type BaselineSection, type NewObservation, type ParagraphAnswer,
@@ -150,7 +150,7 @@ export function PostDilapSectionScreen({ navigation, route }: AppScreenProps<'Po
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
-      <InspectionHeader title={title} subtitle={section ? `${section.group}${section.level ? ` · ${section.level}` : ''}` : undefined} onBack={() => navigation.goBack()} />
+      <InspectionHeader title={title} subtitle={section && groupTitleOf(section)} onBack={() => navigation.goBack()} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={0}>
         {!section ? (
           <View style={styles.center}>

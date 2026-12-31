@@ -16,18 +16,21 @@ import type { AppSectionLink, BaselineMeta, BaselineSection, JobExtras } from '.
 export type Actor = { id: string; role: string };
 
 /** The app section an original heading most likely is. The office can change it; nothing depends on it being right. */
-export function suggestAppSection(s: Pick<BaselineSection, 'group' | 'title' | 'parent'>): AppSectionLink | undefined {
+export function suggestAppSection(s: Pick<BaselineSection, 'group' | 'band' | 'title' | 'parent'>): AppSectionLink | undefined {
   const t = `${s.parent ?? ''} ${s.title}`.toLowerCase();
+  const inside = /^internal/i.test(s.band ?? s.group);
   const elevation = t.match(/\b(front|left|rear|right|back|side)\b[^]*\belevation/);
   if (elevation) return { key: 'elevations', instance: elevation[1] === 'back' ? 'rear' : elevation[1] };
   if (/drive ?way/.test(t)) return { key: 'driveway' };
-  if (/paving|parking|path|footpath|courtyard|basketball/.test(t)) return { key: 'paving_paths' };
-  if (/fenc/.test(t)) return { key: 'fences' };
-  if (/retaining/.test(t)) return { key: 'retaining_walls' };
-  if (/garage|carport|shed/.test(t)) return { key: 'garage_carport_sheds' };
-  if (/pool|spa\b/.test(t)) return { key: 'pool_spa' };
+  if (/parking|car ?park|courtyard/.test(t)) return { key: 'paving_paths' };
+  if (!inside && /paving|path|basketball/.test(t)) return { key: 'paving_paths' };
+  if (!inside && /fenc/.test(t)) return { key: 'fences' };
+  if (!inside && /retaining/.test(t)) return { key: 'retaining_walls' };
+  if (/garage|carport|\bsheds?\b|loading (?:bay|dock)/.test(t)) return { key: 'garage_carport_sheds' };
+  if (/\bpool|\bspa\b/.test(t)) return { key: 'pool_spa' };
+  // Whatever else is inside is a room, also "WAREHOUSE ROOF UNDERSIDE AND FRAME".
+  if (inside) return { key: 'internal_areas', instance: s.title };
   if (/roof|chimney|gutter/.test(t)) return { key: 'roof_chimneys' };
-  if (/^internal/i.test(s.group)) return { key: 'internal_areas', instance: s.title };
   return undefined;
 }
 

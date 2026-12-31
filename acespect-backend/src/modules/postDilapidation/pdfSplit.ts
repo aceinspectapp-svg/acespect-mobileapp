@@ -7,9 +7,10 @@ import type { BaselineMeta, BaselineParagraph, BaselineParagraphKind, BaselinePh
  *
  *  - a bold ALL CAPS line ("EXTERNAL", "INTERNAL") starts a group; the first of them is where the findings start. A Public Assets report
  *    has neither: its findings start at its first part ("PART A: FRONTAGE TO PROJECT SITE") or first heading, after the picture of the site,
- *    which is kept (`meta.siteImages`);
- *  - any other bold line on its own ("Driveway", "Gym Area 1") starts a section; two bold lines in a row make the first a level
- *    ("Ground Floor" then "Entry & Sitting Area");
+ *    which is kept (`meta.siteImages`). One inside another ("OFFICES AND STAFF FACILITIES" in INTERNAL) keeps that one as its band;
+ *  - any other bold line ("Driveway", "Gym Area 1") starts a section. One with nothing under it is the level of those after it ("Ground
+ *    Floor" then "Entry & Sitting Area"). In the Commercial template the floors stand under an area ("Warehouse", its photo line, then
+ *    "Ground Floor"): each is a section, that area on that floor (onTheirFloors);
  *  - "Front Elevation (south)" and the like (underlined, not bold) start a section under the heading before it ("Main structure");
  *  - a section's first "Please refer to Photographs ..." line is kept apart as its photo line;
  *  - lines closer together than one and a half lines make one paragraph, and the photos printed under a paragraph (up to the next one)
@@ -55,10 +56,14 @@ export interface SplitResult {
 export type StorePhoto = (jpeg: Buffer, page: number) => Promise<Omit<BaselinePhoto, 'page'>>;
 
 interface Seg { text: string; bold: boolean }
-interface Line { k: 'line'; y: number; top: number; x: number; text: string; bold: boolean; size: number; segs: Seg[] }
+interface Line { k: 'line'; y: number; top: number; x: number; right: number; text: string; bold: boolean; size: number; segs: Seg[]; heading?: boolean }
 interface Img { k: 'img'; objId: string; x: number; y: number; top: number; w: number; h: number }
 type Item = Line | Img;
 
+/** The two groups other headings in capitals can stand in. */
+const BAND = /^(?:EXTERNAL|INTERNAL)$/i;
+/** A floor as a heading (the website's fromApp.ts has the same). */
+const FLOOR = /^(?:ground|first|second|third|fourth|fifth|\d+(?:st|nd|rd|th)|upper|lower|top) (?:floor|level)$|^(?:level \d+|lower ground(?: floor)?|basement|mezzanine(?: floor| level)?)$/i;
 const ELEVATION = /^(front|left|rear|right|back|side|north|south|east|west)\b[\w\s'-]*\belevation\b/i;
 const PHOTO_REFS = /Photo(?:graph)?s?\s+((?:\d{2,4}(?:\s*(?:to|-|–)\s*\d{2,4})?(?:\s*,\s*|\s+and\s+)?)+)/gi;
 const PHOTO_LINE = /^(?:please )?refer to photo/i;
@@ -214,7 +219,7 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
   let started = false;
   let done = false;
   let group = '';
-  let level: string | undefined;
+  let band = '';
   let cur: BaselineSection | null = null;
   let para: BaselineParagraph | null = null;
   let lastCover: string | null = null;
@@ -228,11 +233,9 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
     const said = to[key] ?? '';
     to[key] = said ? `${said}${fresh ? '\n' : ' '}${tidy(words)}` : tidy(words);
   };
-  // A bold heading just seen, with nothing under it yet: if another bold heading follows, it was a level ("Ground Floor").
-  let headingOnly: { title: string } | null = null;
 
   const newSection = (title: string, page: number, parent?: string): BaselineSection => {
-    cur = { id: randomUUID(), group, ...(level ? { level } : {}), ...(parent ? { parent } : {}), title, notInspected: false, photos: [], paragraphs: [], pages: [page] };
+    cur = { id: randomUUID(), group, ...(band && band !== group ? { band } : {}), ...(parent ? { parent } : {}), title, notInspected: false, photos: [], paragraphs: [], pages: [page] };
     sections.push(cur);
     para = null;
     return cur;
@@ -243,7 +246,7 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
     if (/^ACE SPECT\b/i.test(String(about?.Title ?? ''))) throw new MadeByThisApp();
     for (let pageNo = 1; pageNo <= doc.numPages && !done; pageNo++) {
       const page = await doc.getPage(pageNo);
-      const [, , , pageH] = page.view as number[];
+      const [, , pageW, pageH] = page.view as number[];
       const bodyTop = pageH! * 0.926;
       const bodyBottom = pageH! * 0.107;
 
@@ -291,7 +294,7 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
         if (!text) continue;
         const visible = ordered.filter((s) => s.s.trim());
         const size = visible[0]?.size ?? 11;
-        items.push({ k: 'line', y: row.y, top: row.y + size, x: visible[0]?.x ?? 0, text, bold: visible.every((s) => fontBold.get(s.font)), size, segs });
+        items.push({ k: 'line', y: row.y, top: row.y + size, x: visible[0]?.x ?? 0, right: end ?? 0, text, bold: visible.every((s) => fontBold.get(s.font)), size, segs });
       }
 
       // Photos, with where they are drawn (the page header logo and footer band are left out by position and size).
@@ -332,10 +335,10 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
               continue;
             }
             // The findings start at EXTERNAL, or at INTERNAL where only the inside was inspected.
-            if (it.bold && /^(?:EXTERNAL|INTERNAL)$/i.test(t)) { started = true; group = t.toUpperCase(); prev = it; continue; }
+            if (it.bold && BAND.test(t)) { started = true; group = band = t.toUpperCase(); prev = it; continue; }
             const carriesOn: boolean = prev ? prev.k === 'line' && prev.y - it.y < it.size * 1.5 : !/[.:]$/.test(front[frontKey ?? ''] ?? '');
             if (frontKey === FRONT_SCOPE && publicAssets()) {
-              if (it.bold && PART.test(t)) { started = true; group = t.toUpperCase(); prev = it; continue; }
+              if (it.bold && PART.test(t)) { started = it.heading = true; group = t.toUpperCase(); prev = it; continue; }
               // Without a part's name: at where the survey starts, or at the first heading. The line itself is read below.
               started = SURVEY_WALK.test(t) || (it.bold && !isCaps(t) && !carriesOn && t.length < 70 && !/[.:,;]$|[.!?]\s/.test(t) && !SITE_PICTURE.test(t));
               if (started) group = 'PUBLIC ASSETS';
@@ -355,23 +358,27 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
               continue;
             }
           }
+          const under = cur as BaselineSection | null;
+          if (prev?.k === 'line' && prev.heading && restOfHeading(prev, it, pageW!, !under && PART.test(group))) {
+            if (under) under.title += ` ${t}`;
+            else group += ` ${t.toUpperCase()}`;
+            it.heading = true;
+            prev = it;
+            continue;
+          }
           // In a post-dilapidation original, a bold line that reads as a sentence, or carries on the paragraph above, is an update.
           const continuing = !!para && prev?.k === 'line' && prev.y - it.y < it.size * 1.5;
           const heading = it.bold && !PHOTO_LINE.test(t) && (!postDilap || (!continuing && t.length < 70 && !/[.:,;]$/.test(t)));
           if (heading && STOP_HEADINGS.test(t)) { done = true; break; }
-          if (heading && (isCaps(t) || PART.test(t))) { group = t.toUpperCase(); level = undefined; para = null; headingOnly = null; cur = null; prev = it; continue; }
-          if (heading) {
-            const sec = cur as BaselineSection | null;
-            if (headingOnly && sec && sec.paragraphs.length === 0 && sec.photos.length === 0 && !sec.photoRef) {
-              sections.pop();
-              level = headingOnly.title;
-            }
-            newSection(t, pageNo);
-            headingOnly = { title: t };
-            prev = it;
+          if (heading) it.heading = true;
+          if (heading && (isCaps(t) || PART.test(t) || BAND.test(t))) {
+            group = t.toUpperCase();
+            if (BAND.test(t)) band = group;
+            else if (PART.test(t) || /^NOTES?$/i.test(t)) band = '';
+            para = null; cur = null; prev = it;
             continue;
           }
-          headingOnly = null;
+          if (heading) { newSection(t, pageNo); prev = it; continue; }
           if (ELEVATION.test(t) && t.length < 45) {
             const sec = cur as BaselineSection | null;
             let parent = sec?.parent;
@@ -449,8 +456,72 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
   delete cover.ourReference;
   cover.originalDate = parseReportDate(cover.originalDateText);
 
-  const found = sections.filter((s) => s.paragraphs.length || s.photos.length || s.photoRef).map((s) => finishSection(s));
+  const found = onTheirFloors(sections).filter((s) => s.paragraphs.length || s.photos.length || s.photoRef).map((s) => finishSection(s));
   return { cover, meta, sections: withLeadIns(found), pageCount: doc.numPages, photoCount };
+}
+
+/**
+ * The rest of a heading that was too long for its line ("PART B: LANEWAY TO SIDE OF PROJECT SITE FROM NO. 14 TO THE CORNER OF / MAIN ROAD"):
+ * bold, right under it, its first word did not fit there any more, and it does not look like a heading of its own.
+ */
+function restOfHeading(above: Line, it: Line, pageW: number, ofPart: boolean): boolean {
+  const t = it.text;
+  if (!it.bold || above.y - it.y >= it.size * 1.5 || PHOTO_LINE.test(t) || BAND.test(t) || PART.test(t) || STOP_HEADINGS.test(t) || /[.:]$/.test(t)) return false;
+  const firstWord = ((it.right - it.x) / t.length) * (t.split(' ')[0]!.length + 1);
+  if (above.right + firstWord + it.size * 2 < pageW - it.x) return false; // (the margins are as wide on both sides)
+  return isCaps(above.text) ? !/[a-z]/.test(t) : ofPart || /^[a-z\d(&/-]/.test(t);
+}
+
+/**
+ * Where each section is. A heading with nothing under it only says that of the ones after it: "Ground Floor", "Unit 3". A floor with words
+ * of its own is a section ("Basement" of a house). Under an area that has none itself, only its photo line, it is that area on that floor
+ * ("Warehouse", then "Ground Floor", then "First Floor": the Commercial template, where the floors stand below and not above).
+ */
+function onTheirFloors(headings: BaselineSection[]): BaselineSection[] {
+  const out: BaselineSection[] = [];
+  /** "Unit 3" above its floors, the floor, and "Unit 3" on a floor. */
+  let [over, floor, on] = ['', '', ''];
+  /** The heading that the floors after it may belong to; `bare`: it is not a section itself. */
+  let area: { title: string; bare: boolean; page?: number } | undefined;
+  let photoLine: string | undefined;
+  headings.forEach((s, i) => {
+    if (headings[i - 1]?.group !== s.group) { [over, floor, on] = ['', '', '']; area = photoLine = undefined; }
+    const next = headings[i + 1]?.group === s.group ? headings[i + 1] : undefined;
+    const bare = (x: BaselineSection) => !x.paragraphs.length && !x.photos.length;
+    const nothing = bare(s) && !s.photoRef && !!next;
+    const floors = !!next && FLOOR.test(next.title);
+    if (FLOOR.test(s.title)) {
+      if (nothing) {
+        if (!floors) { [over, floor, on] = [area?.bare ? area.title : over, s.title, '']; area = undefined; }
+        return;
+      }
+      if (area) {
+        Object.assign(s, { title: area.title, level: s.title, levelBelow: true });
+        if (area.page) s.pages.push(area.page);
+        area.page = undefined;
+      } else {
+        if (over) s.level = over;
+        [floor, on] = [s.title, ''];
+      }
+    } else {
+      // Not a room that only has photos, before the next floor's heading ("Entry", its photo line, "First Floor", "Bedroom 1").
+      const itsFloors = floors && bare(s) && (!floor || !!over) && (!!s.band || (s.title.toUpperCase() !== s.group && !(s.photoRef && bare(next) && !next.photoRef)));
+      if (itsFloors) {
+        [over, floor, on] = ['', '', ''];
+        area = { title: s.title, bare: true, page: s.pages[0] };
+        photoLine = s.photoRef;
+        return;
+      }
+      if (nothing) { if (!floors) on = s.title; return; }
+      const level = [over, floor, on].filter(Boolean).join(' - ');
+      if (level) s.level = level;
+      area = s.band && !level ? { title: s.title, bare: false } : undefined;
+    }
+    if (photoLine) s.photoRef ??= photoLine;
+    photoLine = undefined;
+    out.push(s);
+  });
+  return out;
 }
 
 function setCover(cover: SplitCover & { ourReference?: string }, meta: BaselineMeta, label: string, value: string, more: boolean): void {

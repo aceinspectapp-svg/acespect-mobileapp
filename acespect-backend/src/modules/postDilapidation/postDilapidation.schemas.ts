@@ -16,7 +16,9 @@ const paragraph = z.object({
 const section = z.object({
   id: z.string().min(1).max(100),
   group: text(200),
+  band: text(200).optional(),
   level: text(200).optional(),
+  levelBelow: z.boolean().optional(),
   parent: text(200).optional(),
   title: text(300),
   app: z.object({ key: z.string().max(100), instance: z.string().max(200).optional() }).optional(),

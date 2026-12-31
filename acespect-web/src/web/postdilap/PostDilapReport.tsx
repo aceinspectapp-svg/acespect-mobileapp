@@ -18,6 +18,7 @@ import {
   PRE_EXISTING_LABEL,
   STATUS_LABEL,
   SURVEY_WALK,
+  bandOf,
   baselineIdOf,
   dated,
   generatedObscured,
@@ -116,9 +117,9 @@ function ComparisonPhotos({ photos, compact, caption }: { photos: string[]; comp
  * One original section as the office template lays it out: the heading, "Please refer to Photographs X to Y." for all its new photos,
  * then each original paragraph (without its photo numbers) followed by the update in bold and its new photos, and the new items, in bold, each
  * after what it was recorded with or at the end. The section's own photos stand under its first paragraph. Also the review page's preview (without a PhotoNumberProvider there are no
- * numbers).
+ * numbers). `sameArea`: another floor of the area above ("Warehouse", "Ground Floor", "First Floor"), whose heading stands there already.
  */
-export function PostDilapSectionPrint({ model, compact = false, dates }: { model: SectionModel; compact?: boolean; dates?: UpdateDates }) {
+export function PostDilapSectionPrint({ model, compact = false, dates, sameArea = false }: { model: SectionModel; compact?: boolean; dates?: UpdateDates; sameArea?: boolean }) {
   const { section } = model;
   const ctx = useContext(PhotoNumberContext);
   // One block of numbers for the whole section, handed out in print order.
@@ -151,13 +152,15 @@ export function PostDilapSectionPrint({ model, compact = false, dates }: { model
   const lead = model.paragraphs.slice(0, walk < 0 ? undefined : walk);
   const body = model.paragraphs.slice(lead.length);
   // Words that stand right under a part's heading have that heading for a title: it is not printed twice.
-  const titled = section.title.toUpperCase() !== section.group.toUpperCase();
+  const titled = !sameArea && section.title.toUpperCase() !== section.group.toUpperCase();
   return (
     <div data-postdilap-section={section.id}>
       {lead.map((b) => <Para key={b.paragraph.id}>{b.original}</Para>)}
       {/* A side of the main structure is underlined under that heading, as the office's reports set it; everything else is a bold heading. */}
       {titled && (section.parent ? <Para style={{ margin: "0 0 4px", textDecoration: "underline", breakAfter: "avoid" }}>{section.title}</Para> : <Heading compact={compact}>{section.title}</Heading>)}
-      {model.allPhotos.length > 0 && <Para style={{ margin: "0 0 6px" }}><strong>{refLabel(first, model.allPhotos.length)}</strong></Para>}
+      {section.levelBelow && section.level && <Heading compact={compact}>{section.level}</Heading>}
+      {/* (Kept with the words after it, like the headings: not left alone at the end of a page.) */}
+      {model.allPhotos.length > 0 && <Para style={{ margin: "0 0 6px", breakAfter: "avoid" }}><strong>{refLabel(first, model.allPhotos.length)}</strong></Para>}
       {model.obscured && <Para><strong>{model.obscured}</strong></Para>}
       {body.length === 0 && grid(model.sectionPhotos, sectionStart)}
       {body.map((b, i) => {
@@ -262,22 +265,18 @@ export function PostDilapReportBody({ inspection, original, header }: { inspecti
   const dates = updateDates(original, inspection);
   const siteImages = v.publicAssets ? original.meta.siteImages ?? [] : [];
 
-  // The body in print order: the original's groups, each followed by the added areas that belong in it.
-  type Row = ({ kind: "pd" } & Own) | { kind: "extra"; group: string; s: FormSection };
-  const rows: Row[] = own.filter((x) => !isNotes(x.os)).map((x) => ({ kind: "pd" as const, ...x }));
+  // The body in print order: what is outside, then inside, each followed by the added areas that belong in it (public assets: at the end).
+  type Row = ({ kind: "pd"; band: string } & Own) | { kind: "extra"; band: string; s: FormSection };
+  const rows: Row[] = own.filter((x) => !isNotes(x.os)).map((x) => ({ kind: "pd" as const, band: bandOf(x.os), ...x }));
   for (const s of extras) {
-    const group = isInternalArea(s) ? "INTERNAL" : "EXTERNAL";
-    let at = -1;
-    rows.forEach((r, i) => {
-      if ((r.kind === "pd" ? r.os.group : r.group).toUpperCase() === group) at = i;
-    });
-    if (at < 0) at = group === "EXTERNAL" ? rows.findIndex((r) => r.kind === "pd" && r.os.group.toUpperCase() === "INTERNAL") - 1 : rows.length - 1;
-    rows.splice(at + 1, 0, { kind: "extra", group, s });
+    const band = !v.publicAssets && isInternalArea(s) ? "INTERNAL" : "EXTERNAL";
+    const bands = rows.map((r) => r.band);
+    const inside = bands.indexOf("INTERNAL");
+    const at = bands.includes(band) ? bands.lastIndexOf(band) + 1 : band === "EXTERNAL" && inside >= 0 ? inside : rows.length;
+    rows.splice(at, 0, { kind: "extra", band, s });
   }
 
-  let lastGroup = "";
-  let lastLevel = "";
-  let lastParent = "";
+  let last = { band: "", group: "", level: "", parent: "", title: "", below: "" };
   return (
     <>
       <ReportCover header={postDilapHeader(header, original, inspection)} />
@@ -315,26 +314,29 @@ export function PostDilapReportBody({ inspection, original, header }: { inspecti
           {rows.length > 0 && (
             <div className="report-page-break" style={{ marginTop: "40px" }}>
               {rows.map((r) => {
-                const group = (r.kind === "pd" ? r.os.group : r.group).toUpperCase();
-                const level = r.kind === "pd" ? r.os.level ?? "" : lastLevel;
-                const parent = r.kind === "pd" ? r.os.parent ?? "" : "";
-                const groupChanged = group !== lastGroup;
-                const levelChanged = groupChanged || level !== lastLevel;
-                const parentChanged = levelChanged || parent !== lastParent;
-                lastGroup = group;
-                lastLevel = level;
-                lastParent = parent;
+                const above = last;
+                const newBand = r.band !== above.band;
+                const now = r.kind === "pd"
+                  ? { band: r.band, group: r.os.group.toUpperCase(), level: r.os.levelBelow ? "" : r.os.level ?? "", parent: r.os.parent ?? "", title: r.os.title, below: r.os.levelBelow ? r.os.level ?? "" : "" }
+                  : { ...(newBand ? { band: r.band, group: r.band, level: "" } : above), parent: "", title: "", below: "" };
+                last = now;
+                const newGroup = newBand || now.group !== above.group;
+                const newLevel = newGroup || now.level !== above.level;
+                const newParent = newLevel || now.parent !== above.parent;
                 // The Public Assets template has no EXTERNAL band: its parts ("PART A: FRONTAGE TO PROJECT SITE") are headings.
-                const band = groupChanged && (!v.publicAssets ? <SectionBand tone="peach" compact={false}>{group}</SectionBand> : !/^(?:EXTERNAL|PUBLIC ASSETS)$/.test(group) && <Heading>{group}</Heading>);
+                const band = newBand && (!v.publicAssets ? <SectionBand tone="peach" compact={false}>{r.band}</SectionBand> : !/^(?:EXTERNAL|PUBLIC ASSETS)$/.test(r.band) && <Heading>{r.band}</Heading>);
                 return (
                   <div key={r.kind === "pd" ? r.os.id : r.s.id} id={r.s && `section-${r.s.id}`} style={{ marginTop: "16px" }}>
                     {band}
-                    {levelChanged && level && <Heading>{level}</Heading>}
-                    {parentChanged && parent && <Heading>{parent}</Heading>}
+                    {/* A heading of its own inside the band: "OFFICES AND STAFF FACILITIES" of a Commercial report. */}
+                    {newGroup && now.group !== now.band && <Heading>{now.group}</Heading>}
+                    {/* (Not again under a floor's own words: "First Floor", then the rooms on it.) */}
+                    {newLevel && now.level && (newGroup || now.level !== above.title) && <Heading>{now.level}</Heading>}
+                    {newParent && now.parent && <Heading>{now.parent}</Heading>}
                     {/* An area the earlier report did not have is new: in bold, as every new observation. */}
                     {r.kind === "extra"
                       ? <div style={{ fontWeight: 700 }}><ReportSection section={withExcludedPhotosRemoved(r.s)} untaggedDefects showHeading archiveUrl={null} /></div>
-                      : <PostDilapSectionPrint model={r.model} dates={dates} />}
+                      : <PostDilapSectionPrint model={r.model} dates={dates} sameArea={!newParent && !!now.below && now.below !== above.below && now.title === above.title} />}
                   </div>
                 );
               })}

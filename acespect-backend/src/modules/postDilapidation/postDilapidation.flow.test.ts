@@ -222,7 +222,8 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
       meta: { reportDateText: '6 June 2024', scope: 'The project works are next door.\n\nThe scope for inspection is external.' },
       sections: [
         area('EXTERNAL', ' Fences ', [part('The front fence is in fair condition. Sections were obscured by vegetation. ', 'overview'), part('At the gate there is a crack.', 'item', [link])]),
-        area('INTERNAL', 'Study', [part('There was no access to the study due to a locked door.', 'overview')]),
+        // Inside, under a heading of its own, with the floor below the area: as a Commercial report has it.
+        { ...area('OFFICES AND STAFF FACILITIES', 'Study', [part('There was no access to the study due to a locked door.', 'overview')]), band: 'INTERNAL', level: 'Ground Floor', levelBelow: true },
       ],
     };
     const prepared = { inspectionId: job.id, jobNo: `${tag}-3`, propertyType: 'Commercial Properties' };
@@ -236,6 +237,7 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
       ['Fences', 'The front fence is in fair condition. Sections were obscured by vegetation.', false, { key: 'fences' }],
       ['Study', 'There was no access to the study due to a locked door.', true, { key: 'internal_areas', instance: 'Study' }],
     ]);
+    assert.deepEqual([parts[1]!.band, parts[1]!.level, parts[1]!.levelBelow], ['INTERNAL', 'Ground Floor', true]);
     assert.deepEqual(parts.map((s) => s.paragraphs.map((p: Json) => p.kind)), [['overview', 'item'], ['not_inspected']], 'the parts keep their kinds; no access is no access');
     assert.deepEqual([parts[0]!.paragraphs[1].photos[0].url, asSent.photoCount], [link, 1], 'the photo itself, not a link that runs out');
     assert.deepEqual([asSent.originalInspector, asSent.originalDateText, (asSent.meta as Json).reportDateText], ['As printed', 'Monday, 3 June 2024', '6 June 2024']);
