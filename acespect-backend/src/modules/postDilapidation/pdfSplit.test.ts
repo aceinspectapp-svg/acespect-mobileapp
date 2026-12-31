@@ -41,10 +41,10 @@ describe('splitting an original dilapidation report', () => {
     assert.equal(driveway!.paragraphs[1]!.photos.length, 2);
     assert.deepEqual(driveway!.paragraphs[1]!.photoRefs, ['0521 to 0523']);
 
-    assert.equal(front!.obscuredBy, 'vegetation');
+    assert.equal(front!.paragraphs[0]!.text, 'Satisfactory condition with typical wear and tear. Sections obscured by vegetation.', 'what was in the way stays in the paragraph');
     assert.equal(front!.paragraphs[0]!.photos.length, 2);
     assert.equal(left!.notInspected, true);
-    assert.equal(gym!.obscuredBy, 'flooring mats and stored goods');
+    assert.equal(gym!.paragraphs[0]!.text, 'Satisfactory condition with typical wear and tear. Sections were obscured by flooring mats and stored goods.');
     assert.deepEqual(result.sections.map((s) => s.paragraphs.map((p) => p.page)), [[3, 3], [4], [4], [5]], 'the page each paragraph starts on');
 
     // The header logo, the footer and the photo on the standard SCOPE page are left out: 3 + 2 + 2 + 1.
@@ -67,7 +67,7 @@ describe('splitting an original dilapidation report', () => {
     // Where the survey starts is printed again above its first heading: there is nothing to answer about it.
     assert.deepEqual(paths!.paragraphs.map((p) => [p.kind, p.photos.length]), [['info', 1], ['overview', 0], ['item', 2]]);
     assert.equal(paths!.photoRef, 'Refer to Photographs 0001 to 0020.');
-    assert.equal(paths!.obscuredBy, 'overgrown grass');
+    assert.match(paths!.paragraphs[1]!.text, /in fair condition\. Sections of the footpath were obscured by overgrown grass\. The most significant items are:$/);
     assert.equal(lane!.paragraphs.length, 1);
     assert.deepEqual(notes!.paragraphs.map((p) => p.kind), ['not_inspected', 'item'], 'the notes get an opinion like every other section');
     assert.equal(photoCount, 3);
@@ -96,7 +96,7 @@ describe('splitting an original dilapidation report', () => {
     });
     const { meta, cover, sections } = await splitDilapidationPdf(pdf, store);
     assert.deepEqual([meta.reportDateText, cover.originalDateText, meta.scope], ['14 June 2024', 'Monday, 3 June 2024', 'The scope for inspection is internal only to all areas.']);
-    assert.deepEqual(sections.map((s) => [s.group, s.level, s.title, s.obscuredBy]), [['INTERNAL', 'Ground Floor', 'Kitchen', 'furniture']]);
+    assert.deepEqual(sections.map((s) => [s.group, s.level, s.title, s.paragraphs.map((p) => p.text)]), [['INTERNAL', 'Ground Floor', 'Kitchen', ['Satisfactory condition with typical wear and tear. Sections were obscured by furniture']]]);
   });
 
   it('does not guess at a report this app made itself: the inspection holds it exactly', async () => {
@@ -140,16 +140,18 @@ describe('reading the wording', () => {
     ]), ['overview', 'info', 'item', 'overview', 'not_inspected', 'item']);
   });
 
-  it('reads what was in the way, however the sentence puts it', () => {
+  it('leaves what was in the way in the paragraph, however the sentence puts it, and the kinds an inspection of the app gives', () => {
     const para = (text: string, kind: BaselineParagraph['kind'] = 'item'): BaselineParagraph => ({ id: 'p', text, kind, photoRefs: [], photos: [] });
     const section = (...paragraphs: BaselineParagraph[]): BaselineSection => ({ id: 's', group: 'EXTERNAL', title: 'Pool', notInspected: false, photos: [], pages: [], paragraphs });
-    for (const [text, by] of [
-      ['Sections obscured by furniture and stored goods', 'furniture and stored goods'],
-      ['Sections of the paving were obscured by vegetation. It is worn.', 'vegetation'],
-      ['Observations of the structure were obscured or limited by water in the pool.', 'water in the pool'],
-      ['Sections were obscured by stock Please refer to Photographs 0011 to 0013.', 'stock'],
-      ['There is no paving to the rear.', undefined],
-    ] as const) assert.equal(finishSection(section(para(text))).obscuredBy, by, text);
+    for (const text of [
+      'Sections obscured by furniture and stored goods',
+      'Sections of the paving were obscured by vegetation. It is worn.',
+      'Observations of the structure were obscured or limited by water in the pool.',
+      'Sections were obscured by stock Please refer to Photographs 0011 to 0013.',
+    ]) {
+      const done = finishSection(section(para('A crack.'), para(text)));
+      assert.deepEqual([done.paragraphs.map((p) => p.text), 'obscuredBy' in done], [['A crack.', text], false]);
+    }
     // An inspection of the app says itself which paragraph is a defect; only what could not be inspected is read from the words.
     const kept = finishSection(section(para('A crack.', 'item'), para('It is in fair condition.', 'overview'), para('No access was granted to the roof space.', 'item')), { keepKinds: true });
     assert.deepEqual(kept.paragraphs.map((p) => p.kind), ['item', 'overview', 'not_inspected']);
@@ -211,7 +213,6 @@ describe('splitting a post-dilapidation original (the new job is the 3rd inspect
     assert.equal(fences!.paragraphs[0]!.text, 'The left-hand fence is constructed of metal sheets and is in satisfactory condition. Please refer to Photographs.');
     assert.equal(fences!.paragraphs[0]!.priorUpdate, 'No visible significant change. Sections were obscured by stored goods. Please refer to Photographs 2772 to 2775.');
     assert.equal(fences!.paragraphs[0]!.photos.length, 1);
-    assert.equal(fences!.obscuredBy, 'stored goods');
     assert.equal(fences!.paragraphs[1]!.text, 'At the second panel, there is a crack approximately 1 millimetre wide.');
     assert.equal(fences!.paragraphs[1]!.priorUpdate, 'The crack has widened to approximately 2 millimetres. Please refer to Photograph 2776.');
     assert.equal(driveway!.paragraphs[0]!.priorUpdate, undefined);

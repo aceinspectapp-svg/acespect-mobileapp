@@ -143,6 +143,7 @@ module.exports = {
           // A photo the server keeps refusing (answered at once: a dropped connection is retried for ~25 s inside uploadPhoto).
           if (native.uploadFails.has(file)) throw Object.assign(new Error('Request failed with status code 400'), { response: { status: 400, data: { error: { message: 'refused' } } } });
           native.uploads.push(file);
+          await native.handle?.('post', url, body);
           const id = body.parts.find((p) => p[0] === 'photoId')?.[1] ?? require('node:crypto').randomUUID();
           return { data: { url: `/api/v1/media/${id}` } };
         }

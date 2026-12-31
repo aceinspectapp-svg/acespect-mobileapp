@@ -5,7 +5,7 @@ import { signMediaLinks, stripMediaSignatures } from '../../lib/mediaLinks';
 import { audit } from '../../lib/auditTrail';
 import { ApiError } from '../../utils/ApiError';
 import { splitDilapidationPdf, finishSection, MadeByThisApp, parseReportDate, photoRefsIn } from './pdfSplit';
-import type { AppSectionLink, BaselineMeta, BaselineSection } from './types';
+import type { AppSectionLink, BaselineMeta, BaselineSection, JobExtras } from './types';
 
 /**
  * Post-Dilapidation, office side ("New inspection" on the admin's Inspections page): bring in the prior report -- the "original" here -- as
@@ -63,6 +63,28 @@ export interface NewJob {
 const newJob = (job: NewJob) => ({ jobNo: job.jobNo?.trim() || null, propertyType: job.propertyType?.trim() || null });
 const whose = (job: NewJob) => (job.jobNo?.trim() ? ` for ${job.jobNo.trim()}` : '');
 
+const metaOf = (meta: Prisma.JsonValue | undefined): BaselineMeta => (meta ?? {}) as BaselineMeta;
+
+/** What was added for a job, without its empty boxes; undefined when nothing was. */
+function filledIn(extras: JobExtras | undefined): JobExtras | undefined {
+  const clientConcerns = extras?.clientConcerns?.trim();
+  const scopeChanges = extras?.scopeChanges?.trim();
+  return clientConcerns || scopeChanges ? { ...(clientConcerns ? { clientConcerns } : {}), ...(scopeChanges ? { scopeChanges } : {}) } : undefined;
+}
+
+/**
+ * The report's own details with what was added for its jobs: `extras` for the one being prepared (or, on its way to the phone and the report,
+ * the one that is open), `jobExtras` for those already sent. Both are left out when empty.
+ */
+function withExtras(meta: BaselineMeta, extras?: JobExtras, jobExtras: Record<string, JobExtras> = {}): BaselineMeta {
+  const own = { ...meta };
+  delete own.extras;
+  delete own.jobExtras;
+  const prepared = filledIn(extras);
+  const sent = Object.entries(jobExtras).flatMap(([job, x]) => { const filled = filledIn(x); return filled ? [[job, filled] as const] : []; });
+  return { ...own, ...(prepared ? { extras: prepared } : {}), ...(sent.length ? { jobExtras: Object.fromEntries(sent) } : {}) };
+}
+
 // ─────────────────────────────── Bringing the original in ───────────────────────────────
 
 /** Splits run here, one at a time per server, so a big report never competes with itself. */
@@ -91,17 +113,18 @@ async function uploadPdf(file: PdfFile, actor: Actor, job: NewJob = {}) {
 
 /**
  * "Choose another file": the prior report of an inspection still being prepared is read again, from another PDF. Everything read from the
- * file before is replaced; the new job's number and property type stay.
+ * file before is replaced; the new job's number and property type stay, and what was added for it.
  */
 async function replacePdf(id: string, file: PdfFile, actor: Actor) {
   assertPdf(file);
+  const before = await prisma.baselineReport.findUnique({ where: { id }, select: { meta: true } });
   // One statement: a report that has just been sent to an inspector, or is being read, is never replaced under them.
   const { count } = await prisma.baselineReport.updateMany({
     where: { id, status: { not: 'processing' }, inspections: { none: {} } },
     data: {
       source: 'pdf', status: 'processing', message: null, pdfName: file.originalname.slice(0, 200), pdfUrl: null, sourceInspectionId: null,
       originalJobNo: null, originalDateText: null, originalDate: null, originalInspector: null, client: null, address: null, owner: null,
-      meta: {}, sections: [], pageCount: 0, photoCount: 0, checkedById: null, checkedAt: null,
+      meta: toJson(withExtras({}, metaOf(before?.meta).extras)), sections: [], pageCount: 0, photoCount: 0, checkedById: null, checkedAt: null,
     },
   });
   const row = await prisma.baselineReport.findUnique({ where: { id }, select: { ...SUMMARY, _count: { select: { inspections: true } } } });
@@ -127,7 +150,7 @@ async function fromReport(reportId: string, actor: Actor, job: NewJob = {}) {
     data: {
       source: r.source, status: 'draft', pdfUrl: r.pdfUrl, pdfName: r.pdfName, sourceInspectionId: r.sourceInspectionId,
       originalJobNo: r.originalJobNo, originalDateText: r.originalDateText, originalDate: r.originalDate, originalInspector: r.originalInspector,
-      client: r.client, address: r.address, owner: r.owner, meta: toJson(r.meta), sections: toJson(r.sections), pageCount: r.pageCount, photoCount: r.photoCount,
+      client: r.client, address: r.address, owner: r.owner, meta: toJson(withExtras(metaOf(r.meta))), sections: toJson(r.sections), pageCount: r.pageCount, photoCount: r.photoCount,
       createdById: actor.id, ...newJob(job),
     },
   });
@@ -145,6 +168,7 @@ async function processPdf(id: string, pdf: Buffer): Promise<void> {
     });
     folder = storageFolder(result.cover.originalJobNo, id);
     for (const s of result.sections) s.app = suggestAppSection(s);
+    const before = await prisma.baselineReport.findUnique({ where: { id }, select: { meta: true } });
     await prisma.baselineReport.update({
       where: { id },
       data: {
@@ -158,7 +182,7 @@ async function processPdf(id: string, pdf: Buffer): Promise<void> {
         client: result.cover.client ?? null,
         address: result.cover.address ?? null,
         owner: result.cover.owner ?? null,
-        meta: toJson(result.meta),
+        meta: toJson(withExtras(result.meta, metaOf(before?.meta).extras)),
         sections: toJson(result.sections),
         pageCount: result.pageCount,
         photoCount: result.photoCount,
@@ -270,28 +294,42 @@ function cleanSections(sections: BaselineSection[]): BaselineSection[] {
   });
 }
 
+/** Holds a prior report until the transaction ends, so that what is read of it is still true when it is written. */
+const lock = (tx: Prisma.TransactionClient, id: string) => tx.$queryRaw`SELECT "id" FROM "baseline_reports" WHERE "id" = ${id} FOR UPDATE`;
+
+/**
+ * A page's details as they are saved. What was added for a job goes with the job when it is sent: a page that was opened before that still has
+ * it as the one being prepared, and does not know the jobs sent since. Theirs are kept.
+ */
+function savedMeta(stored: BaselineMeta, input: BaselineMeta, sent: boolean): BaselineMeta {
+  return withExtras(stripMediaSignatures(input), sent ? undefined : input.extras ?? stored.extras, { ...stored.jobExtras, ...input.jobExtras });
+}
+
 async function update(id: string, input: BaselineUpdate, actor: Actor) {
-  const r = await prisma.baselineReport.findUnique({ where: { id }, select: { status: true } });
-  if (!r) throw ApiError.notFound('Prior report not found');
-  if (r.status === 'processing') throw ApiError.badRequest('The report is still being read. Try again in a moment.');
-  if (input.checked && r.status === 'failed') throw ApiError.badRequest('This file could not be read. Choose another file first.');
   const sections = input.sections ? cleanSections(input.sections) : undefined;
   const photoCount = sections && photosIn(sections);
-  if (input.checked && sections && sections.length === 0) throw ApiError.badRequest('There are no sections to send to the inspector.');
   const date = input.originalDateText !== undefined ? parseReportDate(input.originalDateText ?? undefined) ?? null : undefined;
-  await prisma.baselineReport.update({
-    where: { id },
-    data: {
-      ...(input.originalJobNo !== undefined ? { originalJobNo: input.originalJobNo } : {}),
-      ...(input.originalDateText !== undefined ? { originalDateText: input.originalDateText, originalDate: date } : {}),
-      ...(input.originalInspector !== undefined ? { originalInspector: input.originalInspector } : {}),
-      ...(input.client !== undefined ? { client: input.client } : {}),
-      ...(input.address !== undefined ? { address: input.address } : {}),
-      ...(input.owner !== undefined ? { owner: input.owner } : {}),
-      ...(input.meta ? { meta: toJson(stripMediaSignatures(input.meta)) } : {}),
-      ...(sections ? { sections: toJson(sections), photoCount } : {}),
-      ...(input.checked === true ? { status: 'checked', checkedById: actor.id, checkedAt: new Date() } : input.checked === false ? { status: 'draft', checkedById: null, checkedAt: null } : {}),
-    },
+  await prisma.$transaction(async (tx) => {
+    await lock(tx, id);
+    const r = await tx.baselineReport.findUnique({ where: { id }, select: { status: true, meta: true, _count: { select: { inspections: true } } } });
+    if (!r) throw ApiError.notFound('Prior report not found');
+    if (r.status === 'processing') throw ApiError.badRequest('The report is still being read. Try again in a moment.');
+    if (input.checked && r.status === 'failed') throw ApiError.badRequest('This file could not be read. Choose another file first.');
+    if (input.checked && sections && sections.length === 0) throw ApiError.badRequest('There are no sections to send to the inspector.');
+    await tx.baselineReport.update({
+      where: { id },
+      data: {
+        ...(input.originalJobNo !== undefined ? { originalJobNo: input.originalJobNo } : {}),
+        ...(input.originalDateText !== undefined ? { originalDateText: input.originalDateText, originalDate: date } : {}),
+        ...(input.originalInspector !== undefined ? { originalInspector: input.originalInspector } : {}),
+        ...(input.client !== undefined ? { client: input.client } : {}),
+        ...(input.address !== undefined ? { address: input.address } : {}),
+        ...(input.owner !== undefined ? { owner: input.owner } : {}),
+        ...(input.meta ? { meta: toJson(savedMeta(metaOf(r.meta), input.meta, r._count.inspections > 0)) } : {}),
+        ...(sections ? { sections: toJson(sections), photoCount } : {}),
+        ...(input.checked === true ? { status: 'checked', checkedById: actor.id, checkedAt: new Date() } : input.checked === false ? { status: 'draft', checkedById: null, checkedAt: null } : {}),
+      },
+    });
   });
   if (input.checked !== undefined) {
     void audit({ category: 'web', actor: { id: actor.id, role: actor.role }, action: input.checked ? 'post_dilapidation.original_checked' : 'post_dilapidation.original_reopened', target: { type: 'baseline_report', id: id }, message: input.checked ? 'Prior report checked by the office' : 'Prior report reopened for changes' });
@@ -323,6 +361,8 @@ export interface CreateJobInput {
   inspectorId: string;
   jobNo: string;
   propertyType?: string;
+  /** What is added for this job, when it was not already on the prior report's page (another job compared with the same report). */
+  extras?: JobExtras;
 }
 
 /**
@@ -341,7 +381,7 @@ async function createJob(id: string, input: CreateJobInput, actor: Actor) {
   if (!propertyType && r.sourceInspectionId) propertyType = (await prisma.inspection.findUnique({ where: { id: r.sourceInspectionId }, select: { propertyType: true } }))?.propertyType ?? null;
   const job = await prisma.$transaction(async (tx) => {
     // Pressed twice, or by two people at once: the second waits here, and then finds it sent.
-    await tx.$queryRaw`SELECT "id" FROM "baseline_reports" WHERE "id" = ${id} FOR UPDATE`;
+    await lock(tx, id);
     const sent = await tx.inspection.findFirst({ where: { baselineReportId: id, jobNo: { equals: jobNo, mode: 'insensitive' } }, select: { inspector: { select: { name: true } } } });
     if (sent) throw new ApiError(409, `${jobNo} was already sent to ${sent.inspector?.name ?? 'an inspector'}.`, 'ALREADY_SENT');
     const made = await tx.inspection.create({
@@ -357,7 +397,12 @@ async function createJob(id: string, input: CreateJobInput, actor: Actor) {
       },
       select: { id: true, jobNo: true, status: true, createdAt: true },
     });
-    await tx.baselineReport.update({ where: { id }, data: newJob({ jobNo, propertyType: propertyType ?? undefined }) });
+    const meta = metaOf((await tx.baselineReport.findUniqueOrThrow({ where: { id }, select: { meta: true } })).meta);
+    const extras = filledIn(input.extras ?? meta.extras);
+    await tx.baselineReport.update({
+      where: { id },
+      data: { ...newJob({ jobNo, propertyType: propertyType ?? undefined }), meta: toJson(withExtras(meta, undefined, { ...meta.jobExtras, ...(extras ? { [made.id]: extras } : {}) })) },
+    });
     return made;
   });
   void audit({ category: 'web', actor: { id: actor.id, role: actor.role }, action: 'post_dilapidation.job_created', target: { type: 'inspection', id: job.id }, inspectionId: job.id, message: `Post-dilapidation job ${job.jobNo} sent to ${inspector.name}, compared with ${r.originalJobNo ?? 'the prior report'}` });
@@ -366,12 +411,12 @@ async function createJob(id: string, input: CreateJobInput, actor: Actor) {
 
 // ─────────────────────────────── The inspector's copy ───────────────────────────────
 
-/** The checked original for the inspector a post-dilapidation job is assigned to, with photo links the phone can open. */
-/** The original as the phone and the report page see it (links signed for 24 hours). */
-function inspectorView(r: { id: string; originalJobNo: string | null; originalDateText: string | null; originalDate: Date | null; originalInspector: string | null; client: string | null; address: string | null; owner: string | null; meta: Prisma.JsonValue; sections: Prisma.JsonValue }) {
+/** The checked original as the phone, the review page and the report see it for one job: links signed for 24 hours, and only its own additions. */
+function inspectorView(r: { id: string; originalJobNo: string | null; originalDateText: string | null; originalDate: Date | null; originalInspector: string | null; client: string | null; address: string | null; owner: string | null; meta: Prisma.JsonValue; sections: Prisma.JsonValue }, inspectionId: string) {
+  const meta = metaOf(r.meta);
   return signMediaLinks({
     id: r.id, originalJobNo: r.originalJobNo, originalDateText: r.originalDateText, originalDate: r.originalDate, originalInspector: r.originalInspector,
-    client: r.client, address: r.address, owner: r.owner, meta: r.meta as BaselineMeta, sections: r.sections as unknown as BaselineSection[],
+    client: r.client, address: r.address, owner: r.owner, meta: withExtras(meta, meta.jobExtras?.[inspectionId]), sections: r.sections as unknown as BaselineSection[],
   }, 24 * 60);
 }
 
@@ -379,14 +424,14 @@ async function forInspector(inspectionId: string, userId: string) {
   const job = await prisma.inspection.findUnique({ where: { id: inspectionId }, select: { inspectorId: true, baselineReport: true } });
   if (!job || job.inspectorId !== userId) throw ApiError.notFound('Job not found');
   if (!job.baselineReport) throw ApiError.notFound('This job has no original report');
-  return inspectorView(job.baselineReport);
+  return inspectorView(job.baselineReport, inspectionId);
 }
 
 /** For the review page and the report: the caller has already been checked as allowed to open this inspection. With the uploaded PDF itself. */
 async function forViewer(inspectionId: string) {
   const job = await prisma.inspection.findUnique({ where: { id: inspectionId }, select: { baselineReport: true } });
   if (!job?.baselineReport) throw ApiError.notFound('This inspection has no original report');
-  return { ...inspectorView(job.baselineReport), pdfUrl: signMediaLinks({ url: job.baselineReport.pdfUrl }, 24 * 60).url };
+  return { ...inspectorView(job.baselineReport, inspectionId), pdfUrl: signMediaLinks({ url: job.baselineReport.pdfUrl }, 24 * 60).url };
 }
 
 export const postDilapidationService = { uploadPdf, replacePdf, fromInspection, fromReport, list, preparing, get, update, sitePicture, remove, createJob, forInspector, forViewer };

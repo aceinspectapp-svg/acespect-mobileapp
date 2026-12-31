@@ -66,8 +66,6 @@ const NOT_INSPECTED = /could not be (?:inspected|accessed|viewed|seen)|unable to
 const OVERVIEW = /^(?:satisfactory|fair|poor|good|average)\b[^.]*\bcondition|\b(?:(?:is|are)|constructed of\b[^.]*?) in (?:a )?(?:satisfactory|fair|poor|good|average)\b[^.]*\bcondition/i;
 /** "The most significant items are:": a sentence that introduces the items under it. */
 const INTRODUCES_ITEMS = /(?:^|[.!?]["\u201d)]?\s+)[A-Z][^.!?]*\b(?:items?|defects?|cracks?|damages?|observations?|following|follows)\b[^.!?]*:$/;
-/** "Sections (of the fence) were obscured by stored goods." / "Observations of the structure were limited by ..." -> what was in the way. */
-const OBSCURED = /\b(?:sections?|parts?|areas?|observations?)\s+(?:of\s+[\w\s/&'\u2019-]{1,60}?\s+)?(?:(?:were|was|are|is)\s+)?(?:partly\s+|partially\s+)?(?:obscured|obstructed|limited)(?:\s*(?:\/|or|and)\s*(?:obscured|obstructed|limited))?\s+by\s+([^.]*?)\s*(?=\.|$|please refer to photo)/i;
 // "CONDITIONS FOR THE PROVISION OF THE REPORT", and "... AND SCOPE" since the Nov 2026 templates.
 const STOP_HEADINGS = /^(?:SCOPE|CONDITIONS FOR THE PROVISION OF THE REPORT\b.*|\d+\.\s*PURPOSE OF INSPECTION)$/i;
 /** Where a public assets survey starts and which way it goes: printed again as it is, with nothing to compare. */
@@ -195,8 +193,6 @@ export function finishSection(s: BaselineSection, opts: { keepKinds?: boolean } 
     p.photoRefs = photoRefsIn(`${p.text} ${p.priorUpdate ?? ''}`);
   });
   s.notInspected = s.paragraphs.length > 0 && s.paragraphs.every((p) => p.kind === 'not_inspected');
-  const obscured = s.paragraphs.map((p) => (p.priorUpdate?.match(OBSCURED) ?? p.text.match(OBSCURED))?.[1]).find(Boolean);
-  if (obscured) s.obscuredBy = tidy(obscured);
   s.pages = [...new Set(s.pages)].sort((a, b) => a - b);
   return s;
 }

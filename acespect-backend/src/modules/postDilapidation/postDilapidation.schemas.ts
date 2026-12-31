@@ -21,12 +21,14 @@ const section = z.object({
   title: text(300),
   app: z.object({ key: z.string().max(100), instance: z.string().max(200).optional() }).optional(),
   photoRef: text(2000).optional(),
-  obscuredBy: text(2000).optional(),
   notInspected: z.boolean().default(false),
   photos: z.array(photo).max(2000),
   paragraphs: z.array(paragraph).max(300),
   pages: z.array(z.number().int().min(0)).max(1000).default([]),
 });
+
+/** What the office adds for one job: further concerns of the client, additions and variations to the scope. */
+const jobExtras = z.object({ clientConcerns: text(20_000).optional(), scopeChanges: text(20_000).optional() });
 
 const meta = z.object({
   yourReference: text(500).optional(),
@@ -39,6 +41,8 @@ const meta = z.object({
   descriptionPriorUpdate: text(20_000).optional(),
   reportDateText: text(200).optional(),
   siteImages: z.array(photo).max(20).optional(),
+  extras: jobExtras.optional(),
+  jobExtras: z.record(z.string().max(100), jobExtras).optional(),
 });
 
 const nullableText = (max: number) => z.string().trim().max(max).nullable().optional();
@@ -66,4 +70,5 @@ export const createJobSchema = z.object({
   inspectorId: z.string().uuid(),
   jobNo: z.string().trim().min(1, 'Enter the job number').max(100),
   propertyType: z.string().trim().max(100).optional(),
+  extras: jobExtras.optional(),
 });

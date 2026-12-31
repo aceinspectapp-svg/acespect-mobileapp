@@ -1,5 +1,5 @@
 import { req, reqForm } from "./api";
-import type { BaselineMeta, BaselinePhoto, BaselineSection } from "./postDilapTypes";
+import type { BaselineMeta, BaselinePhoto, BaselineSection, JobExtras } from "./postDilapTypes";
 
 /**
  * Preparing a post-dilapidation (admins only): its prior report -- the "original" here: an uploaded PDF, split up, or an inspection done in
@@ -99,7 +99,8 @@ export const postDilapApi = {
     return reqForm<{ picture: BaselinePhoto }>(`/post-dilapidation/originals/${id}/site-picture`, form).then((d) => d.picture);
   },
   remove: (id: string) => req<{ deleted: boolean }>(`/post-dilapidation/originals/${id}`, { method: "DELETE" }),
-  createJob: (id: string, body: { inspectorId: string; jobNo: string; propertyType?: string }) =>
+  /** `extras`: for another job compared with the same report. The first one's are on the page, and saved with it. */
+  createJob: (id: string, body: { inspectorId: string; jobNo: string; propertyType?: string; extras?: JobExtras }) =>
     req<{ job: { id: string; jobNo: string; status: string } }>(`/post-dilapidation/originals/${id}/jobs`, { method: "POST", body: JSON.stringify(body) }).then((d) => d.job),
   inspectors: () => req<{ inspectors: { id: string; name: string | null; email: string }[] }>("/review/inspectors").then((d) => d.inspectors),
 };

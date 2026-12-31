@@ -103,7 +103,9 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     assert.match(failed.message, /could not be read/i);
     assert.deepEqual([(await line(bad.id))?.status, (await line(bad.id))?.jobNo], ['failed', `${tag}-2`]);
     assert.equal((await call('admin', 'PATCH', `${O}/${bad.id}`, { checked: true })).status, 400, 'a file that was not read cannot be checked');
-    // "Choose another file": the same new inspection, read again.
+    // "Choose another file": the same new inspection, read again. What was added for the job is not about the file.
+    const extras = { clientConcerns: 'The cracks next to the front door.', scopeChanges: 'The rear fence was added to the scope.' };
+    assert.deepEqual((await call('admin', 'PATCH', `${O}/${bad.id}`, { meta: { extras } })).body.original.meta, { extras });
     assert.equal((await call('admin', 'POST', `${O}/${bad.id}/file`, form('nope', {}, 'b.pdf'))).status, 400);
     assert.equal((await read(bad.id)).status, 'failed', 'a refused file changes nothing');
     const again = await call('admin', 'POST', `${O}/${bad.id}/file`, form(pdf, {}, 'right one.pdf'));
@@ -117,14 +119,17 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     assert.match(refused.message, /^This PDF is a report that was made in this app/, 'said plainly, not as a fault of the file');
     const fixed = await read(bad.id);
     assert.deepEqual([fixed.status, fixed.jobNo, fixed.propertyType, fixed.originalJobNo, fixed.pdfName], ['draft', `${tag}-2`, 'Residential House', 'V250001', 'right one.pdf']);
+    assert.deepEqual([fixed.meta.extras, fixed.meta.scope], [extras, first.meta.scope]);
 
     // ── checked, then sent ──
     const send = (jobNo: string, inspectorId = u.a.id, more: Json = {}) => call('admin', 'POST', `${O}/${id}/jobs`, { inspectorId, jobNo, ...more });
     assert.equal((await send(`${tag}-1`)).status, 400, 'not before it was checked');
     const sections = structuredClone(first.sections) as Json[];
     sections[0]!.title = 'Driveway, corrected';
+    sections[0]!.obscuredBy = 'parked cars'; // a field of its own on reports read before: the words are in the paragraph
     const checked = await call('admin', 'PATCH', `${O}/${id}`, { sections, checked: true });
     assert.deepEqual([checked.status, checked.body.original.status, checked.body.original.sections[0].title], [200, 'checked', 'Driveway, corrected']);
+    assert.equal('obscuredBy' in checked.body.original.sections[0], false);
     const pages = (r: Json) => (r.sections as Json[]).map((s) => (s.paragraphs as Json[]).map((p) => p.page as number));
     assert.ok(pages(first).flat().every((n) => n > 0));
     assert.deepEqual(pages(checked.body.original), pages(first), 'where each stands in the PDF is kept, for comparing the two');
@@ -141,6 +146,15 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     const kept = (await prisma.baselineReport.findUniqueOrThrow({ where: { id } })).meta as Json;
     assert.deepEqual([kept.siteImages[0].url, kept.scope], [`/api/v1/media/${site.body.picture.id}`, first.meta.scope], 'kept without the signature of the link, beside the rest');
     assert.equal((await line(id))?.status, 'checked', 'still to be sent');
+    // ── what the office adds for this job: further concerns of the client, changes to the scope ──
+    const meta = withSite.body.original.meta as Json;
+    const saveMeta = async (m: Json) => (await call('admin', 'PATCH', `${O}/${id}`, { meta: m })).body.original.meta as Json;
+    const added = { clientConcerns: 'Doors that stick.\nWater under the sink.', scopeChanges: 'The garage is added to the scope.' };
+    const before = await saveMeta({ ...meta, extras: { clientConcerns: ` ${added.clientConcerns}\n`, scopeChanges: added.scopeChanges } });
+    assert.deepEqual([before.extras, before.jobExtras], [added, undefined]);
+    assert.deepEqual((await saveMeta(meta)).extras, added, 'a page that does not know the boxes does not empty them');
+    assert.deepEqual((await saveMeta({ ...meta, extras: { clientConcerns: ' ', scopeChanges: '' } })).extras, undefined, 'emptied by the office');
+    await saveMeta({ ...meta, extras: added });
     assert.equal((await send(`${tag}-1`, u.rev.id)).status, 400, 'a reviewer is not an inspector');
     assert.equal((await send(`${tag}-1`, u.off.id)).status, 400, 'nor one whose account is off');
     // Pressed twice at the same moment: one job.
@@ -158,7 +172,27 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     // The inspector has it under Assigned Jobs, with the prior report as it was checked.
     const assigned = ((await call('a', 'GET', '/inspections/assigned')).body.jobs as Json[]).find((j) => j.id === job.id);
     assert.deepEqual([assigned?.jobNo, assigned?.baselineReport?.originalJobNo], [`${tag}-1`, 'V250001']);
-    assert.equal((await call('a', 'GET', `/inspections/${job.id}/baseline-report`)).body.original.sections[0].title, 'Driveway, corrected');
+    const onPhone = async (jobId: string) => (await call('a', 'GET', `/inspections/${jobId}/baseline-report`)).body.original as Json;
+    assert.equal((await onPhone(job.id)).sections[0].title, 'Driveway, corrected');
+    // With what was added for it; the prior report's page then has it with the job.
+    assert.deepEqual([(await onPhone(job.id)).meta.extras, (await onPhone(job.id)).meta.jobExtras, (await onPhone(job.id)).meta.scope], [added, undefined, first.meta.scope]);
+    assert.deepEqual([(await read(id)).meta.extras, (await read(id)).meta.jobExtras], [undefined, { [job.id]: added }]);
+    const late = await saveMeta(before);
+    assert.deepEqual([late.extras, late.jobExtras], [undefined, { [job.id]: added }], 'saved by a page that was opened before it was sent');
+    // Another job compared with the same report has its own, or none.
+    const others2: string[] = [];
+    for (const [jobNo, more] of [[`${tag}-5`, { extras: { clientConcerns: '', scopeChanges: 'Only the front.' } }], [`${tag}-6`, { extras: { clientConcerns: '', scopeChanges: '' } }], [`${tag}-7`, {}]] as const) {
+      const r = await send(jobNo, u.a.id, more);
+      assert.equal(r.status, 201);
+      others2.push(r.body.job.id);
+      inspections.push(r.body.job.id);
+    }
+    assert.deepEqual(await Promise.all([job.id, ...others2].map(async (j) => (await onPhone(j)).meta.extras)), [added, { scopeChanges: 'Only the front.' }, undefined, undefined]);
+    // Changed by the office afterwards: that job has the change, the others stay as they were.
+    const changed = await saveMeta({ ...late, jobExtras: { [job.id]: { ...added, scopeChanges: 'The garage and the shed are added to the scope.' } } });
+    assert.deepEqual(changed.jobExtras, { [job.id]: { ...added, scopeChanges: 'The garage and the shed are added to the scope.' }, [others2[0]!]: { scopeChanges: 'Only the front.' } });
+    assert.equal((await onPhone(job.id)).meta.extras.scopeChanges, 'The garage and the shed are added to the scope.');
+    assert.deepEqual((await saveMeta({ ...changed, jobExtras: { [others2[0]!]: {} } })).jobExtras, { [job.id]: changed.jobExtras[job.id] });
 
     // ── in the lists it is a Dilapidation that says what it is compared with ──
     const prior = { id, jobNo: 'V250001', dateText: first.originalDateText };
@@ -173,6 +207,7 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     assert.deepEqual(full.priorReport, prior);
     const original = (await call('rev', 'GET', `/web/inspections/${job.id}/original-report`)).body.original as Json;
     assert.match(original.pdfUrl, /^\/api\/v1\/media\/[0-9a-f-]+\?/, 'its reviewer can open the prior report itself');
+    assert.deepEqual([original.meta.extras.clientConcerns, 'jobExtras' in original.meta], [added.clientConcerns, false], 'and sees what was added for this job');
     const plain = await prisma.inspection.create({ data: { inspectorId: u.a.id, inspectionType: 'Dilapidation', propertyType: 'Residential House', jobNo: `${tag}-plain`, status: 'DRAFT' } });
     inspections.push(plain.id);
     assert.equal((await listed('admin', plain.id))?.priorReport, null);
@@ -197,7 +232,10 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     assert.deepEqual([fromApp.body.original.status, fromApp.body.original.source, fromApp.body.original.jobNo, fromApp.body.original.originalJobNo], ['draft', 'app', `${tag}-3`, `${tag}-1`]);
     const asSent = await prisma.baselineReport.findUniqueOrThrow({ where: { id: fromApp.body.original.id } });
     const parts = asSent.sections as Json[];
-    assert.deepEqual(parts.map((s) => [s.title, s.obscuredBy, s.notInspected, s.app]), [['Fences', 'vegetation', false, { key: 'fences' }], ['Study', undefined, true, { key: 'internal_areas', instance: 'Study' }]]);
+    assert.deepEqual(parts.map((s) => [s.title, s.paragraphs[0].text, s.notInspected, s.app]), [
+      ['Fences', 'The front fence is in fair condition. Sections were obscured by vegetation.', false, { key: 'fences' }],
+      ['Study', 'There was no access to the study due to a locked door.', true, { key: 'internal_areas', instance: 'Study' }],
+    ]);
     assert.deepEqual(parts.map((s) => s.paragraphs.map((p: Json) => p.kind)), [['overview', 'item'], ['not_inspected']], 'the parts keep their kinds; no access is no access');
     assert.deepEqual([parts[0]!.paragraphs[1].photos[0].url, asSent.photoCount], [link, 1], 'the photo itself, not a link that runs out');
     assert.deepEqual([asSent.originalInspector, asSent.originalDateText, (asSent.meta as Json).reportDateText], ['As printed', 'Monday, 3 June 2024', '6 June 2024']);
@@ -212,7 +250,8 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     reports.push(copy.body.original.id);
     const used = await read(copy.body.original.id);
     assert.deepEqual([used.status, used.jobNo, used.propertyType, used.originalJobNo, used.sections[0].title, used.jobCount], ['draft', `${tag}-4`, 'Apartment', 'V250001', 'Driveway, corrected', 0], 'with the corrections already made');
-    assert.deepEqual([(await read(id)).status, (await read(id)).jobCount], ['checked', 1], 'the first one is as it was');
+    assert.deepEqual([used.meta.extras, used.meta.jobExtras, used.meta.scope], [undefined, undefined, first.meta.scope], 'but not what was added for its jobs');
+    assert.deepEqual([(await read(id)).status, (await read(id)).jobCount], ['checked', 4], 'the first one is as it was');
     // Sent under another number than planned: the number it was sent with is kept.
     await call('admin', 'PATCH', `${O}/${used.id}`, { checked: true });
     const other = await call('admin', 'POST', `${O}/${used.id}/jobs`, { inspectorId: u.a.id, jobNo: `${tag}-4b` });

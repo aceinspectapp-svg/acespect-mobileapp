@@ -1,7 +1,7 @@
 import type { FormSection } from "../mockData";
 import type { InspectionOriginal } from "../postDilapApi";
 import type { BaselineMeta, BaselineParagraph, BaselinePhoto, BaselineSection, NewObservation, ParagraphAnswer, ParagraphStatus, PostDilapAnswers, PreExisting } from "../postDilapTypes";
-import { article, capitalize, joinList, LOCATION_STARTS_WITH_PREPOSITION_RE, lower, stripKeepMarks, typedCase, typedPhrase, withThe } from "../wording/shared";
+import { article, capitalize, joinList, LOCATION_STARTS_WITH_PREPOSITION_RE, lower, obstructionPhrase, stripKeepMarks, typedCase, typedPhrase, withThe } from "../wording/shared";
 
 /**
  * Post-dilapidation report wording, as Houspect's three office templates set it out (ACESPECT Post Dilapidation Office Template Nov 2026,
@@ -14,9 +14,10 @@ import { article, capitalize, joinList, LOCATION_STARTS_WITH_PREPOSITION_RE, low
  *    one item", "… except for two items" (digits from 10).
  *
  * So each original paragraph prints word for word, without its photo numbers, followed by the update in bold and the new photo numbers. A
- * new item is a bold sentence of its own ("At the south end there are dents to the cladding."). What was in the way is part of the
- * section's first update ("No visible significant change. Sections were obscured by stored goods."). At the 3rd inspection the 2nd one's
- * update stands in italics between the two, and each update starts with the date of its inspection.
+ * new item is a bold sentence of its own ("At the south end there are dents to the cladding."), right after the item it was recorded with, or
+ * at the end of the section. What is in the way now is part of the section's first update ("No visible significant change. Sections were
+ * obscured by stored goods."); what was in the way then stays in the original's own words. At the 3rd inspection the 2nd one's update stands
+ * in italics between the two, and each update starts with the date of its inspection.
  *
  * The inspector only picked answers on the phone; this module writes the sentences, and the reviewer can reword any of them. Kept free of
  * React so the review page, the report and the tests use the same sentences.
@@ -26,7 +27,7 @@ import { article, capitalize, joinList, LOCATION_STARTS_WITH_PREPOSITION_RE, low
 export const POST_DILAP_PREFIX = "pd_";
 export const isPostDilapKey = (key: string | undefined) => !!key && key.startsWith(POST_DILAP_PREFIX);
 export const baselineIdOf = (key: string) => key.slice(POST_DILAP_PREFIX.length);
-/** The original's Description and Overview, answered like a section with one paragraph. */
+/** The original's Description and Overview: a section of its own, where the scope and the limitations are answered. */
 export const DESCRIPTION_ID = "description";
 
 export const STATUS_LABEL: Record<ParagraphStatus, string> = {
@@ -175,21 +176,29 @@ function finishedNote(note: string | undefined, about: string, done: "removed" |
   return `${capitalize(joinList([first, ...things.slice(1)]))} ${several ? "have" : "has"} been ${done}.`;
 }
 
+/** The inspector's comments on one paragraph as they were typed: the note, then the further ones. */
+const commentsOf = (a: ParagraphAnswer | undefined): string[] => [a?.note, ...(a?.moreNotes ?? [])].filter((t): t is string => !!typedSentences(t));
+
 /**
  * The update for one original paragraph, before any reviewer rewording. `exceptFor`: the changed items its "no change" leaves out. `about`:
- * what the original says there, for a note that only names the thing.
+ * what the original says there, for a note that only names the thing. `newItems`: how many new items were recorded with it; they print right
+ * after it, so "Changed" needs no words of its own then.
  */
-export function generatedNow(a: ParagraphAnswer | undefined, exceptFor = 0, about = ""): string {
-  const note = typedSentences(a?.note);
+export function generatedNow(a: ParagraphAnswer | undefined, exceptFor = 0, about = "", newItems = 0): string {
+  const note = commentsOf(a).map(typedSentences).join(" ");
+  const done = (says: RegExp, what: "repaired" | "removed") => {
+    const said = commentsOf(a).map((t) => (says.test(typedSentences(t)) ? "" : finishedNote(t, about, what)) || typedSentences(t)).join(" ");
+    return says.test(said) ? said : join(capitalize(`${what}.`), said);
+  };
   switch (a?.status) {
     case "no_change":
       return join(exceptFor ? exceptForItems(exceptFor) : "No visible significant change.", note);
     case "changed":
-      return note || "Changed since the previous inspection.";
+      return note || (exceptFor ? exceptForItems(exceptFor) : newItems ? "" : "Changed since the previous inspection.");
     case "repaired":
-      return SAYS_REPAIRED.test(note) ? note : finishedNote(a.note, about, "repaired") || join("Repaired.", note);
+      return done(SAYS_REPAIRED, "repaired");
     case "removed":
-      return SAYS_REMOVED.test(note) ? note : finishedNote(a.note, about, "removed") || join("Removed.", note);
+      return done(SAYS_REMOVED, "removed");
     case "not_accessible":
       return SAYS_NOT_INSPECTED.test(note) ? note : join("Not accessible at the time of this inspection.", note);
     case "inspected_now":
@@ -198,8 +207,6 @@ export function generatedNow(a: ParagraphAnswer | undefined, exceptFor = 0, abou
       return NOT_RECORDED;
   }
 }
-
-export const nowText = (a: ParagraphAnswer | undefined, exceptFor = 0, about = "") => (a?.wording?.trim() ? a.wording.trim() : generatedNow(a, exceptFor, about));
 
 // ---------------------------------------------------------------- New items ----------------------------------------
 
@@ -277,12 +284,47 @@ export function generatedObservation(o: NewObservation): string {
 
 export const observationText = (o: NewObservation) => (o.wording?.trim() ? o.wording.trim() : generatedObservation(o));
 
+// ---------------------------------------------------------------- What is in the way now ----------------------------------------
+
+/** The phone's answer for "nothing is in the way", alone. */
+export const NOT_OBSCURED = "Not obscured";
+const OTHER = "__other__:";
+/** What was typed for "Other", without the words the sentence says itself. */
+const typedObscured = (t: string) => inside(t.replace(/^\s*sections?\s+(?:were\s+|was\s+|are\s+)?obscured\s+by\s+/i, ""));
+
+/** What is in the way now, in a sentence's words: "vegetation and a parked car". As picked on the phone, or as typed on app 1.4.0. */
+export function obscuredWords(a: PostDilapAnswers | undefined): string {
+  if (!a?.obscuredNow) return typedObscured(a?.obscuredBy ?? "");
+  const picked = a.obscuredNow.filter((v) => v !== NOT_OBSCURED && v !== "other");
+  return joinList(picked.map((v) => (v.startsWith(OTHER) ? typedObscured(v.slice(OTHER.length)) : obstructionPhrase(v))).filter(Boolean));
+}
+
 /** "Sections were obscured by stored goods." -- the original reports' own phrase. */
 export function generatedObscured(a: PostDilapAnswers | undefined): string {
-  const by = inside((a?.obscuredBy ?? "").replace(/^\s*sections?\s+(?:were\s+|was\s+|are\s+)?obscured\s+by\s+/i, ""));
+  const by = obscuredWords(a);
   return by ? sentence(`Sections were obscured by ${by}`) : "";
 }
 export const obscuredText = (a: PostDilapAnswers | undefined) => (a?.introWording?.trim() ? a.introWording.trim() : generatedObscured(a));
+
+/** The same answer as the reviewer sees and corrects it: not answered, not obscured, or obscured by these words. */
+export function obscuredAnswer(a: PostDilapAnswers): { state: "" | "no" | "yes"; by: string } {
+  const picked = a.obscuredNow;
+  if (!picked) return a.obscuredBy?.trim() ? { state: "yes", by: a.obscuredBy } : { state: "", by: "" };
+  if (picked.includes(NOT_OBSCURED)) return { state: "no", by: "" };
+  const typed = picked.find((v) => v.startsWith(OTHER))?.slice(OTHER.length) ?? "";
+  // Words typed here stay as they are typed; the phone's buttons read as the sentence has them.
+  return { state: picked.length ? "yes" : "", by: picked.every((v) => v === "other" || v.startsWith(OTHER)) ? typed : obscuredWords(a) };
+}
+export const withObscured = (a: PostDilapAnswers, state: "" | "no" | "yes", by = ""): PostDilapAnswers => ({
+  ...a, obscuredBy: undefined, obscuredNow: state === "no" ? [NOT_OBSCURED] : state === "yes" ? ["other", ...(by ? [`${OTHER}${by}`] : [])] : undefined,
+});
+
+// ---------------------------------------------------------------- The scope and the limitations ----------------------------------------
+
+/** What the inspector found different about the scope, for SCOPE OF INSPECTION AND COMMENTS; "" when it is the same. */
+export const scopeDifference = (a: PostDilapAnswers | undefined): string => (a?.scope === "different" ? typedSentences(a.scopeNote) : "");
+/** What limited the inspection, for NOTES ("no access due to locked room or shed", as the template has it there); "" when nothing did. */
+export const limitationsText = (a: PostDilapAnswers | undefined): string => (a?.limitations === "yes" ? typedSentences(a.limitationsNote) : "");
 
 // ---------------------------------------------------------------- One section ----------------------------------------
 
@@ -301,32 +343,64 @@ export interface ParagraphBlock {
   update: string;
   /** The bold text that prints: the update, or a note that there is no answer. */
   now: string;
+  /** Those that repeat an original one, in the originals' order, then the others. */
   newPhotos: string[];
-  /** The original photos printed for comparison (only with the "show the original photo" switch on). */
+  /** The original photos printed for comparison (only with the "show the original photo" switch on): the ones that were taken again, or all. */
+  originalPhotos: BaselinePhoto[];
+  /** The new items that print right after this paragraph. */
+  newItems: ObservationBlock[];
+}
+
+/** A new item. `originalPhotos`: the original photos printed with it for comparison. */
+export interface ObservationBlock {
+  observation: NewObservation;
+  text: string;
+  photos: string[];
   originalPhotos: BaselinePhoto[];
 }
 
 export interface SectionModel {
   section: BaselineSection;
-  /** What was in the way, as the inspector left it ("" = nothing now); undefined without answers. */
-  obscuredBy: string | undefined;
   /** "Sections were obscured by …", when there is no update it can be part of. */
   obscured: string;
   sectionPhotos: string[];
   paragraphs: ParagraphBlock[];
-  /** `originalPhotos`: the original section's photos printed for comparison (the switch is on by default for a new observation). */
-  observations: { observation: NewObservation; text: string; photos: string[]; originalPhotos: BaselinePhoto[] }[];
+  /** The new items at the end of the section: those that were not recorded with one of its paragraphs. */
+  observations: ObservationBlock[];
   /** Every new photo of the section, in print order: the section's "Please refer to Photographs X to Y." covers them all. */
   allPhotos: string[];
 }
 
+/** The new photos that repeat an original one, in the order of the originals; last, those whose original has been taken out of the report since. */
+export function afterPhotos(after: Record<string, string[]> | undefined, originals: BaselinePhoto[]): string[] {
+  return [...new Set([...originals.map((p) => p.id), ...Object.keys(after ?? {})])].flatMap((id) => after?.[id] ?? []);
+}
+
+/** Not visible in the previous photos: a new item is what the report takes it for. */
+const isNew = (o: NewObservation) => o.preExisting !== "yes";
+const recordedWith = (a: PostDilapAnswers | undefined, p: BaselineParagraph) => (a?.newObservations ?? []).filter((o) => o.paragraphId === p.id);
+/** Is the original photo printed with it? At the end of a section unless it is switched off; with a paragraph, that one's own switch shows them. */
+export const showsOriginal = (o: NewObservation): boolean => (o.paragraphId ? o.showOriginal === true : o.showOriginal !== false);
+
 /**
  * The items a section's one general "No visible significant change" has to leave out: the new observations, and what the original
- * described and is no longer so (changed, removed). A repaired item is not counted, and neither is one the previous photos already show.
+ * described and is no longer so (changed, removed). A repaired item is not counted, and neither is one the previous photos already show; a
+ * change that is told by new items alone is those items.
  */
-const changedItems = (section: BaselineSection, a: PostDilapAnswers | undefined): number =>
-  section.paragraphs.filter((p) => p.kind === "item" && /^(?:changed|removed)$/.test(a?.paragraphs?.[p.id]?.status ?? "")).length +
-  (a?.newObservations ?? []).filter((o) => o.preExisting !== "yes").length;
+function changedItems(section: BaselineSection, a: PostDilapAnswers | undefined): number {
+  const noLonger = section.paragraphs.filter((p) => {
+    const answer = a?.paragraphs?.[p.id];
+    return p.kind === "item" && /^(?:changed|removed)$/.test(answer?.status ?? "") && (commentsOf(answer).length > 0 || !!answer?.wording?.trim() || !recordedWith(a, p).some(isNew));
+  });
+  return noLonger.length + (a?.newObservations ?? []).filter(isNew).length;
+}
+
+/** Where the items under a general paragraph end; the sentence that introduces them may stand between, on its own. */
+function lastUnder(paragraphs: BaselineParagraph[], i: number): number {
+  let last = i;
+  if (paragraphs[i]!.kind === "overview") for (let j = i + 1; paragraphs[j]?.kind === "item" || paragraphs[j]?.kind === "info"; j += 1) if (paragraphs[j]!.kind === "item") last = j;
+  return last;
+}
 
 /** `third`: the original is itself a post-dilapidation report (that template's example keeps "Please refer to Photographs."). */
 export function sectionModel(section: BaselineSection, answers: PostDilapAnswers | undefined, opts: { excluded?: Set<string>; third?: boolean } = {}): SectionModel {
@@ -343,37 +417,51 @@ export function sectionModel(section: BaselineSection, answers: PostDilapAnswers
   const exceptFor = speaks ? changedItems(section, answers) : 0;
   const asked = section.paragraphs.filter((p) => p.kind !== "info");
   const obscured = obscuredText(answers);
-  const paragraphs = section.paragraphs.map((p): ParagraphBlock => {
+  const block = (o: NewObservation, beside: BaselinePhoto[]): ObservationBlock => ({
+    observation: o, text: observationText(o), photos: keep(o.photos), originalPhotos: showsOriginal(o) ? (beside.length ? beside : section.photos).slice(0, 4) : [],
+  });
+  // A new item stands with what it was recorded with: right after an item, or after the items a general paragraph has under it. (From the end:
+  // an item's own come before those of the general paragraph.)
+  const newItems = section.paragraphs.map((): ObservationBlock[] => []);
+  for (let i = section.paragraphs.length - 1; i >= 0; i -= 1) {
+    const p = section.paragraphs[i]!;
+    newItems[lastUnder(section.paragraphs, i)]!.push(...recordedWith(answers, p).map((o) => block(o, p.photos)));
+  }
+  const paragraphs = section.paragraphs.map((p, i): ParagraphBlock => {
     const a = answers?.paragraphs?.[p.id];
     const reworded = a?.wording?.trim();
     const { words, introduces } = parts(p);
-    const generated = p.kind === "info" ? "" : generatedNow(a, p === speaks ? exceptFor : 0, `${section.title} ${p.text} ${p.priorUpdate ?? ""}`);
-    // The description of the property says nothing when nothing changed.
-    const said = reworded || (section.id === DESCRIPTION_ID && a?.status === "no_change" ? typedSentences(a.note) : generated);
+    const own = recordedWith(answers, p);
+    // A general paragraph speaks for the new items recorded with it, also where it does not speak for the whole section.
+    const except = p === speaks ? exceptFor : p.kind === "overview" ? own.filter(isNew).length : 0;
+    const generated = p.kind === "info" ? "" : generatedNow(a, except, `${section.title} ${p.text} ${p.priorUpdate ?? ""}`, own.length);
+    // The description of the property says nothing when nothing changed; nor does an answer its page no longer asks for (`form`), but for the
+    // comment typed with it.
+    const said = reworded || (section.id === DESCRIPTION_ID && (a?.status === "no_change" || answers?.form === 2) ? typedSentences(a?.note) : generated);
     const answered = p.kind !== "info" && !!(a?.status || reworded);
     const inTheWay = p === asked[0] && !said.includes(obscured) ? obscured : "";
     const update = join(answered ? said : "", inTheWay);
+    // The description is not asked about any more (its page asks for the scope and the limitations): app 1.4.0 did.
+    const asks = p.kind !== "info" && !(section.id === DESCRIPTION_ID && answers?.form === 2);
+    const repeated = p.photos.filter((photo) => keep(a?.after?.[photo.id]).length > 0);
     return {
       paragraph: p, original: words, introduces, prior: withoutPhotoReferences(p.priorUpdate ?? ""), answer: a, generated, update,
-      now: answered || p.kind === "info" ? update : join(NOT_RECORDED, inTheWay),
-      newPhotos: keep(a?.photos), originalPhotos: a?.showOriginal ? p.photos : [],
+      now: answered || !asks ? update : join(NOT_RECORDED, inTheWay),
+      newPhotos: keep([...afterPhotos(a?.after, p.photos), ...(a?.photos ?? [])]),
+      originalPhotos: !a?.showOriginal ? [] : repeated.length ? repeated : p.photos,
+      newItems: newItems[i]!,
     };
   });
-  const observations = (answers?.newObservations ?? []).map((o) => ({
-    observation: o,
-    text: observationText(o),
-    photos: keep(o.photos),
-    originalPhotos: o.showOriginal !== false ? section.photos.slice(0, 4) : [],
-  }));
-  const sectionPhotos = keep(answers?.sectionPhotos);
+  const observations = (answers?.newObservations ?? []).filter((o) => !section.paragraphs.some((p) => p.id === o.paragraphId)).map((o) => block(o, section.photos));
+  const sectionPhotos = keep([...afterPhotos(answers?.after, section.photos), ...(answers?.sectionPhotos ?? [])]);
+  const photosOf = (items: ObservationBlock[]) => items.flatMap((o) => o.photos);
   return {
     section,
-    obscuredBy: answers?.obscuredBy?.trim(),
     obscured: asked.length ? "" : obscured,
     sectionPhotos,
     paragraphs,
     observations,
-    allPhotos: [...sectionPhotos, ...paragraphs.flatMap((b) => b.newPhotos), ...observations.flatMap((o) => o.photos)],
+    allPhotos: [...sectionPhotos, ...paragraphs.flatMap((b) => [...b.newPhotos, ...photosOf(b.newItems)]), ...photosOf(observations)],
   };
 }
 
@@ -395,7 +483,7 @@ export const saysSomething = (m: SectionModel): boolean => m.paragraphs.length +
 export function sectionReportText(m: SectionModel): string {
   const lines: string[] = [];
   if (m.obscured) lines.push(m.obscured);
-  for (const b of m.paragraphs) lines.push(join(b.original, b.prior, b.now, b.introduces));
+  for (const b of m.paragraphs) lines.push(join(b.original, b.prior, b.now, b.introduces), ...b.newItems.map((o) => o.text));
   for (const o of m.observations) lines.push(o.text);
   return lines.filter(Boolean).join("\n\n");
 }
@@ -421,29 +509,53 @@ export function modelFor(original: InspectionOriginal, s: Pick<FormSection, "id"
 /** An area the inspector added that the original did not have (a custom section): inside or outside? */
 export const isInternalArea = (s: Pick<FormSection, "key" | "name">): boolean => /internal|room|kitchen|bath|bed|laundry|living|toilet|ensuite|hall|office|gym|stair|lounge|dining|study/i.test(`${s.key ?? ""} ${s.name ?? ""}`);
 
-/** What the phone asks a note for with these answers ("Changed" says nothing without what has changed). */
-const NOTE_SAYS: Partial<Record<ParagraphStatus, string>> = { changed: "what has changed", removed: "what was removed", inspected_now: "what was seen" };
+/** What the phone asks a comment for with these answers ("Changed" says nothing without what has changed: a comment, or a new defect). */
+const COMMENT_ON: Partial<Record<ParagraphStatus, string>> = { changed: "what has changed", removed: "what was removed", inspected_now: "what was seen" };
 
 /**
  * What the inspector left open, for the reviewer's "still to complete" note: the same rules as the phone's "Not finished yet" (its
- * services/postDilap.ts). A paragraph or an item the reviewer has worded needs no words from the inspector.
+ * services/postDilap.ts). A paragraph or an item the reviewer has worded needs no words from the inspector. What app 1.4.0 did not ask
+ * (`form`) is not missing from its answers.
  */
 export function unanswered(section: BaselineSection, a: PostDilapAnswers | undefined): string[] {
   const out: string[] = [];
+  const description = section.id === DESCRIPTION_ID;
+  if (description && a?.form === 2) {
+    if (!a.scope) out.push('"Is the scope the same?" not answered');
+    else if (a.scope === "different" && !a.scopeNote?.trim()) out.push("The scope is different, without saying what is different");
+    if (!a.limitations) out.push('"Are there any limitations?" not answered');
+    else if (a.limitations === "yes" && !a.limitationsNote?.trim()) out.push("There are limitations, without saying which");
+    return out;
+  }
   section.paragraphs.forEach((p, i) => {
     if (p.kind === "info") return;
     const answer = a?.paragraphs?.[p.id];
-    const says = answer?.status && NOTE_SAYS[answer.status];
+    const about = answer?.status && COMMENT_ON[answer.status];
+    const told = commentsOf(answer).length > 0 || !!answer?.wording?.trim() || (answer?.status === "changed" && recordedWith(a, p).length > 0);
     if (!answer?.status) out.push(`Paragraph ${i + 1} has no answer`);
-    else if (says && !answer.note?.trim() && !answer.wording?.trim()) out.push(`Paragraph ${i + 1}: "${STATUS_LABEL[answer.status]}" without a note of ${says}`);
+    else if (about && !told) out.push(`Paragraph ${i + 1}: "${STATUS_LABEL[answer.status]}" without a comment on ${about}`);
   });
+  const names = newItemTitles(section, a?.newObservations ?? []);
   (a?.newObservations ?? []).forEach((o, i) => {
     const worded = !!o.wording?.trim();
-    const needs = [!worded && !o.location?.trim() && "where it is", !worded && !newItemName(o).trim() && "what it is", !o.photos?.length && "a photo"].filter((x): x is string => !!x);
-    if (needs.length) out.push(`New observation ${i + 1} still needs ${joinList(needs)}`);
-    if (!o.preExisting) out.push(`New observation ${i + 1}: "visible in the original photos?" not answered`);
+    const beside = section.paragraphs.some((p) => p.id === o.paragraphId) ? a?.paragraphs?.[o.paragraphId!] : undefined;
+    const shown = !!o.photos?.length || !!beside?.photos?.length || afterPhotos(beside?.after, []).length > 0;
+    const needs = [!worded && !o.location?.trim() && "where it is", !worded && !newItemName(o).trim() && "what it is", !shown && "a photo"].filter((x): x is string => !!x);
+    if (needs.length) out.push(`${names[i]} still needs ${joinList(needs)}`);
+    if (!o.preExisting) out.push(`${names[i]}: "visible in the original photos?" not answered`);
   });
+  if (!description && !isNotes(section) && a?.form === 2 && (obscuredAnswer(a).state === "" || (obscuredAnswer(a).state === "yes" && !obscuredWords(a)))) out.push('"Is the area obscured now?" not answered');
   return out;
+}
+
+/** What each new item is called, as the phone counts them: "Paragraph 2, new defect 1" with a paragraph, "New observation 1" at the end. */
+export function newItemTitles(section: BaselineSection, items: NewObservation[]): string[] {
+  const counted = new Map<number, number>();
+  return items.map((o) => {
+    const at = section.paragraphs.findIndex((p) => p.id === o.paragraphId);
+    counted.set(at, (counted.get(at) ?? 0) + 1);
+    return at < 0 ? `New observation ${counted.get(at)}` : `Paragraph ${at + 1}, new defect ${counted.get(at)}`;
+  });
 }
 
 // ---------------------------------------------------------------- Dates ----------------------------------------
@@ -460,7 +572,7 @@ export function dated(date: string | null | undefined, update: string): string {
 
 // ---------------------------------------------------------------- Front matter ----------------------------------------
 
-type Original = Pick<InspectionOriginal, "originalJobNo" | "originalDateText"> & { meta: Pick<BaselineMeta, "scope" | "reportDateText" | "firstReport" | "siteImages"> };
+type Original = Pick<InspectionOriginal, "originalJobNo" | "originalDateText"> & { meta: Pick<BaselineMeta, "scope" | "reportDateText" | "firstReport" | "siteImages" | "extras"> };
 
 /** Which of the three office templates the report follows. */
 export interface TemplateVariant {
@@ -511,10 +623,10 @@ export interface ScopeParagraph {
 
 /**
  * SCOPE OF INSPECTION AND COMMENTS, as the template words it. The original's own scope supplies the project works and the scope
- * ("The project works are …", "The scope for inspection is …"); the template's post-dilapidation sentences follow, the updates' part of
- * them in bold.
+ * ("The project works are …", "The scope for inspection is …"); then what the office added for this job, and in bold what the inspector found
+ * different (`found`). The template's post-dilapidation sentences follow, the updates' part of them in bold.
  */
-export function scopeParagraphs(o: Original, photoCount: number, v: TemplateVariant): ScopeParagraph[] {
+export function scopeParagraphs(o: Original, photoCount: number, v: TemplateVariant, found = ""): ScopeParagraph[] {
   const lines = (o.meta.scope ?? "").split(/\n+/).map((line) => scopeSentences(line).filter((s) => !OWN_REPORT.test(s)));
   const works = join(...lines.flat().filter((s) => /^The project works/i.test(s)));
   // Line by line: the areas of a public assets survey ("1. Part A: ...") stay a list.
@@ -529,14 +641,16 @@ export function scopeParagraphs(o: Original, photoCount: number, v: TemplateVari
     : v.publicAssets
       ? { text: `The initial observations in ${reportName(o.originalJobNo)}${monthOf(o)} are provided followed by`, bold: latest }
       : { text: `The initial observations in ${originalReportPhrase(o)}, are provided followed by`, bold: latest };
+  const added = typedSentences(o.meta.extras?.scopeChanges);
+  const changes: ScopeParagraph[] = added || found ? [{ text: added, bold: found }] : [];
   return [
     { text: works },
     ...(v.publicAssets
-      ? [{ text: join(`This is a post-project inspection (refer pre-project Houspect report${o.originalJobNo ? ` ${o.originalJobNo}` : ""}).`, rest[0]) }, ...rest.slice(1).map((text) => ({ text })), initial]
-      : [{ ...initial, text: join(...rest, initial.text) }]),
+      ? [{ text: join(`This is a post-project inspection (refer pre-project Houspect report${o.originalJobNo ? ` ${o.originalJobNo}` : ""}).`, rest[0]) }, ...rest.slice(1).map((text) => ({ text })), ...changes, initial]
+      : changes.length ? [{ text: join(...rest) }, ...changes, initial] : [{ ...initial, text: join(...rest, initial.text) }]),
     { text: "This dilapidation report is the result of a visual inspection on the date noted on the report and is compiled by the Inspector noted on the report. The dilapidation report methodology involves a systematic visual review in line with the scope and terms and conditions of the report. The report highlights inspection findings such as damaged areas, cracks, popped nails, and any other matters which the Inspector feels are noteworthy or material to the context of the report. The report findings within body are by exception– that is only items which are noteworthy or significant are reported on and where appropriate photographed and compiled in this report." },
     { text: `Selected photographs are displayed in this report. For a full download of ${photoCount} photographs provided by the Houspect survey please go to the link in the Photographs heading on page 2 of the report.` },
-  ].filter((p) => p.text.trim());
+  ].filter((p) => p.text.trim() || p.bold);
 }
 
 /** The Public Assets template's lines above the picture of the site with the inspector's mark-up. */

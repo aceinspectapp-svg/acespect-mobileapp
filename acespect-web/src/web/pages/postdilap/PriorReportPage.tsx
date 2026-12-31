@@ -12,7 +12,7 @@ import { plainDate, priorFileProblem, priorPdfPath } from "../../preparing";
 import { OriginalPane, SideBySide, type Place } from "../../postdilap/CompareWithOriginal";
 import { newId } from "../../postdilap/fromApp";
 import { APP_SECTIONS, PROPERTY_TYPES, postDilapApi, type Original } from "../../postDilapApi";
-import type { BaselineParagraph, BaselineParagraphKind, BaselinePhoto, BaselineSection } from "../../postDilapTypes";
+import type { BaselineParagraph, BaselineParagraphKind, BaselinePhoto, BaselineSection, JobExtras } from "../../postDilapTypes";
 
 /**
  * The prior report of a post-dilapidation, on its own page (admins only). "New inspection" opens it (NewInspectionDialog.tsx):
@@ -21,6 +21,7 @@ import type { BaselineParagraph, BaselineParagraphKind, BaselinePhoto, BaselineS
  *  2. The split is checked and corrected: section names and the app section each matches, paragraphs merged or split, photos moved to the
  *     right paragraph. The wording itself is the prior report's, word for word. "Compare with original" shows the prior report itself beside
  *     the parts (CompareWithOriginal.tsx).
+ *     What the client has added for this job stands above it: further concerns, and changes to the scope.
  *  3. "Checked: send to inspector" makes the inspection: it is in that inspector's Assigned Jobs on the phone, and in the Inspections list.
  * Afterwards the page stays the place to look the prior report up (from "Compared with ..." in the list and on the review page).
  */
@@ -155,6 +156,9 @@ export function PriorReportPage() {
     setSaving(true);
     setError(null);
     try {
+      // What was typed for this job is not about the file: it stays.
+      const typed = edit?.meta.extras;
+      if (original && typed && JSON.stringify(typed) !== JSON.stringify(original.meta.extras)) await postDilapApi.update(id, { meta: { ...original.meta, extras: typed } });
       await postDilapApi.replaceFile(id, file);
       setComparing(false);
       setPlace(null); // it showed the other file
@@ -184,11 +188,11 @@ export function PriorReportPage() {
   };
 
   /** Checked as it stands on the page, then sent. The list then says where it is. */
-  const send = async (to: { inspectorId: string; name: string; jobNo: string; propertyType: string }) => {
+  const send = async ({ name, ...to }: SendTo) => {
     if (original!.status !== "checked") take(await postDilapApi.update(id, { ...edit!, checked: true }));
-    const job = await postDilapApi.createJob(id, { inspectorId: to.inspectorId, jobNo: to.jobNo, propertyType: to.propertyType });
+    const job = await postDilapApi.createJob(id, to);
     await refresh();
-    navigate("/admin/inspections", { state: { notice: `${job.jobNo} was sent to ${to.name}. It is under Assigned Jobs on their phone.` } });
+    navigate("/admin/inspections", { state: { notice: `${job.jobNo} was sent to ${name}. It is under Assigned Jobs on their phone.` } });
   };
 
   const totals = useMemo(() => {
@@ -332,6 +336,13 @@ export function PriorReportPage() {
         </p>
       )}
 
+      {!sent && (
+        <div data-prior-extras="" style={{ ...box, marginBottom: 16 }}>
+          <div style={boxTitle}>Extra client concerns and scope changes for this job</div>
+          <JobExtrasFields value={edit.meta.extras} disabled={checked} columns={comparing ? 1 : 2} onChange={(extras) => change({ meta: { ...edit.meta, extras } })} />
+        </div>
+      )}
+
       <OriginalDetails
         id={id} edit={edit} disabled={checked} columns={comparing ? 2 : 3} onChange={change} onView={setViewer} onError={setError}
         publicAssets={original.propertyType === "Public Assets"} totals={`${totals.sections} sections · ${totals.paragraphs} paragraphs · ${totals.photos} photos${edit.meta.totalPhotosQuoted ? ` (the report says ${edit.meta.totalPhotosQuoted} were taken; only the ones printed in it are here)` : ""}`}
@@ -340,11 +351,19 @@ export function PriorReportPage() {
       {sent && (
         <div data-prior-jobs="" style={{ ...box, marginBottom: 16 }}>
           <div style={boxTitle}>Post-dilapidation inspections compared with it</div>
-          {original.jobs.map((j) => (
-            <div key={j.id} style={{ fontSize: 12, color: "#374151", padding: "3px 0" }}>
-              <Link to={`/admin/inspections/${j.id}`} style={{ color: "#2563eb", fontWeight: 700, textDecoration: "none" }}>{j.jobNo}</Link> · {j.inspector?.name ?? "inspector"} · {j.submittedAt ? `sent for review ${new Date(j.submittedAt).toLocaleDateString("en-AU")}` : "with the inspector"}
-            </div>
-          ))}
+          {original.jobs.map((j) => {
+            const extras = edit.meta.jobExtras?.[j.id];
+            return (
+              <div key={j.id} data-prior-job={j.jobNo ?? ""} style={{ fontSize: 12, color: "#374151", padding: "3px 0" }}>
+                <Link to={`/admin/inspections/${j.id}`} style={{ color: "#2563eb", fontWeight: 700, textDecoration: "none" }}>{j.jobNo}</Link> · {j.inspector?.name ?? "inspector"} · {j.submittedAt ? `sent for review ${new Date(j.submittedAt).toLocaleDateString("en-AU")}` : "with the inspector"}
+                {(extras || !checked) && (
+                  <div style={{ margin: "6px 0 10px" }}>
+                    <JobExtrasFields value={extras} disabled={checked} columns={comparing ? 1 : 2} onChange={(x) => change({ meta: { ...edit.meta, jobExtras: { ...edit.meta.jobExtras, [j.id]: x } } })} />
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -410,6 +429,36 @@ const wordsStyle: React.CSSProperties = { ...inputStyle, minHeight: 54, lineHeig
 const showStyle: React.CSSProperties = { ...btnLink, fontSize: 11 };
 const smallBtn: React.CSSProperties = { ...btnGhost, padding: "4px 8px", fontSize: 11, display: "inline-flex", alignItems: "center", gap: 4 };
 
+/** What the client adds for one job: further concerns, and additions or variations to the scope. The inspector sees both beside the original's scope. */
+function JobExtrasFields({ value, disabled, columns = 1, Box = Field, style = wordsStyle, onChange }: {
+  value: JobExtras | undefined;
+  disabled: boolean;
+  columns?: number;
+  /** The field and the box of the window it stands in. */
+  Box?: typeof DialogField;
+  style?: React.CSSProperties;
+  onChange: (value: JobExtras) => void;
+}) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: `repeat(${columns}, 1fr)`, gap: 10 }}>
+      <Box label="Additional client concerns, one per line (the inspector sees them; the report does not print them)">
+        <textarea
+          data-extra-concerns="" style={style} disabled={disabled} maxLength={20_000} value={value?.clientConcerns ?? ""}
+          placeholder={"Paste the client's email or text, for example:\nThe crack beside the front door has grown."}
+          onChange={(e) => onChange({ ...value, clientConcerns: e.target.value })}
+        />
+      </Box>
+      <Box label="Additions or variations to the scope, one per line (the report prints them with the scope)">
+        <textarea
+          data-extra-scope="" style={style} disabled={disabled} maxLength={20_000} value={value?.scopeChanges ?? ""}
+          placeholder={"In whole sentences, for example:\nThe rear fence is added to the scope."}
+          onChange={(e) => onChange({ ...value, scopeChanges: e.target.value })}
+        />
+      </Box>
+    </div>
+  );
+}
+
 function OriginalDetails({ id, edit, disabled, columns, onChange, totals, publicAssets, onView, onError }: {
   id: string;
   edit: Edit;
@@ -449,7 +498,7 @@ function OriginalDetails({ id, edit, disabled, columns, onChange, totals, public
         {first && box1("First inspection on", first.dateText ?? "", (v) => meta({ firstReport: { ...first, dateText: v || undefined } }), first.reportDateText ? `Its report is dated ${first.reportDateText}` : undefined)}
       </div>
       <div style={{ marginTop: 10 }}>
-        <Field label="Description and overview (the new job starts with this; the inspector can edit it)">
+        <Field label="Description and overview (the inspector sees it; the new report prints it)">
           <textarea
             style={wordsStyle}
             disabled={disabled}
@@ -646,12 +695,9 @@ function SectionEditor({ section: s, index, count, disabled, comparing, onView, 
         )}
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 10 }}>
+      <div style={{ marginTop: 10 }}>
         <Field label="Photo line (“Please refer to Photographs …”)">
           <input style={inputStyle} disabled={disabled} value={s.photoRef ?? ""} onChange={(e) => update((sec) => { sec.photoRef = e.target.value || undefined; })} />
-        </Field>
-        <Field label="Obscured by (the inspector sees this and updates it)">
-          <input style={inputStyle} disabled={disabled} value={s.obscuredBy ?? ""} onChange={(e) => update((sec) => { sec.obscuredBy = e.target.value || undefined; })} />
         </Field>
       </div>
 
@@ -785,18 +831,28 @@ function PhotoStrip({ photos, paragraphs, at, disabled, onView, onMove }: {
   );
 }
 
+interface SendTo {
+  inspectorId: string;
+  name: string;
+  jobNo: string;
+  propertyType: string;
+  /** Only for another job compared with the same report. */
+  extras?: JobExtras;
+}
+
 /** The last step: who does it. Its job number and property type are as given in "New inspection", and can still be put right here. */
 function SendToInspectorDialog({ original, again, onSend, onClose }: {
   original: Original;
   /** Compared with the same report as an inspection sent before: it needs a number of its own. */
   again: boolean;
-  onSend: (to: { inspectorId: string; name: string; jobNo: string; propertyType: string }) => Promise<void>;
+  onSend: (to: SendTo) => Promise<void>;
   onClose: () => void;
 }) {
   const [inspectors, setInspectors] = useState<{ id: string; name: string | null; email: string }[] | null>(null);
   const [inspectorId, setInspectorId] = useState("");
   const [jobNo, setJobNo] = useState(again ? "" : original.jobNo ?? "");
   const [propertyType, setPropertyType] = useState(original.propertyType ?? "");
+  const [extras, setExtras] = useState<JobExtras>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { postDilapApi.inspectors().then(setInspectors, (e) => setError(errText(e))); }, []);
@@ -809,7 +865,7 @@ function SendToInspectorDialog({ original, again, onSend, onClose }: {
     setBusy(true);
     setError(null);
     try {
-      await onSend({ inspectorId, name: who!.name || who!.email, jobNo: jobNo.trim(), propertyType });
+      await onSend({ inspectorId, name: who!.name || who!.email, jobNo: jobNo.trim(), propertyType, ...(again ? { extras } : {}) });
     } catch (e) {
       setError(errText(e));
       setBusy(false);
@@ -822,7 +878,7 @@ function SendToInspectorDialog({ original, again, onSend, onClose }: {
       icon={<Send size={18} color="#1d4ed8" />}
       title="Send to an inspector"
       busy={busy}
-      keep={!!inspectorId}
+      keep={!!inspectorId || !!extras.clientConcerns || !!extras.scopeChanges}
       onClose={onClose}
       buttons={
         <>
@@ -855,6 +911,7 @@ function SendToInspectorDialog({ original, again, onSend, onClose }: {
           </DialogField>
         </div>
       </div>
+      {again && <JobExtrasFields value={extras} disabled={busy} Box={DialogField} style={{ ...input, minHeight: 54, lineHeight: 1.45, fieldSizing: "content" }} onChange={setExtras} />}
       {error && <Problem>{error}</Problem>}
     </Dialog>
   );

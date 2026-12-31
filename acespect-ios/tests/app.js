@@ -13,6 +13,7 @@ export { withAutoAnswers } from '../src/components/inspection/fieldRenderers/typ
 export { getPhotoNumber } from '../src/services/photoNumbers';
 export { listDrafts, loadDraft } from '../src/services/drafts';
 export { PostDilapSectionScreen } from '../src/screens/inspection/PostDilapSectionScreen';
+export { postDilapJobFields } from '../src/services/postDilap';
 export { getCurrentUserId, setCurrentUserId } from '../src/services/owner';
 export { claimUntaggedDrafts, saveDraft, queueServerDiscard, pendingServerDiscards, processServerDiscards } from '../src/services/drafts';
 export { getLiveSyncStatus, sendNow, unsentSections } from '../src/services/liveSync';

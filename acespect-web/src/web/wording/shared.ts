@@ -375,15 +375,19 @@ export function damageSentences(
     .join("\n\n");
 }
 
+/** What was in the way, as a sentence says it: "stored goods", "a parked car", "a trailer". */
+export function obstructionPhrase(label: string): string {
+  const l = lower(label);
+  // The old combined choice ("Parked cars / trailer / caravan") does not say which one it was: "a parked vehicle", as the template words it.
+  if (/^parked cars \/ trailer \/ caravan$|^parked[_ ]cars[_ ]trailer[_ ]caravan$|^parked vehicle$/.test(l)) return "a parked vehicle";
+  // "Parked car/s" is one parked car in the report's words ("A parked car obscured part of the hardstand").
+  if (/^parked car(\/s)?$/.test(l)) return "a parked car";
+  // "obscured by a trailer", not "by trailer"
+  return /^(trailer|caravan|bench|boat)$/.test(l) ? `a ${l}` : l;
+}
+
 export function obstructionsSentence(itemFields: TemplateField[], inst: AnswerTree, noun: string): string {
-  const labels = many(itemFields, inst, ["obstructions", "obscuredBy", "obstruction"])
-    .map(lower)
-    // The old combined choice ("Parked cars / trailer / caravan") does not say which one it was: "a parked vehicle", as the template words it.
-    .map((l) => (/^parked cars \/ trailer \/ caravan$|^parked[_ ]cars[_ ]trailer[_ ]caravan$/.test(l) ? "a parked vehicle" : l))
-    // "Parked car/s" is one parked car in the report's words ("A parked car obscured part of the hardstand").
-    .map((l) => (/^parked car(\/s)?$/.test(l) ? "a parked car" : /^parked vehicle$/.test(l) ? "a parked vehicle" : l))
-    // "obscured by a trailer", not "by trailer"
-    .map((l) => (/^(trailer|caravan|bench|boat)$/.test(l) ? `a ${l}` : l));
+  const labels = many(itemFields, inst, ["obstructions", "obscuredBy", "obstruction"]).map(obstructionPhrase);
   if (labels.length === 0) return "";
   return ` Sections ${noun ? `of the ${noun} ` : ""}were obscured by ${joinList(labels)}.`;
 }

@@ -200,22 +200,22 @@ const second = {
 
 describe("an inspection that is a post-dilapidation itself: the new job is the 3rd inspection", () => {
   const made = prior(second, first, "5 January 2027");
-  const rows = made.sections.map((s) => [[s.group, s.level, s.title].filter(Boolean).join(" / "), s.obscuredBy, ...s.paragraphs.map((x) => [x.kind, x.text, x.priorUpdate ?? "", x.photos.map((q) => q.id).join()])]);
+  const rows = made.sections.map((s) => [[s.group, s.level, s.title].filter(Boolean).join(" / "), ...s.paragraphs.map((x) => [x.kind, x.text, x.priorUpdate ?? "", x.photos.map((q) => q.id).join()])]);
 
   it("each paragraph of the first report, word for word, with the 2nd inspection's update and photos beside it", () => {
-    assert.deepEqual(rows[0], ["EXTERNAL / Fences", "a trailer",
+    assert.deepEqual(rows[0], ["EXTERNAL / Fences",
       ["overview", "The front fence is in fair condition. Please refer to Photographs 1 to 3.", "No visible significant change except for two items. Sections were obscured by a trailer.", "a"],
       ["item", "At the gate there is a crack.", "The crack is now 3 millimetres wide.", ""],
       ["overview", "The rear fence could not be inspected.", "The rear fence is in fair condition.", ""], // there is something to compare with now
       ["item", "", "At the left-hand side there are loose palings.", "b"], // first seen at the 2nd inspection: no wording of the first
     ]);
     assert.deepEqual([made.sections[0].photos.map((x) => x.id), made.sections[0].photoRef], [["s"], undefined]);
-    assert.deepEqual(rows[2], ["INTERNAL / Ground Floor / Kitchen", undefined, ["not_inspected", "It is in fair condition.", "Not accessible at the time of this inspection.", ""]]);
+    assert.deepEqual(rows[2], ["INTERNAL / Ground Floor / Kitchen", ["not_inspected", "It is in fair condition.", "Not accessible at the time of this inspection.", ""]]);
   });
 
   it("an area and a note of the 2nd inspection's own are its updates too; one NOTES section, last", () => {
-    assert.deepEqual(rows[1].slice(0, 3), ["EXTERNAL / New shed", undefined, ["overview", "", "There is a shed. It is in fair condition.", ""]]);
-    assert.deepEqual(rows.at(-1), ["NOTES / NOTES", undefined, ["item", "The owner mentioned a leak.", "Repaired.", ""], ["item", "", "The side gate was locked.", ""]]);
+    assert.deepEqual(rows[1].slice(0, 2), ["EXTERNAL / New shed", ["overview", "", "There is a shed. It is in fair condition.", ""]]);
+    assert.deepEqual(rows.at(-1), ["NOTES / NOTES", ["item", "The owner mentioned a leak.", "Repaired.", ""], ["item", "", "The side gate was locked.", ""]]);
     assert.equal(rows.length, 4);
   });
 
@@ -228,6 +228,29 @@ describe("an inspection that is a post-dilapidation itself: the new job is the 3
       descriptionPriorUpdate: "The house has been painted.",
       firstReport: { jobNo: "V250001", dateText: "Monday, 3 March 2025", reportDateText: "10 March 2025" },
     });
+  });
+
+  it("with photos beside the original ones, new defects, a changed scope and limitations", () => {
+    const answers = {
+      form: 2, obscuredNow: ["Vegetation"],
+      paragraphs: { f1: { status: "changed", note: "wider now", moreNotes: ["the gate is new"], after: { "old-f1": [M("a")] }, photos: [M("c")] }, f2: { status: "changed" }, f3: { status: "not_accessible" } },
+      newObservations: [{ id: "end", location: "Letterbox", defectType: "Missing", preExisting: "no", photos: [M("e")] }, { id: "o", paragraphId: "f2", location: "Left-hand side", defectType: "Crack", preExisting: "no", photos: [M("b")] }],
+    };
+    const about = { form: 2, scope: "different", scopeNote: "no access was given to unit 4", limitations: "yes", limitationsNote: "the shed was locked" };
+    const [job, , , ...others] = second.sections;
+    const extras = { scopeChanges: "The rear fence is added.", clientConcerns: "Cracks near the gate" };
+    const p = prior({ ...second, sections: [job, pd("description", "Description", about), pd("f", "Fences", answers), ...others] }, { ...first, meta: { ...first.meta, extras } });
+    assert.deepEqual(p.sections[0].paragraphs.map((x) => [x.kind, x.text, x.priorUpdate ?? "", x.photos.map((q) => q.id).join()]), [
+      ["overview", "The front fence is in fair condition. Please refer to Photographs 1 to 3.", "Wider now. The gate is new. Sections were obscured by vegetation.", "a,c"],
+      ["item", "At the gate there is a crack.", "", ""],
+      ["item", "", "At the left-hand side there is a crack.", "b"], // where it stood: right after what it was recorded with
+      ["not_inspected", "The rear fence could not be inspected.", "Not accessible at the time of this inspection.", ""],
+      ["item", "", "At the letterbox an item is missing.", "e"],
+    ]);
+    assert.equal(p.meta.scope, `${first.meta.scope}\n\nThe rear fence is added.\n\nNo access was given to unit 4.`);
+    assert.deepEqual([p.meta.descriptionPriorUpdate, p.meta.extras], [undefined, undefined], "what was asked for that job is not this one's");
+    assert.deepEqual(p.sections.at(-1).paragraphs.map((x) => [x.text, x.priorUpdate]), [["The owner mentioned a leak.", "Repaired."], ["", "The shed was locked."], ["", "The side gate was locked."]]);
+    assert.doesNotMatch(JSON.stringify(p), /Cracks near/);
   });
 
   it("from the 4th inspection on, the earlier update joins the initial wording with its date", () => {

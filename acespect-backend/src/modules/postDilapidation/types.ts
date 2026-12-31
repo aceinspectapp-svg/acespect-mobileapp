@@ -20,7 +20,7 @@ export interface BaselinePhoto {
  */
 export type BaselineParagraphKind = 'overview' | 'item' | 'not_inspected' | 'info';
 
-/** One paragraph of the original, word for word, with the photos printed under it. */
+/** One paragraph of the original, word for word ("Sections were obscured by ..." too), with the photos printed under it. */
 export interface BaselineParagraph {
   id: string;
   text: string;
@@ -58,8 +58,6 @@ export interface BaselineSection {
   app?: AppSectionLink;
   /** The section's own "Please refer to Photographs 0353 to 0391 ..." line, when it has one. */
   photoRef?: string;
-  /** "Sections were obscured by ..." taken from the original text, for the inspector to update. */
-  obscuredBy?: string;
   /** The original could not inspect this area at all (every paragraph is a not-inspected note). */
   notInspected: boolean;
   /** Photos printed before the first paragraph. */
@@ -67,6 +65,14 @@ export interface BaselineSection {
   paragraphs: BaselineParagraph[];
   /** Pages of the original PDF this section was printed on. */
   pages: number[];
+}
+
+/** What the office adds for one job when it loads it. One point per line. */
+export interface JobExtras {
+  /** Further concerns of the client: for the inspector and the reviewer. Not printed. */
+  clientConcerns?: string;
+  /** Additions and variations to the scope, as sentences: printed with the scope. */
+  scopeChanges?: string;
 }
 
 /** BaselineReport.meta */
@@ -90,6 +96,10 @@ export interface BaselineMeta {
   reportDateText?: string;
   /** Public Assets: the picture of the site with the inspector's mark-up, printed under the scope. */
   siteImages?: BaselinePhoto[];
+  /** Of the job that is open (phone, review page, report). On the prior report's own page: of the job being prepared. */
+  extras?: JobExtras;
+  /** On the prior report's own page only: of each job already sent, by its inspection id. */
+  jobExtras?: Record<string, JobExtras>;
 }
 
 // ---------------------------------------------------------------- B. What the inspector records ----------------------------------------
@@ -104,9 +114,13 @@ export type ParagraphStatus = 'no_change' | 'changed' | 'repaired' | 'removed' |
 
 export interface ParagraphAnswer {
   status?: ParagraphStatus;
-  /** Required for changed / removed / inspected_now; optional otherwise. */
+  /** Required for removed / inspected_now, and for changed unless a new defect says what changed; optional otherwise. */
   note?: string;
-  /** New photos (URLs once uploaded). Asked for with changed, repaired and inspected_now (the phone asks, it does not insist). */
+  /** Further comments: each stands on its own after `note`. */
+  moreNotes?: string[];
+  /** New photos (URLs once uploaded) that repeat an original one ("after" beside "before"), by the original photo's id. */
+  after?: Record<string, string[]>;
+  /** New photos without an original of their own. */
   photos?: string[];
   /** Print the original photo(s) beside the new one(s) in the report. */
   showOriginal?: boolean;
@@ -117,9 +131,11 @@ export interface ParagraphAnswer {
 /** Was a "new" item already visible in the original photos? (the question that stops a client disputing it) */
 export type PreExisting = 'no' | 'yes' | 'unsure';
 
-/** A new observation: the defect block plus the pre-existing check. */
+/** A new observation or defect: the defect block plus the pre-existing check. */
 export interface NewObservation {
   id: string;
+  /** The original paragraph it was recorded with ("New defect" beside its status). Without one it stands at the end of the section. */
+  paragraphId?: string;
   location?: string;
   element?: string;
   defectType?: string;
@@ -137,21 +153,36 @@ export interface NewObservation {
 export interface PostDilapAnswers {
   /** The original section this answers. */
   baselineSectionId: string;
+  /**
+   * 2: answered with the form that asks what is in the way now, about the scope and about limitations. Without it (app 1.4.0) those were not
+   * asked: `obscuredBy` was typed, and the description had a status like every paragraph.
+   */
+  form?: 2;
   /** General photos of the section now ("Please refer to Photographs X to Y"). */
   sectionPhotos?: string[];
-  /** Pre-filled from the original, edited by the inspector. */
+  /** New photos that repeat one of the section's own original photos, by that photo's id. */
+  after?: Record<string, string[]>;
+  /** What is in the way now, as picked: "Vegetation", "__other__:a skip" for typed, or "Not obscured" alone. */
+  obscuredNow?: string[];
+  /** The same as typed on app 1.4.0. */
   obscuredBy?: string;
   /** The reviewer's own wording of the section's opening lines (obscured by …), replacing the generated one. */
   introWording?: string;
   /** Keyed by BaselineParagraph.id. */
   paragraphs?: Record<string, ParagraphAnswer>;
   newObservations?: NewObservation[];
+  /** Description and Overview: is the scope of this inspection the same as the original's? `scopeNote` says what is different. */
+  scope?: 'same' | 'different';
+  scopeNote?: string;
+  /** Description and Overview: "Are there any limitations?" `limitationsNote` says which; the report prints it under NOTES. */
+  limitations?: 'yes' | 'no';
+  limitationsNote?: string;
 }
 
 export const POST_DILAP_SECTION_PREFIX = 'pd_';
 
 /**
- * The original's Description and Overview is answered like a section too, with baselineSectionId 'description' (section key
- * `pd_description`) and one paragraph whose id is 'description': no change, or changed with the new wording in `note`.
+ * The original's Description and Overview is a section too, with baselineSectionId 'description' (section key `pd_description`): the scope and
+ * the limitations. On app 1.4.0 it had one paragraph to answer, whose id is 'description': no change, or changed with the wording in `note`.
  */
 export const POST_DILAP_DESCRIPTION_ID = 'description';

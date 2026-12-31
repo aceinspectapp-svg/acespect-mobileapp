@@ -191,6 +191,11 @@ describe("where it used to be", () => {
     assert.match(app, /path="\/reviewer\/post-dilapidation\/\*" element=\{<Navigate to="\/reviewer\/inspections" replace \/>\}/);
     assert.equal(existsSync(resolve(webRoot, "src/web/pages/postdilap/PostDilapPages.tsx")), false);
   });
+  it("its page takes the client's further concerns and the changes to the scope; what was in the way is not a field of its own", () => {
+    const page = src("src/web/pages/postdilap/PriorReportPage.tsx");
+    for (const box of ["data-prior-extras", "data-extra-concerns", "data-extra-scope"]) assert.ok(page.includes(box), box);
+    assert.doesNotMatch(page, /obscured/i);
+  });
   it("what is done to a prior report has a name in the audit log", () => {
     for (const action of ["original_uploaded", "original_replaced", "original_from_inspection", "original_reused", "original_checked", "original_reopened", "original_deleted", "job_created"]) assert.match(labelOf({ action: `post_dilapidation.${action}` }), /^(Prior report|Inspection used|Post-dilapidation)/, action);
   });

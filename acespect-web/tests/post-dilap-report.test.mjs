@@ -12,7 +12,7 @@ import { createTestServer } from "./fixtures/vite-test-server.mjs";
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const server = await createTestServer({ root: webRoot });
 after(() => server.close());
-const { PostDilapReportBody } = await server.ssrLoadModule("/src/web/postdilap/PostDilapReport.tsx");
+const { PostDilapReportBody, PostDilapReviewPanel } = await server.ssrLoadModule("/src/web/postdilap/PostDilapReport.tsx");
 const { buildReportHeader, withoutRetiredSentences } = await server.ssrLoadModule("/src/web/report.ts");
 const { linesForEditing, printedText, unprintedFixedLines } = await server.ssrLoadModule("/src/web/savedText.ts");
 const { missingSections } = await server.ssrLoadModule("/src/web/missingSections.ts");
@@ -81,6 +81,15 @@ describe("the printed post-dilapidation report", () => {
     assert.equal(all[all.indexOf("DESCRIPTION AND OVERVIEW") + 1], "The property is a house.");
   });
 
+  it("the full download counts every new photo once: the phone also lists the photos of the answers with the section", () => {
+    const url = (n) => `/api/v1/media/00000000-0000-4000-8000-00000000000${n}`;
+    const count = (sections) => /full download of (\d+) photographs/.exec(lines(inspection(sections), o).join(" "))[1];
+    const kitchenNow = answered("k", { form: 2, paragraphs: { k1: { status: "no_change", after: { x: [url(1), url(2)] }, photos: [url(3)] } } });
+    assert.equal(count([kitchenNow]), "3");
+    assert.equal(count([{ ...kitchenNow, photos: [url(1), url(2), url(3)] }]), "3");
+    assert.equal(count([{ ...kitchenNow, photos: [1, 2, 3].map((n) => `https://office.example${url(n)}`) }, approved("n", "notes", "Notes", { photos: [url(4)] })]), "4");
+  });
+
   it("a section the reviewer has not approved is not printed; a line that is only printed needs no answer", () => {
     const survey = sec("w", "EXTERNAL", "Driveway", [para("w1", "info", "There is no driveway.")]);
     const i = inspection([{ ...fencesNow, reviewStatus: "pending" }, answered("k", same("k1"))]);
@@ -110,6 +119,62 @@ describe("the printed post-dilapidation report", () => {
     assert.deepEqual([...unprintedFixedLines(i, shed)], ["COND::#16a34a::New"]);
     // Every other report has its own wording for these.
     for (const s of [shed, notes]) assert.equal(printedText({ ...i, baselineReportId: null }, s), s.reportText);
+  });
+
+  it("photos taken beside the original ones, several comments, and a new defect right after what it was recorded with", () => {
+    const photo = (id) => ({ id, url: `/old-${id}`, page: 2 });
+    const pictured = { ...fences, paragraphs: [{ ...fences.paragraphs[0], photos: [photo("x"), photo("y"), photo("z")] }, fences.paragraphs[1]] };
+    const now = answered("f", {
+      form: 2, obscuredNow: ["Parked car"],
+      paragraphs: { f1: { status: "changed", note: "the crack is wider", moreNotes: ["the gate is new"], after: { y: ["/y1"], x: ["/x1"] }, photos: ["/o1"], showOriginal: true }, f2: { status: "changed" } },
+      newObservations: [{ id: "end", location: "Letterbox", defectType: "Missing", preExisting: "no", photos: ["/e"], showOriginal: false }, { id: "n", paragraphId: "f2", location: "Left-hand side", defectType: "Chip / spall", preExisting: "no", photos: ["/c"] }],
+    });
+    const i = inspection([now]);
+    assert.deepEqual(body(i, original([pictured])), [
+      "EXTERNAL",
+      "Fences",
+      "**Please refer to Photographs 1 to 5.**",
+      "The front fence is in fair condition. **The crack is wider. The gate is new. Sections were obscured by a parked car. Please refer to Photographs 1 to 3.**",
+      "Photographs from the previous report, for comparison:",
+      "[1]", "[2]", "[3]",
+      "At the gate there is a crack.",
+      "**At the left-hand side there is a chip or spall. Please refer to Photograph 4.**",
+      "[4]",
+      "**At the letterbox an item is missing. Please refer to Photograph 5.**",
+      "[5]",
+    ]);
+    const html = renderToStaticMarkup(createElement(PostDilapReportBody, { inspection: i, original: original([pictured]), header: buildReportHeader(i, { name: "S", licenseNumber: "" }) }));
+    assert.deepEqual([...html.matchAll(/ src="[^"]*?\/(old-\w|\w\d?)"/g)].map((m) => m[1]), ["old-x", "old-y", "x1", "y1", "o1", "c", "e"], "the originals that were taken again, then the new ones");
+  });
+
+  it("the scope with what was added for the job and what was found different; the limitations first under NOTES", () => {
+    const changed = original([kitchen], { extras: { scopeChanges: "The rear fence is added.", clientConcerns: "Cracks near the gate" } });
+    const about = answered("description", { form: 2, scope: "different", scopeNote: "no access was given to unit 4", limitations: "yes", limitationsNote: "The shed was locked." });
+    const now = approved("e2", "notes", "Notes", { reportText: "The owner was present." });
+    const all = lines(inspection([about, answered("k", same("k1")), now]), changed);
+    const at = all.indexOf("The scope for inspection is external.");
+    assert.equal(all[at + 1], "The rear fence is added. **No access was given to unit 4.**");
+    assert.match(all[at + 2], /^The initial observations in Houspect Report V250001/);
+    assert.equal(all[all.indexOf("DESCRIPTION AND OVERVIEW") + 1], "The property is a house.");
+    assert.deepEqual(all.slice(all.indexOf("NOTES"), all.indexOf("NOTES") + 3), ["NOTES", "The shed was locked.", "The owner was present."]);
+    assert.ok(!all.some((l) => /Cracks near/.test(l)), "the client's concerns are for the inspector");
+    // Not approved yet: neither is printed.
+    const waiting = lines(inspection([{ ...about, reviewStatus: "pending" }, answered("k", same("k1"))]), changed);
+    assert.ok(!waiting.some((l) => /unit 4|shed was locked/.test(l)) && waiting.includes("The rear fence is added."));
+  });
+
+  it("the reviewer's panel shows the same answers, and says what is still open", () => {
+    const panel = (section, o2) => renderToStaticMarkup(createElement(PostDilapReviewPanel, { section, original: o2, locked: false, onSave: async () => {} }));
+    const words = (html) => html.replace(/<[^>]+>/g, "|").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/\|+/g, "|");
+    const about = panel(answered("description", { form: 2, scope: "different", limitations: "yes", limitationsNote: "The shed was locked." }), original([], { extras: { scopeChanges: "The rear fence is added.", clientConcerns: "Cracks near the gate" } }));
+    for (const said of ["The rear fence is added.", "Cracks near the gate", "The shed was locked.", "The scope is different, without saying what is different"]) assert.ok(words(about).includes(said), said);
+    assert.ok(!words(about).includes("Inspector's answer"), "the description itself is not asked about");
+    const pictured = { ...fences, paragraphs: [{ ...fences.paragraphs[0], photos: [{ id: "x", url: "/old-x", page: 2 }] }, fences.paragraphs[1]] };
+    const html = panel(answered("f", { form: 2, obscuredNow: ["Vegetation"], paragraphs: { f1: { status: "repaired", note: "the gate", moreNotes: ["painted"], after: { x: ["/x1"] } } }, newObservations: [{ id: "n", paragraphId: "f1", location: "Gate" }] }), original([pictured]));
+    assert.match(html, /data-before-after=""[\s\S]*?old-x[\s\S]*?→[\s\S]*?\/x1/);
+    assert.match(html, /data-new-item="Paragraph 1, new defect 1"/);
+    assert.match(html, /data-review-obscured=""[\s\S]*?value="vegetation"/);
+    for (const said of ["Comment 2", "Paragraph 2 has no answer", "Paragraph 1, new defect 1 still needs what it is"]) assert.ok(words(html).includes(said), said);
   });
 
   it("NOTES: once, at the end; the previous report's with their updates, then this inspection's in bold", () => {

@@ -2,7 +2,7 @@ import { headingText } from "../components/SectionHeading";
 import { descriptionWords } from "../descriptionWords";
 import type { FormSection, Inspection } from "../mockData";
 import type { InspectionOriginal, OriginalUpdate } from "../postDilapApi";
-import type { BaselineMeta, BaselineParagraph, BaselineParagraphKind, BaselinePhoto, BaselineSection } from "../postDilapTypes";
+import type { BaselineMeta, BaselineParagraph, BaselineParagraphKind, BaselinePhoto, BaselineSection, PostDilapAnswers } from "../postDilapTypes";
 import { isSingleStorey, withExcludedPhotosRemoved, withoutDeletedPhotos, withoutRetiredSentences, type ReportHeader } from "../report";
 import { describeDamage, parseReportLines, unplacedPhotos } from "../reportItems";
 import { bodyPieces, markedPhotos, photoKey } from "../reportParts";
@@ -11,7 +11,7 @@ import { SURVEY_HEADINGS } from "../wording/dilapidation.public_assets";
 import { reportProfileOf } from "../wording/profile";
 import { wordingFor } from "../wording/registry";
 import { printedHeading } from "../wording/types";
-import { baselineIdOf, dated, DESCRIPTION_ID, introductionOf, isInternalArea, isNotes, isPostDilapKey, modelFor, SURVEY_WALK } from "./wording";
+import { baselineIdOf, dated, DESCRIPTION_ID, introductionOf, isInternalArea, isNotes, isPostDilapKey, limitationsText, modelFor, scopeDifference, SURVEY_WALK, typedSentences, type ObservationBlock } from "./wording";
 
 /**
  * An inspection done in the app as the prior report of a post-dilapidation ("New inspection": "It was done in this app").
@@ -186,18 +186,22 @@ function sectionsOfPost(insp: Inspection, earlier: InspectionOriginal): Baseline
     const s = insp.sections.find((x) => isPostDilapKey(slug(x)) && baselineIdOf(slug(x)) === os.id);
     const m = s ? modelFor(earlier, s) : null;
     if (!m) return { ...os, id: newId(), photos: [], pages: [], paragraphs: os.paragraphs.map((p) => ({ ...p, id: newId(), text: initialWording(p, earlier), priorUpdate: undefined, photos: [], page: undefined })) };
+    /** What the 2nd inspection was the first to say. */
+    const update = (said: string, kind: BaselineParagraphKind, photos: string[] = []): BaselineParagraph => ({ id: newId(), text: "", priorUpdate: said, kind, photoRefs: [], photos: photos.map(photoOf) });
+    const newItem = (o: ObservationBlock) => update(o.text, "item", o.photos);
     const paragraphs = [
-      ...m.paragraphs.map((b): BaselineParagraph => ({
+      ...(m.obscured ? [update(m.obscured, "overview")] : []),
+      ...m.paragraphs.flatMap((b): BaselineParagraph[] => [{
         id: newId(),
         text: initialWording(b.paragraph, earlier),
         ...(b.update ? { priorUpdate: b.update } : {}),
         kind: b.answer?.status === "not_accessible" ? "not_inspected" : b.paragraph.kind === "not_inspected" && b.answer?.status ? "overview" : b.paragraph.kind,
         photoRefs: [],
         photos: b.newPhotos.map(photoOf),
-      })),
-      ...m.observations.map((o): BaselineParagraph => ({ id: newId(), text: "", priorUpdate: o.text, kind: "item", photoRefs: [], photos: o.photos.map(photoOf) })),
+      }, ...b.newItems.map(newItem)]),
+      ...m.observations.map(newItem),
     ];
-    return { ...os, id: newId(), photos: m.sectionPhotos.map(photoOf), pages: [], paragraphs, photoRef: undefined, obscuredBy: (m.obscuredBy ?? os.obscuredBy) || undefined };
+    return { ...os, id: newId(), photos: m.sectionPhotos.map(photoOf), pages: [], paragraphs, photoRef: undefined };
   }).filter((s) => s.paragraphs.length || s.photos.length); // general photographs that were not taken again: the report says nothing of them
 }
 
@@ -224,6 +228,15 @@ export function priorFromApp(inspection: Inspection, header: Pick<ReportHeader, 
   const meta: BaselineMeta = reportDate ? { reportDateText: reportDate } : {};
   let sections = [...sectionsOf(insp), ...notesOf(insp)];
   if (earlier) {
+    const description = insp.sections.find((s) => isPostDilapKey(slug(s)) && baselineIdOf(slug(s)) === DESCRIPTION_ID);
+    const answers = (description?.answers ?? undefined) as PostDilapAnswers | undefined;
+    // What limited the inspection prints before its other notes.
+    const limits = limitationsText(answers);
+    if (limits) {
+      const notes = sections.find(isNotes);
+      if (notes) notes.paragraphs.unshift(paragraph(limits, "item"));
+      else sections.push({ id: newId(), group: "NOTES", title: "Notes", notInspected: false, photos: [], pages: [], paragraphs: [paragraph(limits, "item")] });
+    }
     const first = sectionsOfPost(insp, earlier);
     const notes = first.find(isNotes);
     for (const s of sections.map(asUpdate)) {
@@ -233,11 +246,12 @@ export function priorFromApp(inspection: Inspection, header: Pick<ReportHeader, 
       } else first.push(s);
     }
     sections = byGroup(first);
-    const description = insp.sections.find((s) => isPostDilapKey(slug(s)) && baselineIdOf(slug(s)) === DESCRIPTION_ID);
     const update = description ? modelFor(earlier, description)?.paragraphs[0]?.update : "";
     const em = earlier.meta;
+    // The scope as that report prints it: with what was added for the job, and what its inspector found different.
+    const scope = [em.scope, typedSentences(em.extras?.scopeChanges), scopeDifference(answers)].filter(Boolean).join("\n\n");
     Object.assign(meta, {
-      ...(em.scope ? { scope: em.scope } : {}),
+      ...(scope ? { scope } : {}),
       ...(em.siteImages?.length ? { siteImages: em.siteImages } : {}),
       descriptionOverview: initialWording({ text: em.descriptionOverview ?? "", priorUpdate: em.descriptionPriorUpdate }, earlier) || undefined,
       ...(update ? { descriptionPriorUpdate: update } : {}),

@@ -343,6 +343,10 @@ function collectLocalPhotos(tree: AnswerTree | undefined, folderPath: string[], 
   if (!tree) return;
   for (const [key, value] of Object.entries(tree)) {
     if (value == null) continue;
+    if (isAfterPhotos(key, value)) {
+      for (const photos of Object.values(value)) collectLocalPhotos({ photos }, folderPath, out);
+      continue;
+    }
     const segment = folderSegment(key);
     const childPath = segment ? [...folderPath, segment] : folderPath;
     if (Array.isArray(value) && value.every((v) => typeof v === 'string')) {
@@ -493,6 +497,12 @@ function folderSegment(key: string): string | null {
 }
 
 /**
+ * Post-dilapidation: the new photos listed by the original photo they repeat (`after`, types/postDilap.ts). They are filed with the other
+ * photos of their paragraph, not in a folder for each original photo.
+ */
+const isAfterPhotos = (key: string, value: unknown): value is Record<string, string[]> => key === 'after' && !!value && typeof value === 'object' && !Array.isArray(value);
+
+/**
  * Recursively walks a section's raw answer tree, uploading any local
  * (`file:`) photo URI it finds and replacing it in place with the resolved
  * remote URL -- so the exact per-field value the dashboard reads (via
@@ -514,6 +524,10 @@ async function walkAndResolvePhotos(
   if (!tree) return;
   for (const [key, value] of Object.entries(tree)) {
     if (value == null) continue;
+    if (isAfterPhotos(key, value)) {
+      for (const photos of Object.values(value)) await walkAndResolvePhotos({ photos }, folderPath, inspectionId, urlByUri, jobNo, lost);
+      continue;
+    }
     const segment = folderSegment(key);
     const childPath = segment ? [...folderPath, segment] : folderPath;
 
