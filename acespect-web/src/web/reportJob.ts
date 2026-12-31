@@ -62,6 +62,8 @@ async function reasonOf(res: Response, fallback: string): Promise<string> {
 
 /** Codes of a 401 that renewing the login cannot fix. */
 const ENDED = new Set(["SESSION_IDLE", "SESSION_REVOKED", "ACCOUNT_INACTIVE"]);
+/** Codes of a finished file that has to be made again: asked for again from the start (makeReportFile). */
+const MAKE_AGAIN = new Set(["REPORT_OUTDATED", "REPORT_STORE_FAILED"]);
 /** Waits between tries while the server cannot be reached: 2, 4, 8, then every 15 seconds. */
 export const RETRY_WAITS_MS = [2000, 4000, 8000, 15000];
 
@@ -175,33 +177,39 @@ export async function makeReportFile(
     }
   }
 
-  onProgress(null);
-  const started = await send(`/inspections/${id}/report-jobs`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ format }),
-  });
-  if (started.status === 404 && /^Route not found/.test((await started.clone().json().catch(() => null))?.error?.message ?? "")) {
-    // An older server without background reports: the file straight away, in one (long) request.
-    const direct = await send(`/inspections/${id}/report.${format}`);
-    if (!direct.ok) throw new Error(await reasonOf(direct, failed));
-    return direct.blob();
-  }
-  if (!started.ok) throw new Error(await reasonOf(started, failed));
-  let job = (await started.json()).job as ReportJobStatus;
-  const until = now() + giveUpAfterMs;
-  onProgress(job);
-  while (job.state !== "done" && job.state !== "failed") {
-    if (now() > until) throw new Error(`${failed}: it took longer than ${Math.round(giveUpAfterMs / 60_000)} minutes. Please try again.`);
-    await sleep(pollMs);
-    const res = await send(`/inspections/${id}/report-jobs/${job.id}`);
-    // A 404 here is the server's own "no longer being prepared" (a restart): its message says to ask again.
-    if (!res.ok) throw new Error(await reasonOf(res, failed));
-    job = (await res.json()).job as ReportJobStatus;
+  // A file that has to be made again -- the inspection or the website changed while it was being made, or a kept copy could not be read
+  // (backend reportJobs.ts / reportStore.ts) -- is asked for again from the start, a couple of times at most.
+  for (let attempt = 0; ; attempt++) {
+    onProgress(null);
+    const started = await send(`/inspections/${id}/report-jobs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ format }),
+    });
+    if (started.status === 404 && /^Route not found/.test((await started.clone().json().catch(() => null))?.error?.message ?? "")) {
+      // An older server without background reports: the file straight away, in one (long) request.
+      const direct = await send(`/inspections/${id}/report.${format}`);
+      if (!direct.ok) throw new Error(await reasonOf(direct, failed));
+      return direct.blob();
+    }
+    if (!started.ok) throw new Error(await reasonOf(started, failed));
+    let job = (await started.json()).job as ReportJobStatus;
+    const until = now() + giveUpAfterMs;
     onProgress(job);
+    while (job.state !== "done" && job.state !== "failed") {
+      if (now() > until) throw new Error(`${failed}: it took longer than ${Math.round(giveUpAfterMs / 60_000)} minutes. Please try again.`);
+      await sleep(pollMs);
+      const res = await send(`/inspections/${id}/report-jobs/${job.id}`);
+      // A 404 here is the server's own "no longer being prepared" (a restart): its message says to ask again.
+      if (!res.ok) throw new Error(await reasonOf(res, failed));
+      job = (await res.json()).job as ReportJobStatus;
+      onProgress(job);
+    }
+    if (job.state === "failed") throw new Error(`${failed}${job.error?.message ? `: ${job.error.message}` : ""}`);
+    const file = await send(`/inspections/${id}/report-jobs/${job.id}/file`);
+    if (file.ok) return file.blob();
+    const code = (await file.clone().json().catch(() => null))?.error?.code as string | undefined;
+    if (attempt < 2 && code && MAKE_AGAIN.has(code)) continue;
+    throw new Error(await reasonOf(file, failed));
   }
-  if (job.state === "failed") throw new Error(`${failed}${job.error?.message ? `: ${job.error.message}` : ""}`);
-  const file = await send(`/inspections/${id}/report-jobs/${job.id}/file`);
-  if (!file.ok) throw new Error(await reasonOf(file, failed));
-  return file.blob();
 }

@@ -3,7 +3,8 @@ import { inspectionsService } from './inspections.service';
 import { generateInspectionReportPdf } from '../../lib/reportPdf';
 import { generateInspectionReportDocx } from '../../lib/reportDocx';
 import { reusePrintedPhotoNumbers } from '../../lib/reportPhotoNumbers';
-import { startReportJob, type ReportFormat, type ReportJob } from '../../lib/reportJobs';
+import { adoptStoredReport, reusableJob, startReportJob, type ReportFormat, type ReportJob } from '../../lib/reportJobs';
+import { findStoredReport, storeFinishedReport } from '../../lib/reportStore';
 import { reportStamp } from '../../lib/reportStamp';
 import { reportFileNameFor, reportKind, reportKindTitle } from '../../lib/reportKind';
 import { signAccessToken, verifyAccessToken } from '../../utils/jwt';
@@ -60,6 +61,9 @@ export async function reportDetails(id: string, inspection: DetailsRow, format: 
  * unchanged -- reportJobs.ts). The report page is opened as that person, with a sign-in of its own made now, that lasts long enough for a
  * report that has to wait its turn. When the file is done its fingerprint is taken again: a file whose inspection changed while it was
  * being made is never handed out as current (reportJobs.ts, `outdated`).
+ *
+ * A file of the same fingerprint is looked for here first (a finished job), then in the report store (reportStore.ts: kept across
+ * restarts), and only then made; a file made here is kept in the store once it is done.
  */
 export async function startReportAs(
   person: ReportPerson,
@@ -73,6 +77,14 @@ export async function startReportAs(
   const row = current ?? inspection;
   if (!row) throw new Error(`inspection ${id} not found`);
   const details = await reportDetails(id, row, format);
+  if (stamp && !reusableJob(id, format, stamp)) {
+    const stored = await findStoredReport(id, format, stamp);
+    if (stored) {
+      const job = adoptStoredReport({ inspectionId: id, format, userId: person.userId, fileName: details.fileName, meta: { kind: details.kind, stored: true }, stamp, blobKey: stored.key, bytes: stored.bytes, sha256: stored.sha256 });
+      await reusePrintedPhotoNumbers(id, stamp).catch(() => undefined);
+      return { job, joined: true, reused: true };
+    }
+  }
   const started = startReportJob({
     inspectionId: id,
     format,
@@ -85,5 +97,7 @@ export async function startReportAs(
   });
   // The same finished file handed out again: its photo numbers are the latest again, so the original-photos zip matches it.
   if (started.reused) await reusePrintedPhotoNumbers(id, started.job.stamp).catch(() => undefined);
+  // Made here: kept in the store once done (in the background; a failure there only means it is made again next time).
+  if (!started.joined && !started.reused) void started.job.settled.then(() => storeFinishedReport(started.job)).catch(() => undefined);
   return started;
 }

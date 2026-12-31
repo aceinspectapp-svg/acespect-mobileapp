@@ -13,7 +13,8 @@ import { recordSubmissionEvent } from '../../lib/submissionLog';
 import { audit, firstWithin, flushPhotoBatches, notePhotoUpload } from '../../lib/auditTrail';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { getReportJob, jobStatus, type ReportFormat } from '../../lib/reportJobs';
+import { forgetReportJob, getReportJob, jobStatus, type ReportFormat, type ReportJob } from '../../lib/reportJobs';
+import { openStoredReport, storedReportBroke } from '../../lib/reportStore';
 import { reportFileNameFor, reportKind, reportKindTitle } from '../../lib/reportKind';
 import { canViewDetail } from '../web/assignment.rules';
 import { discardDraft } from './discardDraft';
@@ -30,6 +31,20 @@ const REPORT_MIME: Record<ReportFormat, string> = {
   pdf: 'application/pdf',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 };
+
+/**
+ * One line per report download, once the file has been sent: reused (already made: here, or kept in the store) or new (made for this
+ * request), and how long it took from asking for it to the last byte sent.
+ */
+function logDownload(job: ReportJob, bytes: number, res: Response): void {
+  const sentFrom = Date.now();
+  res.on('finish', () => {
+    const now = Date.now();
+    const asked = job.lastAsk?.at ?? sentFrom;
+    const how = job.blobKey ? 'reused (stored)' : job.lastAsk?.ready ? 'reused' : `new (made in ${(((job.finishedAt ?? now) - job.createdAt) / 1000).toFixed(1)}s)`;
+    console.log(`[report] download ${job.format} ${job.inspectionId}: ${how} · ${(bytes / 1048576).toFixed(1)} MB · ${((now - asked) / 1000).toFixed(1)}s from asking to the file sent (sending ${((now - sentFrom) / 1000).toFixed(1)}s)`);
+  });
+}
 
 /** Starts the report job of one format for the person asking (reportStart.ts): a new one, the one being made, or the file already made. */
 const startReportFor = (req: Request, id: string, inspection: Parameters<typeof startReportAs>[2], format: ReportFormat) => startReportAs(personOf(req), id, inspection, format);
@@ -291,6 +306,8 @@ export const inspectionsController = {
     const inspection = await inspectionsService.getById(id);
     assertReviewerMayOpen(req.user, inspection);
     const { job, joined, reused } = await startReportFor(req, id, inspection, format);
+    // For the download log: when this download was asked for, and whether its file was already made.
+    job.lastAsk = { at: Date.now(), ready: job.state === 'done' };
     res.status(joined ? 200 : 202).json({ job: jobStatus(job, { reused }) });
   }),
 
@@ -333,14 +350,30 @@ export const inspectionsController = {
     const job = getReportJob(id, jobId);
     if (!job) throw new ApiError(404, 'This report is no longer available (it is kept for 30 minutes). Please ask for it again.', 'REPORT_JOB_NOT_FOUND');
     if (job.state === 'failed' && job.error) throw new ApiError(job.error.status, job.error.message, job.error.code);
-    if (job.state !== 'done' || !job.path) throw new ApiError(409, 'The report is still being prepared.', 'REPORT_NOT_READY');
+    if (job.state !== 'done' || !(job.path || job.blobKey)) throw new ApiError(409, 'The report is still being prepared.', 'REPORT_NOT_READY');
     if (job.outdated) throw new ApiError(409, 'The inspection changed while this report was being made. Please download it again.', 'REPORT_OUTDATED');
+    // A file kept in the report store (reportStore.ts) is streamed from there; one that cannot be read is made again on the next request.
+    const stored = job.blobKey ? await openStoredReport(job.blobKey) : null;
+    if (job.blobKey && !stored) {
+      forgetReportJob(job.id);
+      throw new ApiError(409, 'The stored report could not be read. Please download it again.', 'REPORT_STORE_FAILED');
+    }
+    const bytes = stored?.length ?? job.bytes ?? 0;
     res.setHeader('Content-Type', REPORT_MIME[job.format]);
     res.setHeader('Content-Disposition', `attachment; filename="${job.fileName}"`);
-    res.setHeader('Content-Length', String(job.bytes ?? 0));
+    res.setHeader('Content-Length', String(bytes));
     res.setHeader('Cache-Control', 'private, no-store');
-    await audit({ category: 'web', action: 'report.download', inspectionId: id, jobNo: inspection.jobNo, target: { type: 'Report', id, label: job.fileName }, message: `${job.format === 'pdf' ? 'PDF' : 'Word'} report downloaded`, metadata: { format: job.format, bytes: job.bytes, sha256: job.sha256, kind: job.meta.kind, background: true } });
-    createReadStream(job.path).on('error', () => res.destroy()).pipe(res);
+    await audit({ category: 'web', action: 'report.download', inspectionId: id, jobNo: inspection.jobNo, target: { type: 'Report', id, label: job.fileName }, message: `${job.format === 'pdf' ? 'PDF' : 'Word'} report downloaded`, metadata: { format: job.format, bytes, sha256: job.sha256, kind: job.meta.kind, background: true, ...(job.blobKey ? { stored: true } : {}) } });
+    logDownload(job, bytes, res);
+    const source = stored ? stored.stream : createReadStream(job.path!);
+    source.on('error', () => {
+      if (job.blobKey) {
+        storedReportBroke(job.blobKey);
+        forgetReportJob(job.id);
+      }
+      res.destroy();
+    });
+    source.pipe(res);
   }),
 
   // Renders the same `/report/:id` page a reviewer already sees into a real

@@ -213,3 +213,32 @@ describe("the report page and its tab", () => {
     assert.doesNotMatch(file, /import \{[^}]*fetchWithRefresh/);
   });
 });
+
+describe("a finished file that has to be made again", () => {
+  for (const code of ["REPORT_OUTDATED", "REPORT_STORE_FAILED"]) {
+    it(`${code}: asked for again from the start, and the new file is returned`, async () => {
+      const { request, asked } = fakeApi(done({
+        "/inspections/i1/report-jobs": [json(200, job("done")), json(202, job("opening"))],
+        "/inspections/i1/report-jobs/j1/file": [json(409, { error: { code, message: "Please download it again." } }), new Response("DOCX", { status: 200 })],
+      }));
+      const file = await makeReportFile("i1", "docx", request, clock());
+      assert.equal(await file.text(), "DOCX");
+      assert.deepEqual(asked, ["POST /inspections/i1/report-jobs", "GET /inspections/i1/report-jobs/j1/file", "POST /inspections/i1/report-jobs", "GET /inspections/i1/report-jobs/j1", "GET /inspections/i1/report-jobs/j1/file"]);
+    });
+  }
+
+  it("not for ever: after two more tries the server's reason is shown", async () => {
+    const { request, asked } = fakeApi(done({
+      "/inspections/i1/report-jobs": [json(200, job("done"))],
+      "/inspections/i1/report-jobs/j1/file": [json(409, { error: { code: "REPORT_OUTDATED", message: "The inspection changed while this report was being made. Please download it again." } })],
+    }));
+    await assert.rejects(makeReportFile("i1", "docx", request, clock()), /Failed to generate Word document: The inspection changed while this report was being made/);
+    assert.equal(asked.filter((a) => a.startsWith("POST")).length, 3);
+  });
+
+  it("any other refusal of the file is shown at once", async () => {
+    const { request, asked } = fakeApi(done({ "/inspections/i1/report-jobs/j1/file": [json(423, { error: { code: "REPORT_LOCKED", message: "A final report has been uploaded." } })] }));
+    await assert.rejects(makeReportFile("i1", "docx", request, clock()), /A final report has been uploaded/);
+    assert.equal(asked.filter((a) => a.startsWith("POST")).length, 1);
+  });
+});

@@ -49,9 +49,27 @@ export async function putBlob(key: string, buffer: Buffer, contentType: string):
   await containerClient().getBlockBlobClient(blobName(key)).uploadData(buffer, { blobHTTPHeaders: { blobContentType: contentType } });
 }
 
-/** Uploads a file from disk in blocks (a large file is never held in memory whole). */
-export async function putBlobFile(key: string, filePath: string, contentType: string): Promise<void> {
-  await containerClient().getBlockBlobClient(blobName(key)).uploadStream(createReadStream(filePath), 4 * 1024 * 1024, 4, { blobHTTPHeaders: { blobContentType: contentType } });
+/** Uploads a file from disk in blocks (a large file is never held in memory whole), with any metadata (ASCII names and values). */
+export async function putBlobFile(key: string, filePath: string, contentType: string, metadata?: Record<string, string>): Promise<void> {
+  await containerClient().getBlockBlobClient(blobName(key)).uploadStream(createReadStream(filePath), 4 * 1024 * 1024, 4, { blobHTTPHeaders: { blobContentType: contentType }, ...(metadata ? { metadata } : {}) });
+}
+
+/** The blob's size and metadata without its bytes, or null when it does not exist. */
+export async function headBlob(key: string): Promise<{ length: number; metadata: Record<string, string> } | null> {
+  try {
+    const p = await containerClient().getBlobClient(blobName(key)).getProperties();
+    return { length: p.contentLength ?? NaN, metadata: p.metadata ?? {} };
+  } catch (err) {
+    if ((err as { statusCode?: number }).statusCode === 404) return null;
+    throw err;
+  }
+}
+
+/** Blobs under a prefix with their size and time of last change. */
+export async function listBlobsWithTimes(prefix: string): Promise<{ name: string; length: number; lastModified: Date }[]> {
+  const out: { name: string; length: number; lastModified: Date }[] = [];
+  for await (const b of containerClient().listBlobsFlat({ prefix: blobName(prefix) })) out.push({ name: b.name, length: b.properties.contentLength ?? 0, lastModified: b.properties.lastModified });
+  return out;
 }
 
 /** The blob's bytes, or null when it does not exist. Large files are streamed, small ones read whole so the caller can cache them. */

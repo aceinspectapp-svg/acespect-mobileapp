@@ -40,6 +40,10 @@ export interface ReportJob {
   fileName: string;
   /** The finished file on disk, its size and checksum. */
   path?: string;
+  /** Instead of `path`: the finished file kept in the report store (reportStore.ts), found there by the inspection's fingerprint. */
+  blobKey?: string;
+  /** The last download request that asked for this job: when, and whether the file was already made (for the download log). */
+  lastAsk?: { at: number; ready: boolean };
   bytes?: number;
   sha256?: string;
   error?: { message: string; code: string; status: number };
@@ -116,13 +120,13 @@ export function jobStatus(job: ReportJob, extra: { reused?: boolean } = {}) {
 
 export type MakeReport = (onStage: (stage: ReportStage, photos?: ReportPhotoLog) => void) => Promise<Buffer>;
 
-/** A finished file of that inspection and format, made from the same fingerprint, still on disk and within its time. */
-function reusableJob(inspectionId: string, format: ReportFormat, stamp: string | undefined, now = Date.now()): ReportJob | undefined {
+/** A finished file of that inspection and format, made from the same fingerprint, still on disk (or in the store) and within its time. */
+export function reusableJob(inspectionId: string, format: ReportFormat, stamp: string | undefined, now = Date.now()): ReportJob | undefined {
   if (!stamp) return undefined;
   let best: ReportJob | undefined;
   for (const job of jobs.values()) {
-    if (job.inspectionId !== inspectionId || job.format !== format || job.state !== 'done' || job.outdated || job.stamp !== stamp || !job.path) continue;
-    if (now - (job.finishedAt ?? job.createdAt) > FILE_TTL_MS || !existsSync(job.path)) continue;
+    if (job.inspectionId !== inspectionId || job.format !== format || job.state !== 'done' || job.outdated || job.stamp !== stamp || !(job.path || job.blobKey)) continue;
+    if (now - (job.finishedAt ?? job.createdAt) > FILE_TTL_MS || (job.path && !existsSync(job.path))) continue;
     if (!best || (job.finishedAt ?? 0) > (best.finishedAt ?? 0)) best = job;
   }
   return best;
@@ -214,6 +218,44 @@ export function startReportJob(input: {
       job.finishedAt = Date.now();
     });
   return { job, joined: false };
+}
+
+/**
+ * A file found in the report store (reportStore.ts) for this inspection, format and fingerprint, as a finished job: the download then
+ * streams it from the store. Joins an earlier such job of the same file rather than adding another.
+ */
+export function adoptStoredReport(input: { inspectionId: string; format: ReportFormat; userId: string; fileName: string; meta?: Record<string, unknown>; stamp: string; blobKey: string; bytes: number; sha256?: string }): ReportJob {
+  const ready = reusableJob(input.inspectionId, input.format, input.stamp);
+  if (ready) return ready;
+  sweepReportJobs();
+  if (jobs.size >= MAX_JOBS) {
+    const oldestFinished = [...jobs.values()].filter((j) => j.state === 'done' || j.state === 'failed').sort((a, b) => a.createdAt - b.createdAt)[0];
+    if (oldestFinished) dropJob(oldestFinished.id);
+  }
+  const now = Date.now();
+  const job: ReportJob = {
+    id: randomUUID(),
+    inspectionId: input.inspectionId,
+    format: input.format,
+    userId: input.userId,
+    state: 'done',
+    createdAt: now,
+    finishedAt: now,
+    fileName: input.fileName,
+    blobKey: input.blobKey,
+    bytes: input.bytes,
+    ...(input.sha256 ? { sha256: input.sha256 } : {}),
+    meta: input.meta ?? {},
+    stamp: input.stamp,
+    settled: Promise.resolve(),
+  };
+  jobs.set(job.id, job);
+  return job;
+}
+
+/** Forgets a job (its stored file could not be read): the next request makes the file. */
+export function forgetReportJob(id: string): void {
+  dropJob(id);
 }
 
 /** Running and waiting reports right now, across every inspection (prepareReports leaves a busy server alone). */

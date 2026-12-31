@@ -112,6 +112,8 @@ export async function discardDraft(inspectorId: string, id: string, stamp: SaveS
   // Not if it was saved again in the meantime (a save racing this discard).
   const { count } = await prisma.inspection.deleteMany({ where: { id, inspectorId, status: 'DRAFT', saveNumber: insp.saveNumber } });
   if (count === 0) return { discarded: false, inspectionId: id, keptPhotoIds: [] };
+  // Its finished report files kept in Blob (lib/reportStore.ts), if it had any from before it was returned: in the background.
+  void import('../../lib/reportStore').then((m) => m.deleteStoredReports(id)).catch(() => undefined);
   await audit({
     category: 'mobile',
     action: 'inspection.discard',

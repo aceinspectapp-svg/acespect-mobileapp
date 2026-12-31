@@ -49,6 +49,8 @@ async function main() {
 
   // On Azure App Service, get the report printer's Chrome ready in the background (a no-op elsewhere; see lib/reportBrowserSetup.ts).
   void reportBrowserPath();
+  // Finished report files kept in Blob (lib/reportStore.ts): the clean-up of old ones, a minute after start and then twice a day.
+  (await import('./lib/reportStore')).startReportStoreSweeper();
 
   // Standard stages and the seven result codes, created once.
   try {
