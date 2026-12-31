@@ -6,16 +6,15 @@ import { inspectionsService, receiptFor, referencedPhotoIds, missingPhotoIds } f
 import { alertAdmins } from '../../lib/submissionAlerts';
 import { signMediaLinks } from '../../lib/mediaLinks';
 import { generateInspectionReportPdf } from '../../lib/reportPdf';
-import { reusePrintedPhotoNumbers } from '../../lib/reportPhotoNumbers';
 import { generateInspectionReportDocx } from '../../lib/reportDocx';
+import { footerDate, personOf, startReportAs } from './reportStart';
+import { prepareIsOn, prepareReport } from './reportPrepare';
 import { recordSubmissionEvent } from '../../lib/submissionLog';
 import { audit, firstWithin, flushPhotoBatches, notePhotoUpload } from '../../lib/auditTrail';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { getReportJob, jobStatus, reportsInProgress, startReportJob, type ReportFormat, type ReportJob } from '../../lib/reportJobs';
-import { reportStamp } from '../../lib/reportStamp';
+import { getReportJob, jobStatus, type ReportFormat } from '../../lib/reportJobs';
 import { reportFileNameFor, reportKind, reportKindTitle } from '../../lib/reportKind';
-import { signAccessToken, verifyAccessToken } from '../../utils/jwt';
 import { canViewDetail } from '../web/assignment.rules';
 import { discardDraft } from './discardDraft';
 import { assertOwnDraft } from './holder';
@@ -32,55 +31,8 @@ const REPORT_MIME: Record<ReportFormat, string> = {
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 };
 
-/**
- * Starts the report job of one format for the person asking (or joins the one being made, or hands out the file already made while the
- * inspection is unchanged -- reportJobs.ts). The report page is opened as that person, with a sign-in of its own that lasts long enough for
- * a report that has to wait its turn (the caller's own one may run out meanwhile). Same user, role and session version, so a revoked
- * session still stops it.
- */
-async function startReportFor(
-  req: Request,
-  id: string,
-  inspection: Parameters<typeof reportDetails>[1],
-  format: ReportFormat,
-): Promise<{ job: ReportJob; joined: boolean; reused?: boolean }> {
-  const caller = verifyAccessToken((req.headers.authorization ?? '').slice('Bearer '.length).trim());
-  const jobToken = signAccessToken({ sub: caller.sub, role: caller.role, tv: caller.tv }, 45);
-  // The fingerprint first, and the header and footer details from that same read (reportStamp.ts says why).
-  const { stamp, inspection: current } = await reportStamp(id);
-  const details = await reportDetails(id, current ?? inspection, format);
-  const started = startReportJob({
-    inspectionId: id,
-    format,
-    userId: req.user!.id,
-    fileName: details.fileName,
-    meta: { kind: details.kind },
-    stamp,
-    make: (onStage) =>
-      format === 'pdf'
-        ? generateInspectionReportPdf(id, jobToken, details.meta, onStage)
-        : generateInspectionReportDocx(id, jobToken, details.meta, onStage),
-  });
-  // The same finished file handed out again: its photo numbers are the latest again, so the original-photos zip matches it.
-  if (started.reused) await reusePrintedPhotoNumbers(id, started.job.stamp).catch(() => undefined);
-  return started;
-}
-
-/** What a report of this inspection needs: its kind, file name and the details printed in its header and footer. */
-async function reportDetails(id: string, inspection: { jobNo: string | null; client: string | null; date: Date | string; inspectionType: string | null; propertyType?: string | null; baselineReportId?: string | null }, format: ReportFormat) {
-  const kind = reportKind(inspection.inspectionType, inspection.propertyType, inspection.baselineReportId);
-  const jobNo = await inspectionsService.reportJobNo(id, inspection.jobNo);
-  return {
-    kind,
-    fileName: reportFileNameFor(inspection.jobNo || id, kind, format),
-    meta: {
-      clientName: await inspectionsService.reportClientName(id, inspection.client),
-      jobNo,
-      title: `${reportKindTitle(kind)} Report ${jobNo}`.trim(),
-      inspectionDate: footerDate(inspection.date),
-    },
-  };
-}
+/** Starts the report job of one format for the person asking (reportStart.ts): a new one, the one being made, or the file already made. */
+const startReportFor = (req: Request, id: string, inspection: Parameters<typeof startReportAs>[2], format: ReportFormat) => startReportAs(personOf(req), id, inspection, format);
 
 /**
  * Every one of these is a step in mobile's local-draft -> queued -> uploaded
@@ -103,8 +55,6 @@ function logSubmit(
 }
 
 /** Thin HTTP layer for inspection submission + lookup. */
-/** The inspection date as the report footer prints it: "3 October 2026". */
-const footerDate = (date: Date | string): string => new Date(date).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' });
 
 export const inspectionsController = {
   // Saves as a DRAFT the inspector still owns — review only starts at finalize.
@@ -347,30 +297,20 @@ export const inspectionsController = {
   // Has both files made in the background as soon as the report page opens, so the download that follows is immediate (or at least
   // already under way): the job a download then asks for is the same one, joined while it runs or handed out once done, as long as the
   // inspection has not changed meanwhile (reportJobs.ts). Word first (the file the office finishes and uploads), then the PDF, one at a
-  // time; nothing is started while the server is already busy with other reports, so a person's own download is never put behind it.
-  // REPORT_PREPARE=off turns it off (the downloads then make their files when asked, as before).
+  // time, each waiting while the server is busy with other reports, so a person's own download is never put behind it (reportPrepare.ts,
+  // which also makes them once the review is finished). REPORT_PREPARE=off turns it off (the downloads then make their files when asked).
   prepareReportJobs: asyncHandler(async (req: Request, res: Response) => {
     if (!req.user) throw ApiError.unauthorized();
     const { id } = req.params;
     if (!id) throw ApiError.badRequest('Inspection id is required');
     const inspection = await inspectionsService.getById(id);
     assertReviewerMayOpen(req.user, inspection);
-    if (process.env.REPORT_PREPARE === 'off') {
+    if (!prepareIsOn()) {
       res.status(200).json({ prepared: false, reason: 'off' });
       return;
     }
-    if (reportsInProgress() > 0) {
-      res.status(200).json({ prepared: false, reason: 'busy' });
-      return;
-    }
-    const first = await startReportFor(req, id, inspection, 'docx');
-    void first.job.settled.then(async () => {
-      // Asked again when the Word file is done: the inspection may have changed, or a final version been uploaded, meanwhile -- the
-      // PDF is then left to the person's own download, which checks those again.
-      if (first.job.state !== 'done' || reportsInProgress() > 0) return;
-      await startReportFor(req, id, inspection, 'pdf').catch((e: unknown) => console.warn(`[report] preparing the PDF of ${id} was skipped:`, e instanceof Error ? e.message : e));
-    });
-    res.status(202).json({ prepared: true, jobs: [jobStatus(first.job, { reused: first.reused })] });
+    prepareReport(id, personOf(req), 'report page', 0);
+    res.status(202).json({ prepared: true });
   }),
 
   getReportJob: asyncHandler(async (req: Request, res: Response) => {
@@ -394,6 +334,7 @@ export const inspectionsController = {
     if (!job) throw new ApiError(404, 'This report is no longer available (it is kept for 30 minutes). Please ask for it again.', 'REPORT_JOB_NOT_FOUND');
     if (job.state === 'failed' && job.error) throw new ApiError(job.error.status, job.error.message, job.error.code);
     if (job.state !== 'done' || !job.path) throw new ApiError(409, 'The report is still being prepared.', 'REPORT_NOT_READY');
+    if (job.outdated) throw new ApiError(409, 'The inspection changed while this report was being made. Please download it again.', 'REPORT_OUTDATED');
     res.setHeader('Content-Type', REPORT_MIME[job.format]);
     res.setHeader('Content-Disposition', `attachment; filename="${job.fileName}"`);
     res.setHeader('Content-Length', String(job.bytes ?? 0));

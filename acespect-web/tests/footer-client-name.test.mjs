@@ -31,7 +31,10 @@ describe("the footer's client name is the first page's", () => {
   }
 
   it("the PDF and Word footers are given that name for every report type (not the inspection's own client)", () => {
-    const controller = readFileSync(resolve(webRoot, "../acespect-backend/src/modules/inspections/inspections.controller.ts"), "utf8");
+    // The report job's details are worked out in reportStart.ts (shared by the downloads and the background report); the direct PDF and Word
+    // downloads in the controller.
+    const backend = (path) => readFileSync(resolve(webRoot, "../acespect-backend/src/modules/inspections", path), "utf8");
+    const controller = backend("inspections.controller.ts") + backend("reportStart.ts");
     assert.equal((controller.match(/clientName: await inspectionsService\.reportClientName\(id, inspection\.client\)/g) ?? []).length, 3, "the report job, the PDF and the Word download");
     assert.doesNotMatch(controller, /clientName: inspection\.client/);
   });

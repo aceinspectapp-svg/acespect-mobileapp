@@ -19,6 +19,17 @@ import { assignmentService } from './assignment.service';
 import { returnToInspector } from './returnToInspector.service';
 import { moveToReview } from './moveToReview.service';
 import { sendTargets, sendTo } from './sendTo.service';
+import { prepareReport, prepareReportAfterSectionApproval } from '../inspections/reportPrepare';
+import { personOf } from '../inspections/reportStart';
+
+/** Runs `start` (a background report, reportPrepare.ts) after an approval; whatever goes wrong there stays there. */
+function prepareAfterApproval(req: Request, start: () => void): void {
+  try {
+    start();
+  } catch (e) {
+    console.warn(`[report] prepare after approval (${req.originalUrl}): not started: ${e instanceof Error ? e.message : e}`);
+  }
+}
 
 export const webController = {
   listInspections: asyncHandler(async (req: Request, res: Response) => {
@@ -102,6 +113,8 @@ export const webController = {
     if (!id) throw ApiError.badRequest('Section id is required');
     const section = await webService.updateSection(id, req.body, req.user);
     res.status(200).json({ section });
+    // Approved: if that finished the review, the report is made in the background (never holding up or failing this request).
+    if (req.body?.reviewStatus === 'approved') prepareAfterApproval(req, () => prepareReportAfterSectionApproval(id, personOf(req)));
   }),
 
   optimizePhotos: asyncHandler(async (req: Request, res: Response) => {
@@ -223,6 +236,7 @@ export const webController = {
     const { id } = req.params;
     if (!id) throw ApiError.badRequest('Inspection id is required');
     res.status(200).json({ inspection: await webService.approveAllSections(id, req.user) });
+    prepareAfterApproval(req, () => prepareReport(id, personOf(req), 'approval'));
   }),
 
   mailStatus: asyncHandler(async (_req: Request, res: Response) => {

@@ -49,6 +49,11 @@ export interface ReportJob {
   meta: Record<string, unknown>;
   /** The fingerprint of the inspection when the job started (reportStamp.ts); a job without one is never handed out again. */
   stamp?: string;
+  /**
+   * The inspection changed while the file was being made (its fingerprint when the file was done was not `stamp`): the file may show some
+   * of the old and some of the new, so it is never handed out -- not again, and not to whoever asked for it (they are told to ask again).
+   */
+  outdated?: boolean;
   /** Settles when the job is done or has failed. */
   settled: Promise<void>;
 }
@@ -116,7 +121,7 @@ function reusableJob(inspectionId: string, format: ReportFormat, stamp: string |
   if (!stamp) return undefined;
   let best: ReportJob | undefined;
   for (const job of jobs.values()) {
-    if (job.inspectionId !== inspectionId || job.format !== format || job.state !== 'done' || job.stamp !== stamp || !job.path) continue;
+    if (job.inspectionId !== inspectionId || job.format !== format || job.state !== 'done' || job.outdated || job.stamp !== stamp || !job.path) continue;
     if (now - (job.finishedAt ?? job.createdAt) > FILE_TTL_MS || !existsSync(job.path)) continue;
     if (!best || (job.finishedAt ?? 0) > (best.finishedAt ?? 0)) best = job;
   }
@@ -136,6 +141,8 @@ export function startReportJob(input: {
   meta?: Record<string, unknown>;
   /** The fingerprint of the inspection now (reportStamp.ts). Without one the job is neither handed out again nor joined by one with. */
   stamp?: string;
+  /** The fingerprint again, taken when the file is done: a different one marks the job `outdated`. A failure to read it does too. */
+  stampNow?: () => Promise<string | undefined>;
   make: MakeReport;
 }): { job: ReportJob; joined: boolean; reused?: boolean } {
   const ready = reusableJob(input.inspectionId, input.format, input.stamp);
@@ -171,13 +178,21 @@ export function startReportJob(input: {
       job.state = stage;
       if (photos) job.photos = photos;
     })
-    .then((file) => {
+    .then(async (file) => {
       ensureDir();
       const path = join(DIR, `${job.id}.${job.format}`);
       writeFileSync(path, file);
       job.path = path;
       job.bytes = file.length;
       job.sha256 = createHash('sha256').update(file).digest('hex');
+      // Checked before the job is marked done, so it is never handed out in between.
+      if (input.stamp && input.stampNow) {
+        const now = await input.stampNow().catch(() => undefined);
+        if (now !== input.stamp) {
+          job.outdated = true;
+          console.warn(`[report] ${job.format} ${job.inspectionId}: the inspection changed while the file was being made; it is not handed out`);
+        }
+      }
       job.state = 'done';
       job.finishedAt = Date.now();
     })

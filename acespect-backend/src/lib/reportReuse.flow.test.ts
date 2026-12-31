@@ -120,11 +120,12 @@ test('a report photograph read straight from storage answers as the media route 
   }
 });
 
-test('making both files ahead: refused until the report is reviewed, like every report route; left alone while the server is busy; can be switched off', { skip }, async () => {
+test('making both files ahead: refused until the report is reviewed, like every report route; waits while the server is busy; can be switched off', { skip }, async () => {
   const { prisma, reviewer, inspection, cleanUp } = await setUp();
   const { createApp } = await import('../app');
   const { signAccessToken } = await import('../utils/jwt');
-  const { clearReportJobs, startReportJob } = await import('./reportJobs');
+  const { clearReportJobs, startReportJob, reportsInProgress } = await import('./reportJobs');
+  const { prepareSettings, preparedIdle } = await import('../modules/inspections/reportPrepare');
   const server: Server = await new Promise((resolve) => { const s = createApp().listen(0, () => resolve(s)); });
   const id = inspection.id;
   const prepare = () => fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1/inspections/${id}/report-jobs/prepare`, {
@@ -132,6 +133,8 @@ test('making both files ahead: refused until the report is reviewed, like every 
     headers: { Authorization: `Bearer ${signAccessToken({ sub: reviewer.id, role: 'REVIEWER', tv: 0 }, 15)}` },
   });
   const before = process.env.REPORT_PREPARE;
+  const poll = prepareSettings.pollMs;
+  prepareSettings.pollMs = 30;
   try {
     // Fences is still pending: refused, as the downloads are.
     const refused = await prepare();
@@ -139,20 +142,26 @@ test('making both files ahead: refused until the report is reviewed, like every 
     assert.equal(((await refused.json()) as { error: { code: string } }).error.code, 'REPORT_NOT_REVIEWED');
 
     await prisma.section.updateMany({ where: { inspectionId: id }, data: { reviewStatus: 'APPROVED' } });
-    // Another report being made: nothing is started, so a person's own download never waits behind it.
+    // Another report being made: taken on, but nothing is started until the server is free, so a person's own download never waits behind it.
     let finish!: (b: Buffer) => void;
     startReportJob({ inspectionId: randomUUID(), format: 'pdf', userId: reviewer.id, fileName: 'x.pdf', make: () => new Promise<Buffer>((r) => { finish = r; }) });
     const busy = await prepare();
-    assert.equal(busy.status, 200);
-    assert.deepEqual(await busy.json(), { prepared: false, reason: 'busy' });
+    assert.equal(busy.status, 202);
+    assert.deepEqual(await busy.json(), { prepared: true });
+    await new Promise((r) => setTimeout(r, 200));
+    assert.equal(reportsInProgress(), 1, 'still only the other report');
+    // Switched off while it waits: nothing is made once the server is free (no report is printed by this test).
+    process.env.REPORT_PREPARE = 'off';
     finish(Buffer.from('x'));
+    await preparedIdle(id);
+    assert.equal(reportsInProgress(), 0);
     clearReportJobs();
 
-    process.env.REPORT_PREPARE = 'off';
     const off = await prepare();
     assert.equal(off.status, 200);
     assert.deepEqual(await off.json(), { prepared: false, reason: 'off' });
   } finally {
+    prepareSettings.pollMs = poll;
     if (before === undefined) delete process.env.REPORT_PREPARE;
     else process.env.REPORT_PREPARE = before;
     clearReportJobs();
