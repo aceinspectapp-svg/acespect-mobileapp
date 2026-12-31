@@ -20,6 +20,7 @@ import {
   WidthType,
   type IBorderOptions,
 } from 'docx';
+import { createHash } from 'node:crypto';
 import type { Page } from 'puppeteer';
 import { REPORT_EXTRACT_SOURCE } from './reportDocxExtract';
 import { BRAND_NAVY, BRAND_RED, COMPANY_ABN_ACN, COMPANY_NAME, withReportPage, type ReportPageOptions } from './reportPdf';
@@ -250,6 +251,7 @@ class Writer {
   constructor(
     private readonly scale: number, // report CSS pixels -> Word pixels
     private readonly images: Map<string, Picture>,
+    private readonly media: DocxMedia = new DocxMedia(false),
   ) {}
 
   private image(src: string): Loaded {
@@ -313,7 +315,7 @@ class Writer {
             : loaded
             ? new Paragraph({
                 spacing: { before: 0, after: 0 },
-                children: [new ImageRun({ type: loaded.kind, data: loaded.data, transformation: { width, height }, altText: { name: 'Photograph', description: 'Photograph', title: 'Photograph' } })],
+                children: [new ImageRun({ type: loaded.kind, data: this.media.data(loaded.data, loaded.kind), transformation: { width, height }, altText: { name: 'Photograph', description: 'Photograph', title: 'Photograph' } })],
               })
             : new Paragraph({ children: [new TextRun({ text: '[photograph not available]', italics: true, color: '8A97A8', size: 16, font: 'Arial' })] }),
         );
@@ -413,7 +415,7 @@ class Writer {
       const sig = b.signature.image;
       const loaded = sig ? this.image(sig.src) : undefined;
       if (sig && loaded) {
-        out.push(new Paragraph({ keepNext: true, spacing: { before: tw(b.signature.gap), after: tw(sig.gap) }, children: [new ImageRun({ type: loaded.kind, data: loaded.data, transformation: { width: Math.round(sig.w * this.scale), height: Math.round(sig.h * this.scale) }, altText: { name: 'Signature', description: 'Signature', title: 'Signature' } })] }));
+        out.push(new Paragraph({ keepNext: true, spacing: { before: tw(b.signature.gap), after: tw(sig.gap) }, children: [new ImageRun({ type: loaded.kind, data: this.media.data(loaded.data, loaded.kind), transformation: { width: Math.round(sig.w * this.scale), height: Math.round(sig.h * this.scale) }, altText: { name: 'Signature', description: 'Signature', title: 'Signature' } })] }));
       }
       out.push(para(b.signature.name, { before: sig && loaded ? 0 : b.signature.gap, keepNext: true }));
       if (b.signature.title) out.push(para(b.signature.title));
@@ -578,23 +580,93 @@ async function rasterise(scratch: Page, src: string, type: 'png' | 'jpeg' = 'png
 // ---- the file ---------------------------------------------------------------------------------------------------------------
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
-/** The parts of the zip library (inside docx) used here: each part of the file, and the writing of the whole. */
+/** The parts of the zip library (inside docx) used here: each part of the file, replacing a part, and the writing of the whole. */
 interface DocxZip {
   forEach(each: (path: string, part: { options: { compression?: string | null } }) => void): void;
+  file(path: string): { async(type: 'nodebuffer'): Promise<Buffer> } | null;
+  file(path: string, data: Buffer, options: { binary: true; compression: 'STORE' }): unknown;
   generateAsync(options: { type: 'nodebuffer'; mimeType: string; compression: 'DEFLATE' }): Promise<Buffer>;
+}
+type DocxCompiler = { compile: (file: Document, prettify?: unknown, overrides?: unknown[]) => DocxZip };
+
+/** The library's own compiler, which gives the zip before it is written; undefined if a later version of docx keeps it elsewhere. */
+function docxCompiler(): DocxCompiler | undefined {
+  const compiler = (Packer as unknown as { compiler?: Partial<DocxCompiler> }).compiler;
+  return typeof compiler?.compile === 'function' ? (compiler as DocxCompiler) : undefined;
+}
+
+/** A stand-in's look: the 40 hex characters of a SHA-1. */
+const STAND_IN = /^[0-9a-f]{40}$/;
+
+/**
+ * The photographs of one Word file, handed to the library as small stand-ins. docx 9 names each picture after a SHA-1 of its bytes, worked
+ * out in plain JavaScript when the picture is made (ImageRun) -- for a report's hundreds of photographs that was most of the Word write,
+ * all of it holding up the server. Here the library gets the photo's own SHA-1 (Node's, in native code) as 40 bytes of text instead, and
+ * hashes that; once the library has laid out the file, each stand-in's part (word/media/...) is swapped for the photo itself (packDocx).
+ * The same photo twice is the same stand-in, so it is stored once, as before. When `swap` is false (no compiler: the library packs the
+ * file itself, as before) the photos go in as they are.
+ */
+export class DocxMedia {
+  /** word/media/ file name -> the photo it stands in for. */
+  private readonly photos = new Map<string, Buffer>();
+  constructor(readonly swap: boolean = docxCompiler() !== undefined) {}
+
+  /** What to give the library for this photo: a stand-in, or (no swap) the photo. */
+  data(photo: Buffer, kind: ImageKind): Buffer {
+    if (!this.swap) return photo;
+    const standIn = Buffer.from(createHash('sha1').update(photo).digest('hex'), 'latin1');
+    // The name the library gives the stand-in's part: its own hashedId (a SHA-1 of the bytes, in hex) and the type.
+    this.photos.set(`${createHash('sha1').update(standIn).digest('hex')}.${kind}`, photo);
+    return standIn;
+  }
+
+  get size(): number {
+    return this.photos.size;
+  }
+
+  /**
+   * Puts each photo in its stand-in's place, stored as it is (it is compressed already). Throws -- the report fails -- if a stand-in has no
+   * photo, or a photo found no stand-in (the library named them some other way): a file with a stand-in in it is never handed out.
+   */
+  async swapInto(zip: DocxZip): Promise<void> {
+    const parts: string[] = [];
+    zip.forEach((path) => {
+      if (path.startsWith('word/media/') && !path.endsWith('/')) parts.push(path);
+    });
+    const placed = new Set<string>();
+    for (const path of parts) {
+      const name = path.slice('word/media/'.length);
+      const photo = this.photos.get(name);
+      if (photo) {
+        zip.file(path, photo, { binary: true, compression: 'STORE' });
+        placed.add(name);
+        continue;
+      }
+      // Not one of ours (the logo in the header is given as it is): it must not be a stand-in.
+      const bytes = await zip.file(path)?.async('nodebuffer');
+      if (bytes && bytes.length === 40 && STAND_IN.test(bytes.toString('latin1'))) throw new Error(`Word file: picture ${name} has no photograph to put in its place`);
+    }
+    const lost = [...this.photos.keys()].filter((n) => !placed.has(n));
+    if (lost.length) throw new Error(`Word file: ${lost.length} photograph(s) did not find their place in the file (${lost.slice(0, 3).join(', ')})`);
+  }
 }
 
 /**
  * The Word file's bytes. A .docx is a zip, and the library compresses every part of it, photographs included -- but a photograph is a JPEG
  * or PNG, compressed already, so it hardly gets smaller and compressing it again was most of the time spent writing a report's Word file
  * (8 of 8.3 seconds for 561 photographs, on a fast computer; several times that on the server). The photographs are stored as they are
- * (the file comes out under 1% larger); the text parts are still compressed. If the library's compiler is not where this expects it (a
- * later version of docx), the library packs the file itself, as before.
+ * (the file comes out under 1% larger); the text parts are still compressed. With `media`, its stand-ins are swapped for the photos first
+ * (DocxMedia). If the library's compiler is not where this expects it (a later version of docx), the library packs the file itself, as
+ * before -- which is only allowed when no photo was given as a stand-in.
  */
-export async function packDocx(doc: Document): Promise<Buffer> {
-  const compiler = (Packer as unknown as { compiler?: { compile?: (file: Document, prettify?: unknown, overrides?: unknown[]) => DocxZip } }).compiler;
-  if (typeof compiler?.compile !== 'function') return Packer.toBuffer(doc);
+export async function packDocx(doc: Document, media?: DocxMedia): Promise<Buffer> {
+  const compiler = docxCompiler();
+  if (!compiler) {
+    if (media?.swap && media.size) throw new Error('Word file: the photographs were given as stand-ins, but the library cannot be packed here');
+    return Packer.toBuffer(doc);
+  }
   const zip = compiler.compile(doc, undefined, []);
+  if (media?.swap) await media.swapInto(zip);
   zip.forEach((path, part) => {
     if (path.startsWith('word/media/')) part.options.compression = 'STORE';
   });
@@ -624,7 +696,8 @@ export async function generateInspectionReportDocx(
   try {
     // Report CSS pixels -> Word pixels, so the page's text column is the Word text column.
     const scale = TEXT_WIDTH_PX / (extracted.contentWidth || TEXT_WIDTH_PX);
-    const body = await new Writer(scale, pictures).blocks(extracted.blocks);
+    const media = new DocxMedia();
+    const body = await new Writer(scale, pictures, media).blocks(extracted.blocks);
 
     const doc = new Document({
       creator: 'Houspect Victoria',
@@ -645,7 +718,7 @@ export async function generateInspectionReportDocx(
         },
       ],
     });
-    const file = await packDocx(doc);
+    const file = await packDocx(doc, media);
     console.log(`[report] docx ${inspectionId} write: ${((Date.now() - built) / 1000).toFixed(1)}s for ${pictures.size} pictures · ${(file.length / 1048576).toFixed(1)} MB · ${memoryText(memory.stop())}`);
     return file;
   } finally {
@@ -656,8 +729,8 @@ export async function generateInspectionReportDocx(
 /** For tests only: loads a page's pictures and writes blocks, as the Word build does, without opening a report page. */
 export const __forTests = {
   loadPictures: (blocks: unknown[], token: string, inspectionId: string) => loadPictures(blocks as Block[], {} as Page, token, inspectionId),
-  write: async (blocks: unknown[], pictures: Map<string, unknown>) => {
-    const body = await new Writer(1, pictures as Map<string, Picture>).blocks(blocks as Block[]);
-    return packDocx(new Document({ sections: [{ children: body }] }));
+  write: async (blocks: unknown[], pictures: Map<string, unknown>, media = new DocxMedia()) => {
+    const body = await new Writer(1, pictures as Map<string, Picture>, media).blocks(blocks as Block[]);
+    return packDocx(new Document({ sections: [{ children: body }] }), media);
   },
 };

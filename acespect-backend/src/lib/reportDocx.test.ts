@@ -27,6 +27,41 @@ function documentXml(docx: Buffer): string {
   throw new Error('no word/document.xml');
 }
 
+/**
+ * The docx module reportDocx.ts itself uses. A test's `import('docx')` can load the library's other build (ES module, not CommonJS), a
+ * second copy with a Packer of its own -- switching that one's compiler off would leave the Word build's untouched.
+ */
+async function docxOfTheBuild(): Promise<typeof import('docx')> {
+  const { createRequire } = await import('node:module');
+  return createRequire(`${process.cwd()}/src/lib/reportDocx.ts`)('docx') as typeof import('docx');
+}
+
+/**
+ * Runs `fn` as if a later docx kept its compiler where packDocx cannot see it: Packer.compiler is gone, while the library's own
+ * Packer.toBuffer still packs (it reaches its compiler the old way, here put back just for that call).
+ */
+async function withoutCompiler<T>(fn: () => Promise<T>): Promise<T> {
+  const { Packer } = await docxOfTheBuild();
+  const holder = Packer as unknown as { compiler: unknown; toBuffer: (...a: unknown[]) => Promise<Buffer> };
+  const compiler = holder.compiler;
+  const toBuffer = holder.toBuffer;
+  holder.compiler = undefined;
+  holder.toBuffer = (...a: unknown[]) => {
+    holder.compiler = compiler;
+    try {
+      return toBuffer.apply(Packer, a); // the library compiles at once, before its first await
+    } finally {
+      holder.compiler = undefined;
+    }
+  };
+  try {
+    return await fn();
+  } finally {
+    holder.compiler = compiler;
+    holder.toBuffer = toBuffer;
+  }
+}
+
 async function server() {
   const app = express();
   app.get('/api/v1/media/:id', (req, res) => {
@@ -111,15 +146,140 @@ test('Word: the photographs are stored in the file as they are (they are compres
 });
 
 test('Word: if the library is ever packed differently (no compiler where it is expected), the file is packed by the library itself, as before', async () => {
-  const { packDocx } = await import('./reportDocx');
-  const { Document, Packer, Paragraph } = await import('docx');
-  const holder = Packer as unknown as { compiler: unknown };
-  const compiler = holder.compiler;
-  holder.compiler = undefined;
-  try {
+  const { packDocx, DocxMedia } = await import('./reportDocx');
+  const { Document, Paragraph } = await docxOfTheBuild();
+  await withoutCompiler(async () => {
+    assert.equal(new DocxMedia().swap, false, 'the compiler is really out of reach of the Word build');
     const file = await packDocx(new Document({ sections: [{ children: [new Paragraph('Still a Word file')] }] }));
     assert.match(documentXml(file), /Still a Word file/);
-  } finally {
-    holder.compiler = compiler;
+  });
+});
+
+// ---- the photographs handed to the library as stand-ins (DocxMedia) ------------------------------------------------------------
+
+/** A JPEG-looking photo of `size` bytes (the Word build only reads its first bytes to know the kind). */
+function jpeg(size: number, seed: number): Buffer {
+  const b = Buffer.alloc(size);
+  for (let i = 0; i < size; i++) b[i] = (i * 31 + seed * 97 + (i >> 7)) & 0xff;
+  b[0] = 0xff; b[1] = 0xd8;
+  return b;
+}
+
+/** Every picture of a Word file, in the order the document shows them: its bytes, its part's kind and its size on the page. */
+async function picturesInOrder(file: Buffer): Promise<{ bytes: Buffer; ext: string; cx: string; cy: string }[]> {
+  const JSZip = (await import('jszip')).default;
+  const zip = await JSZip.loadAsync(file);
+  const xml = await zip.file('word/document.xml')!.async('string');
+  const rels = await zip.file('word/_rels/document.xml.rels')!.async('string');
+  const target = new Map([...rels.matchAll(/Id="([^"]+)"[^>]*Target="([^"]+)"|Target="([^"]+)"[^>]*Id="([^"]+)"/g)].map((m) => [m[1] ?? m[4]!, m[2] ?? m[3]!]));
+  const out: { bytes: Buffer; ext: string; cx: string; cy: string }[] = [];
+  for (const m of xml.matchAll(/<wp:extent cx="(\d+)" cy="(\d+)"\/>[\s\S]*?r:embed="([^"]+)"/g)) {
+    const path = `word/${target.get(m[3]!)}`;
+    out.push({ bytes: await zip.file(path)!.async('nodebuffer'), ext: path.slice(path.lastIndexOf('.') + 1), cx: m[1]!, cy: m[2]! });
   }
+  return out;
+}
+
+/** The file with each picture's part name, relationship and picture number made the same, to compare two files' structure. */
+async function shape(file: Buffer): Promise<{ parts: string[]; xml: string; rels: string; types: string }> {
+  const JSZip = (await import('jszip')).default;
+  const zip = await JSZip.loadAsync(file);
+  const media = Object.keys(zip.files).filter((n) => n.startsWith('word/media/') && !n.endsWith('/'));
+  const plain = (s: string) => media.reduce((t, n, i) => t.split(n.slice('word/'.length)).join(`media/picture${i}`), s).replace(/<wp:docPr id="\d+"/g, '<wp:docPr id="n"');
+  return {
+    parts: Object.keys(zip.files).map((n) => (n.startsWith('word/media/') ? 'word/media/*' : n)),
+    xml: plain(await zip.file('word/document.xml')!.async('string')),
+    rels: plain(await zip.file('word/_rels/document.xml.rels')!.async('string')),
+    types: await zip.file('[Content_Types].xml')!.async('string'),
+  };
+}
+
+const PHOTO_BLOCKS = (n: number) => {
+  const pictures = new Map<string, unknown>();
+  const blocks: unknown[] = [];
+  const add = (src: string, data: Buffer, kind: 'jpg' | 'png', w: number, h: number) => {
+    pictures.set(src, { data, kind });
+    blocks.push({ k: 'para', runs: [{ t: `Photograph ${blocks.length + 1}` }], align: 'left', bg: null, box: null, before: 0, after: 0, indent: 0 });
+    blocks.push({ k: 'img', src, w, h });
+  };
+  for (let i = 0; i < n; i++) add(`https://x.test/api/v1/media/${i}`, jpeg(4000 + i * 13, i), 'jpg', 200 + i, 150 + (i % 5));
+  add('https://x.test/api/v1/media/png', PNG, 'png', 40, 40);
+  // The same photograph twice, at two sizes, inside a table too.
+  blocks.push({ k: 'img', src: 'https://x.test/api/v1/media/0', w: 90, h: 60 });
+  blocks.push({ k: 'table', width: 600, rows: [{ border: null, cells: [{ w: 300, bg: null, blocks: [{ k: 'img', src: 'https://x.test/api/v1/media/3', w: 280, h: 210 }] }, { w: 300, bg: null, blocks: [{ k: 'para', runs: [{ t: 'Rear left' }], align: 'left', bg: null, box: null, before: 0, after: 0, indent: 0 }] }] }] });
+  return { blocks, pictures };
+};
+
+test('Word: photographs given as stand-ins come out as the same pictures, in the same order and sizes, in a file of the same structure as before', async () => {
+  const { __forTests, DocxMedia } = await import('./reportDocx');
+  const { blocks, pictures } = PHOTO_BLOCKS(12);
+  const media = new DocxMedia();
+  assert.equal(media.swap, true, 'the library compiler is there, so the stand-ins are used');
+  const fast = await __forTests.write(blocks, pictures, media);
+  const before = await __forTests.write(blocks, pictures, new DocxMedia(false)); // the photos given to the library as they are
+  const got = await picturesInOrder(fast);
+  const want = await picturesInOrder(before);
+  assert.equal(got.length, 15);
+  assert.deepEqual(got.map((p) => [p.ext, p.cx, p.cy, p.bytes.length]), want.map((p) => [p.ext, p.cx, p.cy, p.bytes.length]));
+  got.forEach((p, i) => assert.ok(p.bytes.equals(want[i]!.bytes), `picture ${i + 1} is the photograph itself`));
+  assert.deepEqual(await shape(fast), await shape(before));
+  // Stored as they are, never compressed again; and no stand-in left anywhere.
+  const media_ = zipEntries(fast).filter((e) => e.name.startsWith('word/media/') && !e.name.endsWith('/'));
+  assert.ok(media_.length && media_.every((e) => e.method === 0));
+  for (const p of got) assert.ok(!(p.bytes.length === 40 && /^[0-9a-f]{40}$/.test(p.bytes.toString('latin1'))));
+});
+
+test('Word: the same photograph shown twice is stored once and shown twice; a PNG stays a PNG and a JPEG a JPEG', async () => {
+  const { __forTests } = await import('./reportDocx');
+  const { blocks, pictures } = PHOTO_BLOCKS(4);
+  const file = await __forTests.write(blocks, pictures);
+  const parts = zipEntries(file).filter((e) => e.name.startsWith('word/media/') && !e.name.endsWith('/')).map((e) => e.name);
+  assert.equal(parts.length, 5, '4 JPEGs and 1 PNG, each once');
+  assert.equal(parts.filter((n) => n.endsWith('.png')).length, 1);
+  assert.equal(parts.filter((n) => n.endsWith('.jpg')).length, 4);
+  const shown = await picturesInOrder(file);
+  assert.equal(shown.length, 7);
+  assert.ok(shown[5]!.bytes.equals(shown[0]!.bytes) && shown[5]!.cx !== shown[0]!.cx, 'photo 1 again, smaller');
+  assert.ok(shown[6]!.bytes.equals(shown[3]!.bytes), 'photo 4 again, in the table');
+  assert.ok(shown[4]!.bytes.equals(PNG) && shown[4]!.ext === 'png');
+  const JSZip = (await import('jszip')).default;
+  const types = await (await JSZip.loadAsync(file)).file('[Content_Types].xml')!.async('string');
+  assert.match(types, /ContentType="image\/png" Extension="png"/);
+  assert.match(types, /ContentType="image\/jpeg" Extension="jpg"/);
+});
+
+test('Word: a stand-in with no photograph to put in its place fails the file, and so does a photograph that found no place', async () => {
+  const { packDocx, DocxMedia } = await import('./reportDocx');
+  const { Document, ImageRun, Paragraph } = await import('docx');
+  const { createHash } = await import('node:crypto');
+  const photo = jpeg(3000, 1);
+  // A picture whose bytes are a stand-in no DocxMedia knows of.
+  const stray = Buffer.from(createHash('sha1').update(photo).digest('hex'), 'latin1');
+  const one = (data: Buffer) => new Document({ sections: [{ children: [new Paragraph({ children: [new ImageRun({ type: 'jpg', data, transformation: { width: 20, height: 20 } })] })] }] });
+  await assert.rejects(packDocx(one(stray), new DocxMedia()), /has no photograph to put in its place/);
+  // A photograph given to the media but never put in the document.
+  const media = new DocxMedia();
+  const standIn = media.data(photo, 'jpg');
+  media.data(jpeg(3000, 2), 'jpg');
+  await assert.rejects(packDocx(one(standIn), media), /1 photograph\(s\) did not find their place/);
+});
+
+test('Word: with no library compiler (the library packs the file itself) the real photographs go in, never stand-ins', async () => {
+  const { __forTests, packDocx, DocxMedia } = await import('./reportDocx');
+  const { Document, ImageRun, Paragraph } = await docxOfTheBuild();
+  const { blocks, pictures } = PHOTO_BLOCKS(4);
+  const expected = await picturesInOrder(await __forTests.write(blocks, pictures, new DocxMedia(false)));
+  const swapping = new DocxMedia(); // made while the compiler was there
+  const standIn = swapping.data(jpeg(3000, 5), 'jpg');
+  await withoutCompiler(async () => {
+    const media = new DocxMedia();
+    assert.equal(media.swap, false);
+    const file = await __forTests.write(blocks, pictures, media);
+    const got = await picturesInOrder(file);
+    assert.equal(got.length, 7);
+    assert.equal(expected.length, 7);
+    got.forEach((p, i) => assert.ok(p.bytes.equals(expected[i]!.bytes), `picture ${i + 1} is the photograph itself`));
+    // Stand-ins made before the compiler went: refused rather than written as they are.
+    await assert.rejects(packDocx(new Document({ sections: [{ children: [new Paragraph({ children: [new ImageRun({ type: 'jpg', data: standIn, transformation: { width: 20, height: 20 } })] })] }] }), swapping), /cannot be packed here/);
+  });
 });
