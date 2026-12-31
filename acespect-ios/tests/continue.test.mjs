@@ -14,7 +14,7 @@ function makeServer() {
     throw Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data: { error: { code, message: code, details } } } });
   };
   const info = (id, r) => ({
-    id, inspectionType: 'Dilapidation', propertyType: 'Residential House', jobNo: r.jobNo ?? null, address: null, suburb: null, client: null, date: '2026-12-15',
+    id, inspectionType: 'Dilapidation', propertyType: 'Residential House', jobNo: r.jobNo ?? null, address: null, suburb: null, client: null, date: '2026-12-15', ...r.top,
   });
   s.as = (phone, native) => async (method, url, body) => {
     if (url === '/inspections/photos') return undefined;
@@ -27,7 +27,7 @@ function makeServer() {
       if (body.baseSaveNumber !== undefined && body.baseSaveNumber < r.saveNumber && r.lastDevice !== body.deviceId) {
         fail(409, 'STALE_COPY', { saveNumber: r.saveNumber, lastSavedAt: r.lastSavedAt, lastSavedFrom: 'phone' });
       }
-      Object.assign(r, { saveNumber: r.saveNumber + 1, lastDevice: body.deviceId, lastSavedAt: new Date().toISOString(), jobNo: body.jobNo });
+      Object.assign(r, { saveNumber: r.saveNumber + 1, lastDevice: body.deviceId, lastSavedAt: new Date().toISOString(), jobNo: body.jobNo, date: body.date });
       r.sections[body.section.key] = body.section;
       s.rows.set(m[1], r);
       s.log.push({ phone, key: body.section.key, note: body.section.fields?.note, base: body.baseSaveNumber });
@@ -45,18 +45,20 @@ function makeServer() {
     }
     if (method === 'get' && url === '/inspections/in-progress') {
       return {
-        inspections: [...s.rows].filter(([, r]) => r.status === 'DRAFT').map(([id, r]) => ({
+        inspections: [...s.rows].filter(([, r]) => r.status === 'DRAFT' && !r.holder).map(([id, r]) => ({
           ...info(id, r), sections: Object.keys(r.sections).length, completeSections: 0, photos: 0, pendingPhotos: 0, saveNumber: r.saveNumber,
           lastSavedAt: r.lastSavedAt, lastSavedFrom: 'phone', assignmentId: null, baselineInspectionId: null, baselineReportId: null,
+          stageId: r.sections['job-info']?.answers?.constructionStage ?? null, newFromOffice: !!r.preparedById && !r.lastDevice,
         })),
       };
     }
     if (method === 'get' && (m = /^\/inspections\/([^/]+)\/continue$/.exec(url))) {
       const r = s.rows.get(m[1]);
       if (!r) fail(404, 'NOT_FOUND');
+      if (r.holder) fail(403, 'FORBIDDEN');
       return {
         inspection: {
-          ...info(m[1], r), notes: '', overallProgress: 0, baselineInspectionId: null, baselineReportId: null, returnedAt: null, returnedBy: null, reason: '', revisions: [],
+          ...info(m[1], r), notes: '', overallProgress: 0, baselineInspectionId: null, baselineReportId: null, fromOffice: !!r.preparedById, returnedAt: null, returnedBy: null, reason: '', revisions: [],
           nextPhotoNumber: 1, photoCount: 0, saveNumber: r.saveNumber, lastSavedAt: r.lastSavedAt, lastSavedFrom: 'phone', pendingPhotos: 0,
           sections: Object.values(r.sections).map((x) => ({ ...x, answers: x.answers ?? null })),
         },
@@ -340,5 +342,93 @@ test('in-app camera and reused photos: sent with the save number, and never sent
   assert.ok((await A.unsentPartOf(id)).photos >= 1);
   assert.equal(server.rows.get(id).saveNumber, 9, 'the newer copy is untouched');
   assert.ok(!JSON.stringify(server.rows.get(id).sections).includes('later'));
+  await A.stop();
+});
+
+// ── Made by the office ("New inspection" on the website) ──
+
+/** An inspection the office made for this inspector: only Job Information, as far as the office filled it in. */
+function fromOffice(server, id, { answers, ...more } = {}) {
+  const job = { jobNumber: 'V261204', clientName: 'Jane Roe', inspectionAddress: '12 Smith St, Preston', assignedInspector: 'IO', constructionStage: 'slab', ...answers };
+  server.rows.set(id, {
+    status: 'DRAFT', saveNumber: 1, lastDevice: null, lastSavedAt: new Date().toISOString(), jobNo: job.jobNumber, preparedById: 'admin-1',
+    top: { inspectionType: 'Construction Stage', propertyType: 'Residential House', address: job.inspectionAddress, client: job.clientName },
+    sections: { 'job-info': { key: 'job-info', name: 'Job Information', icon: '', order: 1, status: 'partial', reportText: '', fields: job, answers: job, photos: [], damages: [] } },
+    ...more,
+  });
+}
+const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-'); };
+
+test('made by the office: under "New from the office", Start opens it filled in, and Discard leaves the office copy', async () => {
+  const server = makeServer();
+  const job = '77777777-7777-4777-8777-777777777777';
+  fromOffice(server, job);
+  const A = await phone('A', server);
+  await A.show(list(A));
+  await A.sleep(100);
+  assert.match(A.text(), /^Unfinished inspectionsNew from the officeV26120412 Smith St, PrestonConstruction Stage · Slab DownSent .* · Jane RoeStart$/);
+
+  await A.tap('Start V261204');
+  await until(A, () => A.draft.getTop().draftId === job);
+  assert.ok(A.native.posts.some((p) => p.url === '/templates/updates/construction_stage/residential_house/accept'), 'on the newest forms, as a new inspection');
+  const top = A.draft.getTop();
+  assert.deepEqual([top.stageId, top.stage, top.jobNo, top.client, top.fromOffice], ['slab', 'Slab Down', 'V261204', 'Jane Roe', true]);
+  assert.deepEqual(A.draft.getAnswers('job-info'), {
+    jobNumber: 'V261204', clientName: 'Jane Roe', inspectionAddress: '12 Smith St, Preston', assignedInspector: 'IO', constructionStage: 'slab', inspectionDate: today(),
+  });
+  assert.equal(server.rows.get(job).saveNumber, 1, 'opening it saves nothing yet');
+
+  // Now it is on this phone, like any other; what is done in it is based on the office's copy.
+  await A.show(list(A));
+  await A.sleep(100);
+  assert.match(A.text(), /V261204.*Construction Stage · Slab Down · From the office/);
+  assert.doesNotMatch(A.text(), /New from the office|On another device|Start$/);
+  A.draft.setAnswers('slab_setout', { note: 'square' });
+  A.draft.setSection({ key: 'slab_setout', name: 'Slab set-out', order: 2, status: 'complete', fields: { note: 'square' } });
+  await until(A, () => onServer(server, job, 'slab_setout') === 'square');
+  assert.deepEqual([server.log.at(-1).base, server.rows.get(job).date], [1, today()], 'with the day it was started');
+
+  // On another phone it is no longer new.
+  const B = await phone('B', server);
+  await B.show(list(B));
+  await B.sleep(100);
+  assert.match(B.text(), /On another deviceV261204/);
+  assert.doesNotMatch(B.text(), /New from the office/);
+
+  // Discard: this phone's copy only.
+  signInAgain(A, server);
+  await A.tap('Discard');
+  assert.match(A.native.lastAlert().message, /The office made this inspection, so it stays on the server; you can open it again from this list\./);
+  await A.answer('Discard');
+  await until(A, async () => (await A.listDrafts()).length === 0);
+  assert.equal((await A.pendingServerDiscards()).length, 0);
+  assert.ok(!A.native.posts.some((p) => /discard/.test(p.url)), 'the server is not asked to remove it');
+  await until(A, () => /On another deviceV261204/.test(A.text()));
+  await A.stop();
+  await B.stop();
+});
+
+test('made by the office: a date it set is kept, and one it took back since says so', async () => {
+  const server = makeServer();
+  const [dated, cancelled, given] = ['1', '2', '3'].map((n) => `88888888-8888-4888-8888-88888888888${n}`);
+  fromOffice(server, dated, { answers: { jobNumber: 'V1', inspectionDate: '2026-12-30' } });
+  fromOffice(server, cancelled, { answers: { jobNumber: 'V2' } });
+  fromOffice(server, given, { answers: { jobNumber: 'V3' } });
+  const A = await phone('A', server);
+  await A.show(list(A));
+  await A.sleep(100);
+  await A.tap('Start V1');
+  await until(A, () => A.draft.getTop().draftId === dated);
+  assert.equal(A.draft.getAnswers('job-info').inspectionDate, '2026-12-30');
+
+  server.rows.delete(cancelled);
+  await A.tap('Start V2');
+  assert.equal(A.native.lastAlert().message, 'The office has cancelled this inspection.');
+  server.rows.get(given).holder = 'someone else';
+  await A.tap('Start V3');
+  assert.match(A.native.lastAlert().message, /passed to another inspector/);
+  await until(A, () => !/V2|V3/.test(A.text()));
+  assert.equal(A.draft.getTop().draftId, dated, 'the one open stays open');
+  assert.equal((await A.listDrafts()).length, 1);
   await A.stop();
 });

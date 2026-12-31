@@ -1,7 +1,8 @@
 import { sectionHeadingOf, storedHeadings } from '../../lib/sectionHeadings';
 import { savedFrom, takeSaveNumber } from './saveNumber';
 import { Prisma } from '@prisma/client';
-import { reportClientNameFrom, syncClientFromJobInfo } from './jobInfoClient';
+import { reportClientNameFrom, syncClientFromJobInfo, syncJobFromJobInfo } from './jobInfoClient';
+import { markOpened } from './officeOpened';
 import { prisma } from '../../lib/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { audit, diffFields, firstWithin } from '../../lib/auditTrail';
@@ -15,6 +16,7 @@ import { mergeSections, MergeResult } from './sectionMerge';
 import { assertHolder, holderOf } from './holder';
 import { deletedPhotosService } from '../web/deletedPhotos.service';
 import { removeMediaIds } from '../web/photoEdit';
+import { isUntouched } from '../web/officeInspection.rules';
 
 /**
  * The photos the inspector deleted on the phone (each section's `deletedPhotos`), deleted on the server before the sections are saved, so
@@ -192,8 +194,9 @@ async function submit(inspectorId: string, input: SubmitInspectionInput) {
     notes: input.notes ?? '',
     overallProgress: input.overallProgress ?? 0,
     status: 'DRAFT' as const,
-    // The phone's final submit (the inspection is then checked on the dashboard and sent for review): "submitted from phone".
-    submittedFromPhoneAt: new Date(),
+    // The phone's final submit (the inspection is then checked on the dashboard and sent for review): "submitted from phone". Not one
+    // started on the website (it says so): that has not been on a phone, and can still be carried on with there.
+    ...(savedFrom(input.deviceId) === 'web' ? {} : { submittedFromPhoneAt: new Date() }),
     ...(input.payload ? { payload: input.payload as Prisma.InputJsonValue } : {}),
     sections: { create: input.sections.map(sectionCreateData) },
   };
@@ -320,12 +323,13 @@ async function update(id: string, inspectorId: string, input: UpdateInspectionIn
     }).then(async (row) => {
       if (!input.sections) return row;
       await syncClientFromJobInfo(tx, id);
+      if (row.preparedById) await syncJobFromJobInfo(tx, id);
       return tx.inspection.findUniqueOrThrow({ where: { id } });
     });
   });
   if (merged) await auditChangedSections(id, updated.jobNo, merged, 'web', inspectorId);
   // A corrected job number moves the photo folder to the right batch.
-  if (input.jobNo) await settleEgnyteFolder(id, input.jobNo);
+  if (input.jobNo || (updated.preparedById && updated.jobNo !== before?.jobNo)) await settleEgnyteFolder(id, updated.jobNo);
   const now = { jobNo: updated.jobNo, address: updated.address, suburb: updated.suburb, client: updated.client, notes: updated.notes, overallProgress: updated.overallProgress };
   const diff = diffFields(before as Record<string, unknown> | null, now, Object.keys(input).filter((k) => k in now));
   if (diff || input.sections) {
@@ -496,6 +500,7 @@ async function getReturnedForEdit(id: string, inspectorId: string) {
  * yet (the phone they were taken on still holds them), so the phone can say so before opening it.
  */
 async function getForContinue(id: string, inspectorId: string) {
+  await markOpened(id, inspectorId); // one the office made: theirs from now on
   return draftForEdit(id, inspectorId, 'continue');
 }
 
@@ -536,6 +541,8 @@ async function draftForEdit(id: string, inspectorId: string, mode: 'returned' | 
     baselineInspectionId: row.baselineInspectionId,
     // A Post-Dilapidation job from an original report: the phone reads the original through this job's own id.
     baselineReportId: row.baselineReportId,
+    // Made by the office ("New inspection"): discarding it on the phone leaves this copy.
+    fromOffice: !!row.preparedById,
     payload: row.payload ?? null,
     returnedAt: row.returnedAt ? row.returnedAt.toISOString() : null,
     returnedBy: row.returnedById ? names.get(row.returnedById) ?? null : null,
@@ -563,8 +570,15 @@ const heldBy = (inspectorId: string): Prisma.InspectionWhereInput => ({ OR: [{ w
 
 /**
  * The inspector's unfinished inspections on the server: what another phone lists as "On another device" (the ones it does not hold), with
- * "Last saved 10:42" and how much is in each. An assigned job nobody has started yet is not here (it is under Assigned Jobs).
+ * "Last saved 10:42" and how much is in each, and the ones the office made for them (`newFromOffice`). An assigned Post-Dilapidation job
+ * nobody has started yet is not here (it is under Assigned Jobs).
  */
+/** The construction stage chosen in Job Information ("slab"), or null. */
+function stageIdOf(sections: { key: string; answers: unknown }[]): string | null {
+  const id = (sections.find((s) => s.key === 'job-info')?.answers as { constructionStage?: unknown } | null | undefined)?.constructionStage;
+  return typeof id === 'string' && id ? id : null;
+}
+
 async function listInProgress(inspectorId: string) {
   const rows = await prisma.inspection.findMany({
     where: { status: 'DRAFT', returnedAt: null, submittedAt: null, submittedFromPhoneAt: null, ...heldBy(inspectorId), sections: { some: {} } },
@@ -573,6 +587,7 @@ async function listInProgress(inspectorId: string) {
     select: {
       id: true, inspectionType: true, propertyType: true, jobNo: true, address: true, suburb: true, client: true, date: true, createdAt: true, updatedAt: true,
       saveNumber: true, lastSavedAt: true, lastSavedDevice: true, baselineInspectionId: true, baselineReportId: true,
+      status: true, inspectorId: true, preparedById: true, lastSavedById: true,
       sections: { select: { key: true, status: true, pendingPhotos: true, answers: true, photos: true, damages: { select: { photos: true } } } },
     },
   });
@@ -586,6 +601,10 @@ async function listInProgress(inspectorId: string) {
     saveNumber: r.saveNumber,
     lastSavedAt: (r.lastSavedAt ?? r.updatedAt).toISOString(),
     lastSavedFrom: savedFrom(r.lastSavedDevice),
+    // Two stages of one building job have the same number: the phone names the stage as well.
+    stageId: stageIdOf(r.sections),
+    // Made by the office and nothing done in it yet: the phone lists it as "New from the office".
+    newFromOffice: isUntouched(r),
     assignmentId: r.baselineInspectionId || r.baselineReportId ? r.id : null,
     baselineInspectionId: r.baselineInspectionId,
     baselineReportId: r.baselineReportId,

@@ -1,9 +1,11 @@
 import { Link, useNavigate } from "react-router";
-import { FileText, Clock, Eye, CheckCircle, Pencil, RotateCcw } from "lucide-react";
-import { RETURNED_STATUS, STATUS_CONFIG, statusConfigOf } from "../../mockData";
-import { ADMIN_TABS, countStatus, statusListPath, withStatus, type StatusFilter } from "../../inspectionStatus";
+import { FileText, Clock, Eye, CheckCircle, FolderClock, Pencil, RotateCcw } from "lucide-react";
+import { RETURNED_STATUS, statusConfigOf } from "../../mockData";
+import { ADMIN_TABS, countStatus, statusColors, statusListPath, withStatus, type StatusFilter } from "../../inspectionStatus";
 import { clearListFilters } from "../../components/StatusTabs";
 import { useAppData } from "../../data";
+import { hasNoDateYet } from "../../officeJobs";
+import { withPreparing } from "../../preparing";
 import { PageShell, StatCard, StatusBadge, Card } from "../../components/WebLayout";
 
 const ROLE_BADGE: Record<string, { label: string; color: string; bg: string }> = {
@@ -15,6 +17,7 @@ const ROLE_BADGE: Record<string, { label: string; color: string; bg: string }> =
 /** The look of each count at the top (its label and meaning come from ADMIN_TABS, the same as the Inspections page's tabs). */
 const CARD: Partial<Record<StatusFilter, { color: string; icon: React.ReactNode }>> = {
   all: { color: "#1a2a4a", icon: <FileText size={18} strokeWidth={1.8} /> },
+  preparing: { color: "#b45309", icon: <FolderClock size={18} strokeWidth={1.8} /> },
   draft: { color: "#64748b", icon: <Pencil size={18} strokeWidth={1.8} /> },
   returned: { color: RETURNED_STATUS.color, icon: <RotateCcw size={18} strokeWidth={1.8} /> },
   submitted: { color: "#d97706", icon: <Clock size={18} strokeWidth={1.8} /> },
@@ -32,7 +35,9 @@ const STATUS_COLS: { status: Exclude<StatusFilter, "all" | "revision" | "unassig
 
 export function AdminDashboard() {
   const navigate = useNavigate();
-  const { inspections: INSPECTIONS, users: USERS, getUser } = useAppData();
+  const { inspections: INSPECTIONS, preparing, users: USERS, getUser } = useAppData();
+  // Counted as the Inspections page lists them: with the post-dilapidations not sent to an inspector yet.
+  const listed = withPreparing(preparing, INSPECTIONS);
 
   // Recent activity: last 5 by date descending
   const recent = [...INSPECTIONS]
@@ -41,11 +46,11 @@ export function AdminDashboard() {
 
   return (
     <PageShell title="Admin Dashboard" subtitle="Overview of all inspections and team activity">
-      {/* Stats row: every status, each opening its inspections */}
+      {/* Every status, each opening its inspections: five beside each other, fewer on a narrow screen */}
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(max(170px, 17%), 1fr))",
           gap: "16px",
           marginBottom: "24px",
         }}
@@ -54,7 +59,7 @@ export function AdminDashboard() {
           <StatCard
             key={tab.key}
             label={tab.key === "all" ? "Total Inspections" : tab.label}
-            value={countStatus(INSPECTIONS, tab.key)}
+            value={countStatus(listed, tab.key)}
             sub={tab.hint}
             color={CARD[tab.key]?.color}
             icon={CARD[tab.key]?.icon}
@@ -148,7 +153,7 @@ export function AdminDashboard() {
                       marginLeft: "8px",
                     }}
                   >
-                    {new Date(ins.date).toLocaleDateString("en-AU", {
+                    {hasNoDateYet(ins) ? "No date yet" : new Date(ins.date).toLocaleDateString("en-AU", {
                       day: "numeric",
                       month: "short",
                     })}
@@ -259,7 +264,7 @@ export function AdminDashboard() {
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "16px", alignItems: "start" }}>
           {STATUS_COLS.map((col) => {
-            const cfg = col.status === "returned" ? RETURNED_STATUS : STATUS_CONFIG[col.status];
+            const cfg = statusColors(col.status);
             const items = withStatus(INSPECTIONS, col.status);
             return (
               <Card key={col.status} style={{ padding: 0, overflow: "hidden" }}>

@@ -1,23 +1,25 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { Search, Eye } from "lucide-react";
-import { RETURNED_STATUS, STATUS_CONFIG, statusConfigOf } from "../../mockData";
-import { ADMIN_TABS, countStatus, LIST_TABLE_KEY, matchesStatus, type StatusFilter } from "../../inspectionStatus";
+import { CheckCircle2, Eye, Plus, Search, X } from "lucide-react";
+import { statusConfigOf } from "../../mockData";
+import { ADMIN_TABS, countStatus, LIST_TABLE_KEY, matchesStatus, statusColors } from "../../inspectionStatus";
 import { StatusTabs, useStatusTab } from "../../components/StatusTabs";
+import { InspectionType } from "../../components/InspectionType";
+import { NewInspectionDialog } from "../../components/NewInspectionDialog";
+import { ChangeOfficeJobDialog } from "../../components/ChangeOfficeJobDialog";
+import { ChangeOfficeJobButton, NotStartedYet } from "../../components/OfficeJobMark";
 import { SentFromPhone } from "../../components/SentFromPhone";
 import { useAppData } from "../../data";
 import { useAssignments } from "../../useAssignments";
 import { AssignPicker } from "../../components/AssignPicker";
 import { ChangedCount } from "../../components/ReviewRound";
 import { changedToReview } from "../../reviewRound";
-import { PageShell, StatusBadge, TableCard } from "../../components/WebLayout";
+import { PageShell, PrimaryBtn, StatusBadge, TableCard } from "../../components/WebLayout";
+import { canChangeOfficeJob, hasNoDateYet } from "../../officeJobs";
+import { priorReportPath, withPreparing } from "../../preparing";
 import { headerControls, TableQuerySummary, useTableQuery } from "../../components/TableHeaderControls";
-import { adminInspectionColumns } from "../../inspectionColumns";
+import { adminInspectionColumns, NOT_SENT_YET } from "../../inspectionColumns";
 import { applyTableQuery } from "../../tableQuery";
-
-/** The colours of the counts above the list. */
-const chipColors = (key: StatusFilter): { color: string; bg: string } =>
-  key === "all" || key === "revision" || key === "unassigned" ? { color: "#1a2a4a", bg: "#f1f5f9" } : key === "returned" ? RETURNED_STATUS : STATUS_CONFIG[key];
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-AU", {
@@ -30,9 +32,18 @@ function formatDate(iso: string): string {
 export function AdminInspections() {
   const navigate = useNavigate();
   const here = useLocation();
-  // Opened from this list: the review page's Back returns to it as it is now.
-  const open = (id: string) => navigate(`/admin/inspections/${id}`, { state: { back: here.pathname + here.search } });
-  const { inspections: INSPECTIONS, users, refresh } = useAppData();
+  const { inspections, preparing, users, refresh } = useAppData();
+  // The inspections, and the post-dilapidations not sent to an inspector yet ("To prepare").
+  const INSPECTIONS = withPreparing(preparing, inspections);
+  // Opened from this list: Back returns to it as it is now. One being prepared opens its prior report.
+  const open = (i: (typeof INSPECTIONS)[number]) => navigate(i.preparing ? priorReportPath(i.id) : `/admin/inspections/${i.id}`, { state: { back: here.pathname + here.search } });
+  const [adding, setAdding] = useState(false);
+  // One the office made and its inspector has not opened yet: its details are being changed.
+  const [changing, setChanging] = useState<(typeof INSPECTIONS)[number] | null>(null);
+  // What was just done on the page this one was opened from ("V261204 was sent to ..."), until it is closed or the list is left.
+  const told = (here.state as { notice?: string } | null)?.notice;
+  const [notice, setNotice] = useState<string | null>(told ?? null);
+  useEffect(() => { if (told) navigate(here.pathname + here.search, { replace: true }); }, [told]); // eslint-disable-line react-hooks/exhaustive-deps -- once: not again when the page is reloaded
   const { overview, reload: reloadOverview } = useAssignments();
   const [search, setSearch] = useState("");
   // The status shown is in the address, so a dashboard count opens its own list (inspectionStatus.ts).
@@ -60,16 +71,30 @@ export function AdminInspections() {
       i.address.toLowerCase().includes(q) ||
       i.suburb.toLowerCase().includes(q) ||
       i.client.toLowerCase().includes(q) ||
+      (i.priorReport?.jobNo ?? "").toLowerCase().includes(q) ||
       resolveUserName(i.inspectorId).toLowerCase().includes(q) ||
       resolveUserName(i.reviewerId).toLowerCase().includes(q);
     return matchesTab && matchesSearch;
   });
   const filtered = applyTableQuery(searched, columns, table.query);
 
-  const miniChips = ADMIN_TABS.map((tab) => ({ ...chipColors(tab.key), label: tab.key === "all" ? "Total" : tab.label, count: countStatus(INSPECTIONS, tab.key) }));
+  const miniChips = ADMIN_TABS.map((tab) => ({ ...statusColors(tab.key), label: tab.key === "all" ? "Total" : tab.label, count: countStatus(INSPECTIONS, tab.key) }));
 
   return (
-    <PageShell title="Inspections" subtitle="All inspections across all inspectors">
+    <PageShell
+      title="Inspections"
+      subtitle="All inspections across all inspectors"
+      actions={<span data-new-inspection=""><PrimaryBtn onClick={() => setAdding(true)}><Plus size={14} strokeWidth={2.4} /> New inspection</PrimaryBtn></span>}
+    >
+      {adding && <NewInspectionDialog onClose={() => setAdding(false)} onSent={setNotice} />}
+      {changing && <ChangeOfficeJobDialog inspection={changing} onClose={() => setChanging(null)} onDone={(text) => { setNotice(text); setChanging(null); }} />}
+      {notice && (
+        <div data-list-notice="" role="status" style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px", padding: "10px 14px", borderRadius: "8px", fontSize: "13px", background: "#f0fdf4", border: "1px solid #bbf7d0", color: "#166534" }}>
+          <CheckCircle2 size={15} style={{ flexShrink: 0 }} />
+          <span style={{ flex: 1 }}>{notice}</span>
+          <button type="button" aria-label="Close" onClick={() => setNotice(null)} style={{ border: "none", background: "transparent", cursor: "pointer", padding: "2px", display: "flex" }}><X size={14} color="#166534" /></button>
+        </div>
+      )}
       {/* Mini stats chips */}
       <div style={{ display: "flex", gap: "10px", marginBottom: "20px", flexWrap: "wrap" }}>
         {miniChips.map((chip) => (
@@ -186,7 +211,8 @@ export function AdminInspections() {
                   borderBottom: isLast ? "none" : "1px solid #f1f5f9",
                   cursor: "pointer",
                 }}
-                onClick={() => open(ins.id)}
+                data-preparing={ins.preparing}
+                onClick={() => open(ins)}
                 onMouseEnter={(e) =>
                   (e.currentTarget.style.background = "#f8fafc")
                 }
@@ -258,6 +284,7 @@ export function AdminInspections() {
 
                 {/* Inspector */}
                 <td style={{ padding: "13px 16px" }}>
+                  {ins.preparing ? <span style={{ fontSize: "12px", color: "#94a3b8", fontStyle: "italic", whiteSpace: "nowrap" }}>{NOT_SENT_YET}</span> : (
                   <div style={{ display: "flex", alignItems: "center", gap: "7px" }}>
                     <div
                       style={{
@@ -280,6 +307,7 @@ export function AdminInspections() {
                       {inspectorName}
                     </span>
                   </div>
+                  )}
                 </td>
 
                 {/* Reviewer */}
@@ -329,23 +357,12 @@ export function AdminInspections() {
                     whiteSpace: "nowrap",
                   }}
                 >
-                  {formatDate(ins.date)}
+                  {hasNoDateYet(ins) ? <span style={{ color: "#94a3b8", fontStyle: "italic" }}>Not set</span> : formatDate(ins.date)}
                 </td>
 
                 {/* Type */}
                 <td style={{ padding: "13px 16px" }}>
-                  <span
-                    style={{
-                      fontSize: "12px",
-                      color: "#64748b",
-                      background: "#f1f5f9",
-                      padding: "3px 10px",
-                      borderRadius: "8px",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {ins.type}
-                  </span>
+                  <InspectionType inspection={ins} openPrior />
                 </td>
 
                 {/* Status */}
@@ -353,6 +370,7 @@ export function AdminInspections() {
                   <StatusBadge label={sc.label} color={sc.color} bg={sc.bg} />
                   <ChangedCount count={changedToReview(ins)} />
                   <SentFromPhone inspection={ins} />
+                  <NotStartedYet inspection={ins} />
                 </td>
 
                 {/* Actions */}
@@ -360,10 +378,11 @@ export function AdminInspections() {
                   style={{ padding: "13px 16px" }}
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                  {/* On a narrow screen the buttons go below each other, before the list has to be scrolled sideways to reach them. */}
+                  <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px" }}>
                     {/* View button */}
                     <button
-                      onClick={() => open(ins.id)}
+                      onClick={() => open(ins)}
                       title="View"
                       style={{
                         display: "inline-flex",
@@ -392,6 +411,8 @@ export function AdminInspections() {
                       <Eye size={13} />
                       View
                     </button>
+
+                    {canChangeOfficeJob(ins) && <ChangeOfficeJobButton onClick={() => setChanging(ins)} />}
 
                     {/* Assign / reassign (the server emails the new reviewer) */}
                     {ins.status !== "draft" && (

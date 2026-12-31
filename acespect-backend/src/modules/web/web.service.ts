@@ -16,9 +16,18 @@ import {
 } from './web.serializers';
 import { Actor, canEdit, canViewDetail, isAdmin, isWithInspector } from './assignment.rules';
 import { assignmentService } from './assignment.service';
+import { isUntouched } from './officeInspection.rules';
+import { markOpened } from '../inspections/officeOpened';
 import { DamageUpdateInput, InspectionUpdateInput, SectionUpdateInput, UserUpdateInput } from './web.schemas';
 
+/** What a post-dilapidation inspection is compared with: only what its line in a list says (never the prior report's sections). */
+const PRIOR_REPORT = {
+  baselineReport: { select: { id: true, originalJobNo: true, originalDateText: true } },
+  baselineInspection: { select: { jobNo: true } },
+} as const;
+
 const SECTIONS_INCLUDE = {
+  ...PRIOR_REPORT,
   sections: {
     orderBy: { order: 'asc' as const },
     include: { damages: { orderBy: { order: 'asc' as const } } },
@@ -85,14 +94,22 @@ async function listInspections(user: { id: string; role: string }, opts: ListOpt
     orderBy: [{ date: 'desc' }, { id: 'desc' }],
     take: take + 1,
     ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
-    include: { sections: { orderBy: { order: 'asc' }, select: SECTION_SUMMARY_SELECT } },
+    include: { ...PRIOR_REPORT, sections: { orderBy: { order: 'asc' }, select: SECTION_SUMMARY_SELECT } },
   });
   const page = rows.slice(0, take);
+  const office = await officeAnswersOf(page.filter(isUntouched).map((r) => r.id));
   return {
-    inspections: page.map((r) => shape(user, serializeInspectionSummary(r))),
+    inspections: page.map((r) => shape(user, serializeInspectionSummary({ ...r, officeAnswers: office.get(r.id) }))),
     ...(rows.length > take ? { nextCursor: page[page.length - 1]!.id } : {}),
     serverTime,
   };
+}
+
+/** What the office filled in for these inspections it made (nothing done in them yet: a few at most). The lists' rows carry no answers. */
+async function officeAnswersOf(ids: string[]): Promise<Map<string, unknown>> {
+  if (!ids.length) return new Map();
+  const rows = await prisma.section.findMany({ where: { inspectionId: { in: ids }, key: 'job-info' }, select: { inspectionId: true, answers: true } });
+  return new Map(rows.map((s) => [s.inspectionId, s.answers]));
 }
 
 /**
@@ -104,6 +121,7 @@ async function withDeletedPhotos(row: Parameters<typeof serializeInspection>[0])
 }
 
 async function getInspection(id: string, user: { id: string; role: string }) {
+  if (user.role === 'INSPECTOR') await markOpened(id, user.id); // one the office made for them: theirs from now on
   // Same visibility rule as the list: asking for someone else's inspection by id is "not found", not a peek at it.
   const row = await prisma.inspection.findFirst({ where: { AND: [{ id }, scopeFor(user)] }, include: SECTIONS_INCLUDE });
   if (!row) throw ApiError.notFound('Inspection not found');
@@ -474,7 +492,7 @@ async function getSubmissionHealth() {
     orderBy: { createdAt: 'desc' },
     take: 300,
     select: {
-      id: true, jobNo: true, status: true, inspectionType: true, createdAt: true, egnyteStatus: true, egnyteMessage: true,
+      id: true, jobNo: true, status: true, inspectionType: true, createdAt: true, preparedById: true, openedAt: true, egnyteStatus: true, egnyteMessage: true,
       inspector: { select: { name: true, email: true } },
       sections: { select: { key: true } },
     },
@@ -483,8 +501,9 @@ async function getSubmissionHealth() {
     .map((i) => {
       const reasons: string[] = [];
       // A draft with only Job Information is normal at the start of an inspection (the phone saves sections as they are finished);
-      // it is only a problem once submitted, or when it has sat that way for a day.
-      const stale = i.status !== 'DRAFT' || i.createdAt.getTime() < Date.now() - 24 * 3600 * 1000;
+      // it is only a problem once submitted, or when it has sat that way for a day -- one the office made, since its inspector opened it.
+      const begun = i.preparedById ? i.openedAt : i.createdAt;
+      const stale = i.status !== 'DRAFT' || (!!begun && begun.getTime() < Date.now() - 24 * 3600 * 1000);
       if (stale && !i.sections.some((s) => s.key !== 'job-info')) reasons.push('Only Job Information arrived: no sections or photos were saved with it.');
       if (i.egnyteStatus === 'failed') reasons.push(`Egnyte folder not placed: ${i.egnyteMessage ?? 'unknown error'}`);
       else if (i.egnyteStatus === 'needs_review') reasons.push(`Egnyte folder needs a look: ${i.egnyteMessage ?? ''}`);

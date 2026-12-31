@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { ArrowDown, ArrowUp, ExternalLink, FileUp, Merge, Scissors, Trash2 } from "lucide-react";
 import { resolveMediaUrl } from "../../api";
 import { PageShell, StatusBadge, TableCard } from "../../components/WebLayout";
@@ -180,6 +180,8 @@ export function PreviousStageReport() {
   const { id = "" } = useParams();
   const prefix = usePrefix();
   const navigate = useNavigate();
+  // Uploaded with "New inspection": that the job was sent, and what is left to do here.
+  const told = (useLocation().state as { notice?: string } | null)?.notice;
   const [report, setReport] = useState<PreviousStageReportFull | null>(null);
   const [edit, setEdit] = useState<Edit | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -293,6 +295,7 @@ export function PreviousStageReport() {
       }
     >
       <ErrorNote message={error} />
+      {told && !checked && <p data-stage-notice="" role="status" style={{ fontSize: 13, lineHeight: 1.5, color: "#166534", background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 8, padding: "10px 14px", margin: "0 0 12px" }}>{told}</p>}
       {report.status === "processing" && <p style={sub}>Reading the report…</p>}
       {report.message && <p style={{ fontSize: 12, color: report.status === "failed" ? "#b91c1c" : "#b45309", margin: "0 0 12px" }}>{report.message}</p>}
       {checked && (

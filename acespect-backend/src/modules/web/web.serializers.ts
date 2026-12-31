@@ -5,6 +5,7 @@ import { signMediaLinks } from '../../lib/mediaLinks';
 import { storedRevisions } from './assignment.rules';
 import { shownStatus } from './shownStatus';
 import { storedHeadings } from '../../lib/sectionHeadings';
+import { isUnopened, isUntouched } from './officeInspection.rules';
 import type { Damage, Inspection, Section, User } from '@prisma/client';
 
 export const INS_STATUS_TO_WEB = {
@@ -134,8 +135,33 @@ export function serializeSectionSummary(s: SectionSummaryRow) {
   };
 }
 
-type InspectionWithSections = Inspection & { sections: (Section & { damages: Damage[] })[] };
-type InspectionWithSectionSummaries = Inspection & { sections: SectionSummaryRow[] };
+/** What a post-dilapidation inspection is compared with, fetched with it (web.service.ts PRIOR_REPORT). */
+interface WithPriorReport {
+  baselineReport?: { id: string; originalJobNo: string | null; originalDateText: string | null } | null;
+  /** The older way of making one (review.service.ts): straight from an inspection done in the app. */
+  baselineInspection?: { jobNo: string | null } | null;
+}
+type InspectionWithSections = Inspection & WithPriorReport & { sections: (Section & { damages: Damage[] })[] };
+type InspectionWithSectionSummaries = Inspection & WithPriorReport & WithOfficeAnswers & { sections: SectionSummaryRow[] };
+
+/** The prior report of a post-dilapidation inspection, as its line in the lists says it; null for any other inspection. */
+function priorReportOf(i: Inspection & WithPriorReport): { id: string | null; jobNo: string | null; dateText: string | null } | null {
+  if (!i.baselineReportId && !i.baselineInspectionId) return null;
+  return { id: i.baselineReportId, jobNo: i.baselineReport?.originalJobNo ?? i.baselineInspection?.jobNo ?? null, dateText: i.baselineReport?.originalDateText ?? null };
+}
+
+/**
+ * An inspection the office made ("New inspection", officeInspection.service.ts), until its inspector has saved something in it; null for any
+ * other. `notStarted`: they have not opened it, so the office can still change or cancel it. `dateSet`: the office chose the inspection
+ * date; if not, `date` is only the day it was made. `stageId`: a Construction Stage's stage. The last two are read from its Job Information,
+ * which the lists' rows do not carry: `officeAnswers` is fetched for them (web.service.ts).
+ */
+interface WithOfficeAnswers { officeAnswers?: unknown }
+function officeJobOf(i: Inspection & WithOfficeAnswers & { sections?: { key: string; answers?: unknown }[] }): { byId: string; notStarted: boolean; dateSet: boolean; stageId: string | null } | null {
+  if (!isUntouched(i)) return null;
+  const answers = (i.officeAnswers ?? i.sections?.find((s) => s.key === 'job-info')?.answers ?? {}) as { inspectionDate?: unknown; constructionStage?: unknown };
+  return { byId: i.preparedById!, notStarted: isUnopened(i), dateSet: !!answers.inspectionDate, stageId: typeof answers.constructionStage === 'string' ? answers.constructionStage : null };
+}
 
 /** The latest change to an inspection or any of its sections, so a client can ask for "what changed since I last looked". */
 function lastChange(i: Inspection, sections: { updatedAt: Date }[]): string {
@@ -170,6 +196,8 @@ export function restrictSerialized<T extends ReturnType<typeof serializeInspecti
     date: s.date,
     submittedAt: s.submittedAt,
     type: s.type,
+    // That it is a post-dilapidation belongs to its type; what it is compared with does not.
+    priorReport: s.priorReport ? { id: null, jobNo: null, dateText: null } : null,
     propertyType: '',
     status: s.status,
     returned: s.returned ? { at: s.returned.at, byId: s.returned.byId, reason: '', revisions: [] } : null,
@@ -178,6 +206,7 @@ export function restrictSerialized<T extends ReturnType<typeof serializeInspecti
     notes: '',
     photoArchiveUrl: '',
     egnyte: null,
+    officeJob: null,
     sections: [] as T['sections'],
     detail: false,
     restricted: true,
@@ -223,8 +252,11 @@ export function serializeInspection(i: InspectionWithSections, withSections = tr
     saveNumber: i.saveNumber ?? 0,
     lastSavedAt: i.lastSavedAt ? i.lastSavedAt.toISOString() : null,
     submittedFromPhoneAt: i.submittedFromPhoneAt ? i.submittedFromPhoneAt.toISOString() : null,
+    // Made by the office for its inspector, who has done nothing in it yet; null for any other.
+    officeJob: officeJobOf(i),
     // Post-dilapidation made from an original report: the review page and the report fetch it from /web/inspections/:id/original-report.
     baselineReportId: i.baselineReportId ?? null,
+    priorReport: priorReportOf(i),
     // True when the sections above are complete (see serializeInspectionSummary for the list form).
     detail: withSections,
     updatedAt: lastChange(i, withSections ? i.sections : []),

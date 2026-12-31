@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, type ComponentType, type ReactNode } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router";
+import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router";
 import { AppDataProvider, useAppData } from "./web/data";
 import { RoleSelect } from "./web/pages/RoleSelect";
 import { WebLayout } from "./web/components/WebLayout";
@@ -7,6 +7,8 @@ import { QcLayout } from "./web/components/QcLayout";
 import { useQc } from "./web/qcContext";
 import { SsoCallback } from "./web/components/SignInSteps";
 import type { Role } from "./web/mockData";
+import { statusListPath } from "./web/inspectionStatus";
+import { priorReportPath } from "./web/preparing";
 
 /**
  * Every screen except sign-in is loaded the first time it is opened, not up front: the whole app used to be one 900 KB file that every
@@ -36,8 +38,8 @@ const AdminQcOrganisations = lazyPage(() => import("./web/pages/admin/AdminQcOrg
 const AdminQcPeople = lazyPage(() => import("./web/pages/admin/AdminQcPeople"), "AdminQcPeople");
 const AdminSubmissionLogs = lazyPage(() => import("./web/pages/admin/AdminSubmissionLogs"), "AdminSubmissionLogs");
 const AdminAuditLog = lazyPage(() => import("./web/pages/admin/AdminAuditLog"), "AdminAuditLog");
-const PostDilapOriginals = lazyPage(() => import("./web/pages/postdilap/PostDilapPages"), "PostDilapOriginals");
-const PostDilapOriginal = lazyPage(() => import("./web/pages/postdilap/PostDilapPages"), "PostDilapOriginal");
+const PriorReportPage = lazyPage(() => import("./web/pages/postdilap/PriorReportPage"), "PriorReportPage");
+const PriorReportPdf = lazyPage(() => import("./web/pages/postdilap/PriorReportPage"), "PriorReportPdf");
 const PreviousStageReports = lazyPage(() => import("./web/pages/previousstage/PreviousStagePages"), "PreviousStageReports");
 const PreviousStageReport = lazyPage(() => import("./web/pages/previousstage/PreviousStagePages"), "PreviousStageReport");
 const ReportView = lazyPage(() => import("./web/pages/ReportView"), "ReportView");
@@ -91,6 +93,10 @@ class ChunkBoundary extends Component<{ children: ReactNode }, { failed: boolean
       </div>
     );
   }
+}
+
+function OldPriorReportAddress() {
+  return <Navigate to={priorReportPath(useParams().id ?? "")} replace />;
 }
 
 function Placeholder({ title }: { title: string }) {
@@ -174,8 +180,8 @@ export default function App() {
             <Route path="/reviewer/dashboard" element={<ReviewerDashboard />} />
             <Route path="/reviewer/inspections" element={<ReviewerInspections />} />
             <Route path="/reviewer/review/:id" element={<ReviewerFormView />} />
-            <Route path="/reviewer/post-dilapidation" element={<PostDilapOriginals />} />
-            <Route path="/reviewer/post-dilapidation/:id" element={<PostDilapOriginal />} />
+            {/* Preparing a post-dilapidation is for admins; it was a page here before (a bookmark, an open tab). */}
+            <Route path="/reviewer/post-dilapidation/*" element={<Navigate to="/reviewer/inspections" replace />} />
           </Route>
 
           <Route element={<Protected role="inspector" />}>
@@ -188,8 +194,11 @@ export default function App() {
             <Route path="/admin/dashboard" element={<AdminDashboard />} />
             <Route path="/admin/inspections" element={<AdminInspections />} />
             <Route path="/admin/inspections/:id" element={<ReviewerFormView />} />
-            <Route path="/admin/post-dilapidation" element={<PostDilapOriginals />} />
-            <Route path="/admin/post-dilapidation/:id" element={<PostDilapOriginal />} />
+            <Route path="/admin/inspections/prior-report/:id" element={<PriorReportPage />} />
+            <Route path="/admin/inspections/prior-report/:id/pdf" element={<PriorReportPdf />} />
+            {/* Post-dilapidation had a menu item and pages of its own; it is part of Inspections now. */}
+            <Route path="/admin/post-dilapidation" element={<Navigate to={statusListPath("admin", "preparing")} replace />} />
+            <Route path="/admin/post-dilapidation/:id" element={<OldPriorReportAddress />} />
             <Route path="/admin/previous-stage" element={<PreviousStageReports />} />
             <Route path="/admin/previous-stage/:id" element={<PreviousStageReport />} />
             <Route path="/admin/users" element={<AdminUsers />} />

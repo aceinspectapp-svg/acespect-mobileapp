@@ -46,6 +46,8 @@ export interface DraftSummary {
   returned?: boolean;
   /** Picked up from the assigned list: the server row is the office's, never deleted from the phone. */
   assignmentId?: string;
+  /** Made by the office ("New from the office"): the server row is the office's here too. */
+  fromOffice?: boolean;
   /** The inspector it belongs to (services/owner.ts): only they see it, open it or send it. */
   ownerId?: string;
 }
@@ -132,6 +134,7 @@ export function summaryOf(snapshot: DraftSnapshot, updatedAt = new Date().toISOS
     photoCount: localPhotoFiles(snapshot).size,
     ...(t.returned ? { returned: true } : {}),
     ...(t.assignmentId ? { assignmentId: t.assignmentId } : {}),
+    ...(t.fromOffice ? { fromOffice: true } : {}),
     ...(t.ownerId ? { ownerId: t.ownerId } : {}),
   };
 }
@@ -395,5 +398,5 @@ export async function processServerDiscards(): Promise<void> {
 
 /** Whether a draft's server copy may be removed when it is discarded: only one started on this phone. */
 export function startedOnPhone(snapshot: Pick<DraftSnapshot, 'top'> | null | undefined): boolean {
-  return !!snapshot && !snapshot.top.returned && !snapshot.top.assignmentId && !snapshot.top.baselineInspectionId;
+  return !!snapshot && !snapshot.top.returned && !snapshot.top.assignmentId && !snapshot.top.baselineInspectionId && !snapshot.top.fromOffice;
 }

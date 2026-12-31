@@ -1,6 +1,7 @@
 // Run with: npm test
-// Post-dilapidation report wording (src/web/postdilap/wording.ts), as the office template "ACESPECT Post Dilapidation_Office Template
-// Nov 2026" sets it out: the original's observations with their photo numbers removed, then the update in bold with new photo numbers.
+// Post-dilapidation report wording (src/web/postdilap/wording.ts), as the office's three templates of Nov 2026 set it out and as the
+// office fills them in: the original's observations with their photo numbers removed, then the update in bold with new photo numbers.
+// The printed page is in post-dilap-report.test.mjs.
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, resolve } from "node:path";
@@ -12,32 +13,49 @@ const server = await createTestServer({ root: webRoot, server: { fs: { strict: f
 after(() => server.close());
 const w = await server.ssrLoadModule("/src/web/postdilap/wording.ts");
 
+const para = (id, kind, text, over = {}) => ({ id, kind, text, photoRefs: [], photos: [], ...over });
 const section = {
   id: "s1", group: "EXTERNAL", title: "Fences", notInspected: false, pages: [3],
   photos: [{ id: "o0", url: "/o0", page: 3 }],
   paragraphs: [
-    { id: "p1", kind: "item", photoRefs: ["0353"], photos: [{ id: "o1", url: "/o1", page: 3 }], text: "The left-hand fence is constructed of metal sheets and is in satisfactory condition. Please refer to Photographs 0353, 0355 and 0356." },
-    { id: "p2", kind: "item", photoRefs: ["0432"], photos: [], text: "At the second panel, there is a crack approximately 1 millimetre wide. Please refer to Photograph 0432." },
-    { id: "p3", kind: "not_inspected", photoRefs: [], photos: [], text: "The rear fence could not be inspected." },
+    para("p1", "overview", "The left-hand fence is constructed of metal sheets and is in satisfactory condition. Please refer to Photographs 0353, 0355 and 0356.", { photos: [{ id: "o1", url: "/o1", page: 3 }] }),
+    para("p2", "item", "At the second panel, there is a crack approximately 1 millimetre wide. Please refer to Photograph 0432."),
+    para("p3", "not_inspected", "The rear fence could not be inspected."),
   ],
 };
+/** The bold text of each paragraph. */
+const updates = (s, answers, opts) => w.sectionModel(s, { baselineSectionId: s.id, ...answers }, opts).paragraphs.map((p) => p.now);
 
 describe("post-dilapidation wording", () => {
-  it("removes the original photo numbers, keeping the reference itself", () => {
+  it("takes the photo numbers out of the original, and the reference that says nothing without them", () => {
     assert.equal(w.withoutPhotoNumbers("In poor condition. Please refer to Photographs 0354 to 0391, 0471 and 0534 to 0537."), "In poor condition. Please refer to Photographs.");
     assert.equal(w.withoutPhotoNumbers("A crack. Please refer to Photograph 0432."), "A crack. Please refer to Photograph.");
-    assert.equal(w.withoutPhotoNumbers("No reference here."), "No reference here.");
+    for (const [text, printed] of [
+      ["In poor condition. Please refer to Photographs 0354 to 0391, 0471 and 0534 to 0537.", "In poor condition."],
+      ["In fair condition. Refer to Photographs 0001 to 0020.", "In fair condition."], // the Public Assets template leaves "Please" out
+      ["There is a crack, please refer to Photograph 0432.", "There is a crack."],
+      ["Cracks (refer to Photographs 1\u20134) to the wall.", "Cracks to the wall."],
+      ["No reference here.", "No reference here."],
+      ["The owner will refer to photographs of 2019.", "The owner will refer to photographs of 2019."],
+    ]) assert.equal(w.withoutPhotoReferences(text), printed);
   });
 
   it("uses the template's update wording", () => {
-    assert.equal(w.generatedNow({ status: "no_change" }), "No visible significant change.");
-    assert.equal(w.generatedNow({ status: "no_change", note: "sections were obscured by stored goods" }), "No visible significant change. Sections were obscured by stored goods.");
-    assert.equal(w.generatedNow({ status: "changed", note: "the crack has widened to 2 millimetres" }), "The crack has widened to 2 millimetres.");
-    assert.equal(w.generatedNow({ status: "inspected_now", note: "the rear fence is in fair condition" }), "The rear fence is in fair condition.");
-    assert.equal(w.generatedNow(undefined), "Not recorded at this inspection.");
-    assert.equal(w.exceptForItems(1), "No visible significant change except for one item.");
-    assert.equal(w.exceptForItems(2), "No visible significant change except for two items.");
-    assert.equal(w.exceptForItems(10), "No visible significant change except for 10 items.");
+    for (const [answer, words] of [
+      [{ status: "no_change" }, "No visible significant change."],
+      [{ status: "no_change", note: "sections were obscured by stored goods" }, "No visible significant change. Sections were obscured by stored goods."],
+      [{ status: "changed", note: "the crack has widened to 2 millimetres" }, "The crack has widened to 2 millimetres."],
+      [{ status: "repaired" }, "Repaired."],
+      [{ status: "repaired", note: "the pane was replaced" }, "Repaired. The pane was replaced."],
+      [{ status: "repaired", note: "the pane has been repaired" }, "The pane has been repaired."],
+      [{ status: "removed" }, "Removed."],
+      [{ status: "removed", note: "temporary fencing removed, no fence currently installed" }, "Temporary fencing removed, no fence currently installed."],
+      [{ status: "not_accessible" }, "Not accessible at the time of this inspection."],
+      [{ status: "not_accessible", note: "cabinet / space under stairs, not inspected" }, "Cabinet / space under stairs, not inspected."],
+      [{ status: "inspected_now", note: "the rear fence is in fair condition" }, "The rear fence is in fair condition."],
+      [undefined, "Not recorded at this inspection."],
+    ]) assert.equal(w.generatedNow(answer), words);
+    assert.deepEqual([1, 2, 9, 10].map(w.exceptForItems), ["one item", "two items", "nine items", "10 items"].map((n) => `No visible significant change except for ${n}.`));
   });
 
   it("lets the reviewer's wording replace the generated update", () => {
@@ -52,14 +70,46 @@ describe("post-dilapidation wording", () => {
       paragraphs: { p1: { status: "no_change" }, p2: { status: "changed", note: "now 2 millimetres wide", photos: ["/n1", "/n2"], showOriginal: true }, p3: { status: "inspected_now", note: "in fair condition" } },
       newObservations: [{ id: "x", location: "Rear fence", defectType: "Crack", widthMm: 1.5, preExisting: "no", photos: ["/n3"], showOriginal: false }],
     });
-    assert.equal(m.intro, "Sections were obscured by stored goods.");
+    assert.deepEqual(m.paragraphs.map((p) => [p.original, p.now]), [
+      // The count, and what was in the way, are part of the section's first update, as the office writes it.
+      ["The left-hand fence is constructed of metal sheets and is in satisfactory condition.", "No visible significant change except for two items. Sections were obscured by stored goods."],
+      ["At the second panel, there is a crack approximately 1 millimetre wide.", "Now 2 millimetres wide."],
+      ["The rear fence could not be inspected.", "In fair condition."],
+    ]);
+    assert.equal(m.obscured, "", "said once");
     assert.deepEqual(m.allPhotos, ["/n0", "/n1", "/n2", "/n3"]);
-    assert.equal(m.paragraphs[0].original, "The left-hand fence is constructed of metal sheets and is in satisfactory condition. Please refer to Photographs.");
-    assert.equal(m.paragraphs[1].now, "Now 2 millimetres wide.");
     assert.equal(m.paragraphs[1].originalPhotos.length, 0, "p2 has no original photo to show");
     assert.equal(m.paragraphs[0].originalPhotos.length, 0, "switch off: no original photo");
-    assert.match(m.observations[0].text, /^New observation: at rear fence, there is a crack approximately 1\.5 millimetres wide\. This was not visible in the photographs of the previous report\.$/);
+    assert.equal(m.observations[0].text, "At the rear fence there is a crack approximately 1.5 millimetres wide.");
     assert.deepEqual(m.observations[0].originalPhotos, []);
+  });
+
+  it("counts the items only where one paragraph speaks for the whole section, and only what is not as it was", () => {
+    const seen = (preExisting) => ({ id: preExisting, location: "Gate", defectType: "Crack", preExisting });
+    const paragraphs = { p1: { status: "no_change" }, p2: { status: "repaired" }, p3: { status: "not_accessible" } };
+    assert.equal(updates(section, { paragraphs, newObservations: [seen("no"), seen("yes")] })[0], "No visible significant change except for one item.", "not what was repaired, nor what the previous photos already show");
+    assert.equal(updates(section, { paragraphs, newObservations: [seen("yes")] })[0], "No visible significant change.");
+    const two = { ...section, paragraphs: [...section.paragraphs, para("p4", "overview", "The right-hand fence is in fair condition.")] };
+    assert.deepEqual(updates(two, { paragraphs: { ...paragraphs, p4: { status: "no_change" } }, newObservations: [seen("no")] }).filter((t) => /change/.test(t)), ["No visible significant change.", "No visible significant change."]);
+  });
+
+  it("an update is about the words before the sentence that introduces the items", () => {
+    const lead = "The most significant items are:";
+    assert.deepEqual(w.introductionOf(`It is to 5 Smith St. and in fair condition. Cracks observed. ${lead}`), { words: "It is to 5 Smith St. and in fair condition. Cracks observed.", introduces: lead });
+    assert.deepEqual(w.introductionOf(lead), { words: "", introduces: lead });
+    for (const text of ["It is in fair condition.", "Outside no. 7 the items are:", "The left side:"]) assert.deepEqual(w.introductionOf(text), { words: text, introduces: "" });
+    const paths = { ...section, paragraphs: [
+      para("p1", "overview", `The footpath is in fair condition. ${lead} Refer to Photographs 1 to 4.`), para("p2", "item", "At no. 7 there is a crack."),
+      para("p3", "overview", "There is a pit cover. It is in fair condition."),
+    ] };
+    const m = w.sectionModel(paths, { paragraphs: { p1: { status: "no_change" }, p2: { status: "changed", note: "now 9 mm wide" }, p3: { status: "no_change" } } });
+    // It speaks for the items it introduces, though there is another general description.
+    assert.deepEqual(m.paragraphs.map((p) => [p.original, p.now, p.introduces]), [
+      ["The footpath is in fair condition.", "No visible significant change except for one item.", lead],
+      ["At no. 7 there is a crack.", "Now 9 mm wide.", ""],
+      ["There is a pit cover. It is in fair condition.", "No visible significant change.", ""],
+    ]);
+    assert.equal(w.sectionReportText(m).split("\n\n")[0], `The footpath is in fair condition. No visible significant change except for one item. ${lead}`);
   });
 
   it("leaves out photos the reviewer excluded", () => {
@@ -67,42 +117,216 @@ describe("post-dilapidation wording", () => {
     assert.deepEqual(m.paragraphs[0].newPhotos, ["/n2"]);
   });
 
-  it("writes the scope as the template does, from the original's own scope", () => {
-    const original = { originalJobNo: "V240848", originalDateText: "Tuesday, 30 July 2024", meta: { scope: "The project works are the Warragul NE Branch Sewer Project, which is at the right - approximately east - of the site of this inspection. The scope for inspection is external and internal to all structures. Selected photographs are displayed in this report. For a full download of 528 photographs provided by the Houspect survey please go to the link in the Photographs heading on page 2 of the report." } };
-    const p = w.scopeParagraphs(original, 120, { publicAssets: false, third: false });
-    assert.equal(p[0], "The project works are the Warragul NE Branch Sewer Project, which is at the right - approximately east - of the site of this inspection.");
-    assert.equal(p[1], "The scope for inspection is external and internal to all structures.");
-    assert.equal(p[2], "The initial observations in Houspect Report V240848, dated 30 July 2024, are provided followed by the latest inspection updates in bold. All new photographs have been provided. New observations are included at the relevant sections in the report.");
-    assert.match(p[p.length - 1], /For a full download of 120 photographs/);
-    const pa = w.scopeParagraphs(original, 5, { publicAssets: true, third: false });
-    assert.match(pa[0], /^This is a post-project inspection \(refer pre-project Houspect Report V240848, dated 30 July 2024\)\./);
-    assert.match(pa[1], /relevant locations in the report\.$/);
+  it("a line that is only printed asks for nothing and says nothing new", () => {
+    const walk = para("w", "info", "The following observations commenced from the south end and proceeded north.");
+    const lane = { ...section, group: "PART A: FRONTAGE TO PROJECT SITE", paragraphs: [walk, section.paragraphs[0]] };
+    assert.deepEqual(updates(lane, { obscuredBy: "parked cars", paragraphs: { p1: { status: "no_change" } } }), ["", "No visible significant change. Sections were obscured by parked cars."]);
+    assert.deepEqual(w.unanswered(lane, undefined), ["Paragraph 2 has no answer"]);
+    assert.equal(w.onlyPrinted({ ...lane, photos: [], paragraphs: [walk] }), true);
+    assert.equal(w.onlyPrinted({ ...lane, photos: [] }), false);
+    assert.equal(w.onlyPrinted({ ...lane, photos: [], paragraphs: [] }), false, "a heading alone may still get a new observation");
   });
 
-  it("3rd inspection: the 2nd inspection's update sits between the initial wording and the new one", () => {
-    const third = { ...section, paragraphs: [{ ...section.paragraphs[0], priorUpdate: "No visible significant change. Please refer to Photographs 2772 to 2775." }] };
-    const m = w.sectionModel(third, { baselineSectionId: "s1", paragraphs: { p1: { status: "no_change" } } });
-    assert.equal(m.paragraphs[0].prior, "No visible significant change. Please refer to Photographs.");
-    assert.match(w.sectionReportText(m), /satisfactory condition\. Please refer to Photographs\. No visible significant change\. Please refer to Photographs\. No visible significant change\.$/);
+  it("the description says nothing more when nothing changed", () => {
+    const original = { originalJobNo: "V1", originalDateText: null, sections: [], meta: { descriptionOverview: "The property is a house." } };
+    const now = (answer) => w.modelFor(original, { id: "d", key: "pd_description", answers: { baselineSectionId: "description", paragraphs: { description: answer } } }).paragraphs[0].now;
+    assert.equal(now({ status: "no_change" }), "");
+    assert.equal(now({ status: "changed", note: "the house has been painted" }), "The house has been painted.");
+  });
+});
+
+describe("a note as it was typed", () => {
+  for (const [typed, printed] of [
+    ["paving has sunk 20mm\nthe gate is new", "Paving has sunk 20mm. The gate is new."],
+    ["the crack has widened. it runs to the kerb", "The crack has widened. It runs to the kerb."],
+    ["same crack.\r\n\r\n- loose tile\n- broken tile\n", "Same crack. Loose tile. Broken tile."],
+    ["paint is peeling\nand the gate leans", "Paint is peeling and the gate leans."], // one sentence over two lines
+    ["the fence,\nthe gate,", "The fence, the gate."],
+    ["moved approx. two mm. wide at the top... now stable", "Moved approx. two mm. wide at the top... now stable."],
+    ["crack of 2 mm. and 300 mm. long. the gate leans", "Crack of 2 mm. and 300 mm. long. The gate leans."],
+    ["damp? yes", "Damp? Yes."],
+    ["Already a sentence.", "Already a sentence."],
+    ["iPad photos only", "iPad photos only."],
+    [" -\n. ", ""],
+    [undefined, ""],
+  ]) it(JSON.stringify(typed ?? "nothing"), () => assert.equal(w.typedSentences(typed), printed));
+
+  it("prints like that wherever a note prints", () => {
+    const note = "sunk 20mm\nthe gate is new";
+    const now = (status) => w.generatedNow({ status, note });
+    assert.equal(now("changed"), "Sunk 20mm. The gate is new.");
+    assert.equal(now("inspected_now"), "Sunk 20mm. The gate is new.");
+    assert.equal(now("no_change"), "No visible significant change. Sunk 20mm. The gate is new.");
+    assert.equal(now("repaired"), "Repaired. Sunk 20mm. The gate is new.");
+    assert.equal(now("not_accessible"), "Not accessible at the time of this inspection. Sunk 20mm. The gate is new.");
+    assert.equal(w.nowText({ status: "changed", note, wording: "as the reviewer typed it" }), "as the reviewer typed it");
+  });
+});
+
+describe('a note that only names what was removed ("the garage")', () => {
+  const shed = para("s1", "overview", "There is a shed with two roller doors. The left-hand fence has timber pickets and a gate.");
+  const say = (status, note) => updates({ ...section, title: "Garage", paragraphs: [shed] }, { paragraphs: { s1: { status, note } } })[0];
+  for (const [note, printed] of [
+    ["The garage", "The garage has been removed."], // the section's own heading
+    ["shed", "The shed has been removed."],
+    ["2 pickets", "2 pickets have been removed."],
+    ["one picket.", "One picket has been removed."],
+    ["both roller doors", "Both roller doors have been removed."],
+    ["old timber fence & gate", "The old timber fence and gate have been removed."],
+    ["gate\nfence", "The gate and fence have been removed."],
+    ["part of the fence", "Part of the fence has been removed."],
+    ["section of fence", "A section of fence has been removed."],
+    ["most of the pickets", "Most of the pickets have been removed."],
+    ["the neighbour's shed", "The neighbour's shed has been removed."],
+    // Anything else keeps the words as typed, after the answer.
+    ["at the rear", "Removed. At the rear."],
+    ["left side", "Removed. Left side."],
+    ["the pergola", "Removed. The pergola."], // not in the original
+    ["new gate", "Removed. New gate."],
+    ["timber and brick fence", "Removed. Timber and brick fence."], // one fence, not two things
+    ["no fence", "Removed. No fence."],
+    ["the builder took the shed", "Removed. The builder took the shed."],
+    ["the shed has been demolished", "The shed has been demolished."],
+  ]) it(`${JSON.stringify(note)} \u2192 ${printed}`, () => assert.equal(say("removed", note), printed));
+
+  it("the same for what was repaired; not for the other answers", () => {
+    assert.equal(say("repaired", "gate"), "The gate has been repaired.");
+    assert.equal(say("repaired", "painted"), "Repaired. Painted.");
+    assert.equal(say("not_accessible", "the shed"), "Not accessible at the time of this inspection. The shed.");
+    assert.equal(say("changed", "the shed"), "The shed.");
+  });
+});
+
+describe("what the reviewer is told is still to complete", () => {
+  const s = { ...section, paragraphs: ["a", "b", "c", "d", "e", "f", "g"].map((id) => para(id, id === "g" ? "info" : "item", "The gate.")) };
+  it("a paragraph without an answer, and an answer that says nothing without its note", () => {
+    const paragraphs = { a: { status: "changed", note: " " }, b: { status: "removed" }, c: { status: "inspected_now" }, d: { status: "changed", wording: "The gate was painted." }, e: { status: "repaired" } };
+    assert.deepEqual(w.unanswered(s, { paragraphs }), [
+      'Paragraph 1: "Changed" without a note of what has changed',
+      'Paragraph 2: "Removed" without a note of what was removed',
+      'Paragraph 3: "Inspected now" without a note of what was seen',
+      "Paragraph 6 has no answer",
+    ]);
+  });
+  it("a new item that is not finished", () => {
+    const paragraphs = Object.fromEntries(s.paragraphs.map((p) => [p.id, { status: "no_change" }]));
+    const done = { location: "Gate", defectType: "Crack", preExisting: "no", photos: ["/a"] };
+    assert.deepEqual(w.unanswered(s, { paragraphs, newObservations: [done, {}, { ...done, defectType: "other" }, { ...done, defectType: "__other__: " }, { preExisting: "no", wording: "There is a new gate.", photos: ["/a"] }] }), [
+      "New observation 2 still needs where it is, what it is and a photo",
+      'New observation 2: "visible in the original photos?" not answered',
+      "New observation 3 still needs what it is",
+      "New observation 4 still needs what it is",
+    ]);
+  });
+});
+
+describe("a new item, as the office words it", () => {
+  const say = (location, defectType, element, more = {}) => w.generatedObservation({ id: "x", location, defectType, element, preExisting: "no", ...more });
+  for (const [sentence, ...typed] of [
+    ["At the southwest corner downpipe there are dents.", "Southwest corner downpipe", "__other__:dents"],
+    ["At the south end there are dents to the cladding.", "south end", "__other__:Dents", "Cladding"],
+    ["At the lower section of the cladding there are dents.", "lower section of the cladding", "__other__:dents", "Cladding"],
+    ["There is a gap between the cladding and the concrete.", "", "__other__:gap between the cladding and the concrete"],
+    ["At the upper wall the vent cover is broken.", "Upper wall", "__other__:is broken", "vent cover"],
+    ["At the wall there is a horizontal crack.", "wall", "__other__:horizontal crack."],
+    ["At the crossover there is cracking and chipping.", "crossover", "__other__:cracking and chipping"],
+    ["At the left-hand side there is new paving constructed of concrete in satisfactory condition.", "left-hand side", "__other__:new paving constructed of concrete in satisfactory condition"],
+    ["At the ceiling there are cracks running to the cornice.", "ceiling", "__other__:cracks running to the cornice"],
+    ["At the balcony there is an opening in the wall.", "balcony", "__other__:opening in the wall"],
+    ["At the rear there is gas leaking.", "rear", "__other__:gas leaking"],
+    ["At the rear the fence has fallen over.", "rear", "__other__:the fence has fallen over"],
+    ["Near the gate there is a stain or water mark.", "Near the gate", "Stain / water mark"],
+    ["At the garage the downpipe is missing.", "garage", "Missing", "downpipe"],
+    ["At the driveway there is a crack to the concrete slab approximately 1 millimetre wide and 1 metre long.", "Driveway", "Crack", "concrete slab", { widthMm: 1, lengthMm: 1000 }],
+    ["At the driveway there is a crack approximately 1.5 millimetres wide and 1.25 metres long. It runs to the kerb.", "Driveway", "Crack", "", { widthMm: 1.5, lengthMm: 1250, notes: "it runs to the kerb" }],
+    ["At the parapet there is a crack approximately 0.25 millimetres wide. It runs to the kerb. Seen from the street.", "parapet", "Crack", "", { widthMm: 0.25, notes: "it runs to the kerb\nseen from the street" }],
+    ["At the porch there is a new item.", "porch", "other"], // "Other" picked, nothing typed for it
+    ["At the porch there is a new item to the post.", "porch", "Other", "post"], // ... as the first version of the form saved it
+    ["At the porch there is an other pipe.", "porch", "__other__:other pipe"],
+  ]) it(sentence, () => assert.equal(say(...typed), sentence));
+
+  it("says so when the previous photos already show it, or when that cannot be told", () => {
+    assert.equal(say("gate", "Crack", "", { preExisting: "yes" }), "At the gate there is a crack. This appears to be visible in the photographs of the previous report.");
+    assert.equal(say("gate", "Crack", "", { preExisting: "unsure" }), "At the gate there is a crack. It could not be determined from the photographs of the previous report whether this was present at the previous inspection.");
+  });
+});
+
+const LATEST = (where) => `the latest inspection updates in bold. All new photographs have been provided. New observations are included at the relevant ${where} in the report.`;
+const WORKS = "The project works are the sewer in Example St. North, which is at the right - approximately east - of the site of this inspection.";
+
+describe("the scope, from the original's own", () => {
+  const original = {
+    originalJobNo: "V250001", originalDateText: "Tuesday, 30 July 2024",
+    meta: { reportDateText: "6 August 2024", scope: `${WORKS} The scope for inspection is external and internal to all structures. Selected photographs are displayed in this report. For a full download of 528 photographs provided by the Houspect survey please go to the link in the Photographs heading on page 2 of the report.` },
+  };
+  const standard = { publicAssets: false, third: false };
+
+  it("names the prior report by the date of the report, with the updates' part in bold", () => {
+    const p = w.scopeParagraphs(original, 120, standard);
+    assert.deepEqual(p.slice(0, 2), [
+      { text: WORKS },
+      { text: "The scope for inspection is external and internal to all structures. The initial observations in Houspect Report V250001 dated 6 August 2024, are provided followed by", bold: LATEST("sections") },
+    ]);
+    assert.match(p[2].text, /^This dilapidation report is the result of a visual inspection/);
+    assert.match(p[3].text, /For a full download of 120 photographs/);
+    assert.equal(p.length, 4);
   });
 
-  it("3rd inspection: the scope names both earlier reports, and drops the original's own update sentences", () => {
-    const original = {
+  it("without a report date, says that the date it has is the inspection's", () => {
+    const { reportDateText: _none, ...meta } = original.meta;
+    assert.match(w.scopeParagraphs({ ...original, meta }, 1, standard)[1].text, /in Houspect Report V250001, inspection date 30 July 2024, are provided followed by$/);
+  });
+
+  it("Public Assets: a post-project inspection, the areas as a list, the month of the prior report", () => {
+    const scope = [WORKS, "The scope for inspection is public assets including paths and kerbs to the following two areas:", "1. Part A: Frontage to project site", "2. Part B: Laneway", "This is a pre-project inspection."].join("\n");
+    const p = w.scopeParagraphs({ originalJobNo: "V230999", originalDateText: "Monday, 29 April 2024", meta: { reportDateText: "6 May 2024", scope } }, 5, { publicAssets: true, third: false });
+    assert.deepEqual(p.slice(0, 5), [
+      { text: WORKS },
+      { text: "This is a post-project inspection (refer pre-project Houspect report V230999). The scope for inspection is public assets including paths and kerbs to the following two areas:" },
+      { text: "1. Part A: Frontage to project site" },
+      { text: "2. Part B: Laneway" },
+      { text: "The initial observations in Houspect Report V230999 (May 2024) are provided followed by", bold: LATEST("locations") },
+    ]);
+    assert.deepEqual(w.siteImageLines("12 Example St"), ["Image of 12 Example St", "Inspector mark up of public assets inspection with indications of start-finish and directions of surveys.", "North is approximately to the top of the image."]);
+  });
+
+  it("3rd inspection: names both earlier reports, and drops the original's own update sentences", () => {
+    const second = {
       originalJobNo: "V240630", originalDateText: "Friday, 14 June 2024",
       meta: {
+        reportDateText: "20 June 2024",
         firstReport: { jobNo: "V230412", dateText: "27 March 2023" },
-        scope: "The project works are the North East Link, which is at the rear of the site of this inspection. The scope for inspection is external only to all areas. The initial observations in Houspect Report V230412 dated 27 March 2023, are provided followed by the latest inspection updates in bold. All new photographs have been provided.",
+        scope: `${WORKS} The scope for inspection is external only to all areas. The initial observations in Houspect Report V230412 dated 27 March 2023, are provided followed by the latest inspection updates in bold. All new photographs have been provided.`,
       },
     };
-    const v = w.templateVariant(original, "residential_house");
+    const v = w.templateVariant(second, "residential_house");
     assert.deepEqual(v, { publicAssets: false, third: true });
-    const p = w.scopeParagraphs(original, 40, v);
-    assert.deepEqual(p.slice(0, 3), [
-      "The project works are the North East Link, which is at the rear of the site of this inspection.",
-      "The scope for inspection is external only to all areas.",
-      "The initial observations in Houspect Report V230412, inspection date 27 March 2023, are provided, followed by the second inspection updates in Houspect Report V240630, inspection date 14 June 2024, in italics, followed by the latest inspection updates in bold. All new photographs have been provided. New observations are included at the relevant locations in the report.",
+    assert.deepEqual(w.scopeParagraphs(second, 40, v).slice(0, 2), [
+      { text: WORKS },
+      {
+        text: "The scope for inspection is external only to all areas. The initial observations in Houspect Report V230412, inspection date 27 March 2023, are provided, then the second inspection updates in Houspect Report V240630, inspection date 14 June 2024, in italics",
+        bold: `followed by ${LATEST("locations")}`,
+      },
     ]);
+    // What an uploaded 2nd report says of the first one is the date of its report, not of its inspection: it says which.
+    second.meta.firstReport = { jobNo: "V230412", reportDateText: "3 April 2023" };
+    assert.match(w.scopeParagraphs(second, 40, v)[1].text, /in Houspect Report V230412 dated 3 April 2023, are provided, then/);
     assert.equal(w.reportTitleFor(v), "Post Dilapidation Report");
     assert.equal(w.reportTitleFor({ publicAssets: true, third: false }), "Post Dilapidation Report - Public Assets");
+  });
+});
+
+describe("the 3rd inspection", () => {
+  it("the 2nd inspection's update stands between the initial wording and the new one", () => {
+    const third = { ...section, paragraphs: [{ ...section.paragraphs[0], priorUpdate: "No visible significant change. Please refer to Photographs 2772 to 2775." }] };
+    const m = w.sectionModel(third, { baselineSectionId: "s1", paragraphs: { p1: { status: "no_change" } } }, { third: true });
+    assert.equal(m.paragraphs[0].original, "The left-hand fence is constructed of metal sheets and is in satisfactory condition. Please refer to Photographs.", "its template keeps the reference");
+    assert.equal(m.paragraphs[0].prior, "No visible significant change.");
+    assert.match(w.sectionReportText(m), /satisfactory condition\. Please refer to Photographs\. No visible significant change\. No visible significant change\.$/);
+  });
+  it("each update starts with the date of its inspection, once", () => {
+    assert.equal(w.dated("Friday, 14 June 2024", "No change."), "14 June 2024. No change.");
+    assert.equal(w.dated("Friday, 14 June 2024", "27 March 2023. No change."), "27 March 2023. No change.");
+    assert.equal(w.dated(null, "No change."), "No change.");
   });
 });

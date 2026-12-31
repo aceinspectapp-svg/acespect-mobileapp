@@ -13,6 +13,7 @@ import type {
   QcProjectRow, QcSiteRow, QcTeamMember, QcTradeCategory, QcTradeCompanyRow, FieldData,
 } from "./qcTypes";
 import type { QcSpecPayload } from "./qcSpec";
+import type { OfficeDetails, OfficeKind } from "./officeJobs";
 
 /** How a photo prints: the standard grid, or alone on its own row at the page's width. */
 export type PhotoPrintSize = "standard" | "large";
@@ -495,6 +496,12 @@ export const api = {
     req<{ inspection: Inspection; revisions: { key: string; name: string; comment: string }[] }>(`/web/inspections/${id}/return-to-inspector`, { method: "POST", body: JSON.stringify({ reason }) }),
   /** An admin sends a returned inspection for review in its inspector's place, as the server holds it now. */
   moveToReview: (id: string) => req<{ inspection: Inspection }>(`/web/inspections/${id}/move-to-review`, { method: "POST" }).then((d) => d.inspection),
+  /** Admins, "New inspection" (officeJobs.ts): made and sent to its inspector; changed or cancelled until they have opened it. */
+  createOfficeJob: (input: OfficeKind & OfficeDetails) =>
+    req<{ inspection: Inspection }>("/web/inspections", { method: "POST", body: JSON.stringify({ ...input, stageId: input.stageId || null, date: input.date || null }) }).then((d) => d.inspection),
+  changeOfficeJob: (id: string, input: OfficeDetails) =>
+    req<{ inspection: Inspection }>(`/web/inspections/${id}/office-job`, { method: "PATCH", body: JSON.stringify({ ...input, date: input.date || null }) }).then((d) => d.inspection),
+  cancelOfficeJob: (id: string) => req<{ cancelled: boolean }>(`/web/inspections/${id}/office-job`, { method: "DELETE" }),
   /** "Send to…": who it can be sent to (active inspectors and reviewers), and sending it with a reason. */
   sendTargets: (id: string) => req<{ targets: import("./components/SendToDialog").SendTarget[] }>(`/web/inspections/${id}/send-targets`).then((d) => d.targets),
   sendTo: (id: string, userId: string, reason: string) =>
@@ -608,7 +615,8 @@ export const api = {
   }) =>
     req<{ inspectionId: string; status: string }>("/inspections/submit", {
       method: "POST",
-      body: JSON.stringify(input),
+      // Started on the website: not "Sent from phone", so it can also be continued on the phone.
+      body: JSON.stringify({ ...input, deviceId: "web" }),
     }),
 
   /**

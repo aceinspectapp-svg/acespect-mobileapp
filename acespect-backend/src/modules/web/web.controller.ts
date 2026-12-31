@@ -19,6 +19,7 @@ import { assignmentService } from './assignment.service';
 import { returnToInspector } from './returnToInspector.service';
 import { moveToReview } from './moveToReview.service';
 import { sendTargets, sendTo } from './sendTo.service';
+import { cancelOfficeInspection, changeOfficeInspection, createOfficeInspection } from './officeInspection.service';
 import { prepareReport, prepareReportAfterSectionApproval } from '../inspections/reportPrepare';
 import { personOf } from '../inspections/reportStart';
 
@@ -67,6 +68,21 @@ export const webController = {
       await audit({ category: 'web', action: 'inspection.view', inspectionId: id, jobNo: inspection.jobNo, target: { type: 'Inspection', id, label: inspection.jobNo } });
     }
     res.status(200).json({ inspection });
+  }),
+
+  /** "New inspection": the office makes one and sends it to its inspector. */
+  createOfficeInspection: asyncHandler(async (req: Request, res: Response) => {
+    const id = await createOfficeInspection(req.body, actorOf(req));
+    res.status(201).json({ inspection: await webService.getInspection(id, actorOf(req)) });
+  }),
+  changeOfficeInspection: asyncHandler(async (req: Request, res: Response) => {
+    const id = String(req.params.id ?? '');
+    await changeOfficeInspection(id, req.body, actorOf(req));
+    res.status(200).json({ inspection: await webService.getInspection(id, actorOf(req)) });
+  }),
+  cancelOfficeInspection: asyncHandler(async (req: Request, res: Response) => {
+    await cancelOfficeInspection(String(req.params.id ?? ''), actorOf(req));
+    res.status(200).json({ cancelled: true });
   }),
 
   listUsers: asyncHandler(async (req: Request, res: Response) => {

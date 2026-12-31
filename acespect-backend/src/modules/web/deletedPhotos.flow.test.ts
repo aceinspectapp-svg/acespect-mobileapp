@@ -98,8 +98,10 @@ test('a photo is deleted from the whole inspection, cannot be brought back by a 
     assert.equal([200, 200].join(), [await opens(one), await opens(turned)].join());
     const turnedFiles = await files();
     // ... and the office has made this inspection the original of a Post-dilapidation job.
-    const made = await call('admin', 'POST', '/post-dilapidation/originals/from-inspection', { inspectionId });
-    originalId = (made.body.original as { id: string } | undefined)?.id ?? (await prisma.baselineReport.findFirstOrThrow({ where: { sourceInspectionId: inspectionId } })).id;
+    const kitchen = { id: 'k', group: 'INTERNAL', title: 'Kitchen', notInspected: false, photos: [], pages: [], paragraphs: [{ id: 'k1', text: 'The kitchen.', kind: 'overview', photoRefs: [], photos: [turned, two].map((u) => ({ id: idOf(u), url: u, page: 0 })) }] };
+    const made = await call('admin', 'POST', '/post-dilapidation/originals/from-inspection', { inspectionId, report: { sections: [kitchen] } });
+    assert.equal(made.status, 201);
+    originalId = (made.body.original as { id: string }).id;
     const original = () => prisma.baselineReport.findUniqueOrThrow({ where: { id: originalId }, select: { sections: true, photoCount: true } });
     const originalStart = await original();
     assert.ok(JSON.stringify(originalStart.sections).includes(idOf(turned)));

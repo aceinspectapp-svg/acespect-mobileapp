@@ -7,9 +7,10 @@ const paragraph = z.object({
   id: z.string().min(1).max(100),
   text: text(20_000),
   priorUpdate: text(20_000).optional(),
-  kind: z.enum(['overview', 'item', 'not_inspected']),
+  kind: z.enum(['overview', 'item', 'not_inspected', 'info']),
+  page: z.number().int().min(1).max(10_000).optional(),
   photoRefs: z.array(z.string().max(500)).max(50).default([]),
-  photos: z.array(photo).max(500),
+  photos: z.array(photo).max(2000),
 });
 
 const section = z.object({
@@ -22,7 +23,7 @@ const section = z.object({
   photoRef: text(2000).optional(),
   obscuredBy: text(2000).optional(),
   notInspected: z.boolean().default(false),
-  photos: z.array(photo).max(500),
+  photos: z.array(photo).max(2000),
   paragraphs: z.array(paragraph).max(300),
   pages: z.array(z.number().int().min(0)).max(1000).default([]),
 });
@@ -34,8 +35,10 @@ const meta = z.object({
   descriptionOverview: text(20_000).optional(),
   scope: text(20_000).optional(),
   totalPhotosQuoted: z.number().int().min(0).optional(),
-  firstReport: z.object({ jobNo: text(100).optional(), dateText: text(200).optional() }).optional(),
+  firstReport: z.object({ jobNo: text(100).optional(), dateText: text(200).optional(), reportDateText: text(200).optional() }).optional(),
   descriptionPriorUpdate: text(20_000).optional(),
+  reportDateText: text(200).optional(),
+  siteImages: z.array(photo).max(20).optional(),
 });
 
 const nullableText = (max: number) => z.string().trim().max(max).nullable().optional();
@@ -52,10 +55,15 @@ export const baselineUpdateSchema = z.object({
   checked: z.boolean().optional(),
 });
 
-export const fromInspectionSchema = z.object({ inspectionId: z.string().uuid() });
+/** The new inspection a prior report is brought in for ("New inspection"): with the file, or in the body. */
+export const newJobSchema = z.object({ jobNo: z.string().trim().max(100).optional(), propertyType: z.string().trim().max(100).optional() });
+
+/** `report`: what the inspection's report says, as the website reads it from its report page. Asked for by the service, with a message. */
+export const fromInspectionSchema = newJobSchema.extend({ inspectionId: z.string().uuid(), report: baselineUpdateSchema.omit({ checked: true }).optional() });
+export const fromReportSchema = newJobSchema.extend({ reportId: z.string().uuid() });
 
 export const createJobSchema = z.object({
   inspectorId: z.string().uuid(),
-  jobNo: z.string().trim().min(1, 'Enter the new job number').max(100),
+  jobNo: z.string().trim().min(1, 'Enter the job number').max(100),
   propertyType: z.string().trim().max(100).optional(),
 });

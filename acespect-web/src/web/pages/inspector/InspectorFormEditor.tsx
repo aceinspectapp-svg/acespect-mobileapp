@@ -25,6 +25,11 @@ import type { FormSection } from "../../mockData";
 import { inspectionIdFromTitle, propertyIdFromTitle } from "../../constants/inspectionData";
 import { reportProfileOf } from "../../wording/profile";
 import { api } from "../../api";
+import { isStarted, missingSections, sectionsWithMissing } from "../../missingSections";
+import { useInspectionOriginal } from "../../postdilap/PostDilapReport";
+import { isPostDilapKey } from "../../postdilap/wording";
+import { MissingSectionsDialog } from "../../components/MissingSectionsDialog";
+import { hasNoDateYet, oneLineAddress } from "../../officeJobs";
 
 // Sections are deleted + recreated wholesale on every draft save (see
 // inspections.service.ts `update`), so `section.id` is a new DB row id after
@@ -80,13 +85,28 @@ export function InspectorFormEditor() {
   // e.g. extra shots from an external camera), as edited here. Overrides
   // section.photos the same way answerEdits overrides section.answers.
   const [photoEdits, setPhotoEdits] = useState<Record<string, string[]>>({});
+  // The sections named in the "not started" question before sending; null = not asked.
+  const [askMissing, setAskMissing] = useState<string[] | null>(null);
 
   // Passed to another inspector with "Send to…": only they change it meanwhile; this inspector (who did it) reads it.
   const passedOn = !!inspection?.withInspectorId && inspection.withInspectorId !== currentUser?.id;
   const sentToMe = !!inspection?.withInspectorId && inspection.withInspectorId === currentUser?.id;
   const isDraft = inspection?.status === "draft" && !passedOn;
   const isCompleted = inspection ? (inspection.status === "approved" || inspection.status === "in-review") : false;
-  const selectedSection = inspection?.sections.find(s => sectionKeyOf(s) === selectedSectionKey) ?? null;
+  // The stored sections, plus (while it is a draft) each one this report type should have that was never started, in its place. Those are
+  // saved only once something is answered in them.
+  const { original, error: originalError } = useInspectionOriginal(inspection);
+  const withEdits = (s: FormSection): FormSection => ({ ...s, answers: answerEdits[sectionKeyOf(s)] ?? s.answers, photos: photoEdits[sectionKeyOf(s)] ?? s.photos });
+  const listed: { section: FormSection; stored: boolean }[] = !inspection ? []
+    : inspection.status !== "draft" ? inspection.sections.map((section) => ({ section, stored: true }))
+    : sectionsWithMissing({ ...inspection, sections: inspection.sections.map(withEdits) }, original)
+        .map((x) => ({ ...x, section: (x.stored && inspection.sections.find((s) => s.id === x.section.id)) || x.section }));
+  /** Not in the inspection yet, but something has been answered in it here: the next save adds it. */
+  const isBeingAdded = (x: { section: FormSection; stored: boolean }) => !x.stored && isStarted(withEdits(x.section));
+  const missing = inspection?.status === "draft"
+    ? missingSections({ ...inspection, sections: listed.filter((x) => x.stored || isBeingAdded(x)).map((x) => withEdits(x.section)) }, original) : [];
+  const isMissing = (section: FormSection) => missing.some((m) => m.key === sectionKeyOf(section));
+  const selectedSection = listed.find((x) => sectionKeyOf(x.section) === selectedSectionKey)?.section ?? null;
 
   // A different inspection loaded (or none) -- drop any unsaved edits so
   // they can't bleed from one job into another.
@@ -95,6 +115,7 @@ export function InspectorFormEditor() {
     setAnswerEdits({});
     setShowMissing(false);
     setPhotoEdits({});
+    setAskMissing(null);
   }, [id]);
 
   // The form with the rules it had when this inspection was filled in (constructionAge.ts).
@@ -121,6 +142,8 @@ export function InspectorFormEditor() {
   // on the section's row and, with red outlines, in its detail panel so an
   // admin can tell the inspector what to finish instead of just "Pending".
   function isSectionPending(section: FormSection): boolean {
+    // One not in the inspection yet reads "Not started", with no list of its questions, until something is answered in it.
+    if (listed.some((x) => x.section === section && !x.stored && !isBeingAdded(x))) return false;
     return isDraft && !readsComplete(section);
   }
   // A section reads Complete when the app saved it complete -- or when its saved answers meet every rule. The second covers a draft the
@@ -143,7 +166,7 @@ export function InspectorFormEditor() {
   // on mobile instead of a flat one-line-per-key summary.
   useEffect(() => {
     if (!inspection) return;
-    const keys = Array.from(new Set(inspection.sections.map(s => s.key ?? s.id)));
+    const keys = Array.from(new Set(listed.map(x => sectionKeyOf(x.section))));
     const missing = keys.filter(k => !(k in templates));
     if (missing.length === 0) return;
     let cancelled = false;
@@ -160,7 +183,7 @@ export function InspectorFormEditor() {
       });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inspection]);
+  }, [inspection, listed.map((x) => sectionKeyOf(x.section)).join()]);
 
   // Autosave: any unsaved answer/photo edit is written to the server ~1s
   // after the inspector stops typing/uploading, so a reload (or navigating
@@ -198,7 +221,7 @@ export function InspectorFormEditor() {
 
   function setAnswer(sectionKey: string, key: string, value: AnswerValue) {
     setAnswerEdits(prev => {
-      const section = inspection!.sections.find(s => sectionKeyOf(s) === sectionKey);
+      const section = listed.find(x => sectionKeyOf(x.section) === sectionKey)?.section;
       const next = { ...(prev[sectionKey] ?? ((section?.answers as AnswerTree | undefined) ?? {})), [key]: value };
       const template = templates[sectionKey];
       // "Any damage / defects?" follows the condition (defectQuestion.ts).
@@ -215,7 +238,7 @@ export function InspectorFormEditor() {
   // from its (possibly just-edited) answers, so the report view and the
   // damages list never drift out of sync with what was edited here.
   function buildSectionsPayload() {
-    return inspection!.sections.map((s, idx) => {
+    return listed.filter((x) => x.stored || isBeingAdded(x)).map(({ section: s }, idx) => {
       const sKey = sectionKeyOf(s);
       const template = templates[sKey];
       const answers = answerEdits[sKey] ?? (s.answers as AnswerTree | null | undefined) ?? undefined;
@@ -321,12 +344,16 @@ export function InspectorFormEditor() {
 
   async function handleSubmit() {
     if (!isDraft) return;
+    if (original === undefined) {
+      setSaveError("The original report is still loading. Try again in a moment.");
+      return;
+    }
 
     // Same block mobile applies before letting the inspector leave a section
     // incomplete -- here, before Submit instead. Missing template (legacy/
     // custom sections) never blocks; only sections with an actual template
     // to validate against.
-    const incomplete = inspection!.sections.filter((s) => !isSectionComplete(s));
+    const incomplete = listed.filter((x) => x.stored || isBeingAdded(x)).map((x) => x.section).filter((s) => !isSectionComplete(s));
     if (incomplete.length > 0) {
       setShowMissing(true);
       setSelectedSectionKey(sectionKeyOf(incomplete[0]));
@@ -336,7 +363,22 @@ export function InspectorFormEditor() {
       return;
     }
 
+    // Whole sections with nothing in them: named, and sent without them only when the inspector says so.
+    if (missing.length > 0 || originalError) {
+      setAskMissing(missing.map((m) => m.name));
+      return;
+    }
     if (!window.confirm("Send this inspection for review? You will not be able to edit it afterwards.")) return;
+    await sendForReview();
+  }
+
+  function goBackToMissing() {
+    setAskMissing(null);
+    if (missing[0]) setSelectedSectionKey(missing[0].key);
+  }
+
+  async function sendForReview() {
+    setAskMissing(null);
     const ok = await saveDraft();
     if (!ok) return;
     setBusy(true);
@@ -374,8 +416,18 @@ export function InspectorFormEditor() {
     </div>
   );
 
+  /** The pill on a section's row and on its panel. */
+  const sectionPill = (section: FormSection) => {
+    // Once the inspection itself has been submitted, every section reads as Complete regardless of its own stored status -- "Pending"
+    // only means anything while the inspector is still actively drafting.
+    const [label, background, color] = isMissing(section) ? ["Not started", "#fef3c7", "#b45309"]
+      : !isDraft || readsComplete(section) ? ["Complete", "#dcfce7", "#15803d"] : ["Pending", "#f1f5f9", "#64748b"];
+    return <span style={{ fontSize: "10px", fontWeight: 700, padding: "3px 8px", borderRadius: "10px", background, color, whiteSpace: "nowrap" }}>{label}</span>;
+  };
+
   return (
     <div style={{ fontFamily: "Inter, -apple-system, sans-serif", height: "calc(100vh - 56px)", display: "flex", flexDirection: "column", background: "#f5f6fa" }}>
+      {askMissing && <MissingSectionsDialog names={askMissing} notChecked={!!originalError} onSendAnyway={sendForReview} onClose={goBackToMissing} />}
       {/* Header */}
       <div style={{ background: "white", borderBottom: "1px solid #e5e7eb", padding: "14px 24px", display: "flex", alignItems: "center", gap: "16px", flexShrink: 0 }}>
         <button
@@ -387,13 +439,13 @@ export function InspectorFormEditor() {
         <div style={{ flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <h2 style={{ fontSize: "16px", fontWeight: 700, color: "#1a2a4a", margin: 0 }}>
-              {inspection.address}, {inspection.suburb}
+              {oneLineAddress(inspection)}
             </h2>
             <StatusBadge label={sc.label} color={sc.color} bg={sc.bg} />
             <AuditHistoryButton inspectionId={inspection.id} jobNo={inspection.jobNo} />
           </div>
           <p style={{ fontSize: "12px", color: "#94a3b8", margin: "2px 0 0" }}>
-            Job No. {inspection.jobNo} · {inspection.type} · {inspection.date}
+            Job No. {inspection.jobNo} · {inspection.type} · {hasNoDateYet(inspection) ? "No date yet" : inspection.date}
             {isDraft && (
               <span style={{ marginLeft: "10px", color: busy ? "#2563eb" : hasPendingEdits ? "#b45309" : "#16a34a", fontWeight: 600 }}>
                 {busy ? "· Saving…" : hasPendingEdits ? "· Unsaved changes" : "· All changes saved"}
@@ -466,20 +518,20 @@ export function InspectorFormEditor() {
               )}
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              {inspection.sections.length === 0 ? (
+              {listed.length === 0 ? (
                 <div style={{ background: "white", borderRadius: "12px", border: "1px solid #e5e7eb", boxShadow: "0 1px 4px rgba(0,0,0,0.04)", padding: "40px", textAlign: "center" }}>
                   <p style={{ fontSize: "14px", color: "#94a3b8", margin: 0 }}>No sections recorded yet.</p>
                   <p style={{ fontSize: "12px", color: "#94a3b8", margin: "6px 0 0" }}>Use the mobile app to fill in inspection sections.</p>
                 </div>
               ) : (
-                inspection.sections.map((section, idx) => {
+                listed.map(({ section, stored }, idx) => {
                   const sKey = sectionKeyOf(section);
                   const isActive = selectedSectionKey === sKey;
                   // Red outline once the inspector has tried to Submit and
                   // this section is one of the ones still blocking it --
                   // the same "highlight what's incomplete" treatment mobile
                   // gives at its own Continue point.
-                  const flagged = isDraft && showMissing && !isSectionComplete(section);
+                  const flagged = isDraft && showMissing && stored && !isSectionComplete(section);
                   return (
                     <button
                       key={sKey}
@@ -504,7 +556,7 @@ export function InspectorFormEditor() {
                           {idx + 1}. {section.name}
                         </p>
                         <p style={{ fontSize: "11px", color: "#94a3b8", margin: "2px 0 0" }}>
-                          {section.damages.length > 0 ? `${section.damages.length} damage record${section.damages.length > 1 ? "s" : ""}` : "No damage recorded"}
+                          {isMissing(section) ? "Nothing filled in yet" : section.damages.length > 0 ? `${section.damages.length} damage record${section.damages.length > 1 ? "s" : ""}` : "No damage recorded"}
                           {section.photos.length > 0 ? ` · ${section.photos.length} photos` : ""}
                         </p>
                         {(() => {
@@ -519,13 +571,7 @@ export function InspectorFormEditor() {
                           );
                         })()}
                       </div>
-                      {/* Once the inspection itself has been submitted, every
-                          section reads as Complete regardless of its own
-                          stored status -- "Pending" only means anything while
-                          the inspector is still actively drafting. */}
-                      <span style={{ fontSize: "10px", fontWeight: 700, padding: "3px 8px", borderRadius: "10px", background: (!isDraft || readsComplete(section)) ? "#dcfce7" : "#f1f5f9", color: (!isDraft || readsComplete(section)) ? "#15803d" : "#64748b" }}>
-                        {(!isDraft || readsComplete(section)) ? "Complete" : "Pending"}
-                      </span>
+                      {sectionPill(section)}
                       <span style={{ fontSize: "16px", color: isActive ? "#2563eb" : "#d1d5db", transform: isActive ? "rotate(90deg)" : "none", transition: "transform 0.15s" }}>›</span>
                     </button>
                   );
@@ -550,11 +596,9 @@ export function InspectorFormEditor() {
                         <span style={{ fontSize: "20px" }}>{selectedSection.icon}</span>
                         <div style={{ flex: 1 }}>
                           <h4 style={{ fontSize: "13px", fontWeight: 700, color: "#1a2a4a", margin: 0 }}>{selectedSection.name}</h4>
-                          <p style={{ fontSize: "11px", color: "#94a3b8", margin: "2px 0 0" }}>Inspector's recorded data</p>
+                          <p style={{ fontSize: "11px", color: "#94a3b8", margin: "2px 0 0" }}>{isMissing(selectedSection) ? "Nothing filled in yet" : "Inspector's recorded data"}</p>
                         </div>
-                        <span style={{ fontSize: "10px", fontWeight: 700, padding: "3px 8px", borderRadius: "10px", background: (!isDraft || readsComplete(selectedSection)) ? "#dcfce7" : "#f1f5f9", color: (!isDraft || readsComplete(selectedSection)) ? "#15803d" : "#64748b" }}>
-                          {(!isDraft || readsComplete(selectedSection)) ? "Complete" : "Pending"}
-                        </span>
+                        {sectionPill(selectedSection)}
                       </div>
                       {template ? (
                         <div style={{ padding: "16px 18px" }}>
@@ -597,6 +641,10 @@ export function InspectorFormEditor() {
                             </AreaContext.Provider>
                           </PhotoUploadContext.Provider>
                         </div>
+                      ) : isMissing(selectedSection) ? (
+                        <p style={{ fontSize: "12px", color: "#64748b", margin: 0, padding: "16px 18px" }}>
+                          {template === undefined && !isPostDilapKey(selectedKey) ? "Loading the form…" : "This section can only be filled in on the phone app."}
+                        </p>
                       ) : (
                         // No template for this section key (legacy/custom data) —
                         // fall back to the flat report fields, still better than nothing.
@@ -631,7 +679,8 @@ export function InspectorFormEditor() {
                         ))}
                       </div>
                     )}
-                    <AdditionalPhotosCard
+                    {/* A section only the phone can fill in is not begun here with a photo alone: it would no longer read as not started. */}
+                    {(template || !isMissing(selectedSection)) && <AdditionalPhotosCard
                       photos={photoEdits[selectedKey] ?? selectedSection.photos}
                       savedPhotos={selectedSection.photos}
                       sectionId={selectedSection.id}
@@ -639,7 +688,7 @@ export function InspectorFormEditor() {
                       sectionKey={selectedKey}
                       readOnly={!isDraft}
                       onChange={(photos) => setSectionPhotos(selectedKey, photos)}
-                    />
+                    />}
                   </>
                 );
               })()
@@ -677,8 +726,8 @@ export function InspectorFormEditor() {
               <h4 style={{ fontSize: "13px", fontWeight: 700, color: "#1a2a4a", margin: "0 0 12px" }}>Job Details</h4>
               {[
                 ["Client", inspection.client],
-                ["Address", `${inspection.address}, ${inspection.suburb}`],
-                ["Date", inspection.date],
+                ["Address", oneLineAddress(inspection)],
+                ["Date", hasNoDateYet(inspection) ? "Not set" : inspection.date],
                 ["Type", inspection.type],
                 ["Progress", `${inspection.overallProgress}%`],
                 ["Status", sc.label],
@@ -690,7 +739,7 @@ export function InspectorFormEditor() {
               ))}
             </div>
 
-            {!selectedSection && inspection.sections.length > 0 && (
+            {!selectedSection && listed.length > 0 && (
               <p style={{ fontSize: "12px", color: "#94a3b8", textAlign: "center", margin: 0 }}>
                 ← Click any section to view its details
               </p>

@@ -65,7 +65,19 @@ export function fileKind(buf: Buffer, name: string): 'pdf' | 'docx' | 'doc' | nu
   return null;
 }
 
-async function create(input: { target: string; clientText?: string }, file: { buffer: Buffer; originalname: string } | undefined, actor: Actor) {
+/**
+ * The job the office has just made for this stage ("New inspection", web/officeInspection.service.ts), when the report is uploaded for it: it
+ * is tied to that job at once, so its inspector is not asked "is this your job?". They get it once the office has checked it.
+ */
+async function jobFor(inspectionId: string, target: PreviousStageTarget): Promise<{ linkedInspectionId: string; linkedInspectorId: string; linkedAt: Date }> {
+  const job = await prisma.inspection.findUnique({ where: { id: inspectionId }, select: { status: true, preparedById: true, inspectorId: true, sections: { where: { key: 'job-info' }, select: { answers: true } } } });
+  if (!job || !job.preparedById || job.status !== 'DRAFT') throw ApiError.badRequest('The report can only be added to an inspection the office has just made');
+  if ((job.sections[0]?.answers as { constructionStage?: unknown } | null | undefined)?.constructionStage !== target) throw ApiError.badRequest('That inspection is for another construction stage');
+  if (await prisma.previousStageReport.findUnique({ where: { linkedInspectionId: inspectionId }, select: { id: true } })) throw ApiError.conflict('This inspection already has previous stage details');
+  return { linkedInspectionId: inspectionId, linkedInspectorId: job.inspectorId, linkedAt: new Date() };
+}
+
+async function create(input: { target: string; clientText?: string; inspectionId?: string }, file: { buffer: Buffer; originalname: string } | undefined, actor: Actor) {
   if (!isTarget(input.target)) throw ApiError.badRequest('Choose the construction stage this report is for');
   const clientText = (input.clientText ?? '').trim();
   if (!file && !clientText) throw ApiError.badRequest("Upload the previous stage's report, or paste the client's issues");
@@ -77,8 +89,10 @@ async function create(input: { target: string; clientText?: string }, file: { bu
     if (!k) throw ApiError.badRequest('Upload the report as a Word (.docx) file or a PDF');
     kind = k;
   }
+  const link = input.inspectionId ? await jobFor(input.inspectionId, input.target) : {};
   const row = await prisma.previousStageReport.create({
     data: {
+      ...link,
       target: input.target,
       status: file ? 'processing' : 'draft',
       fileName: file ? file.originalname.slice(0, 200) : null,
@@ -88,7 +102,7 @@ async function create(input: { target: string; clientText?: string }, file: { bu
       createdById: actor.id,
     },
   });
-  void audit({ category: 'web', actor, action: 'previous_stage.uploaded', target: { type: 'previous_stage_report', id: row.id }, message: `Previous stage details added for ${input.target}${file ? `: ${row.fileName}` : ' (client issues only)'}` });
+  void audit({ category: 'web', actor, action: 'previous_stage.uploaded', target: { type: 'previous_stage_report', id: row.id }, ...(input.inspectionId ? { inspectionId: input.inspectionId } : {}), message: `Previous stage details added for ${input.target}${file ? `: ${row.fileName}` : ' (client issues only)'}` });
   if (file && kind) reading = reading.then(() => readReport(row.id, file.buffer, kind!)).catch(() => undefined);
   return summary(row);
 }

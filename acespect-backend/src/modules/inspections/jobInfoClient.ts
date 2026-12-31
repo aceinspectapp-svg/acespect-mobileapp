@@ -28,3 +28,22 @@ export async function syncClientFromJobInfo(tx: Prisma.TransactionClient, inspec
   if (!typed) return;
   await tx.inspection.updateMany({ where: { id: inspectionId, NOT: { client: typed } }, data: { client: typed } });
 }
+
+/**
+ * The same for the job number, address and inspection date of an inspection the office made (web/officeInspection.service.ts), after its
+ * inspector saved Job Information on the website: what they put right there, or the date the office left for them, is what the lists and
+ * the report show. (The phone sends these with every save. One started on the website keeps what was typed when it was started, whose
+ * suburb is on its own.) An empty answer says nothing.
+ */
+export async function syncJobFromJobInfo(tx: Prisma.TransactionClient, inspectionId: string): Promise<void> {
+  const jobInfo = await tx.section.findFirst({ where: { inspectionId, key: { startsWith: 'job-info' } }, select: { answers: true } });
+  const answers = (jobInfo?.answers ?? {}) as Record<string, unknown>;
+  const typed = (key: string) => (typeof answers[key] === 'string' ? (answers[key] as string).trim() : '');
+  const day = typed('inspectionDate');
+  const data = {
+    ...(typed('jobNumber') ? { jobNo: typed('jobNumber') } : {}),
+    ...(typed('inspectionAddress') ? { address: typed('inspectionAddress') } : {}),
+    ...(/^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day)) ? { date: new Date(day) } : {}),
+  };
+  if (Object.keys(data).length) await tx.inspection.update({ where: { id: inspectionId }, data });
+}
