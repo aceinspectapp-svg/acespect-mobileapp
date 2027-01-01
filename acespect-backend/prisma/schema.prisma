@@ -184,10 +184,10 @@ model RefreshToken {
   @@map("refresh_tokens")
 }
 
-// ───────────────────────── Inspection + AI review pipeline ─────────────────────────
-// A submitted inspection is reviewed asynchronously by a multi-agent worker
-// (form ∥ photo → risk → summary). The queue/worker lives in the app; the agents
-// run in a separate Python LangGraph service the worker calls over HTTP.
+// ───────────────────────── Inspection + review queue ─────────────────────────
+// A submitted inspection gets a ReviewJob; the queue and its worker live in the
+// app. No automatic check is connected: the worker only marks the job DONE.
+// AgentResult and ReviewSummary are no longer written and keep their older rows.
 
 enum ReviewStatus {
   QUEUED
@@ -219,8 +219,8 @@ enum DecisionKind {
 }
 
 /// A building inspection. Inspectors fill it (mobile) section by section;
-/// reviewers act on it (web) per-section. `payload`/`photos` are legacy slots
-/// kept for the AI pipeline; the structured form lives in `sections`.
+/// reviewers act on it (web) per-section. `payload`/`photos` are legacy slots;
+/// the structured form lives in `sections`.
 model Inspection {
   id              String           @id @default(uuid())
   jobNo           String?

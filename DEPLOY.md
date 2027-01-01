@@ -75,7 +75,7 @@ Stack: **Railway** (backend API + Postgres) · **Vercel** (web) · **EAS** (Andr
    - `https://<backend>/health` → `{"status":"ok"}`
    - Railway → service → **Logs** → on boot you should see `✅ Database connected` and `✅ Photo storage ready (bucket "inspection-photos")`. If you instead see `⚠️ Photo storage disabled`, the Supabase vars are missing/wrong — fix and redeploy.
 
-**Review worker** (processes the AI review queue — needed so submitted inspections get reviewed, not just stored): add a **second service** from the same repo, Root Directory `acespect-backend`, **Start Command** `node dist/worker/index.js`, same Variables. (AI itself is optional: leave `AI_SERVICE_URL` empty → the worker simulates the review instead of calling a real AI service.)
+**Review worker** (works through the queue of submitted inspections; the API already runs it itself, so this is optional): add a **second service** from the same repo, Root Directory `acespect-backend`, **Start Command** `node dist/worker/index.js`, same Variables.
 
 ---
 
@@ -116,7 +116,6 @@ Stack: **Railway** (backend API + Postgres) · **Vercel** (web) · **EAS** (Andr
 | `EGNYTE_ROOT_FOLDER` | ✅ | `/Shared/Inspection Photos` — auto-created on boot if missing |
 | `PUBLIC_BASE_URL` | ✅ | this backend's own public URL — used to build the /api/v1/media proxy links returned for uploaded photos |
 | `CORS_ORIGIN` | recommended | set to the Vercel URL |
-| `AI_SERVICE_URL` | optional | empty → worker simulates review |
 | `PORT` | auto | Railway sets it; app defaults 4000 |
 
 ## Deploy order recap

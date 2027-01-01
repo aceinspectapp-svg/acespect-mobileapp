@@ -56,7 +56,7 @@ const ownerIdSchema = z.string().trim().min(1).max(64).optional();
 
 /**
  * Structured inspection submission from the mobile app. Top-level job fields +
- * the filled sections. `payload` is kept optional for the AI review pipeline.
+ * the filled sections. `payload` is a legacy slot, kept optional.
  */
 /**
  * One finished (or partly finished) section, saved to the server while the inspector is still working, so the server already holds

@@ -25,7 +25,7 @@ export default function InspectionsPage() {
       <TopBar />
       <div className="container">
         <h1 className="page-title">Submitted inspections</h1>
-        <p className="page-sub">AI review runs automatically on submission. Approve, edit, or reject each summary.</p>
+        <p className="page-sub">No automatic review runs any more. Older inspections still show theirs: approve, edit, or reject each summary.</p>
         {error && <div className="error">{error}</div>}
         <div className="card" style={{ padding: 0, overflow: "hidden" }}>
           <table>

@@ -31,7 +31,7 @@ export { sectionCreateData } from './sectionCreateData';
  * Persist an inspection from the mobile app as a DRAFT owned by the inspector.
  * It deliberately does NOT go to a reviewer yet: the inspector reviews it on
  * their dashboard, edits anything that needs correcting, then calls `finalize`,
- * which is what assigns a reviewer and enqueues the AI review. (Before, submit
+ * which is what assigns a reviewer and enqueues the review job. (Before, submit
  * went straight to SUBMITTED and into the review queue, leaving no chance to
  * correct a mistake.)
  */
@@ -378,8 +378,8 @@ export async function queueReview(inspection: { id: string; version: number }) {
 }
 
 /**
- * Finalize a draft: mark it SUBMITTED (unassigned -- any reviewer can take it) and enqueue the async
- * multi-agent review. This is the point of no return for the inspector -- after
+ * Finalize a draft: mark it SUBMITTED (unassigned -- any reviewer can take it) and enqueue its
+ * review job. This is the point of no return for the inspector -- after
  * this the inspection is in the reviewer's queue and no longer editable.
  */
 async function finalize(id: string, inspectorId: string) {

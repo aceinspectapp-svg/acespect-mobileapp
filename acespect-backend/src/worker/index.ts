@@ -6,7 +6,7 @@ import { processReview } from './reviewProcessor';
 /**
  * Registers the review worker on the pg-boss queue. Called in-process by the
  * API (server.ts) or by the standalone entry below (`npm run start:worker`),
- * so AI/queue load can still be split into its own process when needed.
+ * so queue load can still be split into its own process when needed.
  * pg-boss v11 has no concurrency option, so concurrency is N parallel workers
  * that each take one job at a time.
  */
@@ -30,10 +30,7 @@ export async function startReviewWorker(): Promise<void> {
   }
 
   // eslint-disable-next-line no-console
-  console.log(
-    `🤖 review worker ready (concurrency ${env.REVIEW_QUEUE_CONCURRENCY}, ` +
-      `AI ${env.AI_SERVICE_URL ? env.AI_SERVICE_URL : 'SIMULATED'})`,
-  );
+  console.log(`✅ Review worker ready (concurrency ${env.REVIEW_QUEUE_CONCURRENCY})`);
 }
 
 /** Standalone worker process. Run separately from the API (`npm run dev:worker`). */

@@ -6,6 +6,9 @@ AI review status and risk score, open a detail view of the per-agent findings +
 summary, and approve / edit / reject each summary (the human-in-the-loop step —
 AI output is advisory).
 
+No automatic review runs any more: new inspections have no summary, risk score or
+findings here. Older ones keep theirs.
+
 ## Run
 
 ```bash

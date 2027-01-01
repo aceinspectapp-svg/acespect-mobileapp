@@ -170,7 +170,7 @@ export default function InspectionDetailPage() {
               {editing ? (
                 <textarea rows={4} value={editText} onChange={(e) => setEditText(e.target.value)} />
               ) : (
-                <p style={{ marginTop: 4 }}>{summary?.summaryText ?? <span className="muted">No summary yet — review still running.</span>}</p>
+                <p style={{ marginTop: 4 }}>{summary?.summaryText ?? <span className="muted">No summary — no automatic review runs any more.</span>}</p>
               )}
             </div>
             <div style={{ textAlign: "center", minWidth: 90 }}>
@@ -227,7 +227,7 @@ export default function InspectionDetailPage() {
                 {r ? (
                   <pre className="json">{JSON.stringify(r.output, null, 2)}</pre>
                 ) : (
-                  <span className="muted">pending…</span>
+                  <span className="muted">none</span>
                 )}
               </div>
             );
