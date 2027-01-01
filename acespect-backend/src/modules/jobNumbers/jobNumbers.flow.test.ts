@@ -1,5 +1,5 @@
 /**
- * Points 20 and 21: a job number that has been used is shown and refused, and may be used again once another admin approves it. Through the real
+ * A job number that has been used is shown and refused, and may be used again once another admin approves it. Through the real
  * app (routes, sign-in, roles, Prisma, audit trail, mail outbox) against a real local PostgreSQL database. Skipped unless TEST_DATABASE_URL
  * points at a scratch database that has had `prisma migrate deploy` run on it. It makes its own users, inspections and prior reports, and
  * removes them afterwards.

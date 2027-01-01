@@ -46,6 +46,7 @@ export function AdminInspections() {
   const [adding, setAdding] = useState(false);
   // One the office made and its inspector has not started yet: it is being changed.
   const [changing, setChanging] = useState<(typeof INSPECTIONS)[number] | null>(null);
+  const canChange = (i: (typeof INSPECTIONS)[number]) => canChangeOfficeJob(i) || canChangePostType(i);
   // What was just done on the page this one was opened from ("V261204 was sent to ..."), until it is closed or the list is left.
   const told = (here.state as { notice?: string } | null)?.notice;
   const [notice, setNotice] = useState<string | null>(told ?? null);
@@ -220,10 +221,11 @@ export function AdminInspections() {
                 key={ins.id}
                 style={{
                   borderBottom: isLast ? "none" : "1px solid #f1f5f9",
-                  cursor: opens(ins) ? "pointer" : "default",
+                  cursor: opens(ins) || canChange(ins) ? "pointer" : "default",
                 }}
                 data-preparing={ins.preparing}
-                onClick={() => open(ins)}
+                // Who may not open it (Client Services) changes it, as long as it can be: on most screens its button is out of sight, to the right.
+                onClick={() => (opens(ins) ? open(ins) : canChange(ins) && setChanging(ins))}
                 onMouseEnter={(e) =>
                   (e.currentTarget.style.background = "#f8fafc")
                 }

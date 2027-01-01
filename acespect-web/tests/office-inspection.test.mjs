@@ -241,9 +241,9 @@ describe("Client Services", () => {
     const services = as(office, draw);
     assert.match(services.page, /data-new-inspection=""/);
     assert.ok(services.page.includes('href="/admin/inspections/prior-report/p1"'), "the prior report of one that was sent");
-    //                                         View   Change  the line opens  Assign
+    //                                         View   Change  the line opens something  Assign
     assert.deepEqual(admin.lines, { "VIC-6": [true, false, true, false], "VIC-261204": [true, true, true, false], "VIC-4": [true, false, true, true], "VIC-5": [true, true, true, false] });
-    assert.deepEqual(services.lines, { "VIC-6": [true, false, true, false], "VIC-261204": [false, true, false, false], "VIC-4": [false, false, false, false], "VIC-5": [false, true, false, false] });
+    assert.deepEqual(services.lines, { "VIC-6": [true, false, true, false], "VIC-261204": [false, true, true, false], "VIC-4": [false, false, false, false], "VIC-5": [false, true, true, false] }, "one they may change opens the window for that");
     globalThis.__officeInspection.preparing = [];
   });
   it("is given by an admin, on both pages that add people", () => {

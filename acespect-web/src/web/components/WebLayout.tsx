@@ -205,7 +205,7 @@ export function PageShell({ title, subtitle, actions, children }: {
 }) {
   return (
     <div style={{ padding: "28px 32px" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "24px" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", marginBottom: "24px" }}>
         <div>
           <h1 style={{ fontSize: "20px", fontWeight: 700, color: "#1a2a4a", margin: 0 }}>{title}</h1>
           {subtitle && <p style={{ fontSize: "13px", color: "#94a3b8", margin: "4px 0 0" }}>{subtitle}</p>}

@@ -75,10 +75,11 @@ export function NumberRequests({ requests, reload, onDone }: { requests: NumberR
                 {!!r.places?.length && <span style={{ display: "block", marginTop: "6px", color: "#64748b" }}>It is used in:<NumberPlaces places={r.places} /></span>}
               </>
             ) : r.status === "approved" ? (
-              <>{r.decidedBy} approved <b>{r.jobNo}</b> for {jobOf(r)}{r.note ? `: “${r.note}”` : ""}. {approved(r)} {r.kind === "post" && r.reportId && <Link to={priorReportPath(r.reportId)} state={{ back: here.pathname + here.search }} style={{ color: "#2563eb", fontWeight: 600 }}>Open its page</Link>}</>
+              <>{r.decidedBy} approved <b>{r.jobNo}</b> for {jobOf(r)}. {approved(r)} {r.kind === "post" && r.reportId && <Link to={priorReportPath(r.reportId)} state={{ back: here.pathname + here.search }} style={{ color: "#2563eb", fontWeight: 600 }}>Open its page</Link>}</>
             ) : (
-              <>{r.decidedBy} declined <b>{r.jobNo}</b> for {jobOf(r)}{r.note ? `: “${r.note}”` : "."} {r.kind === "new" ? "The job was not made." : r.kind === "change" ? "The job was not changed." : ""}</>
+              <>{r.decidedBy} declined <b>{r.jobNo}</b> for {jobOf(r)}.{r.kind === "new" ? " The job was not made." : r.kind === "change" ? " The job was not changed." : ""}</>
             )}
+            {r.status !== "pending" && r.note && <span style={{ display: "block" }}>Reason: {r.note}</span>}
             {problem?.id === r.id && !declining && <Problem>{problem.text}</Problem>}
           </div>
           <div style={{ display: "flex", gap: "8px", flexShrink: 0 }}>

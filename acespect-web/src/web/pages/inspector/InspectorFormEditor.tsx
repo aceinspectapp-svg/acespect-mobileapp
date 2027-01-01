@@ -22,12 +22,13 @@ import {
 import { startedOnOlderForm, withConstructionAge } from "../../constructionAge";
 import { markOlderForm, withAutoAnswers } from "../../defectQuestion";
 import type { FormSection } from "../../mockData";
+import type { PostDilapAnswers } from "../../postDilapTypes";
 import { inspectionIdFromTitle, propertyIdFromTitle } from "../../constants/inspectionData";
 import { reportProfileOf } from "../../wording/profile";
 import { api } from "../../api";
 import { isStarted, missingSections, sectionsWithMissing } from "../../missingSections";
 import { useInspectionOriginal } from "../../postdilap/PostDilapReport";
-import { isPostDilapKey, originalNames } from "../../postdilap/wording";
+import { isPostDilapKey, originalNames, recordedInWords } from "../../postdilap/wording";
 import { MissingSectionsDialog } from "../../components/MissingSectionsDialog";
 import { hasNoDateYet, oneLineAddress } from "../../officeJobs";
 
@@ -559,8 +560,12 @@ export function InspectorFormEditor() {
                           {idx + 1}. {nameOf(section)}
                         </p>
                         <p style={{ fontSize: "11px", color: "#94a3b8", margin: "2px 0 0" }}>
-                          {isMissing(section) ? "Nothing filled in yet" : section.damages.length > 0 ? `${section.damages.length} damage record${section.damages.length > 1 ? "s" : ""}` : "No damage recorded"}
-                          {section.photos.length > 0 ? ` · ${section.photos.length} photos` : ""}
+                          {[
+                            isMissing(section) ? "Nothing filled in yet"
+                              : isPostDilapKey(sKey) ? recordedInWords(section.answers as PostDilapAnswers | undefined)
+                              : section.damages.length > 0 ? `${section.damages.length} damage record${section.damages.length > 1 ? "s" : ""}` : "No damage recorded",
+                            section.photos.length > 0 && `${section.photos.length} photo${section.photos.length > 1 ? "s" : ""}`,
+                          ].filter(Boolean).join(" · ")}
                         </p>
                         {(() => {
                           const items = pendingItems(section);

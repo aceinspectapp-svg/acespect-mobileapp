@@ -56,7 +56,7 @@ export function NumberUsedNote({ check, disabled, later, onCopy, children }: {
       <b>This job number has already been used.</b> {currentUser?.role === "admin" ? "Another admin" : "An admin"} has to approve using it again{later ? ` before the job can be sent. ${later}` : "."}
       <NumberPlaces places={places} disabled={disabled} onCopy={onCopy} />
       {waiting && <span data-number-waiting="" style={{ display: "block", marginTop: "8px" }}><b>Waiting for approval:</b> {request.mine ? "you" : request.askedBy} asked on {day(request.askedAt)}.</span>}
-      {request?.status === "declined" && <span data-number-declined="" style={{ display: "block", marginTop: "8px" }}><b>Declined</b> by {request.decidedBy}{request.note ? `: “${request.note}”` : ""}. Use another number, or ask again.</span>}
+      {request?.status === "declined" && <span data-number-declined="" style={{ display: "block", marginTop: "8px" }}><b>Declined</b> by {request.decidedBy}. Use another number, or ask again.{request.note && <span style={{ display: "block" }}>Reason: {request.note}</span>}</span>}
       {!waiting && children && <div style={{ marginTop: "10px", display: "flex", flexDirection: "column", gap: "8px", alignItems: "flex-start" }}>{children}</div>}
     </Note>
   );

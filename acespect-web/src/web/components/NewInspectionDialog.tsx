@@ -22,7 +22,7 @@ const SHOWN = 5;
 const link: React.CSSProperties = { border: "none", background: "transparent", padding: 0, color: "#2563eb", fontSize: "13px", fontWeight: 600, cursor: "pointer" };
 
 /**
- * "New inspection" on the admin's Inspections page. Any type of inspection is made here with its job details filled in and sent to its
+ * "New inspection" on the Inspections page of admins and Client Services. Any type of inspection is made here with its job details filled in and sent to its
  * inspector (officeJobs.ts); the previous stage's report can go with a construction stage. A dilapidation with a prior inspection -- a
  * post-dilapidation -- is prepared first instead: its prior report is uploaded, or found in the app, and then checked on its own page
  * (PriorReportPage.tsx), from which it is sent. A job number that has been used is warned about, and an admin is asked to approve using it

@@ -41,6 +41,19 @@ describe("post-dilapidation wording", () => {
     ]) assert.equal(w.withoutPhotoReferences(text), printed);
   });
 
+  it("says in a few words what was recorded, for the inspector's own list", () => {
+    const p = (...said) => ({ paragraphs: Object.fromEntries(said.map((status, i) => [`p${i}`, { status }])) });
+    for (const [answers, words] of [
+      [undefined, ""],
+      [p("no_change", "no_change"), "No visible significant change"],
+      [{ ...p("no_change", "changed", "repaired", "changed"), newObservations: [{ id: "n1" }] }, "2 changed \u00b7 1 repaired \u00b7 1 new defect"],
+      [{ ...p("not_accessible"), newObservations: [{ id: "n1" }, { id: "n2" }] }, "1 not accessible \u00b7 2 new defects"],
+      [{ ...p("no_change"), newObservations: [{ id: "n1" }] }, "1 new defect"],
+      [{ form: 2, scope: "different", limitations: "yes" }, "Different scope \u00b7 limitations"],
+      [{ form: 2, scope: "same", limitations: "no" }, "Same scope"],
+    ]) assert.equal(w.recordedInWords(answers), words);
+  });
+
   it("uses the template's update wording", () => {
     for (const [answer, words] of [
       [{ status: "no_change" }, "No visible significant change."],

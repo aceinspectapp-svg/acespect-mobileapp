@@ -572,6 +572,19 @@ export const isInternalArea = (s: Pick<FormSection, "key" | "name">): boolean =>
 };
 
 /** What the phone asks a comment for with these answers ("Changed" says nothing without what has changed: a comment, or a new defect). */
+/** What was recorded in a section, in a few words for the list on the inspector's own page: "1 changed · 2 new defects". */
+export function recordedInWords(a: PostDilapAnswers | undefined): string {
+  const said = Object.values(a?.paragraphs ?? {}).map((p) => p.status);
+  const count = (status: ParagraphStatus) => { const n = said.filter((s) => s === status).length; return n && `${n} ${STATUS_LABEL[status].toLowerCase()}`; };
+  const defects = a?.newObservations?.length ?? 0;
+  return [
+    a?.scope && (a.scope === "same" ? "Same scope" : "Different scope"),
+    a?.limitations === "yes" && "limitations",
+    ...(["changed", "repaired", "removed", "not_accessible", "inspected_now"] as const).map(count),
+    defects > 0 && `${defects} new defect${defects === 1 ? "" : "s"}`,
+  ].filter(Boolean).join(" \u00b7 ") || (said.includes("no_change") ? STATUS_LABEL.no_change : "");
+}
+
 const COMMENT_ON: Partial<Record<ParagraphStatus, string>> = { changed: "what has changed", removed: "what was removed", inspected_now: "what was seen" };
 
 /**

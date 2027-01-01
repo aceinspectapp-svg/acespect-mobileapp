@@ -36,17 +36,17 @@ export { sectionCreateData } from './sectionCreateData';
  * correct a mistake.)
  */
 /**
- * Save ONE section of an inspection (creating the inspection on the first call). This is what keeps the server holding the inspection
- * while the inspector works: if the phone is lost or the final submit fails, everything up to the last saved section is already here.
- * Saving the same section again replaces it, so retries are safe.
- */
-/**
  * The type a phone sends with every save. Not taken for a post-dilapidation: the office makes it and can change its property type, also after
  * the phone has fetched the job (postDilapidation.service.ts changeJobType).
  */
 const kindFrom = (input: { inspectionType: string; propertyType: string }, stored: { baselineReportId: string | null } | null) =>
   stored?.baselineReportId ? {} : { inspectionType: input.inspectionType, propertyType: input.propertyType };
 
+/**
+ * Save ONE section of an inspection (creating the inspection on the first call). This is what keeps the server holding the inspection
+ * while the inspector works: if the phone is lost or the final submit fails, everything up to the last saved section is already here.
+ * Saving the same section again replaces it, so retries are safe.
+ */
 async function syncSection(inspectorId: string, id: string, input: SyncSectionInput) {
   const existing = await prisma.inspection.findUnique({ where: { id }, select: { id: true, inspectorId: true, withInspectorId: true, status: true, jobNo: true, egnyteStatus: true, baselineReportId: true } });
   if (existing) assertHolder(existing, inspectorId);

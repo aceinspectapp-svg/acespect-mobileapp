@@ -14,7 +14,7 @@ import type { AskInput, CheckInput } from './jobNumbers.schemas';
 
 /**
  * A job number that has already been used: the office is told where while it is typed, and may use it again only once an admin other than the
- * person who asks has approved it (point 21 of the supervisor's list). What is asked for waits here:
+ * person who asks has approved it. What is asked for waits here:
  *  - a new job, or a change of one its inspector has not opened yet, is kept as it was filled in. Approving it makes the job or the change at
  *    once, in the name of the person who asked;
  *  - for a post-dilapidation only the number is approved. It is then sent from its own page (postDilapidation.service.ts createJob).

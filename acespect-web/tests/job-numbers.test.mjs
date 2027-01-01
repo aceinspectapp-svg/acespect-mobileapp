@@ -74,7 +74,7 @@ describe("under the job number", () => {
     assert.doesNotMatch(waiting, /data-number-reason/, "nothing to ask a second time");
     assert.match(words(note({ ...used, request: request() })), /Waiting for approval: Clare Desk asked on/);
     const declined = note({ ...used, request: request({ status: "declined", decidedBy: "Bob Admin", note: "That is the Geelong job." }) });
-    assert.match(words(declined), /Declined by Bob Admin: “That is the Geelong job\.”\. Use another number, or ask again\. Why use it again/);
+    assert.match(words(declined), /Declined by Bob Admin\. Use another number, or ask again\. Reason: That is the Geelong job\. Why use it again/);
     assert.equal(words(note({ places: [place()], request: request({ status: "approved", decidedBy: "Bob Admin" }) })), "✓ Bob Admin approved using VIC-261204 again.");
     assert.equal(words(note({ places: [place()], request: request({ status: "approved", decidedBy: "Bob Admin", note: "Second visit" }) })), "✓ Bob Admin approved using VIC-261204 again: “Second visit”");
   });
@@ -103,7 +103,7 @@ describe("the list of requests, on Inspections and the admin's dashboard", () =>
     const told = (over) => panel([request({ mine: true, mayDecide: false, decidedBy: "Bob Admin", ...over })], CLARE);
     assert.match(words(told({ status: "approved" })), /Bob Admin approved VIC-261204 for Dilapidation, Public Assets · 8 Kerb St · A Council · Sam Lee\. The job was sent to Sam Lee\. OK$/);
     assert.match(words(told({ status: "approved", kind: "change" })), /The job was changed\. OK$/);
-    assert.match(words(told({ status: "declined", note: "Use the next number" })), /Bob Admin declined VIC-261204 for .*: “Use the next number” The job was not made\. OK$/);
+    assert.match(words(told({ status: "declined", note: "Use the next number" })), /Bob Admin declined VIC-261204 for .* · Sam Lee\. The job was not made\. Reason: Use the next number OK$/);
     const post = told({ status: "approved", kind: "post", inspector: null, reportId: "p1" });
     assert.match(words(post), /Send it to an inspector from its page\. Open its page OK$/);
     assert.match(post, /href="\/admin\/inspections\/prior-report\/p1"/);
