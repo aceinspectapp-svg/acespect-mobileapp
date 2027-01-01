@@ -3,7 +3,9 @@ import { descriptionWords } from "../descriptionWords";
 import type { FormSection, Inspection } from "../mockData";
 import type { InspectionOriginal, OriginalUpdate } from "../postDilapApi";
 import type { BaselineMeta, BaselineParagraph, BaselineParagraphKind, BaselinePhoto, BaselineSection, PostDilapAnswers } from "../postDilapTypes";
-import { isSingleStorey, withExcludedPhotosRemoved, withoutDeletedPhotos, withoutRetiredSentences, type ReportHeader } from "../report";
+import { printsPoolSpaDisclaimer } from "../poolSpaPresence";
+import { isSingleStorey, POOL_SPA_DISCLAIMER_TITLE, withExcludedPhotosRemoved, withoutDeletedPhotos, withoutRetiredSentences, type ReportHeader } from "../report";
+import { POOL_SPA_DISCLAIMER_NOV2026, printsAgreement } from "../reportAgreement";
 import { describeDamage, parseReportLines, unplacedPhotos } from "../reportItems";
 import { bodyPieces, markedPhotos, photoKey, type ReportPiece } from "../reportParts";
 import { plainText } from "../textEdits";
@@ -26,6 +28,7 @@ import { bandOf, baselineIdOf, dated, DESCRIPTION_ID, groupOf, introductionOf, i
  *  - the condition tags are left out: the sentence beside each says the condition, and the office's templates have no tags;
  *  - "The most significant items are:" stays with the paragraph before it, and each defect is a paragraph of its own with its own photos;
  *  - what stands right under a band, without a heading, is a section with the band's name: that name is not printed twice;
+ *  - the disclaimer the page prints under a pool stays with the pool, with nothing to answer, as the server reads it from a PDF;
  *  - a part's photos go with the part's paragraph, and the photos the report prints last ("General photographs") stay together;
  *  - the NOTES the report ends with are a section too: an opinion is given on them as on everything else the client read;
  *  - public assets: the inspector's "Site sketch / map" is the marked-up picture of the site the template prints under the scope.
@@ -155,6 +158,9 @@ function sectionsOf(insp: Inspection, postDilap = false): BaselineSection[] {
         if (!(slug(s) in wording.composers)) here().paragraphs.push(paragraph(describeDamage(d), "item", d.photos));
         else if (d.photos.length) (made[made.length - 1] ?? here()).photos.push(...d.photos.map(photoOf));
       });
+    }
+    if (slug(s).startsWith("pool") && printsAgreement(profile) && printsPoolSpaDisclaimer(wording.poolSpaDisclaimer, s.answers)) {
+      made[made.length - 1]?.paragraphs.push(paragraph(POOL_SPA_DISCLAIMER_TITLE, "info"), paragraph(POOL_SPA_DISCLAIMER_NOV2026, "info"));
     }
     const general = piece.generalPhotos?.filter((url) => s.photos.includes(url)) ?? unplacedPhotos(s);
     if (general.length && made.length > 1) {

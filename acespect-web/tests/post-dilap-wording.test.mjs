@@ -114,7 +114,7 @@ describe("post-dilapidation wording", () => {
     assert.deepEqual(w.introductionOf(lead), { words: "", introduces: lead });
     // The words it goes by are those of the server's list, which tags the paragraphs by them.
     const read = (p) => readFileSync(resolve(webRoot, p), "utf8").replace(/\r\n/g, "\n");
-    const listed = read("../acespect-backend/config/post-dilapidation-words.txt").split("[Introduces the items under it]\n")[1].trim().split("\n").sort();
+    const listed = read("../acespect-backend/config/post-dilapidation-words.txt").split("[Introduces the items under it]\n")[1].split(/\n(?=[#[])/)[0].trim().split(/\n+/).sort();
     const own = /const INTRODUCTION = .*?\\b\(\?:([^)]*)\)\\b/.exec(read("src/web/postdilap/wording.ts"))[1].split("|").map((x) => x.replace("s?", "")).sort();
     assert.deepEqual(own, listed);
     for (const text of ["It is in fair condition.", "Outside no. 7 the items are:", "The left side:"]) assert.deepEqual(w.introductionOf(text), { words: text, introduces: "" });
@@ -448,6 +448,7 @@ describe("the scope, from the original's own", () => {
     ]);
     assert.match(p[2].text, /^This dilapidation report is the result of a visual inspection/);
     assert.match(p[3].text, /For a full download of 120 photographs/);
+    assert.match(w.scopeParagraphs(original, 0, standard)[3].text, /For a full download provided by the Houspect survey/, "no number when none was taken, as in the other reports");
     assert.equal(p.length, 4);
   });
 

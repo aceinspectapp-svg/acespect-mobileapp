@@ -726,7 +726,7 @@ export function scopeParagraphs(o: Original, photoCount: number, v: TemplateVari
       ? [{ text: join(`This is a post-project inspection (refer pre-project Houspect report${o.originalJobNo ? ` ${o.originalJobNo}` : ""}).`, rest[0]) }, ...rest.slice(1).map((text) => ({ text })), ...changes, initial]
       : changes.length ? [{ text: join(...rest) }, ...changes, initial] : [{ ...initial, text: join(...rest, initial.text) }]),
     { text: "This dilapidation report is the result of a visual inspection on the date noted on the report and is compiled by the Inspector noted on the report. The dilapidation report methodology involves a systematic visual review in line with the scope and terms and conditions of the report. The report highlights inspection findings such as damaged areas, cracks, popped nails, and any other matters which the Inspector feels are noteworthy or material to the context of the report. The report findings within body are by exception– that is only items which are noteworthy or significant are reported on and where appropriate photographed and compiled in this report." },
-    { text: `Selected photographs are displayed in this report. For a full download of ${photoCount} photographs provided by the Houspect survey please go to the link in the Photographs heading on page 2 of the report.` },
+    { text: `Selected photographs are displayed in this report. For a full download${photoCount ? ` of ${photoCount} photographs` : ""} provided by the Houspect survey please go to the link in the Photographs heading on page 2 of the report.` },
   ].filter((p) => p.text.trim() || p.bold);
 }
 

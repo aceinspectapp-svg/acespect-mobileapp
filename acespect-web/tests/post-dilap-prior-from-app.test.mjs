@@ -42,8 +42,7 @@ function body(i) {
   const from = lines.findIndex((l) => /^(?:EXTERNAL|INTERNAL)$/.test(l));
   const start = from >= 0 ? from : lines.findIndex((l, n) => /^The following observations/.test(l) && n > 0) - 2;
   const end = lines.findIndex((l, n) => n > start && /^(?:CONDITIONS FOR THE PROVISION|SCOPE$|AGREEMENT|Terms and Conditions)/i.test(l));
-  // (The pool and spa disclaimer is the same on every report, and no observation: there is nothing to compare.)
-  const fixed = /^(?:Photo \d+|Condition: ?.*|General photographs\b.*:|This is a (?:pre|post)-project inspection\.|Pool and Spa Safety Disclaimer|The Houspect building inspector.s comments are observations only.*)$/i;
+  const fixed = /^(?:Photo \d+|Condition: ?.*|General photographs\b.*:|This is a (?:pre|post)-project inspection\.)$/i;
   // The Public Assets template has no EXTERNAL and no Elevations: its parts are the headings.
   const bands = i.propertyType === "Public Assets" ? /^(?:EXTERNAL|Elevations)$/ : /^$/;
   return lines.slice(start, end < 0 ? undefined : end).filter((l) => !fixed.test(l) && !bands.test(l));
@@ -121,6 +120,15 @@ describe("the parts an inspector answers", () => {
     assert.equal(driveway.filter((t) => /kerb/.test(t)).length, 1, "a defect once");
     assert.match(driveway.at(-1), /^item: At the kerb, there is a crack.* 2 millimetres wide and 300 millimetres long\. \(1\)$/);
     assert.equal(new Set(o.map(([t]) => t)).size, o.length);
+  });
+
+  it("House: the disclaimer the page prints under a pool is part of the pool, and only printed; without a pool there is none", () => {
+    const pool = inspectionFor(HOUSE).find((s) => s.key.startsWith("pool"));
+    const withOne = (answers) => prior(inspection(HOUSE, { driveway: { present: "yes", material: "concrete", condition: "fair" }, [pool.key]: answers })).sections.filter((s) => s.paragraphs.some((x) => x.kind === "info"));
+    const [section, ...more] = withOne(pool.answers);
+    assert.deepEqual([more.length, section.paragraphs.slice(-2).map((x) => [x.kind, x.text.slice(0, 31)])], [0, [["info", "Pool and Spa Safety Disclaimer"], ["info", "The Houspect building inspector"]]]);
+    assert.ok(section.paragraphs.length > 2 && section.paragraphs.slice(0, -2).every((x) => x.kind !== "info"), "the pool itself is answered");
+    assert.deepEqual(withOne({ present: "no" }), []);
   });
 
   it("Commercial: its parts inside are groups of their own within INTERNAL, and an area's floor stands under it", () => {

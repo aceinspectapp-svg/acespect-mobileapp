@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto';
 import sharp from 'sharp';
 import { PUBLIC_ASSETS } from './appSections';
 import type { BaselineMeta, BaselineParagraph, BaselineParagraphKind, BaselinePhoto, BaselineSection } from './types';
-import { givesCondition, namesDefect, tagWords } from './words';
+import { givesCondition, namesDefect, onlyPrinted, tagWords } from './words';
 
 /**
  * Splits an original Houspect dilapidation report (a PDF made from Word) into sections -> paragraphs -> photos, by layout alone -- no AI:
@@ -127,7 +127,7 @@ export function photoRefsIn(text: string): string[] {
 export function paragraphKind(text: string, first: boolean, words = tagWords()): BaselineParagraphKind {
   const introduction = words.introduction.exec(text)?.[0];
   // An introduction with nothing before it says nothing that could have changed.
-  if (SURVEY_WALK.test(text) || introduction === text) return 'info';
+  if (SURVEY_WALK.test(text) || introduction === text || onlyPrinted(text, words)) return 'info';
   // One that gives a condition was inspected, even where a part of it was not ("... wear and tear. Cabinet under stairs, not inspected.").
   if (givesCondition(text, words)) return 'overview';
   if (words.notInspected.test(text)) return 'not_inspected';
@@ -138,7 +138,8 @@ export function paragraphKind(text: string, first: boolean, words = tagWords()):
     return namesDefect(opening, words) && !MADE_OF.test(opening) ? 'item' : 'overview';
   }
   // Whatever is not known to be a general description stays an item, so that no defect is missed.
-  return words.phrase.test(text) && !namesDefect(text, words) ? 'overview' : 'item';
+  // ("There is no front fence, the posts are rotten.": the "no" of the phrase says nothing of the posts.)
+  return words.phrase.test(text) && !namesDefect(text.replace(words.phrase, ''), words) ? 'overview' : 'item';
 }
 
 /**
@@ -215,7 +216,7 @@ export function finishSection(s: BaselineSection, opts: { keepKinds?: boolean } 
     const own = paragraphKind(p.text, first);
     const latest = p.priorUpdate ? paragraphKind(p.priorUpdate, first) : own;
     const kind = latest === 'item' && p.text && own !== 'not_inspected' ? own : latest;
-    if (!SURVEY_WALK.test(p.text)) first = false;
+    if (!SURVEY_WALK.test(p.text) && !onlyPrinted(p.text, tagWords())) first = false;
     if (!opts.keepKinds || (kind === 'not_inspected' && p.kind !== 'info')) p.kind = kind;
     p.photoRefs = photoRefsIn(`${p.text} ${p.priorUpdate ?? ''}`);
   });
@@ -229,12 +230,12 @@ export function finishSection(s: BaselineSection, opts: { keepKinds?: boolean } 
  * read again as what it was chosen to be (an older one, for example, that calls them council assets).
  */
 export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto, propertyType?: string | null): Promise<SplitResult> {
-  tagWords(); // a mistake in that file is told before any photo is stored
   const found = await readReport(pdf, storePhoto, false);
   return found.sections.length === 0 && propertyType === PUBLIC_ASSETS ? readReport(pdf, storePhoto, true) : found;
 }
 
 async function readReport(pdf: Buffer, storePhoto: StorePhoto, asPublicAssets: boolean): Promise<SplitResult> {
+  const tags = tagWords(); // (a mistake in that file is told before any photo is stored)
   const pdfjs = await loadPdfJs();
   const doc = await pdfjs.getDocument({ data: new Uint8Array(pdf), isEvalSupported: false, disableFontFace: true, useSystemFonts: false, verbosity: 0 }).promise;
   const cover: SplitCover & { ourReference?: string } = {};
@@ -402,7 +403,9 @@ async function readReport(pdf: Buffer, storePhoto: StorePhoto, asPublicAssets: b
           }
           // In a post-dilapidation original, a bold line that reads as a sentence, or carries on the paragraph above, is an update.
           const continuing = !!para && prev?.k === 'line' && prev.y - it.y < it.size * 1.5;
-          const heading = it.bold && !PHOTO_LINE.test(t) && (!postDilap || (!continuing && t.length < 70 && !/[.:,;]$/.test(t)));
+          // Standard wording ("Pool and Spa Safety Disclaimer") is a paragraph of its own, and neither a heading nor an update where it is bold.
+          const standard = onlyPrinted(t, tags);
+          const heading = it.bold && !PHOTO_LINE.test(t) && !standard && (!postDilap || (!continuing && t.length < 70 && !/[.:,;]$/.test(t)));
           if (heading && STOP_HEADINGS.test(t)) { done = true; break; }
           if (heading) it.heading = true;
           if (heading && (isCaps(t) || PART.test(t) || BAND.test(t))) {
@@ -432,13 +435,13 @@ async function readReport(pdf: Buffer, storePhoto: StorePhoto, asPublicAssets: b
             prev = it;
             continue;
           }
-          const p = para as BaselineParagraph | null;
+          const p = standard ? null : (para as BaselineParagraph | null);
           const gap = prev && prev.k === 'line' ? prev.y - it.y : Infinity;
           if (p && p.photos.length === 0 && prev?.k === 'line' && gap < it.size * 1.5) { p.text += ` ${t}`; segsOf.get(p)?.push(...it.segs); }
           else if (p && prev === null && p.photos.length === 0 && !/[.:]$/.test(p.text.trim())) { p.text += ` ${t}`; segsOf.get(p)?.push(...it.segs); } // carried on from the last page
           else {
             para = { id: randomUUID(), text: t, page: pageNo, kind: 'item', photoRefs: [], photos: [] };
-            segsOf.set(para, [...it.segs]);
+            if (!standard) segsOf.set(para, [...it.segs]);
             sec.paragraphs.push(para);
           }
           prev = it;

@@ -76,7 +76,8 @@ not connected
 not fixed
 disconnected
 
-# "in typical condition", "Satisfactory condition with ...": the words that can stand before "condition".
+# "in typical condition", "Satisfactory condition with ...", "in good state of repair": the words that can stand before "condition" and
+# "state of repair".
 [General description: conditions]
 satisfactory
 typical
@@ -87,13 +88,21 @@ poor
 aged
 new
 
-# Said without the word "condition".
+# Said without those words.
 [General description: phrases]
 typical wear and tear
 typical weathering
+obscured by
+obscured or limited by
+based on limited observations
+there is no driveway
+there are no fences
+there is no front fence
+there are no chimneys
 
 [Could not be inspected]
 could not be inspected
+could only be partly inspected
 could not be accessed
 could not be viewed
 could not be seen
@@ -119,3 +128,8 @@ damage
 observation
 following
 follows
+
+# Standard wording of the office that a paragraph starts with. It is the same in every report, so the inspector has nothing to compare there.
+[Only printed, nothing to answer]
+pool and spa safety disclaimer
+the houspect building inspector's comments are observations only

@@ -15,6 +15,7 @@ const HEADINGS = {
   phrases: 'General description: phrases',
   notInspected: 'Could not be inspected',
   introduces: 'Introduces the items under it',
+  printed: 'Only printed, nothing to answer',
 } as const;
 type List = keyof typeof HEADINGS;
 
@@ -31,9 +32,11 @@ export interface TagWords {
   notInspected: RegExp;
   /** A last sentence that introduces the paragraphs under it: "The most significant items are:". */
   introduction: RegExp;
+  /** Standard wording the paragraph starts with: "Pool and Spa Safety Disclaimer". */
+  printed: RegExp;
 }
 
-const literal = (words: string): string => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+const literal = (words: string): string => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+').replace(/['\u2019]/g, "['\u2019]");
 /** As written, or with a usual ending: crack(s, ed, ing), chip(ped, ping), rot(ten), rust(y), damag(e, es, ed, ing). */
 function withEndings(words: string): string {
   const last = words.slice(-1);
@@ -66,14 +69,16 @@ export function parseWords(text: string): Record<List, string[]> {
 
 function compile(lists: Record<List, string[]>): TagWords {
   const conditions = lists.conditions.map(literal).join('|');
+  const condition = '(?:condition|state of repair)';
   return {
     defect: new RegExp(anyOf(lists.defects), 'gi'),
-    states: new RegExp(`\\b(?:is|are|be|constructed of\\b[^.]*?) in (?:an? )?(?:${conditions})\\b[^.]*\\bcondition`, 'i'),
-    opens: new RegExp(`^(?:in )?(?:an? )?(?:${conditions})\\b[^.]*?\\bcondition`, 'i'),
-    mentions: new RegExp(`\\bin (?:an? )?(?:${conditions})\\b[^.]*\\bcondition`, 'i'),
+    states: new RegExp(`\\b(?:is|are|be|constructed of\\b[^.]*?) in (?:an? )?(?:${conditions})\\b[^.]*\\b${condition}`, 'i'),
+    opens: new RegExp(`^(?:in )?(?:an? )?(?:${conditions})\\b[^.]*?\\b${condition}`, 'i'),
+    mentions: new RegExp(`\\bin (?:an? )?(?:${conditions})\\b[^.]*\\b${condition}`, 'i'),
     phrase: new RegExp(anyOf(lists.phrases), 'i'),
     notInspected: new RegExp(anyOf(lists.notInspected), 'i'),
     introduction: new RegExp(`(?:^|[.!?]["\u201d)]?\\s+)[A-Z][^.!?]*${anyOf(lists.introduces)}[^.!?]*:$`),
+    printed: new RegExp(`^(?:${lists.printed.map(literal).join('|')})(?![A-Za-z\\d])`, 'i'),
   };
 }
 
@@ -93,6 +98,9 @@ export function tagWords(file = WORDS_FILE): TagWords {
 /** Names a defect, and not only to say that there is none ("No visible cracks."; but "outside no 7 there is a crack"). */
 export const namesDefect = (text: string, words: TagWords): boolean =>
   [...text.matchAll(words.defect)].some((m) => !/\b(?:no(?! \d)|not|without|free (?:of|from))\b[^.;!?]*$/i.test(text.slice(0, m.index)));
+
+/** Standard wording of the office, the same in every report. A defect named in the same paragraph has to be looked at all the same. */
+export const onlyPrinted = (text: string, words: TagWords): boolean => words.printed.test(text) && !namesDefect(text, words);
 
 /** Says what condition the thing is in. A defect beside it is part of that ("It is in fair condition with some gaps."), unless the words only mention one. */
 export function givesCondition(text: string, words: TagWords): boolean {

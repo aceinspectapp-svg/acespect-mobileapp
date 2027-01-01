@@ -278,6 +278,30 @@ describe('reading the wording', () => {
     ]), ['overview', 'info', 'item', 'overview', 'not_inspected', 'item']);
   });
 
+  it('keeps the standard wording under a pool with the pool, with nothing to answer, whether its title is bold or not', async () => {
+    const note = 'The Houspect building inspector\u2019s comments are observations only, and any comments offered about the pool area are of a general nature.';
+    for (const [bold, cover] of [[true, 'Dilapidation Report'], [false, 'Dilapidation Report'], [true, 'Post Dilapidation Report']] as const) {
+      const pdf = await testReport((b) => {
+        b.page(); b.body(cover);
+        b.page(); b.bold('DESCRIPTION AND OVERVIEW'); b.body('The property is a single storey house.');
+        const heading = (t: string) => { b.doc.moveDown(); b.bold(t); };
+        b.page(); b.bold('EXTERNAL');
+        heading('Garage/Carport'); b.para('There is a garage located at the front, constructed of brick, and is generally in good state of repair.');
+        b.para('There is a carport located at the side, constructed of steel, and is generally in good state of repair.');
+        heading('Pool/Spa'); b.para('There is a pool located at the rear, constructed of fibreglass, which is generally in good state of repair.');
+        if (bold) heading('Pool and Spa Safety Disclaimer'); else b.para('Pool and Spa Safety Disclaimer');
+        b.para(note);
+        heading('Decking'); b.para('Loose boards at the steps.');
+        b.page(); b.bold('SCOPE'); b.body('Standard wording that is not part of the inspection.');
+      });
+      const { sections } = await splitDilapidationPdf(pdf, store);
+      assert.deepEqual(sections.map((s) => [s.title, s.paragraphs.map((p) => p.kind)]), [
+        ['Garage/Carport', ['overview', 'overview']], ['Pool/Spa', ['overview', 'info', 'info']], ['Decking', ['item']],
+      ], `${cover}, ${bold ? 'bold' : 'not bold'}`);
+      assert.deepEqual(sections[1]!.paragraphs.slice(1).map((p) => [p.text, p.priorUpdate]), [['Pool and Spa Safety Disclaimer', undefined], [note, undefined]]);
+    }
+  });
+
   it('leaves what was in the way in the paragraph, however the sentence puts it, and the kinds an inspection of the app gives', () => {
     const para = (text: string, kind: BaselineParagraph['kind'] = 'item'): BaselineParagraph => ({ id: 'p', text, kind, photoRefs: [], photos: [] });
     const section = (...paragraphs: BaselineParagraph[]): BaselineSection => ({ id: 's', group: 'EXTERNAL', title: 'Pool', notInspected: false, photos: [], pages: [], paragraphs });
