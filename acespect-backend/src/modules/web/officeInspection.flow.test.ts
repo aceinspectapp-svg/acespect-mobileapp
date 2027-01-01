@@ -58,7 +58,7 @@ test('the office makes an inspection and sends it to an inspector', { skip: url 
   const listed = async (who: Who, id: string) => ((await call(who, 'GET', '/web/inspections?view=summary')).body.inspections as Json[]).find((i) => i.id === id);
   const change = (id: string, over: Json = {}, who: Who = 'admin') => {
     const { typeId: _t, propertyId: _p, ...details } = job(over);
-    return call(who, 'PATCH', `/web/inspections/${id}/office-job`, details);
+    return call(who, 'PATCH', `/web/inspections/${id}/office-job`, { ...details, ...(over.typeId ? { typeId: over.typeId, propertyId: over.propertyId } : {}) });
   };
   const cancel = (id: string, who: Who = 'admin') => call(who, 'DELETE', `/web/inspections/${id}/office-job`);
   const lastMail = () => outbox[outbox.length - 1]!;
@@ -192,6 +192,39 @@ test('the office makes an inspection and sends it to an inspector', { skip: url 
       await drainAudit();
       const trail = await prisma.auditEvent.findMany({ where: { inspectionId: made.id, action: { startsWith: 'inspection.office_' } }, orderBy: { occurredAt: 'asc' }, select: { action: true, actorId: true } });
       assert.deepEqual(trail, ['inspection.office_create', 'inspection.office_change', 'inspection.office_change'].map((action) => ({ action, actorId: u.admin.id })));
+    });
+
+    await t.test('also what kind of inspection it is: picked wrong, put right', async () => {
+      const made = await make({ typeId: 'dilapidation', propertyId: 'residential_house', jobNo: '990025' });
+      outbox.length = 0;
+      const same = { jobNo: '990025' };
+      const street = await change(made.id, { ...same, typeId: 'dilapidation', propertyId: 'public_assets' });
+      assert.deepEqual([street.status, street.body.inspection.type, street.body.inspection.propertyType, street.body.reportFreed], [200, 'Dilapidation', 'Public Assets', false]);
+      assert.match(lastMail().subject, /changed the details of VIC-990025/);
+      assert.ok(lastMail().text.includes('Inspection: Dilapidation, Public Assets\n'), lastMail().text);
+      const onPhone = await mine('a', made.id);
+      assert.deepEqual([onPhone?.inspectionType, onPhone?.propertyType, onPhone?.newFromOffice], ['Dilapidation', 'Public Assets', true]);
+      // To a construction stage: the number has that form's start, and Job Information asks for initials and the stage.
+      const stage = { ...same, typeId: 'construction_stage', propertyId: 'apartment' };
+      for (const bad of [stage, { ...stage, stageId: 'roof' }, { ...stage, propertyId: 'public_assets', stageId: 'slab' }, { ...same, typeId: 'pre_purchase', propertyId: 'public_assets' }]) assert.equal((await change(made.id, bad)).status, 400, JSON.stringify(bad));
+      const staged = await change(made.id, { ...stage, stageId: 'slab' });
+      assert.deepEqual([staged.status, staged.body.inspection.jobNo, staged.body.inspection.officeJob.stageId], [200, 'V990025', 'slab']);
+      assert.deepEqual((await row(made.id))!.sections.map((s) => [s.key, (s.answers as Json).constructionStage, (s.answers as Json).assignedInspector]), [['job-info', 'slab', `${tag[0]!.toUpperCase()}A`]]);
+      // The previous stage's report that was uploaded for it is for that stage only.
+      const f = new FormData();
+      for (const [k, v] of Object.entries({ target: 'slab', clientText: '1. The garage door sticks.', inspectionId: made.id })) f.append(k, v);
+      const report = (await call('admin', 'POST', '/previous-stage/reports', f)).body.report as Json;
+      assert.equal(report.linkedInspectionId, made.id);
+      const linkedTo = async () => (await prisma.previousStageReport.findUniqueOrThrow({ where: { id: report.id } })).linkedInspectionId;
+      assert.deepEqual([(await change(made.id, { ...stage, propertyId: 'residential_house', stageId: 'slab' })).body.reportFreed, await linkedTo()], [false, made.id], 'another property type: it stays');
+      assert.deepEqual([(await change(made.id, { ...stage, stageId: 'framework' })).body.reportFreed, await linkedTo()], [true, null]);
+      // A page that was open before this could be changed sends no type: it stays what it is.
+      assert.deepEqual([(await change(made.id, { ...same, client: 'Another client' })).status, (await row(made.id))!.inspectionType, (await listed('admin', made.id))?.officeJob.stageId], [200, 'Construction Stage', 'framework']);
+      await prisma.previousStageReport.delete({ where: { id: report.id } });
+      // Opened: no longer.
+      assert.equal((await call('a', 'GET', `/inspections/${made.id}/continue`)).status, 200);
+      assert.equal(code(await change(made.id, { ...same, typeId: 'dilapidation', propertyId: 'apartment' })), 'OPENED');
+      assert.equal((await row(made.id))!.inspectionType, 'Construction Stage');
     });
 
     await t.test('or cancel it', async () => {

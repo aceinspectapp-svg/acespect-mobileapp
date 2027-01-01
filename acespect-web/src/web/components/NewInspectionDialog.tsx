@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { ClipboardPlus } from "lucide-react";
-import { INSPECTION_TYPES, PROPERTY_TYPES, propertyTitle } from "../constants/inspectionData";
-import { CONSTRUCTION_STAGE_BY_ID, CONSTRUCTION_STAGES } from "../constants/sectionLayout";
+import { propertyIdFromTitle, propertyTitle } from "../constants/inspectionData";
+import { CONSTRUCTION_STAGE_BY_ID } from "../constants/sectionLayout";
 import { useAppData } from "../data";
 import type { Inspection } from "../mockData";
-import { halfDateProblem, officeJobProblem, oneLineAddress, stageReportProblem, takesPreviousReport, withSameNumber, type OfficeDetails } from "../officeJobs";
+import { halfDateProblem, officeJobProblem, oneLineAddress, stageReportProblem, takesPreviousReport, withSameNumber, type OfficeDetails, type OfficeKind } from "../officeJobs";
 import { postDilapApi, type OriginalSummary } from "../postDilapApi";
+import { typeInWords } from "../postdilap/appSections";
 import { bringInInspection } from "../postdilap/bringIn";
 import { newInspectionProblem, priorChoices, priorFileProblem, priorReportPath, type PriorChoice } from "../preparing";
 import { previousStageApi } from "../previousStageApi";
 import type { PreviousStageTarget } from "../previousStage/types";
 import { actionButton, Choice, Dialog, Field, input, Note, plainButton, Problem } from "./Dialog";
-import { inspectorName, JobDetailsFields, JobNumberField, SameNumberNote, useInspectorChoices, useJobPrefix, useSettled } from "./OfficeJobFields";
+import { inspectorName, JobDetailsFields, JobNumberField, KindFields, SameNumberNote, StageField, useInspectorChoices, useJobPrefix, useSettled } from "./OfficeJobFields";
 
 /** How many of the inspections found are listed; more of the job number or address narrows them down. */
 const SHOWN = 5;
@@ -28,9 +29,8 @@ export function NewInspectionDialog({ onClose, onSent }: { onClose: () => void; 
   const navigate = useNavigate();
   const here = useLocation();
   const { inspections, reloadPreparing, createOfficeJob, refresh, getUser } = useAppData();
-  const [typeId, setTypeId] = useState("dilapidation");
-  const [propertyId, setPropertyId] = useState("");
-  const [stageId, setStageId] = useState("");
+  const [kind, setKind] = useState<OfficeKind>({ typeId: "dilapidation", propertyId: "", stageId: "" });
+  const { typeId, propertyId, stageId } = kind;
   const [jobNo, setJobNo] = useState("");
   const [details, setDetails] = useState<Omit<OfficeDetails, "jobNo">>({ client: "", address: "", date: "", inspectorId: "" });
   const [stageReport, setStageReport] = useState<File | null>(null);
@@ -48,17 +48,16 @@ export function NewInspectionDialog({ onClose, onSent }: { onClose: () => void; 
   const stageReportRef = useRef<HTMLInputElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
 
-  const type = INSPECTION_TYPES.find((t) => t.id === typeId)!;
   const dilapidation = typeId === "dilapidation";
   const post = dilapidation && prior === true;
   // Whether it is a post-dilapidation is asked first; everything else is a job for an inspector.
   const forInspector = !dilapidation || prior === false;
-  const kind = { typeId, propertyId, stageId };
   const withReport = takesPreviousReport(kind);
   const { inspectors, error: inspectorsError } = useInspectorChoices();
   const prefix = useJobPrefix(typeId, propertyId);
   const settled = useSettled(jobNo);
   const sameNumber = useMemo(() => (forInspector ? withSameNumber(inspections, settled) : []), [forInspector, inspections, settled]);
+  const changeKind = (change: Partial<OfficeKind>) => { setKind((k) => ({ ...k, ...change })); setError(null); };
   const put = (change: Partial<typeof details>) => { setDetails((d) => ({ ...d, ...change })); setError(null); };
 
   // Reports uploaded before are asked for once somebody looks for one.
@@ -70,6 +69,8 @@ export function NewInspectionDialog({ onClose, onSent }: { onClose: () => void; 
     return () => { live = false; };
   }, [finding, uploaded]);
   const found = useMemo(() => priorChoices(inspections, uploaded ?? [], query), [inspections, uploaded, query]);
+  /** The one that was chosen is of another type of property: the same number or address can have several. */
+  const otherType = picked?.propertyType && propertyId && propertyIdFromTitle(picked.propertyType) !== propertyId ? picked.propertyType : null;
 
   const go = async () => {
     if (busy) return;
@@ -198,44 +199,12 @@ export function NewInspectionDialog({ onClose, onSent }: { onClose: () => void; 
         </>
       }
     >
-      <div style={{ display: "flex", gap: "12px" }}>
-        <div style={{ flex: 1 }}>
-          <Field label="Inspection type">
-            <select
-              data-new-type=""
-              value={typeId}
-              disabled={busy}
-              onChange={(e) => {
-                const next = INSPECTION_TYPES.find((t) => t.id === e.target.value)!;
-                setTypeId(next.id);
-                if (!next.applicableProperties.includes(propertyId)) setPropertyId("");
-                setError(null);
-              }}
-              style={input}
-            >
-              {INSPECTION_TYPES.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
-            </select>
-          </Field>
-        </div>
-        <div style={{ flex: 1 }}>
-          <Field label="Property type">
-            <select data-new-property="" value={propertyId} disabled={busy} onChange={(e) => { setPropertyId(e.target.value); setError(null); }} style={input}>
-              <option value="">Choose…</option>
-              {PROPERTY_TYPES.filter((p) => type.applicableProperties.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
-            </select>
-          </Field>
-        </div>
-      </div>
+      <KindFields value={kind} disabled={busy} onChange={changeKind} />
 
       <div style={{ display: "flex", gap: "12px" }}>
         {typeId === "construction_stage" && (
           <div style={{ flex: 1, minWidth: 0 }}>
-            <Field label="Construction stage">
-              <select data-new-stage="" value={stageId} disabled={busy} onChange={(e) => { setStageId(e.target.value); setError(null); }} style={input}>
-                <option value="">Choose…</option>
-                {CONSTRUCTION_STAGES.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
-              </select>
-            </Field>
+            <StageField value={stageId} disabled={busy} onChange={(v) => changeKind({ stageId: v })} />
           </div>
         )}
         <div style={{ flex: "0 0 calc(50% - 6px)", minWidth: 0 }}>
@@ -268,7 +237,7 @@ export function NewInspectionDialog({ onClose, onSent }: { onClose: () => void; 
                             data-prior-choice={c.kind}
                             aria-pressed={on}
                             disabled={busy}
-                            onClick={() => { setPicked(c); setError(null); }}
+                            onClick={() => { setPicked(c); setError(null); if (!propertyId && c.propertyType) changeKind({ propertyId: propertyIdFromTitle(c.propertyType) }); }}
                             style={{ textAlign: "left", padding: "8px 10px", borderRadius: "8px", border: `1.5px solid ${on ? "#2563eb" : "#e2e8f0"}`, background: on ? "#dbeafe" : "white", cursor: "pointer", fontSize: "13px", color: "#1a2a4a", lineHeight: 1.45 }}
                           >
                             <b>{c.jobNo || "No job number"}</b>{c.address ? ` · ${c.address}` : ""}
@@ -286,6 +255,12 @@ export function NewInspectionDialog({ onClose, onSent }: { onClose: () => void; 
               </>
             )}
           </div>
+          {finding && otherType && (
+            <Note tone="warning" data-prior-other-type="">
+              The prior inspection you chose is of {typeInWords(otherType)}, but the new inspection is of {typeInWords(propertyTitle(propertyId))}. The inspector goes through the parts of the prior report.{" "}
+              <button type="button" data-prior-use-type="" disabled={busy} onClick={() => changeKind({ propertyId: propertyIdFromTitle(otherType) })} style={link}>Change it to {otherType}</button>
+            </Note>
+          )}
           {post && <Note>The report is broken into its sections, paragraphs and photos. You check them on the next page.</Note>}
         </>
       )}

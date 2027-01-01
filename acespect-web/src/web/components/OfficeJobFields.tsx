@@ -1,6 +1,8 @@
 import { useEffect, useState, type Ref } from "react";
+import { INSPECTION_TYPES, PROPERTY_TYPES } from "../constants/inspectionData";
+import { CONSTRUCTION_STAGES } from "../constants/sectionLayout";
 import { statusConfigOf, type Inspection } from "../mockData";
-import { defaultJobPrefix, isUsualJobNo, jobPrefixFor, oneLineAddress, writtenJobNo, type OfficeDetails } from "../officeJobs";
+import { defaultJobPrefix, isUsualJobNo, jobPrefixFor, oneLineAddress, writtenJobNo, type OfficeDetails, type OfficeKind } from "../officeJobs";
 import { postDilapApi } from "../postDilapApi";
 import { Field, input, Note } from "./Dialog";
 
@@ -33,6 +35,51 @@ export function useJobPrefix(typeId: string, propertyId: string): string {
     return () => { live = false; };
   }, [of, typeId, propertyId]);
   return known?.of === of ? known.prefix : defaultJobPrefix(typeId);
+}
+
+/** What kind of inspection it is: its type, and the property types there are for it. */
+export function KindFields({ value, disabled, onChange }: { value: OfficeKind; disabled: boolean; onChange: (change: Partial<OfficeKind>) => void }) {
+  const properties = INSPECTION_TYPES.find((t) => t.id === value.typeId)?.applicableProperties ?? [];
+  return (
+    <div style={{ display: "flex", gap: "12px" }}>
+      <div style={{ flex: 1 }}>
+        <Field label="Inspection type">
+          <select
+            data-new-type=""
+            value={value.typeId}
+            disabled={disabled}
+            onChange={(e) => {
+              const next = INSPECTION_TYPES.find((t) => t.id === e.target.value)!;
+              onChange({ typeId: next.id, ...(next.applicableProperties.includes(value.propertyId) ? {} : { propertyId: "" }) });
+            }}
+            style={input}
+          >
+            {INSPECTION_TYPES.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+          </select>
+        </Field>
+      </div>
+      <div style={{ flex: 1 }}>
+        <Field label="Property type">
+          <select data-new-property="" value={value.propertyId} disabled={disabled} onChange={(e) => onChange({ propertyId: e.target.value })} style={input}>
+            <option value="">Choose…</option>
+            {PROPERTY_TYPES.filter((p) => properties.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+          </select>
+        </Field>
+      </div>
+    </div>
+  );
+}
+
+/** Which construction stage it is for. */
+export function StageField({ value, disabled, onChange }: { value: string; disabled: boolean; onChange: (stageId: string) => void }) {
+  return (
+    <Field label="Construction stage">
+      <select data-new-stage="" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} style={input}>
+        <option value="">Choose…</option>
+        {CONSTRUCTION_STAGES.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
+      </select>
+    </Field>
+  );
 }
 
 const hint: React.CSSProperties = { fontSize: "12px", fontWeight: 400, color: "#64748b" };

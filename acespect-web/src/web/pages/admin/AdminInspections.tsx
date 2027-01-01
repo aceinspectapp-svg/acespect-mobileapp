@@ -7,6 +7,7 @@ import { StatusTabs, useStatusTab } from "../../components/StatusTabs";
 import { InspectionType } from "../../components/InspectionType";
 import { NewInspectionDialog } from "../../components/NewInspectionDialog";
 import { ChangeOfficeJobDialog } from "../../components/ChangeOfficeJobDialog";
+import { ChangePostTypeDialog } from "../../components/ChangePostTypeDialog";
 import { ChangeOfficeJobButton, NotStartedYet } from "../../components/OfficeJobMark";
 import { SentFromPhone } from "../../components/SentFromPhone";
 import { useAppData } from "../../data";
@@ -16,7 +17,7 @@ import { ChangedCount } from "../../components/ReviewRound";
 import { changedToReview } from "../../reviewRound";
 import { PageShell, PrimaryBtn, StatusBadge, TableCard } from "../../components/WebLayout";
 import { canChangeOfficeJob, hasNoDateYet } from "../../officeJobs";
-import { priorReportPath, withPreparing } from "../../preparing";
+import { canChangePostType, priorReportPath, withPreparing } from "../../preparing";
 import { headerControls, TableQuerySummary, useTableQuery } from "../../components/TableHeaderControls";
 import { adminInspectionColumns, NOT_SENT_YET } from "../../inspectionColumns";
 import { applyTableQuery } from "../../tableQuery";
@@ -38,7 +39,7 @@ export function AdminInspections() {
   // Opened from this list: Back returns to it as it is now. One being prepared opens its prior report.
   const open = (i: (typeof INSPECTIONS)[number]) => navigate(i.preparing ? priorReportPath(i.id) : `/admin/inspections/${i.id}`, { state: { back: here.pathname + here.search } });
   const [adding, setAdding] = useState(false);
-  // One the office made and its inspector has not opened yet: its details are being changed.
+  // One the office made and its inspector has not started yet: it is being changed.
   const [changing, setChanging] = useState<(typeof INSPECTIONS)[number] | null>(null);
   // What was just done on the page this one was opened from ("V261204 was sent to ..."), until it is closed or the list is left.
   const told = (here.state as { notice?: string } | null)?.notice;
@@ -87,7 +88,14 @@ export function AdminInspections() {
       actions={<span data-new-inspection=""><PrimaryBtn onClick={() => setAdding(true)}><Plus size={14} strokeWidth={2.4} /> New inspection</PrimaryBtn></span>}
     >
       {adding && <NewInspectionDialog onClose={() => setAdding(false)} onSent={setNotice} />}
-      {changing && <ChangeOfficeJobDialog inspection={changing} onClose={() => setChanging(null)} onDone={(text) => { setNotice(text); setChanging(null); }} />}
+      {changing && canChangePostType(changing) && (
+        <ChangePostTypeDialog
+          job={{ id: changing.id, jobNo: changing.jobNo, propertyType: changing.propertyType, inspector: resolveUserName(changing.inspectorId) }}
+          onClose={() => setChanging(null)}
+          onDone={(text) => { setNotice(text); setChanging(null); }}
+        />
+      )}
+      {changing && canChangeOfficeJob(changing) && <ChangeOfficeJobDialog inspection={changing} onClose={() => setChanging(null)} onDone={(text) => { setNotice(text); setChanging(null); }} />}
       {notice && (
         <div data-list-notice="" role="status" style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px", padding: "10px 14px", borderRadius: "8px", fontSize: "13px", background: "#f0fdf4", border: "1px solid #bbf7d0", color: "#166534" }}>
           <CheckCircle2 size={15} style={{ flexShrink: 0 }} />
@@ -362,7 +370,7 @@ export function AdminInspections() {
 
                 {/* Type */}
                 <td style={{ padding: "13px 16px" }}>
-                  <InspectionType inspection={ins} openPrior />
+                  <InspectionType inspection={ins} openPrior property />
                 </td>
 
                 {/* Status */}
@@ -413,6 +421,7 @@ export function AdminInspections() {
                     </button>
 
                     {canChangeOfficeJob(ins) && <ChangeOfficeJobButton onClick={() => setChanging(ins)} />}
+                    {canChangePostType(ins) && <ChangeOfficeJobButton title="Change the property type" onClick={() => setChanging(ins)} />}
 
                     {/* Assign / reassign (the server emails the new reviewer) */}
                     {ins.status !== "draft" && (

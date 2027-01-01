@@ -131,6 +131,7 @@ const LABELS: Record<string, string> = {
   "post_dilapidation.original_reopened": "Prior report reopened for changes",
   "post_dilapidation.original_deleted": "Prior report deleted",
   "post_dilapidation.job_created": "Post-dilapidation sent to an inspector",
+  "post_dilapidation.property_type_changed": "Post-dilapidation: property type changed",
   "inspections.list": "Inspection list opened",
   "section.sync": "Section saved from the phone",
   "section.approve": "Section approved",

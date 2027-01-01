@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { OFFICE_PROPERTIES } from '../web/officeInspection.rules';
 
 const photo = z.object({ id: z.string().max(200), url: z.string().max(1000), page: z.number().int().min(0).max(10_000) });
 const text = (max: number) => z.string().max(max);
@@ -49,7 +50,11 @@ const meta = z.object({
 
 const nullableText = (max: number) => z.string().trim().max(max).nullable().optional();
 
+const propertyType = z.enum(Object.values(OFFICE_PROPERTIES), 'Choose the property type.');
+
 export const baselineUpdateSchema = z.object({
+  jobNo: z.string().trim().min(1, 'Enter the job number').max(100).optional(),
+  propertyType: propertyType.optional(),
   originalJobNo: nullableText(100),
   originalDateText: nullableText(200),
   originalInspector: nullableText(300),
@@ -65,7 +70,7 @@ export const baselineUpdateSchema = z.object({
 export const newJobSchema = z.object({ jobNo: z.string().trim().max(100).optional(), propertyType: z.string().trim().max(100).optional() });
 
 /** `report`: what the inspection's report says, as the website reads it from its report page. Asked for by the service, with a message. */
-export const fromInspectionSchema = newJobSchema.extend({ inspectionId: z.string().uuid(), report: baselineUpdateSchema.omit({ checked: true }).optional() });
+export const fromInspectionSchema = newJobSchema.extend({ inspectionId: z.string().uuid(), report: baselineUpdateSchema.omit({ checked: true, jobNo: true, propertyType: true }).optional() });
 export const fromReportSchema = newJobSchema.extend({ reportId: z.string().uuid() });
 
 export const createJobSchema = z.object({
@@ -74,3 +79,6 @@ export const createJobSchema = z.object({
   propertyType: z.string().trim().max(100).optional(),
   extras: jobExtras.optional(),
 });
+
+/** One that was sent with the wrong type, and not started yet. */
+export const changeJobSchema = z.object({ propertyType });

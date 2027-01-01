@@ -11,13 +11,14 @@ const officeDetails = {
   inspectorId: z.string().uuid(),
 };
 const idsOf = <T extends string>(o: Record<T, unknown>) => Object.keys(o) as [T, ...T[]];
-export const officeInspectionSchema = z.object({
+const officeKind = {
   typeId: z.enum(OFFICE_TYPE_IDS),
   propertyId: z.enum(idsOf<OfficePropertyId>(OFFICE_PROPERTIES)),
   stageId: z.enum(idsOf<OfficeStageId>(OFFICE_STAGES)).nullish(),
-  ...officeDetails,
-});
-export const officeInspectionChangeSchema = z.object(officeDetails);
+};
+export const officeInspectionSchema = z.object({ ...officeKind, ...officeDetails });
+/** What kind of inspection it is may be left out: it then stays what it was (a page loaded before it could be changed). */
+export const officeInspectionChangeSchema = z.object({ ...officeKind, ...officeDetails }).partial({ typeId: true, propertyId: true });
 
 export const sectionUpdateSchema = z.object({
   reviewStatus: z.enum(['pending', 'approved', 'revision-requested']).optional(),

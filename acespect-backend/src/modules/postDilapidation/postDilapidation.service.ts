@@ -4,8 +4,9 @@ import { uploadDocument, uploadPhoto } from '../../lib/storage';
 import { signMediaLinks, stripMediaSignatures } from '../../lib/mediaLinks';
 import { audit } from '../../lib/auditTrail';
 import { ApiError } from '../../utils/ApiError';
+import { matched, PUBLIC_ASSETS, suggestAppSection } from './appSections';
 import { splitDilapidationPdf, finishSection, MadeByThisApp, parseReportDate, photoRefsIn } from './pdfSplit';
-import type { AppSectionLink, BaselineMeta, BaselineSection, JobExtras } from './types';
+import type { BaselineMeta, BaselineSection, JobExtras } from './types';
 
 /**
  * Post-Dilapidation, office side ("New inspection" on the admin's Inspections page): bring in the prior report -- the "original" here -- as
@@ -14,25 +15,6 @@ import type { AppSectionLink, BaselineMeta, BaselineSection, JobExtras } from '.
  */
 
 export type Actor = { id: string; role: string };
-
-/** The app section an original heading most likely is. The office can change it; nothing depends on it being right. */
-export function suggestAppSection(s: Pick<BaselineSection, 'group' | 'band' | 'title' | 'parent'>): AppSectionLink | undefined {
-  const t = `${s.parent ?? ''} ${s.title}`.toLowerCase();
-  const inside = /^internal/i.test(s.band ?? s.group);
-  const elevation = t.match(/\b(front|left|rear|right|back|side)\b[^]*\belevation/);
-  if (elevation) return { key: 'elevations', instance: elevation[1] === 'back' ? 'rear' : elevation[1] };
-  if (/drive ?way/.test(t)) return { key: 'driveway' };
-  if (/parking|car ?park|courtyard/.test(t)) return { key: 'paving_paths' };
-  if (!inside && /paving|path|basketball/.test(t)) return { key: 'paving_paths' };
-  if (!inside && /fenc/.test(t)) return { key: 'fences' };
-  if (!inside && /retaining/.test(t)) return { key: 'retaining_walls' };
-  if (/garage|carport|\bsheds?\b|loading (?:bay|dock)/.test(t)) return { key: 'garage_carport_sheds' };
-  if (/\bpool|\bspa\b/.test(t)) return { key: 'pool_spa' };
-  // Whatever else is inside is a room, also "WAREHOUSE ROOF UNDERSIDE AND FRAME".
-  if (inside) return { key: 'internal_areas', instance: s.title };
-  if (/roof|chimney|gutter/.test(t)) return { key: 'roof_chimneys' };
-  return undefined;
-}
 
 const toJson = (v: unknown) => v as Prisma.InputJsonValue;
 
@@ -67,6 +49,7 @@ const newJob = (job: NewJob) => ({ jobNo: job.jobNo?.trim() || null, propertyTyp
 const whose = (job: NewJob) => (job.jobNo?.trim() ? ` for ${job.jobNo.trim()}` : '');
 
 const metaOf = (meta: Prisma.JsonValue | undefined): BaselineMeta => (meta ?? {}) as BaselineMeta;
+const sectionsOf = (r: { sections: Prisma.JsonValue }) => r.sections as unknown as BaselineSection[];
 
 /** What was added for a job, without its empty boxes; undefined when nothing was. */
 function filledIn(extras: JobExtras | undefined): JobExtras | undefined {
@@ -149,12 +132,15 @@ async function fromReport(reportId: string, actor: Actor, job: NewJob = {}) {
   const r = await prisma.baselineReport.findUnique({ where: { id: reportId } });
   if (!r) throw ApiError.notFound('Prior report not found');
   if (r.status !== 'draft' && r.status !== 'checked') throw ApiError.badRequest('That report could not be read, so it cannot be used.');
+  const made = newJob(job);
   const row = await prisma.baselineReport.create({
     data: {
       source: r.source, status: 'draft', pdfUrl: r.pdfUrl, pdfName: r.pdfName, sourceInspectionId: r.sourceInspectionId,
       originalJobNo: r.originalJobNo, originalDateText: r.originalDateText, originalDate: r.originalDate, originalInspector: r.originalInspector,
-      client: r.client, address: r.address, owner: r.owner, meta: toJson(withExtras(metaOf(r.meta))), sections: toJson(r.sections), pageCount: r.pageCount, photoCount: r.photoCount,
-      createdById: actor.id, ...newJob(job),
+      client: r.client, address: r.address, owner: r.owner, meta: toJson(withExtras(metaOf(r.meta))), pageCount: r.pageCount, photoCount: r.photoCount,
+      // (Matched to the sections of another type's form, they are matched again.)
+      sections: toJson(made.propertyType && made.propertyType !== r.propertyType ? matched(sectionsOf(r), made.propertyType) : r.sections),
+      createdById: actor.id, ...made,
     },
   });
   void audit({ category: 'web', actor: { id: actor.id, role: actor.role }, action: 'post_dilapidation.original_reused', target: { type: 'baseline_report', id: row.id }, message: `Prior report ${r.originalJobNo ?? r.pdfName ?? ''} used again${whose(job)}` });
@@ -164,14 +150,13 @@ async function fromReport(reportId: string, actor: Actor, job: NewJob = {}) {
 async function processPdf(id: string, pdf: Buffer): Promise<void> {
   try {
     const stored = await uploadDocument(pdf, 'application/pdf', 'pdf', 'original-report', undefined, storageFolder(null, id));
-    let folder = storageFolder(null, id);
+    const folder = storageFolder(null, id);
+    // (Nobody can change it while it is being read.)
+    const before = await prisma.baselineReport.findUnique({ where: { id }, select: { meta: true, propertyType: true } });
     const result = await splitDilapidationPdf(pdf, async (jpeg) => {
       const p = await uploadPhoto(jpeg, 'image/jpeg', 'jpg', undefined, undefined, undefined, folder);
       return { id: p.id, url: p.url };
-    });
-    folder = storageFolder(result.cover.originalJobNo, id);
-    for (const s of result.sections) s.app = suggestAppSection(s);
-    const before = await prisma.baselineReport.findUnique({ where: { id }, select: { meta: true } });
+    }, before?.propertyType);
     await prisma.baselineReport.update({
       where: { id },
       data: {
@@ -186,7 +171,7 @@ async function processPdf(id: string, pdf: Buffer): Promise<void> {
         address: result.cover.address ?? null,
         owner: result.cover.owner ?? null,
         meta: toJson(withExtras(result.meta, metaOf(before?.meta).extras)),
-        sections: toJson(result.sections),
+        sections: toJson(matched(result.sections, before?.propertyType)),
         pageCount: result.pageCount,
         photoCount: result.photoCount,
       },
@@ -205,14 +190,16 @@ async function processPdf(id: string, pdf: Buffer): Promise<void> {
 async function fromInspection(inspectionId: string, report: BaselineUpdate | undefined, actor: Actor, job: NewJob = {}) {
   const insp = await prisma.inspection.findUnique({
     where: { id: inspectionId },
-    select: { id: true, jobNo: true, submittedAt: true, date: true, client: true, address: true, suburb: true, inspector: { select: { name: true } } },
+    select: { id: true, jobNo: true, propertyType: true, submittedAt: true, date: true, client: true, address: true, suburb: true, inspector: { select: { name: true } } },
   });
   if (!insp) throw ApiError.notFound('Inspection not found');
   if (!insp.submittedAt) throw ApiError.badRequest('Only a submitted inspection can be used as the original');
   // A page of the website that was opened before it sent them: the saved text alone holds the app's own marks, not what the client read.
   if (!report?.sections) throw ApiError.badRequest('This page is out of date. Reload it, then choose the inspection again.');
+  const { propertyType } = newJob(job);
   const sections = cleanSections(report.sections).map((s) => {
-    const app = suggestAppSection(s) ?? s.app;
+    // The section it was written in there is one of that inspection's type.
+    const app = suggestAppSection(s, propertyType) ?? (!propertyType || propertyType === insp.propertyType ? s.app : undefined);
     return finishSection({ ...s, ...(app ? { app } : {}) }, { keepKinds: true });
   });
   const row = await prisma.baselineReport.create({
@@ -262,14 +249,26 @@ async function get(id: string) {
     where: { id },
     include: {
       _count: { select: { inspections: true } },
-      inspections: { select: { id: true, jobNo: true, status: true, submittedAt: true, createdAt: true, inspector: { select: { name: true } } }, orderBy: { createdAt: 'desc' } },
+      inspections: {
+        select: { id: true, jobNo: true, propertyType: true, status: true, submittedAt: true, createdAt: true, inspector: { select: { name: true } }, _count: { select: { sections: true } } },
+        orderBy: { createdAt: 'desc' },
+      },
     },
   });
   if (!r) throw ApiError.notFound('Prior report not found');
-  return signMediaLinks({ ...summary(r), owner: r.owner, pdfUrl: r.pdfUrl, sourceInspectionId: r.sourceInspectionId, meta: r.meta as BaselineMeta, sections: r.sections as unknown as BaselineSection[], jobs: r.inspections });
+  // What the prior inspection itself was, when it was done in the app. Of a PDF only its headings tell (the website's priorTypeProblem).
+  const source = r.sourceInspectionId ? await prisma.inspection.findUnique({ where: { id: r.sourceInspectionId }, select: { propertyType: true } }) : null;
+  const jobs = r.inspections.map(({ _count, ...j }) => ({ ...j, started: j.status !== 'DRAFT' || _count.sections > 0 }));
+  return signMediaLinks({
+    ...summary(r), owner: r.owner, pdfUrl: r.pdfUrl, sourceInspectionId: r.sourceInspectionId, originalPropertyType: source?.propertyType ?? null,
+    meta: r.meta as BaselineMeta, sections: sectionsOf(r), jobs,
+  });
 }
 
 export interface BaselineUpdate {
+  /** Of the new inspection, until it is sent. Its property type decides which sections of the app the report's are matched to. */
+  jobNo?: string;
+  propertyType?: string;
   originalJobNo?: string | null;
   originalDateText?: string | null;
   originalInspector?: string | null;
@@ -312,11 +311,15 @@ async function update(id: string, input: BaselineUpdate, actor: Actor) {
   const sections = input.sections ? cleanSections(input.sections) : undefined;
   const photoCount = sections && photosIn(sections);
   const date = input.originalDateText !== undefined ? parseReportDate(input.originalDateText ?? undefined) ?? null : undefined;
-  await prisma.$transaction(async (tx) => {
+  const typeChange = await prisma.$transaction(async (tx) => {
     await lock(tx, id);
-    const r = await tx.baselineReport.findUnique({ where: { id }, select: { status: true, meta: true, _count: { select: { inspections: true } } } });
+    const r = await tx.baselineReport.findUnique({ where: { id }, select: { source: true, status: true, meta: true, jobNo: true, propertyType: true, sections: true, _count: { select: { inspections: true } } } });
     if (!r) throw ApiError.notFound('Prior report not found');
     if (r.status === 'processing') throw ApiError.badRequest('The report is still being read. Try again in a moment.');
+    const job = newJob({ jobNo: input.jobNo ?? r.jobNo ?? undefined, propertyType: input.propertyType ?? r.propertyType ?? undefined });
+    const newType = job.propertyType !== r.propertyType;
+    if (r._count.inspections > 0 && (newType || job.jobNo !== r.jobNo)) throw new ApiError(409, 'It was sent to an inspector a moment ago. Reload this page.', 'ALREADY_SENT');
+    const saved = newType ? matched(sections ?? sectionsOf(r), job.propertyType) : sections;
     if (input.checked && r.status === 'failed') throw ApiError.badRequest('This file could not be read. Choose another file first.');
     if (input.checked && sections && sections.length === 0) throw ApiError.badRequest('There are no sections to send to the inspector.');
     await tx.baselineReport.update({
@@ -329,15 +332,30 @@ async function update(id: string, input: BaselineUpdate, actor: Actor) {
         ...(input.address !== undefined ? { address: input.address } : {}),
         ...(input.owner !== undefined ? { owner: input.owner } : {}),
         ...(input.meta ? { meta: toJson(savedMeta(metaOf(r.meta), input.meta, r._count.inspections > 0)) } : {}),
-        ...(sections ? { sections: toJson(sections), photoCount } : {}),
+        ...job,
+        ...(saved ? { sections: toJson(saved), photoCount } : {}),
+        // (Only as public assets is such a file looked at another way: pdfSplit.ts.)
+        ...(newType && job.propertyType === PUBLIC_ASSETS && r.source === 'pdf' && saved?.length === 0 ? { message: 'No sections were found in this PDF. Choose the file again: it is then read as a report of public assets.' } : {}),
         ...(input.checked === true ? { status: 'checked', checkedById: actor.id, checkedAt: new Date() } : input.checked === false ? { status: 'draft', checkedById: null, checkedAt: null } : {}),
       },
     });
+    return newType ? { before: r.propertyType, after: job.propertyType, jobNo: job.jobNo } : null;
   });
+  if (typeChange) auditTypeChange(actor, { type: 'baseline_report', id }, typeChange);
   if (input.checked !== undefined) {
     void audit({ category: 'web', actor: { id: actor.id, role: actor.role }, action: input.checked ? 'post_dilapidation.original_checked' : 'post_dilapidation.original_reopened', target: { type: 'baseline_report', id: id }, message: input.checked ? 'Prior report checked by the office' : 'Prior report reopened for changes' });
   }
   return get(id);
+}
+
+/** "V261204: Residential House -> Public Assets" in the audit log, for an inspection being prepared or one that was sent. */
+function auditTypeChange(actor: Actor, target: { type: string; id: string }, c: { before: string | null; after: string | null; jobNo: string | null }): void {
+  void audit({
+    category: 'web', actor: { id: actor.id, role: actor.role }, action: 'post_dilapidation.property_type_changed', target, jobNo: c.jobNo,
+    ...(target.type === 'inspection' ? { inspectionId: target.id } : {}),
+    before: { propertyType: c.before }, after: { propertyType: c.after },
+    message: `Property type of the post-dilapidation${c.jobNo ? ` ${c.jobNo}` : ''} changed from ${c.before ?? 'none'} to ${c.after ?? 'none'}`,
+  });
 }
 
 /** Stores a picture of the site (Public Assets). It becomes part of the prior report when the page is saved with it. */
@@ -398,18 +416,49 @@ async function createJob(id: string, input: CreateJobInput, actor: Actor) {
         client: r.client,
         status: 'DRAFT',
       },
-      select: { id: true, jobNo: true, status: true, createdAt: true },
+      select: { id: true, jobNo: true, propertyType: true, status: true, createdAt: true },
     });
-    const meta = metaOf((await tx.baselineReport.findUniqueOrThrow({ where: { id }, select: { meta: true } })).meta);
+    const now = await tx.baselineReport.findUniqueOrThrow({ where: { id }, select: { meta: true, sections: true, propertyType: true, _count: { select: { inspections: true } } } });
+    const meta = metaOf(now.meta);
     const extras = filledIn(input.extras ?? meta.extras);
     await tx.baselineReport.update({
       where: { id },
-      data: { ...newJob({ jobNo, propertyType: propertyType ?? undefined }), meta: toJson(withExtras(meta, undefined, { ...meta.jobExtras, ...(extras ? { [made.id]: extras } : {}) })) },
+      data: {
+        ...newJob({ jobNo, propertyType: made.propertyType }),
+        meta: toJson(withExtras(meta, undefined, { ...meta.jobExtras, ...(extras ? { [made.id]: extras } : {}) })),
+        // (Another inspection compared with the same report keeps the matches it was sent with.)
+        ...(made.propertyType !== now.propertyType && now._count.inspections === 1 ? { sections: toJson(matched(sectionsOf(now), made.propertyType)) } : {}),
+      },
     });
     return made;
   });
   void audit({ category: 'web', actor: { id: actor.id, role: actor.role }, action: 'post_dilapidation.job_created', target: { type: 'inspection', id: job.id }, inspectionId: job.id, message: `Post-dilapidation job ${job.jobNo} sent to ${inspector.name}, compared with ${r.originalJobNo ?? 'the prior report'}` });
   return job;
+}
+
+/**
+ * One that was sent with the wrong property type, until its inspector has saved something in it: the type decides which Job Information and
+ * notes they are asked for, and how the report is headed. The phone has the new type the next time the job is opened with a connection.
+ */
+async function changeJobType(inspectionId: string, propertyType: string, actor: Actor) {
+  const before = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "inspections" WHERE "id" = ${inspectionId} FOR UPDATE`; // a save from the phone waits, or is seen here
+    const job = await tx.inspection.findUnique({
+      where: { id: inspectionId },
+      select: { jobNo: true, propertyType: true, status: true, baselineReportId: true, inspector: { select: { name: true, email: true } }, _count: { select: { sections: true } } },
+    });
+    if (!job?.baselineReportId) throw ApiError.notFound('Inspection not found');
+    if (job.status !== 'DRAFT' || job._count.sections > 0) {
+      throw new ApiError(409, `${job.inspector?.name ?? job.inspector?.email ?? 'The inspector'} has already started ${job.jobNo ?? 'this inspection'}, so its property type can no longer be changed here.`, 'OPENED');
+    }
+    if (job.propertyType === propertyType) return null;
+    await tx.inspection.update({ where: { id: inspectionId }, data: { propertyType } });
+    await lock(tx, job.baselineReportId);
+    const r = await tx.baselineReport.findUniqueOrThrow({ where: { id: job.baselineReportId }, select: { sections: true, _count: { select: { inspections: true } } } });
+    if (r._count.inspections === 1) await tx.baselineReport.update({ where: { id: job.baselineReportId }, data: { propertyType, sections: toJson(matched(sectionsOf(r), propertyType)) } });
+    return job;
+  });
+  if (before) auditTypeChange(actor, { type: 'inspection', id: inspectionId }, { before: before.propertyType, after: propertyType, jobNo: before.jobNo });
 }
 
 // ─────────────────────────────── The inspector's copy ───────────────────────────────
@@ -424,10 +473,11 @@ function inspectorView(r: { id: string; originalJobNo: string | null; originalDa
 }
 
 async function forInspector(inspectionId: string, userId: string) {
-  const job = await prisma.inspection.findUnique({ where: { id: inspectionId }, select: { inspectorId: true, baselineReport: true } });
+  const job = await prisma.inspection.findUnique({ where: { id: inspectionId }, select: { inspectorId: true, propertyType: true, baselineReport: true } });
   if (!job || job.inspectorId !== userId) throw ApiError.notFound('Job not found');
   if (!job.baselineReport) throw ApiError.notFound('This job has no original report');
-  return inspectorView(job.baselineReport, inspectionId);
+  // The office may have changed the type since the phone fetched the job.
+  return { ...inspectorView(job.baselineReport, inspectionId), jobPropertyType: job.propertyType };
 }
 
 /** For the review page and the report: the caller has already been checked as allowed to open this inspection. With the uploaded PDF itself. */
@@ -437,4 +487,4 @@ async function forViewer(inspectionId: string) {
   return { ...inspectorView(job.baselineReport, inspectionId), pdfUrl: signMediaLinks({ url: job.baselineReport.pdfUrl }, 24 * 60).url };
 }
 
-export const postDilapidationService = { uploadPdf, replacePdf, fromInspection, fromReport, list, preparing, get, update, sitePicture, remove, createJob, forInspector, forViewer };
+export const postDilapidationService = { uploadPdf, replacePdf, fromInspection, fromReport, list, preparing, get, update, sitePicture, remove, createJob, changeJobType, forInspector, forViewer };

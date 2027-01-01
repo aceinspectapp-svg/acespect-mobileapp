@@ -40,15 +40,21 @@ export { sectionCreateData } from './sectionCreateData';
  * while the inspector works: if the phone is lost or the final submit fails, everything up to the last saved section is already here.
  * Saving the same section again replaces it, so retries are safe.
  */
+/**
+ * The type a phone sends with every save. Not taken for a post-dilapidation: the office makes it and can change its property type, also after
+ * the phone has fetched the job (postDilapidation.service.ts changeJobType).
+ */
+const kindFrom = (input: { inspectionType: string; propertyType: string }, stored: { baselineReportId: string | null } | null) =>
+  stored?.baselineReportId ? {} : { inspectionType: input.inspectionType, propertyType: input.propertyType };
+
 async function syncSection(inspectorId: string, id: string, input: SyncSectionInput) {
-  const existing = await prisma.inspection.findUnique({ where: { id }, select: { id: true, inspectorId: true, withInspectorId: true, status: true, jobNo: true, egnyteStatus: true } });
+  const existing = await prisma.inspection.findUnique({ where: { id }, select: { id: true, inspectorId: true, withInspectorId: true, status: true, jobNo: true, egnyteStatus: true, baselineReportId: true } });
   if (existing) assertHolder(existing, inspectorId);
   if (existing && existing.status !== 'DRAFT') throw new ApiError(409, 'This inspection has already been sent for review', 'NOT_A_DRAFT');
   if (existing) await applyPhoneDeletions(id, [input.section], inspectorId);
 
   const top = {
-    inspectionType: input.inspectionType,
-    propertyType: input.propertyType,
+    ...kindFrom(input, existing),
     ...(input.jobNo !== undefined ? { jobNo: input.jobNo } : {}),
     ...(input.address !== undefined ? { address: input.address } : {}),
     ...(input.suburb !== undefined ? { suburb: input.suburb } : {}),
@@ -58,7 +64,7 @@ async function syncSection(inspectorId: string, id: string, input: SyncSectionIn
   let created = false;
   if (!existing) {
     try {
-      await prisma.inspection.create({ data: { id, inspectorId, status: 'DRAFT', ...top } });
+      await prisma.inspection.create({ data: { id, inspectorId, status: 'DRAFT', inspectionType: input.inspectionType, propertyType: input.propertyType, ...top } });
       created = true;
     } catch (e) {
       if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')) throw e; // another save created it a moment ago: carry on as an update
@@ -205,7 +211,7 @@ async function submit(inspectorId: string, input: SubmitInspectionInput) {
   // Post-Dilapidation job is a row admin made. Either way this call completes that one row -- it replaces its sections with the
   // full set and never makes a second inspection. Sending it again (a retry after a lost reply) is harmless.
   const targetId = input.assignmentId ?? input.id;
-  const existing = targetId ? await prisma.inspection.findUnique({ where: { id: targetId }, select: { id: true, inspectorId: true, withInspectorId: true, status: true } }) : null;
+  const existing = targetId ? await prisma.inspection.findUnique({ where: { id: targetId }, select: { id: true, inspectorId: true, withInspectorId: true, status: true, baselineReportId: true } }) : null;
   if (input.assignmentId && !existing) throw ApiError.notFound('Assigned job not found');
   if (existing) assertHolder(existing, inspectorId, input.assignmentId ? 'This job is not assigned to you' : 'You can only change your own inspections');
   if (existing && existing.status !== 'DRAFT') {
@@ -214,7 +220,8 @@ async function submit(inspectorId: string, input: SubmitInspectionInput) {
   }
   if (existing) {
     await applyPhoneDeletions(existing.id, input.sections, inspectorId);
-    const { sections: _sections, ...fields } = data;
+    const { sections: _sections, inspectionType: _type, propertyType: _property, ...rest } = data;
+    const fields = { ...kindFrom(input, existing), ...rest };
     // The full set: each section is matched to the stored one and keeps its review when its answers and photos did not change; a section
     // missing from the set was removed (sectionMerge.ts).
     let merged: MergeResult | null = null;

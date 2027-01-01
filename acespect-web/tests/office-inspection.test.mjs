@@ -157,13 +157,13 @@ describe("what is sent to the server", () => {
     const sent = await during(async () => {
       await api.createOfficeJob({ typeId: "pre_purchase", propertyId: "apartment", stageId: "", ...details });
       await api.createOfficeJob({ typeId: "construction_stage", propertyId: "apartment", stageId: "slab", ...details, date: "2026-12-30" });
-      await api.changeOfficeJob("i1", details);
+      await api.changeOfficeJob("i1", { typeId: "pre_purchase", propertyId: "apartment", stageId: "", ...details });
       await api.cancelOfficeJob("i1");
     });
     assert.deepEqual(sent, [
       ["POST", "/web/inspections", { typeId: "pre_purchase", propertyId: "apartment", stageId: null, ...details, date: null }],
       ["POST", "/web/inspections", { typeId: "construction_stage", propertyId: "apartment", stageId: "slab", ...details, date: "2026-12-30" }],
-      ["PATCH", "/web/inspections/i1/office-job", { ...details, date: null }],
+      ["PATCH", "/web/inspections/i1/office-job", { typeId: "pre_purchase", propertyId: "apartment", stageId: null, ...details, date: null }],
       ["DELETE", "/web/inspections/i1/office-job", undefined],
     ]);
   });
@@ -190,9 +190,9 @@ describe("in the lists", () => {
     globalThis.__officeInspection.inspections = list;
     const page = html(createElement(AdminInspections));
     const [first, second, third] = rows(page);
-    assert.match(first, /Sam Lee Unassigned Not set Pre-Purchase Draft Not started yet View Change$/);
-    assert.match(second, /29 Dec 2026 Pre-Purchase Draft View$/, "opened by its inspector: theirs");
-    assert.match(third, /29 Dec 2026 Pre-Purchase Draft View$/);
+    assert.match(first, /Sam Lee Unassigned Not set Pre-Purchase Residential House Draft Not started yet View Change$/);
+    assert.match(second, /29 Dec 2026 Pre-Purchase Residential House Draft View$/, "opened by its inspector: theirs");
+    assert.match(third, /29 Dec 2026 Pre-Purchase Residential House Draft View$/);
     assert.equal(page.match(/data-change-job/g).length, 1);
   });
   it("the inspector's: New from the office, until something is filled in", () => {
@@ -221,7 +221,14 @@ describe("changing it before it is opened", () => {
     assert.deepEqual([...w.matchAll(/<input data-new-(\w+)=""[^>]* value="([^"]*)"/g)].map((m) => m.slice(1, 3)), [["job", "V261204"], ["client", "Jane Lee"], ["address", "1 Test St, Geelong"], ["date", "2026-12-29"]]);
     assert.match(w, /data-job-save="" disabled=""/);
     assert.match(w, /data-job-cancel="">?/);
-    assert.doesNotMatch(w, /data-new-type|data-new-property|data-new-stage/, "a wrong type is cancelled and made again");
+    const chosen = (html) => [...html.matchAll(/<select data-new-(type|property|stage)=""[^>]*>.*?<option value="(\w*)" selected="">/g)].map((m) => m.slice(1, 3));
+    assert.deepEqual(chosen(w), [["type", "construction_stage"], ["property", "residential_house"], ["stage", "slab"]], "a wrong type is put right here");
+    assert.deepEqual(chosen(window({ type: "Dilapidation", propertyType: "Public Assets", officeJob: office() })), [["type", "dilapidation"], ["property", "public_assets"]], "only a construction stage has a stage");
+  });
+  it("says so when a previous stage's report was for the stage it is no longer", () => {
+    const code = src("src/web/components/ChangeOfficeJobDialog.tsx");
+    assert.match(code, /const freed = reportFreed \? " The previous stage's report that was added to it was for another stage, and no longer belongs to it\." : "";/);
+    assert.match(code, /stageId: now\.typeId === "construction_stage" \? now\.stageId : ""/);
   });
   it("a date the office did not set is empty, not the day it was made", () => {
     assert.match(window({ officeJob: office({ dateSet: false }) }), /<input data-new-date=""[^>]* value=""/);

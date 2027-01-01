@@ -4,7 +4,7 @@ import { requireAuth, requireRole } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import { ApiError } from '../../utils/ApiError';
 import { postDilapidationController as c } from './postDilapidation.controller';
-import { baselineUpdateSchema, createJobSchema, fromInspectionSchema, fromReportSchema } from './postDilapidation.schemas';
+import { baselineUpdateSchema, changeJobSchema, createJobSchema, fromInspectionSchema, fromReportSchema } from './postDilapidation.schemas';
 
 /**
  * Preparing a post-dilapidation: its prior report and sending it to an inspector. ADMINS ONLY (the client's decision, 29 Dec 2026). The
@@ -36,5 +36,6 @@ router.delete('/originals/:id', requireAuth, office, c.remove);
 router.post('/originals/:id/file', requireAuth, office, receivePdf, c.replaceFile);
 router.post('/originals/:id/site-picture', requireAuth, office, receivePicture, c.sitePicture);
 router.post('/originals/:id/jobs', requireAuth, office, validate(createJobSchema), c.createJob);
+router.patch('/jobs/:id', requireAuth, office, validate(changeJobSchema), c.changeJob);
 
 export const postDilapidationRouter = router;

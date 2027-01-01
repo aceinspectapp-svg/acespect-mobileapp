@@ -121,6 +121,32 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     assert.deepEqual([fixed.status, fixed.jobNo, fixed.propertyType, fixed.originalJobNo, fixed.pdfName], ['draft', `${tag}-2`, 'Residential House', 'V250001', 'right one.pdf']);
     assert.deepEqual([fixed.meta.extras, fixed.meta.scope], [extras, first.meta.scope]);
 
+    // Nothing was found in a file: once it is public assets, choosing it again reads it in another way.
+    const letter = await testReport(({ page, body }) => { page(); body('A letter to the council.'); });
+    const none = (await call('admin', 'POST', O, form(letter, { jobNo: `${tag}-none`, propertyType: 'Apartment' }, 'letter.pdf'))).body.original as Json;
+    reports.push(none.id);
+    assert.match((await read(none.id)).message, /^No sections were found in this PDF\. It may be a scan/);
+    assert.match((await call('admin', 'PATCH', `${O}/${none.id}`, { propertyType: 'Commercial Properties' })).body.original.message, /It may be a scan/);
+    assert.match((await call('admin', 'PATCH', `${O}/${none.id}`, { propertyType: 'Public Assets', sections: [] })).body.original.message, /Choose the file again: it is then read as a report of public assets\.$/);
+
+    // ── the wrong property type was chosen: changed on the page that checks the report ──
+    const keys = (r: Json) => (r.sections as Json[]).map((s) => s.app?.key as string | undefined);
+    const house = ['driveway', 'elevations', 'internal_areas'];
+    assert.ok(house.every((k) => keys(first).includes(k)), `matched to the app's sections for a building: ${keys(first)}`);
+    const street = (await call('admin', 'PATCH', `${O}/${id}`, { propertyType: 'Public Assets' })).body.original as Json;
+    assert.deepEqual([street.propertyType, street.jobNo, keys(street).filter(Boolean)], ['Public Assets', `${tag}-1`, []], 'no section of a house is offered as one of a street');
+    assert.equal((await line(id))?.propertyType, 'Public Assets');
+    assert.equal((await call('admin', 'PATCH', `${O}/${id}`, { propertyType: 'Castle' })).status, 400);
+    assert.equal((await call('admin', 'PATCH', `${O}/${id}`, { jobNo: ' ' })).status, 400);
+    const renamed = (await call('admin', 'PATCH', `${O}/${id}`, { jobNo: ` ${tag}-1x `, client: 'Example Builders' })).body.original as Json;
+    assert.deepEqual([renamed.jobNo, renamed.propertyType], [`${tag}-1x`, 'Public Assets']);
+    // What is changed on the page at the same time is kept.
+    const own1 = structuredClone(first.sections) as Json[];
+    own1[0]!.title = 'Driveway to the rear';
+    const back = (await call('admin', 'PATCH', `${O}/${id}`, { sections: own1, jobNo: `${tag}-1`, propertyType: 'Commercial Properties' })).body.original as Json;
+    assert.deepEqual([back.propertyType, back.jobNo, back.sections[0].title, keys(back)], ['Commercial Properties', `${tag}-1`, 'Driveway to the rear', keys(first)], 'matched again');
+    assert.equal(back.originalPropertyType, null, 'a PDF does not say of which type it is');
+
     // ── checked, then sent ──
     const send = (jobNo: string, inspectorId = u.a.id, more: Json = {}) => call('admin', 'POST', `${O}/${id}/jobs`, { inspectorId, jobNo, ...more });
     assert.equal((await send(`${tag}-1`)).status, 400, 'not before it was checked');
@@ -164,6 +190,8 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     assert.match(both.find((r) => r.status === 409)!.body.error.message, new RegExp(`${tag}-1 was already sent to ${tag} a`));
     const job = await prisma.inspection.findFirstOrThrow({ where: { baselineReportId: id } });
     inspections.push(job.id);
+    assert.equal(code(await call('admin', 'PATCH', `${O}/${id}`, { propertyType: 'Apartment' })), 'ALREADY_SENT', 'the page that checks the report was open until now');
+    assert.equal((await call('admin', 'PATCH', `${O}/${id}`, { jobNo: `${tag}-1`, propertyType: 'Commercial Properties', owner: 'The owner' })).status, 200, 'the same ones change nothing');
     assert.deepEqual([job.inspectionType, job.propertyType, job.jobNo, job.client, job.address, job.status, job.inspectorId], ['Dilapidation', 'Commercial Properties', `${tag}-1`, 'Example Builders', '12 Sample Street, Testville Vic. 3000', 'DRAFT', u.a.id]);
     assert.equal(await line(id), undefined, 'no longer to prepare');
     assert.equal(code(await call('admin', 'POST', `${O}/${id}/file`, form(pdf))), 'ALREADY_SENT');
@@ -179,6 +207,26 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     assert.deepEqual([(await read(id)).meta.extras, (await read(id)).meta.jobExtras], [undefined, { [job.id]: added }]);
     const late = await saveMeta(before);
     assert.deepEqual([late.extras, late.jobExtras], [undefined, { [job.id]: added }], 'saved by a page that was opened before it was sent');
+    // ── it was sent with the wrong type: changed until the inspector has started it ──
+    const J = `/post-dilapidation/jobs/${job.id}`;
+    for (const who of ['rev', 'a'] as const) assert.equal((await call(who, 'PATCH', J, { propertyType: 'Apartment' })).status, 403);
+    assert.equal((await call('admin', 'PATCH', J, { propertyType: 'Castle' })).status, 400);
+    assert.equal((await call('admin', 'PATCH', `/post-dilapidation/jobs/${zero}`, { propertyType: 'Apartment' })).status, 404);
+    const typeOf = async () => [(await prisma.inspection.findUniqueOrThrow({ where: { id: job.id } })).propertyType, (await read(id)).propertyType];
+    assert.deepEqual((await read(id)).jobs.map((j: Json) => [j.jobNo, j.propertyType, j.started]), [[`${tag}-1`, 'Commercial Properties', false]]);
+    assert.equal((await call('admin', 'PATCH', J, { propertyType: 'Apartment' })).status, 200);
+    assert.deepEqual(await typeOf(), ['Apartment', 'Apartment']);
+    assert.equal((await onPhone(job.id)).jobPropertyType, 'Apartment', 'a phone that has the job already is told with the prior report');
+    assert.equal(((await call('a', 'GET', '/inspections/assigned')).body.jobs as Json[]).find((j) => j.id === job.id)?.propertyType, 'Apartment');
+    // The phone sends the type it was opened with, with every save: the office's stays.
+    const saved = await call('a', 'PUT', `/inspections/${job.id}/sync`, { inspectionType: 'Dilapidation', propertyType: 'Commercial Properties', jobNo: `${tag}-1`, section: { key: 'pd_description', name: 'Description and Overview', status: 'partial', answers: {} } });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.deepEqual(await typeOf(), ['Apartment', 'Apartment']);
+    assert.equal(code(await call('admin', 'PATCH', J, { propertyType: 'Commercial Properties' })), 'OPENED', 'started: no longer');
+    assert.deepEqual((await read(id)).jobs.map((j: Json) => j.started), [true]);
+    await prisma.section.deleteMany({ where: { inspectionId: job.id } });
+    await prisma.inspection.update({ where: { id: job.id }, data: { propertyType: 'Commercial Properties' } });
+
     // Another job compared with the same report has its own, or none.
     const others2: string[] = [];
     for (const [jobNo, more] of [[`${tag}-5`, { extras: { clientConcerns: '', scopeChanges: 'Only the front.' } }], [`${tag}-6`, { extras: { clientConcerns: '', scopeChanges: '' } }], [`${tag}-7`, {}]] as const) {
@@ -231,11 +279,12 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     assert.equal(fromApp.status, 201);
     reports.push(fromApp.body.original.id);
     assert.deepEqual([fromApp.body.original.status, fromApp.body.original.source, fromApp.body.original.jobNo, fromApp.body.original.originalJobNo], ['draft', 'app', `${tag}-3`, `${tag}-1`]);
+    assert.equal((await read(fromApp.body.original.id)).originalPropertyType, 'Commercial Properties', 'the type the prior inspection itself was done as');
     const asSent = await prisma.baselineReport.findUniqueOrThrow({ where: { id: fromApp.body.original.id } });
     const parts = asSent.sections as Json[];
     assert.deepEqual(parts.map((s) => [s.title, s.paragraphs[0].text, s.notInspected, s.app]), [
       ['Fences', 'The front fence is in fair condition. Sections were obscured by vegetation.', false, { key: 'fences' }],
-      ['Study', 'There was no access to the study due to a locked door.', true, { key: 'internal_areas', instance: 'Study' }],
+      ['Study', 'There was no access to the study due to a locked door.', true, { key: 'pool_spa' }],
     ]);
     assert.deepEqual([parts[1]!.band, parts[1]!.level, parts[1]!.levelBelow], ['INTERNAL', 'Ground Floor', true]);
     assert.deepEqual(parts.map((s) => s.paragraphs.map((p: Json) => p.kind)), [['overview', 'item'], ['not_inspected']], 'the parts keep their kinds; no access is no access');
@@ -266,7 +315,7 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     assert.equal(await line(bad.id), undefined);
     await drainAudit();
     const trail = (await prisma.auditEvent.findMany({ where: { actorId: u.admin.id, action: { startsWith: 'post_dilapidation.' } }, select: { action: true, message: true } }));
-    for (const action of ['original_uploaded', 'original_replaced', 'original_checked', 'job_created', 'original_from_inspection', 'original_reused', 'original_deleted']) assert.ok(trail.some((e) => e.action === `post_dilapidation.${action}`), action);
+    for (const action of ['property_type_changed', 'original_uploaded', 'original_replaced', 'original_checked', 'job_created', 'original_from_inspection', 'original_reused', 'original_deleted']) assert.ok(trail.some((e) => e.action === `post_dilapidation.${action}`), action);
     assert.ok(trail.some((e) => e.message === `Prior report uploaded for post-dilapidation for ${tag}-1: V250001 report.pdf`), JSON.stringify(trail.map((e) => e.message)));
   } finally {
     server.close();

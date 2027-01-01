@@ -59,6 +59,10 @@ export const postDilapidationController = {
   createJob: asyncHandler(async (req: Request, res: Response) => {
     res.status(201).json({ job: await postDilapidationService.createJob(idOf(req), req.body, actorOf(req)) });
   }),
+  changeJob: asyncHandler(async (req: Request, res: Response) => {
+    await postDilapidationService.changeJobType(idOf(req), req.body.propertyType, actorOf(req));
+    res.json({ changed: true });
+  }),
   forInspector: asyncHandler(async (req: Request, res: Response) => {
     const actor = actorOf(req);
     res.json({ original: await postDilapidationService.forInspector(idOf(req), actor.id) });

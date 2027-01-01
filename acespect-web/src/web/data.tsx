@@ -78,7 +78,7 @@ interface AppData {
   createInspection: (input: Parameters<typeof api.createInspection>[0]) => Promise<string>;
   /** Admins, "New inspection" (officeJobs.ts): make one and send it to its inspector, change it, cancel it. The list follows. */
   createOfficeJob: (input: OfficeKind & OfficeDetails) => Promise<Inspection>;
-  changeOfficeJob: (id: string, input: OfficeDetails) => Promise<Inspection>;
+  changeOfficeJob: (...args: Parameters<typeof api.changeOfficeJob>) => ReturnType<typeof api.changeOfficeJob>;
   cancelOfficeJob: (id: string) => Promise<void>;
 }
 
@@ -476,7 +476,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     return fresh;
   }, []);
   const createOfficeJob = useCallback<AppData["createOfficeJob"]>(async (input) => putInspection(await api.createOfficeJob(input)), [putInspection]);
-  const changeOfficeJob = useCallback<AppData["changeOfficeJob"]>(async (id, input) => putInspection(await api.changeOfficeJob(id, input)), [putInspection]);
+  const changeOfficeJob = useCallback<AppData["changeOfficeJob"]>(async (id, input) => {
+    const changed = await api.changeOfficeJob(id, input);
+    return { ...changed, inspection: putInspection(changed.inspection) };
+  }, [putInspection]);
   const cancelOfficeJob = useCallback<AppData["cancelOfficeJob"]>(async (id) => {
     await api.cancelOfficeJob(id);
     setInspections((prev) => prev.filter((i) => i.id !== id));

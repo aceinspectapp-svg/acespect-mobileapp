@@ -17,7 +17,7 @@ import { useInspectionOriginal } from "./PostDilapReport";
 /**
  * Comparing a prior report with the parts that were made from it (pages/postdilap/PriorReportPage.tsx): the original on the left, the parts on
  * the right, where they are put right as before. An uploaded PDF is shown in the browser's own viewer, an inspection done in the app as its
- * report page prints it. The original goes to a place when it is asked to ("Show in original", a section in the list), never by itself.
+ * report page prints it. The original goes to a place when it is asked to ("Compare with original" at a section, the list), never by itself.
  */
 
 const LIST_WIDTH = 170;

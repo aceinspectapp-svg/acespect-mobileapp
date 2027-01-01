@@ -36,6 +36,9 @@ export function preparingLine(p: OriginalSummary): Inspection {
   };
 }
 
+/** A post-dilapidation its inspector has saved nothing in yet: a wrong property type can still be put right. (In the admin's list, which names the sections.) */
+export const canChangePostType = (i: Inspection): boolean => !!i.priorReport?.id && !i.preparing && i.status === "draft" && !i.returned && i.sections.length === 0;
+
 /** The admin's list: the inspections, and what is still being prepared among them by date (first of its day). */
 export function withPreparing(preparing: readonly Inspection[], inspections: Inspection[]): Inspection[] {
   return preparing.length ? [...preparing, ...inspections].sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1)) : inspections;
@@ -67,6 +70,8 @@ export interface PriorChoice {
   id: string;
   jobNo: string;
   address: string;
+  /** Of the inspection, or of the one a report was uploaded for. */
+  propertyType: string;
   detail: string;
 }
 
@@ -82,7 +87,7 @@ export function priorChoices(inspections: readonly Inspection[], reports: readon
   for (const i of inspections) {
     if (i.type !== "Dilapidation" || !i.submittedAt || i.preparing || !has(i.jobNo, i.address, i.suburb, i.client)) continue;
     const day = new Date(i.date).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" });
-    found.push({ kind: "inspection", id: i.id, jobNo: i.jobNo, address: [i.address, i.suburb].filter(Boolean).join(", "), detail: `Done in the app, ${day}`, at: i.date });
+    found.push({ kind: "inspection", id: i.id, jobNo: i.jobNo, address: [i.address, i.suburb].filter(Boolean).join(", "), propertyType: i.propertyType, detail: [`Done in the app, ${day}`, i.propertyType].filter(Boolean).join(" · "), at: i.date });
   }
   const uploaded = new Map<string, OriginalSummary>();
   for (const r of reports) {
@@ -93,7 +98,7 @@ export function priorChoices(inspections: readonly Inspection[], reports: readon
   }
   for (const r of uploaded.values()) {
     const day = plainDate(r.originalDateText);
-    found.push({ kind: "report", id: r.id, jobNo: r.originalJobNo ?? "", address: r.address ?? "", detail: `Uploaded report${day ? `, ${day}` : ""}${r.pdfName ? ` · ${r.pdfName}` : ""}`, at: r.createdAt.slice(0, 10) });
+    found.push({ kind: "report", id: r.id, jobNo: r.originalJobNo ?? "", address: r.address ?? "", propertyType: r.propertyType ?? "", detail: [`Uploaded report${day ? `, ${day}` : ""}`, r.propertyType, r.pdfName].filter(Boolean).join(" · "), at: r.createdAt.slice(0, 10) });
   }
   return found.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)).map(({ at: _at, ...choice }) => choice);
 }

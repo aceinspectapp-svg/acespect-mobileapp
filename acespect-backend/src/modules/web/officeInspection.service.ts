@@ -20,12 +20,12 @@ import {
  * have to be approved later, and would let the phone submit an inspection nobody has done. The inspector finds it with their unfinished
  * inspections on the phone, or in My Inspections on the website, and carries on with it like any other.
  *
- * Until its inspector has opened it (inspections/officeOpened.ts), an admin can change the details, give it to another inspector or cancel
- * it. After that both are refused, so nothing the inspector has done can be lost or changed under them.
+ * Until its inspector has opened it (inspections/officeOpened.ts), an admin can change the details and what kind of inspection it is, give it
+ * to another inspector or cancel it. After that it is refused, so nothing the inspector has done can be lost or changed under them.
  */
 
 export interface OfficeInspectionInput extends OfficeDetails { typeId: OfficeTypeId; propertyId: OfficePropertyId; stageId?: OfficeStageId | null; inspectorId: string }
-export type OfficeInspectionChange = OfficeDetails & { inspectorId: string };
+export type OfficeInspectionChange = OfficeDetails & { inspectorId: string; typeId?: OfficeTypeId; propertyId?: OfficePropertyId; stageId?: OfficeStageId | null };
 
 interface Person { id: string; name: string | null; email: string }
 const nameOf = (p: Person) => p.name ?? p.email;
@@ -141,29 +141,41 @@ async function overtaken(id: string): Promise<ApiError> {
   return new ApiError(409, 'This job changed a moment ago. Refresh and try again.', 'CHANGED');
 }
 
-/** New details, another inspector, or both. What kind of inspection it is stays as it was made: a wrong type is cancelled and made again. */
-export async function changeOfficeInspection(id: string, input: OfficeInspectionChange, actor: Actor): Promise<void> {
+/**
+ * New details, another inspector, another kind of inspection, or all of them. It holds only Job Information yet, so a wrong type is simply put
+ * right: the inspector gets the sections of the new one. `reportFreed`: the previous stage's report that was tied to it was for another stage.
+ */
+export async function changeOfficeInspection(id: string, input: OfficeInspectionChange, actor: Actor): Promise<{ reportFreed: boolean }> {
   const job = await unopenedJob(id);
-  const typeId = OFFICE_TYPE_IDS.find((t) => OFFICE_TYPES[t].title === job.inspectionType)!;
-  const propertyId = (Object.keys(OFFICE_PROPERTIES) as OfficePropertyId[]).find((p) => OFFICE_PROPERTIES[p] === job.propertyType)!;
+  const typeId = input.typeId ?? OFFICE_TYPE_IDS.find((t) => OFFICE_TYPES[t].title === job.inspectionType)!;
+  const propertyId = input.propertyId ?? (Object.keys(OFFICE_PROPERTIES) as OfficePropertyId[]).find((p) => OFFICE_PROPERTIES[p] === job.propertyType)!;
+  const stageId = input.typeId ? input.stageId ?? null : (job.stageId as OfficeStageId | null);
+  const problem = kindProblem(typeId, propertyId, stageId);
+  if (problem) throw new ApiError(400, problem, 'BAD_KIND');
+  const kind = { inspectionType: OFFICE_TYPES[typeId].title as string, propertyType: OFFICE_PROPERTIES[propertyId] as string };
   const details = await detailsOf(input, typeId, propertyId);
   const moved = input.inspectorId !== job.inspector.id;
   const inspector = moved ? await inspectorFor(input.inspectorId) : job.inspector;
-  const diff = diffFields({ ...job.details, inspectorId: job.inspector.id }, { ...details, inspectorId: inspector.id });
-  if (!diff) return;
+  const diff = diffFields(
+    { ...job.details, inspectorId: job.inspector.id, inspectionType: job.inspectionType, propertyType: job.propertyType, stage: job.stageId },
+    { ...details, inspectorId: inspector.id, ...kind, stage: stageId },
+  );
+  if (!diff) return { reportFreed: false };
 
-  const answers = jobInfoAnswers(details, inspector, job.stageId) as Prisma.InputJsonValue;
+  const answers = jobInfoAnswers(details, inspector, stageId) as Prisma.InputJsonValue;
+  let reportFreed = false;
   const done = await prisma.$transaction(async (tx) => {
     const { count } = await tx.inspection.updateMany({
       where: asRead(job),
       data: {
-        jobNo: details.jobNo, client: details.client, address: details.address, date: details.date ? new Date(details.date) : job.createdAt, inspectorId: inspector.id,
+        ...kind, jobNo: details.jobNo, client: details.client, address: details.address, date: details.date ? new Date(details.date) : job.createdAt, inspectorId: inspector.id,
         saveNumber: { increment: 1 }, lastSavedAt: new Date(), lastSavedById: actor.id,
       },
     });
     if (!count) return false;
     await tx.section.updateMany({ where: { inspectionId: id, key: 'job-info' }, data: { answers, fields: answers } });
-    if (moved) await tx.previousStageReport.updateMany({ where: { linkedInspectionId: id }, data: { linkedInspectorId: inspector.id } });
+    if (stageId !== job.stageId) reportFreed = (await tx.previousStageReport.updateMany({ where: { linkedInspectionId: id }, data: FREED })).count > 0;
+    else if (moved) await tx.previousStageReport.updateMany({ where: { linkedInspectionId: id }, data: { linkedInspectorId: inspector.id } });
     return true;
   });
   if (!done) throw await overtaken(id);
@@ -173,21 +185,25 @@ export async function changeOfficeInspection(id: string, input: OfficeInspection
     before: diff.before, after: diff.after,
     message: moved ? `Job given to ${nameOf(inspector)} by the office, before ${nameOf(job.inspector)} opened it` : `Job details changed by the office, before ${nameOf(inspector)} opened it`,
   });
-  const kind = kindName(job.inspectionType, job.propertyType, job.stageId);
+  const name = kindName(kind.inspectionType, kind.propertyType, stageId);
   if (moved) {
     await tell(actor, job.inspector, takenBack(job.details, 'given'), id);
-    await tell(actor, inspector, newJob(details, kind), id);
+    await tell(actor, inspector, newJob(details, name), id);
   } else {
-    await tell(actor, inspector, changedJob(job.details, details, kind), id);
+    await tell(actor, inspector, changedJob(job.details, details, name), id);
   }
+  return { reportFreed };
 }
+
+/** A previous stage's report that belongs to no job any more: it can be offered to another. */
+const FREED = { linkedInspectionId: null, linkedInspectorId: null, linkedAt: null };
 
 /** Takes the job back before its inspector has opened it. The previous stage's report, if one was tied to it, can be offered to another. */
 export async function cancelOfficeInspection(id: string, actor: Actor): Promise<void> {
   const job = await unopenedJob(id);
   const done = await prisma.$transaction(async (tx) => {
     const { count } = await tx.inspection.deleteMany({ where: asRead(job) });
-    if (count) await tx.previousStageReport.updateMany({ where: { linkedInspectionId: id }, data: { linkedInspectionId: null, linkedInspectorId: null, linkedAt: null } });
+    if (count) await tx.previousStageReport.updateMany({ where: { linkedInspectionId: id }, data: FREED });
     return count > 0;
   });
   if (!done) throw await overtaken(id);

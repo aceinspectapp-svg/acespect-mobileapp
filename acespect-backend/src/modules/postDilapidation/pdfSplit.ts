@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import sharp from 'sharp';
+import { PUBLIC_ASSETS } from './appSections';
 import type { BaselineMeta, BaselineParagraph, BaselineParagraphKind, BaselinePhoto, BaselineSection } from './types';
 import { givesCondition, namesDefect, tagWords } from './words';
 
@@ -223,8 +224,17 @@ export function finishSection(s: BaselineSection, opts: { keepKinds?: boolean } 
   return s;
 }
 
-export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto): Promise<SplitResult> {
+/**
+ * `propertyType`: that of the new inspection. A report says itself whether it is about public assets; only one in which nothing was found is
+ * read again as what it was chosen to be (an older one, for example, that calls them council assets).
+ */
+export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto, propertyType?: string | null): Promise<SplitResult> {
   tagWords(); // a mistake in that file is told before any photo is stored
+  const found = await readReport(pdf, storePhoto, false);
+  return found.sections.length === 0 && propertyType === PUBLIC_ASSETS ? readReport(pdf, storePhoto, true) : found;
+}
+
+async function readReport(pdf: Buffer, storePhoto: StorePhoto, asPublicAssets: boolean): Promise<SplitResult> {
   const pdfjs = await loadPdfJs();
   const doc = await pdfjs.getDocument({ data: new Uint8Array(pdf), isEvalSupported: false, disableFontFace: true, useSystemFonts: false, verbosity: 0 }).promise;
   const cover: SplitCover & { ourReference?: string } = {};
@@ -249,7 +259,7 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
   // Under the scope, the lines and the picture of the site have started.
   let sitePicture = false;
   /** A Public Assets report, by what its first pages say it is about. */
-  const publicAssets = () => /\bpublic assets\b/i.test(`${meta.purpose ?? ''} ${front['DESCRIPTION AND OVERVIEW'] ?? ''} ${front[FRONT_SCOPE] ?? ''}`);
+  const publicAssets = () => asPublicAssets || /\bpublic assets\b/i.test(`${meta.purpose ?? ''} ${front['DESCRIPTION AND OVERVIEW'] ?? ''} ${front[FRONT_SCOPE] ?? ''}`);
   /** Adds words to a heading of the first pages; a new paragraph starts on a line of its own. */
   const addFront = (to: Record<string, string>, key: string, words: string, fresh: boolean) => {
     const said = to[key] ?? '';

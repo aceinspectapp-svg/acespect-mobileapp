@@ -3,6 +3,8 @@ import { Image } from 'react-native';
 import { api } from './apiClient';
 import { withCache } from './qcCache';
 import { mediaUri } from '../config/api';
+import { PROPERTY_TYPES } from '../constants/inspectionData';
+import type { PropertyTypeId } from '../types/inspection';
 import type { InspectionSectionGroup, InspectionSectionItem } from '../constants/inspectionSections';
 import {
   POST_DILAP_DESCRIPTION_ID,
@@ -34,6 +36,8 @@ export interface InspectorOriginal {
   owner: string | null;
   meta: BaselineMeta;
   sections: BaselineSection[];
+  /** The property type of this job as it is now ("Public Assets"). Older servers do not say it. */
+  jobPropertyType?: string | null;
 }
 
 const cacheKey = (jobId: string) => `postdilap.original.${jobId}`;
@@ -46,6 +50,12 @@ export async function loadOriginal(jobId: string): Promise<{ original: Inspector
   });
   memory.set(jobId, data);
   return { original: data, stale };
+}
+
+/** The office can put a wrong property type right after the phone has fetched the job: what the draft's becomes. Null when it is the same. */
+export function typeFromOffice(o: InspectorOriginal | undefined, propertyTypeId: string | undefined): { propertyTypeId: PropertyTypeId; propertyType: string } | null {
+  const type = PROPERTY_TYPES.find((p) => p.title === o?.jobPropertyType);
+  return type && type.id !== propertyTypeId ? { propertyTypeId: type.id, propertyType: type.title } : null;
 }
 
 /** What was loaded already in this run of the app (no waiting). */

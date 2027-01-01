@@ -14,14 +14,14 @@ const paragraph = (id, extra) => ({ id, text: id, kind: 'item', photoRefs: [], p
 const section = (id, title, extra) => ({ id, group: 'EXTERNAL', title, notInspected: false, photos: [], pages: [], paragraphs: [paragraph('p1'), paragraph('p2')], ...extra });
 
 /** `first`: what the first section has besides its two paragraphs. */
-async function openJob(first, { property = 'residential_house', meta = {}, saved } = {}) {
+async function openJob(first, { property = 'residential_house', jobPropertyType, meta = {}, saved } = {}) {
   const ui = await startApp((native) => {
-    native.server['/inspections/job1/baseline-report'] = { original: { id: 'o1', meta, sections: [section('s1', 'Fences', first), section('s2', 'Driveway'), section('s3', 'Roof')] } };
+    native.server['/inspections/job1/baseline-report'] = { original: { id: 'o1', meta, jobPropertyType, sections: [section('s1', 'Fences', first), section('s2', 'Driveway'), section('s3', 'Roof')] } };
   });
   ui.draft.setTop({ assignmentId: 'job1', baselineReportId: 'o1', inspectionTypeId: 'dilapidation', propertyTypeId: property });
   for (const [key, answers] of Object.entries(saved ?? {})) ui.draft.setAnswers(key, answers);
   ui.went = [];
-  const navigation = { navigate: (to, p) => ui.went.push(to.name ?? p?.baselineSectionId ?? to), push: (to) => ui.went.push(to), goBack: () => ui.went.push('back'), popToTop() {} };
+  const navigation = { navigate: (to, p) => ui.went.push(to.name ?? p?.baselineSectionId ?? to), push: (to, p) => { ui.went.push(to); ui.pushed = p; }, goBack: () => ui.went.push('back'), popToTop() {} };
   ui.openSection = (id = 's1') => ui.show(ui.React.createElement(ui.PostDilapSectionScreen, { key: id, route: { params: { baselineSectionId: id, title: id === 's1' ? 'Fences' : id, order: 3 } }, navigation }));
   ui.openHub = () => ui.show(ui.React.createElement(ui.InspectionSectionsScreen, { route: { params: {} }, navigation }));
   ui.answers = (id = 's1') => ui.draft.getAnswers(`pd_${id}`) ?? {};
@@ -530,6 +530,24 @@ test('Job Information: only a post-dilapidation of public assets has no business
 // ---------------------------------------------------------------- Description and Overview ----------------------------------------
 
 const META = { descriptionOverview: 'A brick house.', scope: 'The scope for inspection is external.', extras: { scopeChanges: 'The rear garage is added\nThe pool is left out', clientConcerns: 'Cracks near the gate' } };
+
+test('a property type the office has put right reaches a job this phone has already', async () => {
+  const where = 'Where (street number or side of the road)';
+  for (const [jobPropertyType, id] of [['Public Assets', 'public_assets'], ['Residential House', 'residential_house'], [undefined, 'residential_house'], ['Something new', 'residential_house']]) {
+    const ui = await openJob(undefined, { jobPropertyType, saved: { 'job-info': { jobNumber: 'V1' } } });
+    await ui.openHub();
+    assert.equal(ui.draft.getTop().propertyTypeId, id, `${jobPropertyType}`);
+    await ui.tap('Job Information');
+    assert.equal(ui.pushed.selection.propertyTypeId, id, 'its questions are those of that type');
+    await ui.openSection();
+    await ui.tap('New observation (not in the original)');
+    assert.equal(ui.text().includes(where), id === 'public_assets', 'and so are the words');
+    await ui.act(async () => ui.native.appState('background'));
+    await ui.sleep(20);
+    assert.match(await ui.saved(), new RegExp(`"propertyTypeId":"${id}"`), 'kept on the phone');
+    await ui.stop();
+  }
+});
 
 test('the Description shows the original, then what the office added, and asks about the scope and the limitations', async () => {
   const ui = await openJob({}, { meta: META });

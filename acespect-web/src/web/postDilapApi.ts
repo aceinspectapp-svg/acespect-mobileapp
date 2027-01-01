@@ -33,7 +33,10 @@ export interface OriginalSummary {
 export interface OriginalJob {
   id: string;
   jobNo: string | null;
+  propertyType: string | null;
   status: string;
+  /** Its inspector has saved something in it: its property type can no longer be changed. */
+  started: boolean;
   submittedAt: string | null;
   createdAt: string;
   inspector: { name: string | null } | null;
@@ -43,12 +46,17 @@ export interface Original extends OriginalSummary {
   owner: string | null;
   pdfUrl: string | null;
   sourceInspectionId: string | null;
+  /** What the prior inspection was, when it was done in the app; null for a PDF. */
+  originalPropertyType: string | null;
   meta: BaselineMeta;
   sections: BaselineSection[];
   jobs: OriginalJob[];
 }
 
 export interface OriginalUpdate {
+  /** Of the new inspection, until it is sent. Another property type matches the parts to the app's sections again. */
+  jobNo?: string;
+  propertyType?: string;
   originalJobNo?: string | null;
   originalDateText?: string | null;
   originalInspector?: string | null;
@@ -102,22 +110,11 @@ export const postDilapApi = {
   /** `extras`: for another job compared with the same report. The first one's are on the page, and saved with it. */
   createJob: (id: string, body: { inspectorId: string; jobNo: string; propertyType?: string; extras?: JobExtras }) =>
     req<{ job: { id: string; jobNo: string; status: string } }>(`/post-dilapidation/originals/${id}/jobs`, { method: "POST", body: JSON.stringify(body) }).then((d) => d.job),
+  /** One that was sent with the wrong property type, until its inspector has saved something in it. */
+  changeJobType: (inspectionId: string, propertyType: string) =>
+    req<{ changed: boolean }>(`/post-dilapidation/jobs/${inspectionId}`, { method: "PATCH", body: JSON.stringify({ propertyType }) }),
   inspectors: () => req<{ inspectors: { id: string; name: string | null; email: string }[] }>("/review/inspectors").then((d) => d.inspectors),
 };
-
-/** The app sections an original section can be matched to (the office's dropdown). */
-export const APP_SECTIONS: { key: string; label: string; instances?: string[] }[] = [
-  { key: "driveway", label: "Driveway" },
-  { key: "paving_paths", label: "Paving & Paths" },
-  { key: "fences", label: "Fences" },
-  { key: "retaining_walls", label: "Retaining Walls" },
-  { key: "garage_carport_sheds", label: "Garage / Carport / Sheds" },
-  { key: "pool_spa", label: "Pool / Spa" },
-  { key: "elevations", label: "Elevations", instances: ["front", "left", "rear", "right"] },
-  { key: "roof_chimneys", label: "Roof Covering & Chimneys" },
-  { key: "internal_areas", label: "Internal Areas (room)" },
-  { key: "notes_defects", label: "Notes / Other" },
-];
 
 export const PROPERTY_TYPES = ["Residential House", "Apartment", "Commercial Properties", "Public Assets"];
 

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { postDilapGroups, useOriginal } from '../../services/postDilap';
+import { postDilapGroups, typeFromOffice, useOriginal } from '../../services/postDilap';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -16,6 +16,7 @@ import {
 import { AppScreenProps } from '../../navigation/types';
 import { useInspectionDraft } from '../../context/InspectionDraftContext';
 import { getLiveSyncStatus, subscribeLiveSync, type LiveSyncStatus } from '../../services/liveSync';
+import type { PropertyTypeId } from '../../types/inspection';
 import { JobSetupData } from '../../types/jobSetup';
 import { nextUnfinished } from '../../utils/nextSection';
 import { PhotoBackupBar } from '../../components/inspection/PhotoBackupBar';
@@ -62,7 +63,7 @@ export function InspectionSectionsScreen({
   // propertyTypeId/inspectionTypeId above.
   const jobAnswers = draft.getAnswers('job-info');
   const asStr = (v: unknown): string => (typeof v === 'string' ? v : '');
-  const data: JobSetupData = route.params.data ?? {
+  const setup: JobSetupData = route.params.data ?? {
     selection: { propertyTypeId: propertyTypeId ?? '', inspectionTypeId: inspectionTypeId ?? '' },
     details: {
       jobNumber: asStr(jobAnswers?.jobNumber),
@@ -76,6 +77,8 @@ export function InspectionSectionsScreen({
     usedAsBusiness: (asStr(jobAnswers?.usedAsBusiness) || 'no') as JobSetupData['usedAsBusiness'],
     systemStatus: { startedAt: '', gpsLocation: '', photoSequence: '', cloudSync: 'Offline', offlineSave: 'Inactive' },
   };
+  // (A post-dilapidation's type can have been changed by the office since this screen was opened: see below.)
+  const data: JobSetupData = baselineReportId && propertyTypeId ? { ...setup, selection: { ...setup.selection, propertyTypeId: propertyTypeId as PropertyTypeId } } : setup;
 
   // Bumped on focus purely to force this render to re-read the draft below --
   // its value is never itself read.
@@ -85,6 +88,15 @@ export function InspectionSectionsScreen({
       bumpOnFocus((n) => n + 1);
     }, []),
   );
+
+  // The office put the property type of this post-dilapidation right: Job Information, the notes and the words follow it from here on.
+  const officeType = typeFromOffice(postDilap.original, propertyTypeId);
+  useEffect(() => {
+    if (!officeType) return;
+    draft.setTop(officeType);
+    bumpOnFocus((n) => n + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [officeType?.propertyTypeId]);
 
   const sectionGroups = baselineReportId
     ? postDilap.original

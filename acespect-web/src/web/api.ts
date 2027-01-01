@@ -499,8 +499,9 @@ export const api = {
   /** Admins, "New inspection" (officeJobs.ts): made and sent to its inspector; changed or cancelled until they have opened it. */
   createOfficeJob: (input: OfficeKind & OfficeDetails) =>
     req<{ inspection: Inspection }>("/web/inspections", { method: "POST", body: JSON.stringify({ ...input, stageId: input.stageId || null, date: input.date || null }) }).then((d) => d.inspection),
-  changeOfficeJob: (id: string, input: OfficeDetails) =>
-    req<{ inspection: Inspection }>(`/web/inspections/${id}/office-job`, { method: "PATCH", body: JSON.stringify({ ...input, date: input.date || null }) }).then((d) => d.inspection),
+  /** `reportFreed`: it had a previous stage's report, and is for another stage now: that report belongs to no job any more. */
+  changeOfficeJob: (id: string, input: OfficeKind & OfficeDetails) =>
+    req<{ inspection: Inspection; reportFreed?: boolean }>(`/web/inspections/${id}/office-job`, { method: "PATCH", body: JSON.stringify({ ...input, stageId: input.stageId || null, date: input.date || null }) }),
   cancelOfficeJob: (id: string) => req<{ cancelled: boolean }>(`/web/inspections/${id}/office-job`, { method: "DELETE" }),
   /** "Send to…": who it can be sent to (active inspectors and reviewers), and sending it with a reason. */
   sendTargets: (id: string) => req<{ targets: import("./components/SendToDialog").SendTarget[] }>(`/web/inspections/${id}/send-targets`).then((d) => d.targets),

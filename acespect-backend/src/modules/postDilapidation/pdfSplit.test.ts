@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
+import { matched, suggestAppSection } from './appSections';
 import { finishSection, firstReportIn, MadeByThisApp, paragraphKind, parseReportDate, photoRefsIn, splitDilapidationPdf } from './pdfSplit';
-import { suggestAppSection } from './postDilapidation.service';
 import { publicAssetsReport, sampleReport, testReport } from './testFixtures';
 import type { BaselineParagraph, BaselineSection } from './types';
 
@@ -315,6 +315,39 @@ describe('suggesting the app section', () => {
     const outside = (title: string) => suggestAppSection({ group: 'EXTERNAL', title })?.key;
     assert.deepEqual(['Paving / Parking areas / Basement car parks', 'Garage/Carport/Loading Bay', 'Sheds / Loading dock and any other structures', 'Fences and Retaining Walls', 'Roof Covering and Chimney', 'Pool/Spa'].map(outside),
       ['paving_paths', 'garage_carport_sheds', 'garage_carport_sheds', 'fences', 'roof_chimneys', 'pool_spa']);
+  });
+
+  // The headings of the office's Public Assets template, and the app's own sections for them (acespect-web postdilap/appSections.ts).
+  const street: [string, string, string | undefined][] = [
+    ['PART A: FRONTAGE TO PROJECT SITE', 'Footpaths and Crossovers', 'paving_paths'],
+    ['PART A: FRONTAGE TO PROJECT SITE', 'Nature strip, Light posts, Signage, Trees', 'nature_strip'],
+    ['PART A: FRONTAGE TO PROJECT SITE', 'Kerbs and Channel', 'kerb_channel'],
+    ['PART A: FRONTAGE TO PROJECT SITE', 'Road surface and Parking bays', 'road_surface'],
+    ['PART B: LANEWAY/ROAD TO SIDE OR REAR OF PROJECT SITE', 'Fencing / Walls along laneway', 'fences'],
+    ['PART B: LANEWAY/ROAD TO SIDE OR REAR OF PROJECT SITE', 'Light posts, Signage, Trees', 'nature_strip'],
+    ['PART B: LANEWAY/ROAD TO SIDE OR REAR OF PROJECT SITE', 'Laneway surface', 'laneway'],
+    ['PART B: LANEWAY/ROAD TO SIDE OR REAR OF PROJECT SITE', 'PART B: LANEWAY/ROAD TO SIDE OR REAR OF PROJECT SITE', undefined],
+    ['NOTES', 'NOTES', 'notes_defects'],
+  ];
+  it('matches a street survey to the Public Assets sections, not to those of a house', () => {
+    for (const [group, title, key] of street) {
+      assert.equal(suggestAppSection({ group, title }, 'Public Assets')?.key, key, title);
+      assert.equal(suggestAppSection({ group, title })?.key, key, `${title}: a report uploaded before the type was asked for says itself what it is`);
+    }
+    assert.deepEqual(suggestAppSection({ group: 'PUBLIC ASSETS', title: 'Right side fences and walls' }, 'Public Assets'), { key: 'fences', instance: 'right' });
+    assert.equal(suggestAppSection({ group: 'EXTERNAL', title: 'Roof Covering' }, 'Public Assets'), undefined, 'a part of a house is none of them');
+  });
+  it('matches by the property type of the new inspection, and again when that is changed', () => {
+    const of = (type: string, group: string, title: string, band?: string) => suggestAppSection({ group, title, band }, type);
+    assert.deepEqual(['Residential House', 'Apartment', 'Commercial Properties'].map((t) => of(t, 'EXTERNAL', 'Pool / Spa')?.key), ['pool_spa', 'pool_spa', undefined], 'the Commercial form has no pool');
+    assert.deepEqual(of('Commercial Properties', 'OFFICES AND STAFF FACILITIES', 'Study', 'INTERNAL'), { key: 'pool_spa' }, 'it keeps its offices there');
+    assert.deepEqual(of('Commercial Properties', 'WAREHOUSE AND PRODUCTION AREAS - FLOORS', 'Floors', 'INTERNAL'), { key: 'internal_areas', instance: 'Floors' });
+    assert.deepEqual(of('Residential House', 'INTERNAL', 'Office'), { key: 'internal_areas', instance: 'Office' });
+    const section = (group: string, title: string): BaselineSection => ({ id: title, group, title, notInspected: false, photos: [], paragraphs: [], pages: [], app: { key: 'roof_chimneys' } });
+    const sections = [section('EXTERNAL', 'Driveway'), section('EXTERNAL', 'Something else')];
+    assert.deepEqual(matched(sections, 'Residential House').map((s) => s.app), [{ key: 'driveway' }, undefined]);
+    assert.ok(matched(sections, 'Public Assets').every((s) => !('app' in s)), 'what it was for another type is not kept');
+    assert.deepEqual(sections.map((s) => s.app?.key), ['roof_chimneys', 'roof_chimneys'], 'the sections it was given stay as they are');
   });
 });
 

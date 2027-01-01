@@ -5,7 +5,7 @@ import { fetchActiveTemplate } from "./templateFields";
 
 /**
  * "New inspection" on the admin's Inspections page (components/NewInspectionDialog.tsx): the office makes an inspection and sends it to its
- * inspector with the job details filled in. Until they open it, the office can change or cancel it. The server makes it and has the last word
+ * inspector with the job details filled in. Until they open it, the office can change it, also into another type, or cancel it. The server makes it and has the last word
  * (backend modules/web/officeInspection.service.ts); what both sides work out is compared in tests/office-inspection.test.mjs.
  */
 
