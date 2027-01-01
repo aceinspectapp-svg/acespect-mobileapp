@@ -1,3 +1,5 @@
+import { isStaff } from './roles';
+
 /**
  * Which of the phone's two apps a person may use. Sent with the user on sign-in, token refresh and /auth/me, so the phone can open
  * the right first screen: everyone gets QC; Houspect (dilapidation, pre-purchase and stage inspections) needs Houspect access.
@@ -7,11 +9,9 @@
  */
 export type AppName = 'houspect' | 'qc';
 
-/** Admins and reviewers run Houspect itself, so they always have it, whatever the stored setting says. */
-const ALWAYS_HOUSPECT = new Set(['ADMIN', 'REVIEWER']);
-
+/** Those who run Houspect itself (roles.ts) always have it, whatever the stored setting says. */
 export function hasHouspectAccess(user: { role: string; houspectAccess?: boolean | null }): boolean {
-  return ALWAYS_HOUSPECT.has(user.role) || user.houspectAccess !== false;
+  return isStaff(user.role) || user.houspectAccess !== false;
 }
 
 export function appsFor(user: { role: string; houspectAccess?: boolean | null }): AppName[] {

@@ -2,7 +2,8 @@ import { useState } from "react";
 import { PageShell } from "../../components/WebLayout";
 import { req } from "../../api";
 
-type NewRole = "INSPECTOR" | "REVIEWER";
+type NewRole = "INSPECTOR" | "REVIEWER" | "CLIENT_SERVICES";
+const CREATED: Record<NewRole, string> = { INSPECTOR: "as an inspector", REVIEWER: "as a reviewer", CLIENT_SERVICES: "for Client Services" };
 
 const field: React.CSSProperties = { width: "100%", padding: "9px 11px", borderRadius: "8px", border: "1.5px solid #e5e7eb", fontSize: "13px", color: "#1a2a4a", outline: "none", boxSizing: "border-box", fontFamily: "inherit", background: "white" };
 const label: React.CSSProperties = { fontSize: "11px", fontWeight: 600, color: "#94a3b8", display: "block", marginBottom: "4px" };
@@ -15,7 +16,7 @@ function generatePassword(): string {
   return Array.from(bytes, (b) => chars[b % chars.length]).join("") + "!7";
 }
 
-/** The Admin creates an inspector or reviewer account, with everything the person needs to sign in. */
+/** The Admin creates the account of an inspector, a reviewer or someone in Client Services, with everything the person needs to sign in. */
 export function AdminCreateUser() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -53,12 +54,12 @@ export function AdminCreateUser() {
   }
 
   return (
-    <PageShell title="Create user" subtitle="Create an inspector or reviewer account with their sign-in details">
+    <PageShell title="Create user" subtitle="Create an inspector, reviewer or Client Services account with their sign-in details">
       <div style={{ background: "white", border: "1px solid #e5e7eb", borderRadius: "12px", padding: "24px", maxWidth: "520px", boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
         {created ? (
           <div style={{ fontSize: "13px", color: "#374151" }}>
             <p style={{ marginTop: 0, fontWeight: 600, color: "#1a2a4a" }}>
-              {created.name} was created as {created.role === "REVIEWER" ? "a reviewer" : "an inspector"}.
+              {created.name} was created {CREATED[created.role]}.
             </p>
             <p>Give these sign-in details to the person. The password is not shown again.</p>
             <div style={{ background: "#f8fafc", border: "1px solid #e5e7eb", borderRadius: "8px", padding: "10px 12px", fontFamily: "monospace", fontSize: "12px", userSelect: "all" }}>
@@ -73,6 +74,7 @@ export function AdminCreateUser() {
               <select value={role} onChange={(e) => setRole(e.target.value as NewRole)} style={field}>
                 <option value="INSPECTOR">Inspector</option>
                 <option value="REVIEWER">Reviewer</option>
+                <option value="CLIENT_SERVICES">Client Services</option>
               </select>
             </div>
             <div><label style={label}>Full name</label><input value={name} onChange={(e) => setName(e.target.value)} style={field} /></div>

@@ -1,6 +1,6 @@
 import { api } from "./api";
 import type { FormSection, Inspection } from "./mockData";
-import { looksLikePhoneWording } from "./phoneWording";
+import { asksWithRemark, looksLikePhoneWording } from "./phoneWording";
 import { fetchActiveTemplate, flattenSectionToDraft, type AnswerTree } from "./templateFields";
 import { reportProfileOf } from "./wording/profile";
 import { hasNotApplicable } from "./notApplicable";
@@ -12,9 +12,11 @@ import { hasNotApplicable } from "./notApplicable";
  * the inspection is opened, and the result is saved so it is only done once.
  *
  * Only a section whose text still looks like the phone's is touched (see phoneWording.ts), so text a reviewer has since edited stays.
+ * (An ordinary Public Assets report prints the question of its notes with the answer; a post-dilapidation one must not.)
  */
-function needsComposing(section: FormSection): boolean {
-  return !!section.answers && Object.keys(section.answers).length > 0 && looksLikePhoneWording(section.reportText);
+function needsComposing(section: FormSection, postDilap: boolean): boolean {
+  const fromPhone = looksLikePhoneWording(section.reportText) || (postDilap && asksWithRemark(section.reportText));
+  return fromPhone && !!section.answers && Object.keys(section.answers).length > 0;
 }
 
 /**
@@ -26,7 +28,7 @@ export async function composePhoneSections(inspection: Inspection): Promise<{ in
   const changed: FormSection[] = [];
   const sections: FormSection[] = [];
   for (const section of inspection.sections) {
-    if (!needsComposing(section)) {
+    if (!needsComposing(section, !!inspection.baselineReportId)) {
       sections.push(section);
       continue;
     }

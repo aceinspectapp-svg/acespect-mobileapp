@@ -10,7 +10,8 @@ import { ApiError } from '../../utils/ApiError';
  * next number) or replaces the latest uploaded version (same number; the replaced file is kept in storage, marked replaced, and hidden).
  */
 
-/** Only these roles see or use Final Report Versions. Every other role is refused by the routes (403). */
+/** Only these roles use Final Report Versions. Every other role is refused by the routes (403); Client Services may only read the list (a prior
+ *  report is dated by its final version). */
 export const FINAL_REPORT_ROLES = ['ADMIN', 'REVIEWER'] as const;
 
 export const MAX_FINAL_REPORT_BYTES = 50 * 1024 * 1024;

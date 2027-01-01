@@ -237,7 +237,8 @@ export function TileMultiSelectFieldRenderer({ field, value, onChange, missing }
  * correctly -- to the containing damage record's `photos`, or the section's
  * overall `photos`, exactly as the old hand-written screens did.
  */
-export function PhotosFieldRenderer({ field, value, onChange, path, missing }: FieldRendererProps) {
+/** `onOpen`: shows a photo full screen. A tap on the photo then does that, and its "Edit" mark opens the editor. */
+export function PhotosFieldRenderer({ field, value, onChange, path, missing, onOpen }: FieldRendererProps & { onOpen?: (uri: string) => void }) {
   const [busy, setBusy] = useState(false);
   const { pickFromLibrary, addFiles, askCamera } = usePhotoCapture();
   const { removePhotos, replacePhoto } = useInspectionDraft();
@@ -331,18 +332,26 @@ export function PhotosFieldRenderer({ field, value, onChange, path, missing }: F
       <View style={styles.photoGrid}>
         {uris.map((uri) => (
           <View key={uri}>
-            <Pressable onPress={() => setAnnotating(uri)} accessibilityLabel="Edit photo">
+            <Pressable onPress={() => (onOpen ?? setAnnotating)(uri)} accessibilityLabel={onOpen ? 'Open photo' : 'Edit photo'}>
               <Image source={{ uri }} style={styles.photoThumb} />
-              <View style={styles.photoThumbBadge}>
-                <Ionicons name="create-outline" size={11} color={colors.white} />
-                <Text style={styles.photoThumbBadgeText}>Edit</Text>
-              </View>
+              {!onOpen && (
+                <View style={styles.photoThumbBadge}>
+                  <Ionicons name="create-outline" size={11} color={colors.white} />
+                  <Text style={styles.photoThumbBadgeText}>Edit</Text>
+                </View>
+              )}
               {getPhotoNumber(uri) !== undefined && (
                 <View style={{ position: 'absolute', left: 4, bottom: 4, backgroundColor: 'rgba(0,0,0,0.65)', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 }}>
                   <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{getPhotoNumber(uri)}</Text>
                 </View>
               )}
             </Pressable>
+            {onOpen && (
+              <Pressable style={styles.photoThumbBadge} onPress={() => setAnnotating(uri)} accessibilityLabel="Edit photo" accessibilityRole="button" hitSlop={6}>
+                <Ionicons name="create-outline" size={11} color={colors.white} />
+                <Text style={styles.photoThumbBadgeText}>Edit</Text>
+              </Pressable>
+            )}
             <Pressable style={styles.photoRemove} onPress={() => onRemove(uri)} hitSlop={6} accessibilityRole="button" accessibilityLabel="Remove photo">
               <Ionicons name="close" size={14} color={colors.white} />
             </Pressable>

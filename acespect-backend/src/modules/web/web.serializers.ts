@@ -40,6 +40,7 @@ const ROLE_TO_WEB = {
   ADMIN: 'admin',
   REVIEWER: 'reviewer',
   INSPECTOR: 'inspector',
+  CLIENT_SERVICES: 'client-services',
   CLIENT: 'inspector',
   // QC-only field worker -- doesn't participate in this Houspect review
   // flow at all, but needs a value here to keep this map exhaustive.

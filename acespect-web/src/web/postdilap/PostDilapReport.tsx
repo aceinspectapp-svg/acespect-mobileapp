@@ -1,10 +1,11 @@
-import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { FormSection, Inspection } from "../mockData";
 import type { ReportHeader } from "../report";
 import { formatLongDate, withExcludedPhotosRemoved } from "../report";
 import { resolveMediaUrl } from "../api";
+import { mediaId } from "../deletedPhotos";
 import { getInspectionOriginal, type InspectionOriginal } from "../postDilapApi";
-import type { BaselineSection, NewObservation, ParagraphAnswer, ParagraphStatus, PostDilapAnswers, PreExisting } from "../postDilapTypes";
+import type { BaselinePhoto, BaselineSection, NewObservation, ParagraphAnswer, ParagraphStatus, PostDilapAnswers, PreExisting } from "../postDilapTypes";
 import { ReportCover } from "../components/ReportCover";
 import { ReportSection } from "../components/ReportSection";
 import { ReportAgreement } from "../components/ReportAgreement";
@@ -17,6 +18,7 @@ import {
   PRE_EXISTING_LABEL,
   STATUS_LABEL,
   SURVEY_WALK,
+  bandOf,
   baselineIdOf,
   dated,
   generatedObscured,
@@ -24,20 +26,27 @@ import {
   isInternalArea,
   isNotes,
   isPostDilapKey,
+  limitationsText,
   modelFor,
   newItemName,
+  newItemTitles,
+  obscuredAnswer,
   onlyPrinted,
   originalReportPhrase,
   originalSectionFor,
   reportTitleFor,
   saysSomething,
+  scopeDifference,
   scopeParagraphs,
   sectionModel,
   sectionReportText,
+  showsOriginal,
   siteImageLines,
   templateVariant,
   unanswered,
+  withObscured,
   withoutPhotoReferences,
+  type ObservationBlock,
   type SectionModel,
 } from "./wording";
 
@@ -106,11 +115,11 @@ function ComparisonPhotos({ photos, compact, caption }: { photos: string[]; comp
 
 /**
  * One original section as the office template lays it out: the heading, "Please refer to Photographs X to Y." for all its new photos,
- * then each original paragraph (without its photo numbers) followed by the update in bold and its new photos, and the new items, in bold.
- * The section's own photos stand under its first paragraph. Also the review page's preview (without a PhotoNumberProvider there are no
- * numbers).
+ * then each original paragraph (without its photo numbers) followed by the update in bold and its new photos, and the new items, in bold, each
+ * after what it was recorded with or at the end. The section's own photos stand under its first paragraph. Also the review page's preview (without a PhotoNumberProvider there are no
+ * numbers). `sameArea`: another floor of the area above ("Warehouse", "Ground Floor", "First Floor"), whose heading stands there already.
  */
-export function PostDilapSectionPrint({ model, compact = false, dates }: { model: SectionModel; compact?: boolean; dates?: UpdateDates }) {
+export function PostDilapSectionPrint({ model, compact = false, dates, sameArea = false }: { model: SectionModel; compact?: boolean; dates?: UpdateDates; sameArea?: boolean }) {
   const { section } = model;
   const ctx = useContext(PhotoNumberContext);
   // One block of numbers for the whole section, handed out in print order.
@@ -124,19 +133,34 @@ export function PostDilapSectionPrint({ model, compact = false, dates }: { model
   const grid = (photos: string[], start: number | undefined) =>
     photos.length > 0 && <div style={{ margin: "0 0 10px" }}><PhotoGrid photos={photos} compact={compact} startNumber={start} /></div>;
 
+  const newItem = (o: ObservationBlock) => {
+    const start = take(o.photos.length);
+    return (
+      <div key={o.observation.id} style={{ margin: "0 0 10px" }}>
+        <Para style={{ margin: "0 0 6px" }}>
+          <strong>{[dated(dates?.now, o.text), refLabel(start, o.photos.length)].filter(Boolean).join(" ")}</strong>
+        </Para>
+        {grid(o.photos, start)}
+        <ComparisonPhotos photos={o.originalPhotos.map((p) => p.url)} compact={compact} caption="The same area in the previous report, for comparison:" />
+      </div>
+    );
+  };
+
   const sectionStart = take(model.sectionPhotos.length);
   // Where a survey starts and which way it goes: above the first heading of its part, as the Public Assets template has it.
   const walk = model.paragraphs.findIndex((b) => b.paragraph.kind !== "info" || !SURVEY_WALK.test(b.original));
   const lead = model.paragraphs.slice(0, walk < 0 ? undefined : walk);
   const body = model.paragraphs.slice(lead.length);
   // Words that stand right under a part's heading have that heading for a title: it is not printed twice.
-  const titled = section.title.toUpperCase() !== section.group.toUpperCase();
+  const titled = !sameArea && section.title.toUpperCase() !== section.group.toUpperCase();
   return (
     <div data-postdilap-section={section.id}>
       {lead.map((b) => <Para key={b.paragraph.id}>{b.original}</Para>)}
       {/* A side of the main structure is underlined under that heading, as the office's reports set it; everything else is a bold heading. */}
       {titled && (section.parent ? <Para style={{ margin: "0 0 4px", textDecoration: "underline", breakAfter: "avoid" }}>{section.title}</Para> : <Heading compact={compact}>{section.title}</Heading>)}
-      {model.allPhotos.length > 0 && <Para style={{ margin: "0 0 6px" }}><strong>{refLabel(first, model.allPhotos.length)}</strong></Para>}
+      {section.levelBelow && section.level && <Heading compact={compact}>{section.level}</Heading>}
+      {/* (Kept with the words after it, like the headings: not left alone at the end of a page.) */}
+      {model.allPhotos.length > 0 && <Para style={{ margin: "0 0 6px", breakAfter: "avoid" }}><strong>{refLabel(first, model.allPhotos.length)}</strong></Para>}
       {model.obscured && <Para><strong>{model.obscured}</strong></Para>}
       {body.length === 0 && grid(model.sectionPhotos, sectionStart)}
       {body.map((b, i) => {
@@ -147,29 +171,21 @@ export function PostDilapSectionPrint({ model, compact = false, dates }: { model
         // "The most significant items are:" stands right above them: after the photos, where there are any.
         const photosFirst = (i === 0 && model.sectionPhotos.length > 0) || b.originalPhotos.length > 0 || b.newPhotos.length > 0;
         return (
-          <div key={b.paragraph.id} style={{ margin: "0 0 10px" }}>
-            <Para style={{ margin: "0 0 6px" }}>
-              {b.original} {b.prior && <em>{dated(dates?.prior, b.prior)}</em>} {now && <strong>{now}</strong>} {!photosFirst && b.introduces}
-            </Para>
-            {i === 0 && grid(model.sectionPhotos, sectionStart)}
-            <ComparisonPhotos photos={b.originalPhotos.map((p) => p.url)} compact={compact} caption={`Photograph${b.originalPhotos.length > 1 ? "s" : ""} from the previous report, for comparison:`} />
-            {grid(b.newPhotos, start)}
-            {photosFirst && b.introduces && <Para style={{ margin: "0 0 6px", breakAfter: "avoid" }}>{b.introduces}</Para>}
-          </div>
+          <Fragment key={b.paragraph.id}>
+            <div style={{ margin: "0 0 10px" }}>
+              <Para style={{ margin: "0 0 6px" }}>
+                {b.original} {b.prior && <em>{dated(dates?.prior, b.prior)}</em>} {now && <strong>{now}</strong>} {!photosFirst && b.introduces}
+              </Para>
+              {i === 0 && grid(model.sectionPhotos, sectionStart)}
+              <ComparisonPhotos photos={b.originalPhotos.map((p) => p.url)} compact={compact} caption={`Photograph${b.originalPhotos.length > 1 ? "s" : ""} from the previous report, for comparison:`} />
+              {grid(b.newPhotos, start)}
+              {photosFirst && b.introduces && <Para style={{ margin: "0 0 6px", breakAfter: "avoid" }}>{b.introduces}</Para>}
+            </div>
+            {b.newItems.map(newItem)}
+          </Fragment>
         );
       })}
-      {model.observations.map((o) => {
-        const start = take(o.photos.length);
-        return (
-          <div key={o.observation.id} style={{ margin: "0 0 10px" }}>
-            <Para style={{ margin: "0 0 6px" }}>
-              <strong>{[dated(dates?.now, o.text), refLabel(start, o.photos.length)].filter(Boolean).join(" ")}</strong>
-            </Para>
-            {grid(o.photos, start)}
-            <ComparisonPhotos photos={o.originalPhotos.map((p) => p.url)} compact={compact} caption="The same area in the previous report, for comparison:" />
-          </div>
-        );
-      })}
+      {model.observations.map(newItem)}
     </div>
   );
 }
@@ -224,6 +240,8 @@ export function PostDilapReportBody({ inspection, original, header }: { inspecti
   const bySlug = new Map(approved.map((s) => [slug(s), s]));
   const description = bySlug.get(`pd_${DESCRIPTION_ID}`);
   const descriptionModel = description ? modelFor(original, description) : null;
+  /** The scope and the limitations, answered with the description. */
+  const about = (description?.answers ?? undefined) as PostDilapAnswers | undefined;
   // The original's own sections, in its own order and groups. One that is only printed has no answers that could be approved.
   type Own = { os: BaselineSection; s?: FormSection; model: SectionModel };
   const own = original.sections.flatMap((os): Own[] => {
@@ -235,32 +253,30 @@ export function PostDilapReportBody({ inspection, original, header }: { inspecti
   // Extra structures / rooms the inspector added (custom sections): "New observations are included at the relevant sections" -- each
   // prints at the end of its own group (EXTERNAL / INTERNAL), with the usual section layout.
   const extras = approved.filter((s) => slug(s).startsWith("custom_") && s.reportText.trim());
-  const newNotes = approved.filter((s) => slug(s).startsWith("notes")).flatMap((s) => s.reportText.split(/\n+/)).map((t) => t.trim()).filter(Boolean);
+  // What limited the inspection first ("the Notes … may state that there was no access due to locked room or shed").
+  const newNotes = [limitationsText(about), ...approved.filter((s) => slug(s).startsWith("notes")).flatMap((s) => s.reportText.split(/\n+/))].map((t) => t.trim()).filter(Boolean);
   const profile = reportProfileOf(inspection.type ?? "", inspection.propertyType ?? "");
   const v = templateVariant(original, profile.propertyType);
-  // Every photo of this inspection: the usual sections' own, plus those inside the post-dilapidation answers.
-  const photoCount = inspection.sections.reduce((n, s) => n + (s.photos?.length ?? 0), 0)
-    + [descriptionModel, ...own.map((x) => x.model)].reduce((n, m) => n + (m?.allPhotos.length ?? 0), 0);
+  // Every photo of this inspection, each once: a section's own list holds the photos of its post-dilapidation answers as well.
+  const photoCount = new Set(
+    [...inspection.sections.map((s) => s.photos ?? []), ...[descriptionModel, ...own.map((x) => x.model)].map((m) => m?.allPhotos ?? [])].flat().map((url) => mediaId(url) || url),
+  ).size;
   const photoLink = inspection.photoArchiveUrl ?? null;
   const dates = updateDates(original, inspection);
   const siteImages = v.publicAssets ? original.meta.siteImages ?? [] : [];
 
-  // The body in print order: the original's groups, each followed by the added areas that belong in it.
-  type Row = ({ kind: "pd" } & Own) | { kind: "extra"; group: string; s: FormSection };
-  const rows: Row[] = own.filter((x) => !isNotes(x.os)).map((x) => ({ kind: "pd" as const, ...x }));
+  // The body in print order: what is outside, then inside, each followed by the added areas that belong in it (public assets: at the end).
+  type Row = ({ kind: "pd"; band: string } & Own) | { kind: "extra"; band: string; s: FormSection };
+  const rows: Row[] = own.filter((x) => !isNotes(x.os)).map((x) => ({ kind: "pd" as const, band: bandOf(x.os), ...x }));
   for (const s of extras) {
-    const group = isInternalArea(s) ? "INTERNAL" : "EXTERNAL";
-    let at = -1;
-    rows.forEach((r, i) => {
-      if ((r.kind === "pd" ? r.os.group : r.group).toUpperCase() === group) at = i;
-    });
-    if (at < 0) at = group === "EXTERNAL" ? rows.findIndex((r) => r.kind === "pd" && r.os.group.toUpperCase() === "INTERNAL") - 1 : rows.length - 1;
-    rows.splice(at + 1, 0, { kind: "extra", group, s });
+    const band = !v.publicAssets && isInternalArea(s) ? "INTERNAL" : "EXTERNAL";
+    const bands = rows.map((r) => r.band);
+    const inside = bands.indexOf("INTERNAL");
+    const at = bands.includes(band) ? bands.lastIndexOf(band) + 1 : band === "EXTERNAL" && inside >= 0 ? inside : rows.length;
+    rows.splice(at, 0, { kind: "extra", band, s });
   }
 
-  let lastGroup = "";
-  let lastLevel = "";
-  let lastParent = "";
+  let last = { band: "", group: "", level: "", parent: "", title: "", below: "" };
   return (
     <>
       <ReportCover header={postDilapHeader(header, original, inspection)} />
@@ -286,7 +302,7 @@ export function PostDilapReportBody({ inspection, original, header }: { inspecti
             </Para>
             <Para>{PHOTOGRAPHS_NOTE}</Para>
             <Heading>SCOPE OF INSPECTION AND COMMENTS</Heading>
-            {scopeParagraphs(original, photoCount, v).map((p, i) => <Para key={i}>{p.text}{p.bold && <> <strong>{p.bold}</strong></>}</Para>)}
+            {scopeParagraphs(original, photoCount, v, scopeDifference(about)).map((p, i) => <Para key={i}>{p.text}{p.bold && <> <strong>{p.bold}</strong></>}</Para>)}
             {siteImages.length > 0 && (
               <div data-postdilap-site-image="" style={{ marginTop: "18px" }}>
                 {siteImageLines(header.property).map((line) => <Para key={line} style={{ breakAfter: "avoid" }}><strong>{line}</strong></Para>)}
@@ -298,26 +314,29 @@ export function PostDilapReportBody({ inspection, original, header }: { inspecti
           {rows.length > 0 && (
             <div className="report-page-break" style={{ marginTop: "40px" }}>
               {rows.map((r) => {
-                const group = (r.kind === "pd" ? r.os.group : r.group).toUpperCase();
-                const level = r.kind === "pd" ? r.os.level ?? "" : lastLevel;
-                const parent = r.kind === "pd" ? r.os.parent ?? "" : "";
-                const groupChanged = group !== lastGroup;
-                const levelChanged = groupChanged || level !== lastLevel;
-                const parentChanged = levelChanged || parent !== lastParent;
-                lastGroup = group;
-                lastLevel = level;
-                lastParent = parent;
+                const above = last;
+                const newBand = r.band !== above.band;
+                const now = r.kind === "pd"
+                  ? { band: r.band, group: r.os.group.toUpperCase(), level: r.os.levelBelow ? "" : r.os.level ?? "", parent: r.os.parent ?? "", title: r.os.title, below: r.os.levelBelow ? r.os.level ?? "" : "" }
+                  : { ...(newBand ? { band: r.band, group: r.band, level: "" } : above), parent: "", title: "", below: "" };
+                last = now;
+                const newGroup = newBand || now.group !== above.group;
+                const newLevel = newGroup || now.level !== above.level;
+                const newParent = newLevel || now.parent !== above.parent;
                 // The Public Assets template has no EXTERNAL band: its parts ("PART A: FRONTAGE TO PROJECT SITE") are headings.
-                const band = groupChanged && (!v.publicAssets ? <SectionBand tone="peach" compact={false}>{group}</SectionBand> : !/^(?:EXTERNAL|PUBLIC ASSETS)$/.test(group) && <Heading>{group}</Heading>);
+                const band = newBand && (!v.publicAssets ? <SectionBand tone="peach" compact={false}>{r.band}</SectionBand> : !/^(?:EXTERNAL|PUBLIC ASSETS)$/.test(r.band) && <Heading>{r.band}</Heading>);
                 return (
                   <div key={r.kind === "pd" ? r.os.id : r.s.id} id={r.s && `section-${r.s.id}`} style={{ marginTop: "16px" }}>
                     {band}
-                    {levelChanged && level && <Heading>{level}</Heading>}
-                    {parentChanged && parent && <Heading>{parent}</Heading>}
+                    {/* A heading of its own inside the band: "OFFICES AND STAFF FACILITIES" of a Commercial report. */}
+                    {newGroup && now.group !== now.band && <Heading>{now.group}</Heading>}
+                    {/* (Not again under a floor's own words: "First Floor", then the rooms on it.) */}
+                    {newLevel && now.level && (newGroup || now.level !== above.title) && <Heading>{now.level}</Heading>}
+                    {newParent && now.parent && <Heading>{now.parent}</Heading>}
                     {/* An area the earlier report did not have is new: in bold, as every new observation. */}
                     {r.kind === "extra"
                       ? <div style={{ fontWeight: 700 }}><ReportSection section={withExcludedPhotosRemoved(r.s)} untaggedDefects showHeading archiveUrl={null} /></div>
-                      : <PostDilapSectionPrint model={r.model} dates={dates} />}
+                      : <PostDilapSectionPrint model={r.model} dates={dates} sameArea={!newParent && !!now.below && now.below !== above.below && now.title === above.title} />}
                   </div>
                 );
               })}
@@ -359,25 +378,122 @@ const kicker: React.CSSProperties = { fontSize: "10px", fontWeight: 700, color: 
 const input: React.CSSProperties = { width: "100%", boxSizing: "border-box", border: "1px solid #e5e7eb", borderRadius: "7px", padding: "6px 8px", fontSize: "12px", fontFamily: "inherit", color: "#1a2a4a" };
 const label: React.CSSProperties = { fontSize: "11px", fontWeight: 600, color: "#64748b", display: "block", margin: "8px 0 3px" };
 
+const Thumb = ({ url }: { url: string }) => (
+  <a href={resolveMediaUrl(url)} target="_blank" rel="noreferrer">
+    <img src={resolveMediaUrl(url)} alt="" loading="lazy" style={{ width: 72, height: 54, objectFit: "cover", borderRadius: 4, border: "1px solid #e5e7eb" }} />
+  </a>
+);
+
 function Thumbs({ urls, title }: { urls: string[]; title: string }) {
   if (urls.length === 0) return null;
   return (
     <div style={{ marginTop: "6px" }}>
       <div style={{ fontSize: "10px", color: "#94a3b8", marginBottom: "3px" }}>{title}</div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>
-        {urls.map((u, i) => (
-          <a key={`${u}-${i}`} href={resolveMediaUrl(u)} target="_blank" rel="noreferrer">
-            <img src={resolveMediaUrl(u)} alt="" loading="lazy" style={{ width: 72, height: 54, objectFit: "cover", borderRadius: 4, border: "1px solid #e5e7eb" }} />
-          </a>
-        ))}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>{urls.map((u, i) => <Thumb key={`${u}-${i}`} url={u} />)}</div>
+    </div>
+  );
+}
+
+/** Each original photo beside the ones that repeat it; then the originals that were not taken again, and the new photos without an original. */
+function PhotoPairs({ originals, after, others }: { originals: BaselinePhoto[]; after: Record<string, string[]> | undefined; others: string[] | undefined }) {
+  const paired = originals.filter((p) => after?.[p.id]?.length);
+  const known = new Set(originals.map((p) => p.id));
+  const loose = Object.entries(after ?? {}).flatMap(([id, urls]) => (known.has(id) ? [] : urls));
+  return (
+    <>
+      {paired.length > 0 && (
+        <div data-before-after="" style={{ marginTop: "6px" }}>
+          <div style={{ fontSize: "10px", color: "#94a3b8", marginBottom: "3px" }}>Before (original) → after (taken now)</div>
+          {paired.map((p) => (
+            <div key={p.id} style={{ display: "flex", flexWrap: "wrap", gap: "4px", alignItems: "center", marginBottom: "4px" }}>
+              <Thumb url={p.url} />
+              <span style={{ fontSize: "12px", color: "#94a3b8" }}>→</span>
+              {after![p.id]!.map((u, i) => <Thumb key={`${u}-${i}`} url={u} />)}
+            </div>
+          ))}
+        </div>
+      )}
+      <Thumbs urls={originals.filter((p) => !paired.includes(p)).map((p) => p.url)} title={paired.length ? "Original photos not taken again" : "Original photos"} />
+      <Thumbs urls={[...loose, ...(others ?? [])]} title={paired.length ? "Other photos taken now" : "Photos taken now"} />
+    </>
+  );
+}
+
+const words: React.CSSProperties = { fontSize: "12px", color: "#334155", lineHeight: 1.5, margin: 0, whiteSpace: "pre-line" };
+
+/** One new item, as the inspector recorded it and the reviewer corrects it. */
+function NewItemBox({ o, title, locked, onChange }: { o: NewObservation; title: string; locked: boolean; onChange: (patch: Partial<NewObservation>) => void }) {
+  return (
+    <div data-new-item={title} style={{ ...box, borderLeft: "3px solid #f97316", ...(o.paragraphId ? { marginLeft: "14px" } : {}) }}>
+      <p style={kicker}>{title}</p>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" }}>
+        <div><label style={label}>Where</label><input style={input} disabled={locked} value={o.location ?? ""} onChange={(e) => onChange({ location: e.target.value })} /></div>
+        <div><label style={label}>Element</label><input style={input} disabled={locked} value={o.element ?? ""} onChange={(e) => onChange({ element: e.target.value })} /></div>
+        <div><label style={label}>What it is</label><input style={input} disabled={locked} value={newItemName(o)} onChange={(e) => onChange({ defectType: e.target.value && `__other__:${e.target.value}` })} /></div>
+        <div>
+          <label style={label}>Visible in the original photos?</label>
+          <select style={input} disabled={locked} value={o.preExisting ?? ""} onChange={(e) => onChange({ preExisting: (e.target.value || undefined) as PreExisting | undefined })}>
+            <option value="">Not answered</option>
+            {(Object.keys(PRE_EXISTING_LABEL) as PreExisting[]).map((k) => <option key={k} value={k}>{PRE_EXISTING_LABEL[k]}</option>)}
+          </select>
+        </div>
+        <div><label style={label}>Width (mm)</label><input style={input} disabled={locked} type="number" min={0} step="any" value={o.widthMm ?? ""} onChange={(e) => onChange({ widthMm: e.target.value === "" ? undefined : Number(e.target.value) })} /></div>
+        <div><label style={label}>Length (mm)</label><input style={input} disabled={locked} type="number" min={0} step="any" value={o.lengthMm ?? ""} onChange={(e) => onChange({ lengthMm: e.target.value === "" ? undefined : Number(e.target.value) })} /></div>
       </div>
+      <label style={label}>Notes</label>
+      <textarea style={{ ...input, minHeight: 36 }} disabled={locked} value={o.notes ?? ""} onChange={(e) => onChange({ notes: e.target.value })} />
+      <Thumbs urls={o.photos ?? []} title="Photos" />
+      <label style={{ fontSize: "11px", color: "#475569", display: "flex", gap: "5px", alignItems: "center", marginTop: "6px" }}>
+        <input type="checkbox" disabled={locked} checked={showsOriginal(o)} onChange={(e) => onChange({ showOriginal: e.target.checked })} />
+        {o.paragraphId ? "Print this paragraph's original photos with it" : "Print the original section photos with it"}
+      </label>
+      <label style={label}>Report wording (leave empty to use the sentence below)</label>
+      <textarea style={{ ...input, minHeight: 36 }} disabled={locked} value={o.wording ?? ""} placeholder={generatedObservation(o)} onChange={(e) => onChange({ wording: e.target.value })} />
+    </div>
+  );
+}
+
+/** The scope and the limitations of this inspection, with what the office gave the inspector to go by. */
+function ScopeBox({ original, edit, locked, onChange }: { original: InspectionOriginal; edit: PostDilapAnswers; locked: boolean; onChange: (patch: Partial<PostDilapAnswers>) => void }) {
+  const { scope, extras } = original.meta;
+  const given = (title: string, text: string | undefined) => text?.trim() && <><label style={label}>{title}</label><p style={words}>{text}</p></>;
+  return (
+    <div data-review-scope="" style={box}>
+      <p style={kicker}>Scope and limitations</p>
+      {given("Original scope", scope)}
+      {given("Additions or variations to the scope (printed with it)", extras?.scopeChanges)}
+      {given("Additional client concerns (not printed)", extras?.clientConcerns)}
+      <label style={label}>Is the scope of this inspection the same?</label>
+      <select style={input} disabled={locked} value={edit.scope ?? ""} onChange={(e) => onChange({ scope: (e.target.value || undefined) as PostDilapAnswers["scope"] })}>
+        <option value="">Not answered</option>
+        <option value="same">Same</option>
+        <option value="different">Different</option>
+      </select>
+      {edit.scope === "different" && (
+        <>
+          <label style={label}>What is different (printed with the scope)</label>
+          <textarea style={{ ...input, minHeight: 40 }} disabled={locked} value={edit.scopeNote ?? ""} onChange={(e) => onChange({ scopeNote: e.target.value })} />
+        </>
+      )}
+      <label style={label}>Are there any limitations?</label>
+      <select style={input} disabled={locked} value={edit.limitations ?? ""} onChange={(e) => onChange({ limitations: (e.target.value || undefined) as PostDilapAnswers["limitations"] })}>
+        <option value="">Not answered</option>
+        <option value="yes">Yes</option>
+        <option value="no">No</option>
+      </select>
+      {edit.limitations === "yes" && (
+        <>
+          <label style={label}>Which limitations (printed under NOTES)</label>
+          <textarea style={{ ...input, minHeight: 40 }} disabled={locked} value={edit.limitationsNote ?? ""} onChange={(e) => onChange({ limitationsNote: e.target.value })} />
+        </>
+      )}
     </div>
   );
 }
 
 /**
  * The reviewer's panel for one post-dilapidation section: each original paragraph beside the inspector's answer, which the reviewer can
- * correct (answer, note, the original-photo switch) and reword (the report's sentence). Saving writes the answers and the section's report text.
+ * correct (answer, comments, the original-photo switch) and reword (the report's sentence). Saving writes the answers and the section's report text.
  */
 export function PostDilapReviewPanel({ section, original, locked, onSave }: {
   section: FormSection;
@@ -400,6 +516,12 @@ export function PostDilapReviewPanel({ section, original, locked, onSave }: {
   const setObs = (i: number, patch: Partial<NewObservation>) => setEdit((e) => ({ ...e, newObservations: (e.newObservations ?? []).map((o, j) => (j === i ? { ...o, ...patch } : o)) }));
   const gaps = unanswered(os, edit);
   const model = modelFor(original, section, edit)!;
+  const obscured = obscuredAnswer(edit);
+  // On app 1.4.0 the description had an answer like every paragraph.
+  const statusAsked = !isDescription || edit.form !== 2;
+  const items = edit.newObservations ?? [];
+  const titles = newItemTitles(os, items);
+  const itemsOf = (mine: (o: NewObservation) => boolean) => items.map((o, i) => mine(o) && <NewItemBox key={o.id} o={o} title={titles[i]!} locked={locked} onChange={(patch) => setObs(i, patch)} />);
 
   const save = async () => {
     setSaving(true);
@@ -436,15 +558,21 @@ export function PostDilapReviewPanel({ section, original, locked, onSave }: {
         </div>
       )}
 
-      {!isDescription && (
+      {isDescription ? <ScopeBox original={original} edit={edit} locked={locked} onChange={(patch) => setEdit((e) => ({ ...e, ...patch }))} /> : (
         <div style={box}>
           <p style={kicker}>Section</p>
-          <label style={label}>Obscured by</label>
-          <input style={input} disabled={locked} value={edit.obscuredBy ?? ""} onChange={(e) => setEdit({ ...edit, obscuredBy: e.target.value })} />
+          <label style={label}>Is the area obscured now?</label>
+          <div data-review-obscured="" style={{ display: "grid", gridTemplateColumns: obscured.state === "yes" ? "130px 1fr" : "1fr", gap: "6px" }}>
+            <select style={input} disabled={locked} value={obscured.state} onChange={(e) => setEdit(withObscured(edit, e.target.value as typeof obscured.state, obscured.by))}>
+              <option value="">Not answered</option>
+              <option value="no">Not obscured</option>
+              <option value="yes">Obscured by</option>
+            </select>
+            {obscured.state === "yes" && <input style={input} disabled={locked} value={obscured.by} onChange={(e) => setEdit(withObscured(edit, "yes", e.target.value))} />}
+          </div>
           <label style={label}>Report wording, printed with the first update (leave empty to use: “{generatedObscured(edit) || "nothing"}”)</label>
           <textarea style={{ ...input, minHeight: 40 }} disabled={locked} value={edit.introWording ?? ""} onChange={(e) => setEdit({ ...edit, introWording: e.target.value })} />
-          <Thumbs urls={edit.sectionPhotos ?? []} title="Section photos taken now" />
-          {os.photos.length > 0 && <Thumbs urls={os.photos.map((p) => p.url)} title="Original section photos" />}
+          <PhotoPairs originals={os.photos} after={edit.after} others={edit.sectionPhotos} />
         </div>
       )}
 
@@ -460,12 +588,13 @@ export function PostDilapReviewPanel({ section, original, locked, onSave }: {
         }
         const options: ParagraphStatus[] = p.kind === "not_inspected" ? ["inspected_now", "not_accessible"] : isDescription ? ["no_change", "changed"] : ["no_change", "changed", "repaired", "removed", "not_accessible"];
         return (
-          <div key={p.id} style={{ ...box, borderLeft: `3px solid ${a?.status ? "#16a34a" : "#dc2626"}` }}>
+          <Fragment key={p.id}>
+          <div style={{ ...box, borderLeft: `3px solid ${a?.status || !statusAsked ? "#16a34a" : "#dc2626"}` }}>
             <p style={kicker}>{isDescription ? "Original description" : `Paragraph ${i + 1}${p.kind === "not_inspected" ? " · could not be inspected last time" : ""}`}</p>
             <p style={{ fontSize: "12px", color: "#334155", lineHeight: 1.5, margin: 0 }}>{p.text}</p>
             {p.priorUpdate && <p style={{ fontSize: "12px", color: "#475569", lineHeight: 1.5, margin: "4px 0 0", fontStyle: "italic" }}>2nd inspection: {p.priorUpdate}</p>}
-            <Thumbs urls={p.photos.map((x) => x.url)} title="Original photos" />
-            <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: "8px", alignItems: "end" }}>
+            <PhotoPairs originals={p.photos} after={a?.after} others={a?.photos} />
+            {statusAsked && <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: "8px", alignItems: "end" }}>
               <div>
                 <label style={label}>Inspector's answer</label>
                 <select style={input} disabled={locked} value={a?.status ?? ""} onChange={(e) => setPara(p.id, { status: (e.target.value || undefined) as ParagraphStatus | undefined })}>
@@ -479,44 +608,22 @@ export function PostDilapReviewPanel({ section, original, locked, onSave }: {
                   Print original photo
                 </label>
               )}
-            </div>
-            <label style={label}>Inspector's note</label>
-            <textarea style={{ ...input, minHeight: 36 }} disabled={locked} value={a?.note ?? ""} onChange={(e) => setPara(p.id, { note: e.target.value })} />
-            <Thumbs urls={a?.photos ?? []} title="Photos taken now" />
-            <label style={label}>Report wording (leave empty to use the sentence below)</label>
-            <textarea style={{ ...input, minHeight: 36 }} disabled={locked} value={a?.wording ?? ""} placeholder={isDescription && a?.status === "no_change" && !a.note?.trim() ? "Nothing is added to the description when nothing changed." : model.paragraphs[i]!.generated} onChange={(e) => setPara(p.id, { wording: e.target.value })} />
+            </div>}
+            {statusAsked && [a?.note ?? "", ...(a?.moreNotes ?? [])].map((note, n) => (
+              <Fragment key={n}>
+                <label style={label}>{n ? `Comment ${n + 1}` : "Inspector's comment"}</label>
+                <textarea style={{ ...input, minHeight: 36 }} disabled={locked} value={note} onChange={(e) => setPara(p.id, n ? { moreNotes: a!.moreNotes!.map((m, k) => (k === n - 1 ? e.target.value : m)) } : { note: e.target.value })} />
+              </Fragment>
+            ))}
+            <label style={label}>{statusAsked ? "Report wording (leave empty to use the sentence below)" : "An update of the description, in bold after it (leave empty for none)"}</label>
+            <textarea style={{ ...input, minHeight: 36 }} disabled={locked} value={a?.wording ?? ""} placeholder={!statusAsked ? "" : isDescription && a?.status === "no_change" && !a.note?.trim() ? "Nothing is added to the description when nothing changed." : model.paragraphs[i]!.generated} onChange={(e) => setPara(p.id, { wording: e.target.value })} />
           </div>
+          {itemsOf((o) => o.paragraphId === p.id)}
+          </Fragment>
         );
       })}
 
-      {(edit.newObservations ?? []).map((o, i) => (
-        <div key={o.id} style={{ ...box, borderLeft: "3px solid #f97316" }}>
-          <p style={kicker}>New observation {i + 1}</p>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" }}>
-            <div><label style={label}>Where</label><input style={input} disabled={locked} value={o.location ?? ""} onChange={(e) => setObs(i, { location: e.target.value })} /></div>
-            <div><label style={label}>Element</label><input style={input} disabled={locked} value={o.element ?? ""} onChange={(e) => setObs(i, { element: e.target.value })} /></div>
-            <div><label style={label}>What it is</label><input style={input} disabled={locked} value={newItemName(o)} onChange={(e) => setObs(i, { defectType: e.target.value && `__other__:${e.target.value}` })} /></div>
-            <div>
-              <label style={label}>Visible in the original photos?</label>
-              <select style={input} disabled={locked} value={o.preExisting ?? ""} onChange={(e) => setObs(i, { preExisting: (e.target.value || undefined) as PreExisting | undefined })}>
-                <option value="">Not answered</option>
-                {(Object.keys(PRE_EXISTING_LABEL) as PreExisting[]).map((k) => <option key={k} value={k}>{PRE_EXISTING_LABEL[k]}</option>)}
-              </select>
-            </div>
-            <div><label style={label}>Width (mm)</label><input style={input} disabled={locked} type="number" min={0} step="any" value={o.widthMm ?? ""} onChange={(e) => setObs(i, { widthMm: e.target.value === "" ? undefined : Number(e.target.value) })} /></div>
-            <div><label style={label}>Length (mm)</label><input style={input} disabled={locked} type="number" min={0} step="any" value={o.lengthMm ?? ""} onChange={(e) => setObs(i, { lengthMm: e.target.value === "" ? undefined : Number(e.target.value) })} /></div>
-          </div>
-          <label style={label}>Notes</label>
-          <textarea style={{ ...input, minHeight: 36 }} disabled={locked} value={o.notes ?? ""} onChange={(e) => setObs(i, { notes: e.target.value })} />
-          <Thumbs urls={o.photos ?? []} title="Photos" />
-          <label style={{ fontSize: "11px", color: "#475569", display: "flex", gap: "5px", alignItems: "center", marginTop: "6px" }}>
-            <input type="checkbox" disabled={locked} checked={o.showOriginal !== false} onChange={(e) => setObs(i, { showOriginal: e.target.checked })} />
-            Print the original section photos with it
-          </label>
-          <label style={label}>Report wording (leave empty to use the sentence below)</label>
-          <textarea style={{ ...input, minHeight: 36 }} disabled={locked} value={o.wording ?? ""} placeholder={generatedObservation(o)} onChange={(e) => setObs(i, { wording: e.target.value })} />
-        </div>
-      ))}
+      {itemsOf((o) => !os.paragraphs.some((p) => p.id === o.paragraphId))}
     </div>
   );
 }

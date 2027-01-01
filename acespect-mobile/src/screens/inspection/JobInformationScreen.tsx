@@ -18,6 +18,7 @@ import { useInspectionDraft } from '../../context/InspectionDraftContext';
 import { ActiveTemplate, getActiveTemplateCached, TemplateField } from '../../services/templateApi';
 import { missingAnswers, missingText } from '../../utils/missingAnswers';
 import { pinAllSectionTemplates } from '../../utils/pinAllSectionTemplates';
+import { postDilapJobFields } from '../../services/postDilap';
 import { todayIso } from '../../utils/returnedDraft';
 import { FieldListRenderer } from '../../components/inspection/fieldRenderers';
 import { applyChange, isGateSatisfied, type AnswerChange, type AnswerValue } from '../../components/inspection/fieldRenderers/types';
@@ -137,13 +138,14 @@ export function JobInformationScreen({
   // what was typed, the same guarantee every other section already has.
   const setAnswer = (key: string) => (value: AnswerChange) => change((latest) => ({ ...latest, [key]: applyChange(latest[key], value) }));
 
-  const textFields = (template?.fields ?? [])
+  const fields = draft.getTop().baselineReportId ? postDilapJobFields(template?.fields ?? [], selection.propertyTypeId) : template?.fields ?? [];
+  const textFields = fields
     .filter((f) => f.type === 'text' || f.type === 'date')
     .sort((a, b) => a.order - b.order);
-  const tileFields = (template?.fields ?? [])
+  const tileFields = fields
     .filter((f) => f.type === 'select-tiles')
     .sort((a, b) => a.order - b.order);
-  const yesNoFields = (template?.fields ?? [])
+  const yesNoFields = fields
     .filter((f) => f.type === 'yesno')
     .sort((a, b) => a.order - b.order);
   // Anything not one of the three hand-rendered shapes above (chip-multiselect
@@ -153,11 +155,11 @@ export function JobInformationScreen({
   // makes a template field type actually show up regardless of what it is,
   // instead of silently vanishing because this screen didn't special-case it.
   const handledKeys = new Set([...textFields, ...tileFields, ...yesNoFields].map((f) => f.key));
-  const remainingFields: TemplateField[] = (template?.fields ?? [])
+  const remainingFields: TemplateField[] = fields
     .filter((f) => !handledKeys.has(f.key))
     .sort((a, b) => a.order - b.order);
 
-  const missing = template ? missingAnswers(template.fields, answers) : [];
+  const missing = template ? missingAnswers(fields, answers) : [];
   const canContinue = !!template && missing.length === 0;
 
   // Register this as a completed (or partial) section the same way every

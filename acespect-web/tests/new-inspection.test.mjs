@@ -18,7 +18,7 @@ globalThis.__newInspection = { inspections: [], preparing: [], users: [], refres
 const stub = { name: "app-data", enforce: "pre", load: (id) => (/\/src\/web\/data\.tsx$/.test(id.replace(/\\/g, "/")) ? "export const useAppData = () => globalThis.__newInspection;" : undefined) };
 // The router the pages themselves use, so the links in them work.
 const pagesRouter = { name: "pages-router", resolveId: (id) => (id === "virtual:pages-router" ? id : null), load: (id) => (id === "virtual:pages-router" ? 'export { MemoryRouter } from "react-router";' : null) };
-const server = await createTestServer({ root: webRoot, plugins: [stub, pagesRouter] });
+const server = await createTestServer({ root: webRoot, plugins: [stub, pagesRouter], server: { fs: { strict: false } } });
 after(() => server.close());
 globalThis.localStorage ??= { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
 
@@ -32,6 +32,11 @@ const { ComparedWith } = await server.ssrLoadModule("/src/web/components/Compare
 const { NewInspectionDialog } = await server.ssrLoadModule("/src/web/components/NewInspectionDialog.tsx");
 const { AdminInspections } = await server.ssrLoadModule("/src/web/pages/admin/AdminInspections.tsx");
 const { labelOf } = await server.ssrLoadModule("/src/web/auditApi.ts");
+const A = await server.ssrLoadModule("/src/web/postdilap/appSections.ts");
+const { PROPERTY_TYPES } = await server.ssrLoadModule("/src/web/postDilapApi.ts");
+const inspectionData = await server.ssrLoadModule("/src/web/constants/inspectionData.ts");
+const { sectionsForNewInspection } = await server.ssrLoadModule("/src/web/constants/sectionLayout.ts");
+const S = await server.ssrLoadModule(resolve(webRoot, "../acespect-backend/src/modules/postDilapidation/appSections.ts").replaceAll("\\", "/"));
 
 const html = (el, at = "/admin/inspections") => renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [at] }, el)).replaceAll("&#x27;", "'").replaceAll("&amp;", "&");
 const text = (el, at) => html(el, at).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
@@ -125,7 +130,7 @@ describe("New inspection", () => {
     assert.match(page, /data-new-inspection=""><button[^>]*>.*?New inspection<\/button>/);
     const lines = [...page.matchAll(/<tr([^>]*)>(.*?)<\/tr>/g)].map((m) => [m[1].match(/data-preparing="(\w+)"/)?.[1], m[2].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()]).slice(1);
     assert.deepEqual(lines.map(([state, words]) => [state, words.slice(0, 7)]), [["draft", "V261204"], [undefined, "V1 1 Te"]]);
-    assert.match(lines[0][1], /Not sent yet Unassigned 29 Dec 2026 Dilapidation Post Compared with V240301 Check the report View$/);
+    assert.match(lines[0][1], /Not sent yet Unassigned 29 Dec 2026 Dilapidation Post Commercial Properties Compared with V240301 Check the report View$/);
     for (const other of ["src/web/pages/reviewer/ReviewerInspections.tsx", "src/web/pages/reviewer/ReviewerDashboard.tsx"]) assert.doesNotMatch(src(other), /NewInspectionDialog|preparing/, other);
   });
   it("asks whether there is a prior inspection, and does nothing before that is answered", () => {
@@ -171,11 +176,94 @@ describe("finding the prior inspection", () => {
     assert.deepEqual([ids("v"), ids("  "), ids("nothing like it")], [[], [], []]);
   });
   it("tells them apart by date and file", () => {
-    assert.deepEqual(P.priorChoices(app, reports, "V250001")[0], { kind: "inspection", id: "a", jobNo: "V250001", address: "9 High Street, Geelong", detail: "Done in the app, 12 March 2025" });
-    assert.equal(P.priorChoices(app, reports, "other file")[0].detail, "Uploaded report, 30 July 2024 · other file.pdf");
+    assert.deepEqual(P.priorChoices(app, reports, "V250001")[0], { kind: "inspection", id: "a", jobNo: "V250001", address: "9 High Street, Geelong", propertyType: "Residential House", detail: "Done in the app, 12 March 2025 · Residential House" });
+    assert.equal(P.priorChoices(app, reports, "other file")[0].detail, "Uploaded report, 30 July 2024 · Commercial Properties · other file.pdf");
+    assert.equal(P.priorChoices([], [row({ id: "r6", propertyType: null, originalDateText: null })], "V240301")[0].detail, "Uploaded report · V240301 report.pdf", "uploaded before the type was asked for");
+  });
+  it("names the property type: two with the same number are of different ones, and the type goes along", () => {
+    const both = P.priorChoices([], [row({ id: "house", propertyType: "Residential House", pdfName: "a.pdf" }), row({ id: "street", propertyType: "Public Assets", pdfName: "b.pdf" })], "V240301");
+    assert.deepEqual(both.map((c) => [c.id, c.propertyType]), [["house", "Residential House"], ["street", "Public Assets"]]);
+    const window = src("src/web/components/NewInspectionDialog.tsx");
+    assert.match(window, /if \(!propertyId && c\.propertyType\) changeKind\(/, "nothing chosen yet: its type is filled in");
+    assert.match(window, /data-prior-use-type=""[^>]*onClick=\{\(\) => changeKind\(\{ propertyId: propertyIdFromTitle\(otherType\.type\) \}\)\}/, "another one chosen: said, with a button to put it right");
+  });
+  it("says what a report is of itself, not what it was last used for", () => {
+    const use = (propertyType, updatedAt, street) => row({ id: `${propertyType} ${updatedAt}`, propertyType, updatedAt: `2026-12-0${updatedAt}T00:00:00.000Z`, street });
+    const found = (...rows) => P.priorChoices([], rows, "V240301").map((c) => [c.id, c.propertyType, c.detail.split(" · ")[1]])[0];
+    assert.deepEqual(found(use("Apartment", 1, false), use("Public Assets", 5, false)), ["Public Assets 5", "Apartment", "Apartment"], "the newest copy, with the type that fits its headings");
+    assert.deepEqual(found(use("Residential House", 1, true)), ["Residential House 1", "Public Assets", "Public Assets"]);
+    assert.deepEqual(found(use("Public Assets", 1, false)), ["Public Assets 1", "", "V240301 report.pdf"], "a building: which type is not known");
+    assert.deepEqual(found(use("Public Assets", 1, undefined)), ["Public Assets 1", "Public Assets", "Public Assets"], "an older server does not tell");
+    const chosen = (kind, propertyType) => ({ kind, id: "x", jobNo: "", address: "", propertyType, detail: "" });
+    assert.deepEqual(P.otherTypeOfChoice(chosen("report", "Residential House"), "Public Assets"), { of: "a residential house", type: "Residential House" });
+    assert.deepEqual(P.otherTypeOfChoice(chosen("report", ""), "Public Assets"), { of: "a building", type: "" });
+    assert.deepEqual([P.otherTypeOfChoice(chosen("report", ""), "Apartment"), P.otherTypeOfChoice(chosen("report", "Apartment"), "Apartment"), P.otherTypeOfChoice(chosen("inspection", ""), "Public Assets"), P.otherTypeOfChoice(null, "Apartment")], [null, null, null, null]);
   });
   it("a date as a report prints it, without the day of the week", () => {
     assert.deepEqual(["Tuesday, 30 July 2024", "Wednesday 9 December 2026", "30 July 2024", null].map(P.plainDate), ["30 July 2024", "9 December 2026", "30 July 2024", ""]);
+  });
+});
+
+describe("the property type", () => {
+  const keys = (type) => A.appSectionsFor(type, []).map((a) => a.key);
+  it("decides which sections of the app the parts can be matched to: those of that type's own form", () => {
+    assert.deepEqual(PROPERTY_TYPES, inspectionData.PROPERTY_TYPES.map((p) => p.title));
+    for (const { id, title } of inspectionData.PROPERTY_TYPES.filter((p) => p.id !== "public_assets")) {
+      const form = sectionsForNewInspection("dilapidation", id).map((s) => (s.key === "notes" ? "notes_defects" : s.key)).filter((k) => k !== "job-info" && k !== "description");
+      assert.deepEqual(form.filter((k) => !keys(title).includes(k)), [], title);
+    }
+    assert.deepEqual(A.appSectionsFor("Public Assets", []).map((a) => a.label), ["Footpaths and Crossovers", "Nature Strip, Light Posts, Signage, Trees", "Kerbs and Channel", "Road Surface and Parking Bays", "Fencing / Walls along the laneway", "Laneway Surface", "Notes / Other"]);
+    assert.doesNotMatch(JSON.stringify(A.appSectionsFor("Public Assets", [])), /Driveway|Roof|Internal|Pool/);
+    // (Its form has no pool: that section is its offices.)
+    assert.deepEqual(["Residential House", "Apartment", "Commercial Properties"].map((t) => A.appSectionsFor(t, []).find((a) => a.key === "pool_spa").label), ["Pool / Spa", "Pool / Spa", "Offices & Staff Facilities"]);
+    for (const t of PROPERTY_TYPES) assert.equal(new Set(keys(t)).size, keys(t).length, t);
+  });
+  it("what the server suggests is in the list, for every heading of each type's template", () => {
+    const headings = {
+      "Residential House": [["EXTERNAL", "Driveway", "Paving and Paths", "Fences", "Retaining Walls", "Garage", "Pool", "Front Elevation", "Left Side Elevation", "Rear Elevation", "Roof Covering", "Chimneys"], ["INTERNAL", "Kitchen", "Bathroom"], ["NOTES", "NOTES"]],
+      Apartment: [["EXTERNAL", "Driveway", "Paving", "Basement car parks", "Fences and Retaining Walls", "Loading Bay", "Front Elevation", "Roof Covering"], ["INTERNAL", "Lobby"], ["NOTES", "NOTES"]],
+      "Commercial Properties": [["EXTERNAL", "Driveway", "Car Park", "Fences", "Retaining Walls", "Garage", "Front Elevation", "Roof Covering"], ["INTERNAL", "Warehouse", "Offices and Staff Facilities"], ["NOTES", "NOTES"]],
+      "Public Assets": [["PART A: FRONTAGE TO PROJECT SITE", "Footpaths and Crossovers", "Nature strip, Light posts, Signage, Trees", "Kerbs and Channel", "Road surface and Parking bays"], ["PART B: LANEWAY/ROAD TO SIDE OR REAR OF PROJECT SITE", "Fencing / Walls along laneway - left side", "Light posts, Signage, Trees", "Laneway surface"], ["NOTES", "NOTES"]],
+    };
+    for (const [type, groups] of Object.entries(headings)) {
+      const all = groups.flatMap(([group, ...titles]) => titles.map((title) => ({ title, app: S.suggestAppSection({ group, title }, type) })));
+      assert.deepEqual(all.filter((x) => !keys(type).includes(x.app?.key)), [], type);
+      const given = all.flatMap(({ title, app }) => (app.instance && app.instance !== title ? [[app.key, app.instance]] : []));
+      for (const [key, instance] of given) assert.ok(A.appSectionsFor(type, []).find((a) => a.key === key).instances.includes(instance), `${type}: ${key} ${instance}`);
+    }
+  });
+  it("a report uploaded before the type was asked for says itself what it is about", () => {
+    assert.equal(A.appSectionsFor(null, [{ group: "PART A: FRONTAGE TO PROJECT SITE" }])[0].label, "Footpaths and Crossovers");
+    assert.equal(A.appSectionsFor(null, [{ group: "EXTERNAL" }, { group: "NOTES" }])[0].label, "Driveway");
+    assert.equal(A.appSectionName("laneway"), "Laneway Surface", "a match that is not in the list still has its name");
+  });
+  it("says so when the prior report is of another type of property", () => {
+    const pdf = (...groups) => ({ originalPropertyType: null, sections: groups.map((group) => ({ group })) });
+    const app = (originalPropertyType) => ({ originalPropertyType, sections: [{ group: "EXTERNAL" }] });
+    assert.equal(A.otherTypeOfReport("Public Assets", pdf("EXTERNAL", "INTERNAL", "NOTES")), "This prior report is of a building, but the new inspection is of public assets.");
+    assert.equal(A.otherTypeOfReport("Residential House", pdf("PART A: FRONTAGE TO PROJECT SITE", "NOTES")), "This prior report is of public assets, but the new inspection is of a residential house.");
+    assert.equal(A.otherTypeOfReport("Apartment", app("Commercial Properties")), "This prior report is of a commercial property, but the new inspection is of an apartment.");
+    for (const [type, prior] of [["Apartment", pdf("EXTERNAL")], ["Public Assets", pdf("PART B: LANEWAY")], ["Public Assets", pdf("NOTES")], ["Public Assets", pdf()], [null, pdf("EXTERNAL")], ["", pdf("EXTERNAL")], ["Apartment", app("Apartment")]]) assert.equal(A.otherTypeOfReport(type, prior), null, `${type}`);
+  });
+  it("can be changed: on the check page until it is sent, then in the list until its inspector has saved something", () => {
+    const page = src("src/web/pages/postdilap/PriorReportPage.tsx");
+    for (const box of ["data-prior-job-details", "data-prior-jobno", "data-prior-property", "data-prior-other-type", "data-send-other-type", "data-change-type"]) assert.ok(page.includes(box), box);
+    assert.match(page, /value=\{original\.propertyType \?\? ""\} onChange=\{\(e\) => void save\(\{ propertyType: e\.target\.value \}\)\}/, "saved at once: the parts shown are the ones matched to it");
+    assert.match(page, /jobNo: number && !original!\.jobs\.length \? number : undefined/, "not once it was sent");
+    const sent = inspection({ status: "draft", submittedAt: null, priorReport: { id: "p1", jobNo: "V240301", dateText: null } });
+    assert.equal(P.canChangePostType(sent), true);
+    for (const over of [{ status: "submitted" }, { sections: [{ id: "s" }] }, { returned: { at: "x", byId: null, reason: "" } }, { priorReport: null }, { preparing: "draft" }]) assert.equal(P.canChangePostType({ ...sent, ...over }), false, JSON.stringify(over));
+    Object.assign(globalThis.__newInspection, { inspections: [sent, inspection({ id: "i2" })], preparing: [] });
+    const list = html(createElement(AdminInspections));
+    assert.equal(list.match(/data-change-job/g).length, 1);
+    assert.match(list, /data-not-started=""[^>]*>.*?Not started yet/);
+    assert.deepEqual([...list.matchAll(/data-property-type=""[^>]*>([^<]*)</g)].map((m) => m[1]), ["Residential House", "Residential House"]);
+    assert.doesNotMatch(src("src/web/pages/reviewer/ReviewerInspections.tsx"), /canChangePostType|InspectionType[^>]* property/);
+  });
+  it("one wording for looking at the original", () => {
+    const page = src("src/web/pages/postdilap/PriorReportPage.tsx");
+    assert.equal(page.match(/>\s*Compare with original\s*<\//g).length, 3, "the page's button, a section's and a paragraph's");
+    for (const p of ["src/web/pages/postdilap/PriorReportPage.tsx", "src/web/postdilap/CompareWithOriginal.tsx"]) assert.doesNotMatch(src(p), /show(?:ing)? (?:in )?(?:the )?original\b/i, p);
   });
 });
 
@@ -191,7 +279,12 @@ describe("where it used to be", () => {
     assert.match(app, /path="\/reviewer\/post-dilapidation\/\*" element=\{<Navigate to="\/reviewer\/inspections" replace \/>\}/);
     assert.equal(existsSync(resolve(webRoot, "src/web/pages/postdilap/PostDilapPages.tsx")), false);
   });
+  it("its page takes the client's further concerns and the changes to the scope; what was in the way is not a field of its own", () => {
+    const page = src("src/web/pages/postdilap/PriorReportPage.tsx");
+    for (const box of ["data-prior-extras", "data-extra-concerns", "data-extra-scope"]) assert.ok(page.includes(box), box);
+    assert.doesNotMatch(page, /obscured/i);
+  });
   it("what is done to a prior report has a name in the audit log", () => {
-    for (const action of ["original_uploaded", "original_replaced", "original_from_inspection", "original_reused", "original_checked", "original_reopened", "original_deleted", "job_created"]) assert.match(labelOf({ action: `post_dilapidation.${action}` }), /^(Prior report|Inspection used|Post-dilapidation)/, action);
+    for (const action of ["original_uploaded", "original_replaced", "original_from_inspection", "original_reused", "original_checked", "original_reopened", "original_deleted", "job_created", "property_type_changed"]) assert.match(labelOf({ action: `post_dilapidation.${action}` }), /^(Prior report|Inspection used|Post-dilapidation)/, action);
   });
 });

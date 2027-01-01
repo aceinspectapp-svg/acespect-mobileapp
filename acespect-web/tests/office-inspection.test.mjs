@@ -1,6 +1,7 @@
 // "New inspection" on the admin's Inspections page for every type of inspection: it is made with its job details filled in and sent to its
 // inspector, who finds it marked "New from the office". The server's part: backend modules/web/officeInspection.*, whose rules are read
-// here to check that both sides know the same types and write the same things. (A post-dilapidation: new-inspection.test.mjs.)
+// here to check that both sides know the same types and write the same things. (A post-dilapidation: new-inspection.test.mjs; a job number that
+// has been used: job-numbers.test.mjs.)
 //
 // Run with: npm test
 import { after, describe, it } from "node:test";
@@ -34,9 +35,13 @@ const { PREVIOUS_STAGE_TARGETS } = await server.ssrLoadModule("/src/web/previous
 const { AdminInspections } = await server.ssrLoadModule("/src/web/pages/admin/AdminInspections.tsx");
 const { InspectorDashboard } = await server.ssrLoadModule("/src/web/pages/inspector/InspectorDashboard.tsx");
 const { ChangeOfficeJobDialog } = await server.ssrLoadModule("/src/web/components/ChangeOfficeJobDialog.tsx");
-const { JobDetailsFields, JobNumberField, SameNumberNote } = await server.ssrLoadModule("/src/web/components/OfficeJobFields.tsx");
+const { JobDetailsFields, JobNumberField } = await server.ssrLoadModule("/src/web/components/OfficeJobFields.tsx");
 const { labelOf } = await server.ssrLoadModule("/src/web/auditApi.ts");
-const { api } = await server.ssrLoadModule("/src/web/api.ts");
+const { api, homeFor, mapRole } = await server.ssrLoadModule("/src/web/api.ts");
+const { isOffice, roleText } = await server.ssrLoadModule("/src/web/roles.ts");
+const { reviewPagePath } = await server.ssrLoadModule("/src/web/reportPage.ts");
+const { AdminUsers } = await server.ssrLoadModule("/src/web/pages/admin/AdminUsers.tsx");
+const { AdminCreateUser } = await server.ssrLoadModule("/src/web/pages/admin/AdminCreateUser.tsx");
 const { previousStageApi } = await server.ssrLoadModule("/src/web/previousStageApi.ts");
 const backend = (p) => server.ssrLoadModule(resolve(webRoot, "../acespect-backend/src", p).replaceAll("\\", "/"));
 const S = await backend("modules/web/officeInspection.rules.ts");
@@ -113,19 +118,6 @@ describe("what the window asks for", () => {
     assert.equal(field("", "VIC-"), "Job number");
     assert.equal(field("261204", undefined), "Job number", "a post-dilapidation keeps the number as typed");
   });
-  it("names the inspections that have the number already, and offers their client and address", () => {
-    const list = [inspection({ id: "a", jobNo: "V261204", type: "Construction Stage", status: "submitted" }), inspection({ id: "b", jobNo: "VIC-2612045" }), inspection({ id: "c", client: "" }), inspection({ id: "d", jobNo: "" })];
-    for (const typed of ["261204", "VIC-261204", "v 261204"]) assert.deepEqual(O.withSameNumber(list, typed).map((i) => i.id), ["a", "c"], typed);
-    assert.deepEqual([O.withSameNumber(list, ""), O.withSameNumber(list, "V"), O.withSameNumber(list, "VIC-"), O.withSameNumber(list, "261204", "a").map((i) => i.id)], [[], [], [], ["c"]]);
-    const named = [inspection({ id: "e", jobNo: "VIC-ABC-1" }), inspection({ id: "f", jobNo: "VABC-1" }), inspection({ id: "g", jobNo: "VIC-ABC-12" })];
-    for (const typed of ["ABC-1", "vic-abc-1", "V ABC 1"]) assert.deepEqual(O.withSameNumber(named, typed).map((i) => i.id), ["e", "f"], typed);
-    const note = (found) => html(createElement(SameNumberNote, { found, disabled: false, onCopy() {} }));
-    assert.equal(note([]), "");
-    const two = note(O.withSameNumber(list, "261204"));
-    assert.match(words(two), /already in the app\. You can use it again.* V261204 · Construction Stage · 1 Test St, Geelong · Jane Lee · Submitted Copy client and address VIC-261204 · Pre-Purchase · 1 Test St, Geelong · Draft$/);
-    assert.equal(two.match(/data-copy-job/g).length, 1, "not of one without a client");
-    assert.match(words(note([1, 2, 3, 4, 5].map((n) => inspection({ id: `n${n}` })))), /2 more with this number\.$/);
-  });
   it("the inspector who has a job stays in the list, even when they can no longer be given one", () => {
     const fields = (over) => html(createElement(JobDetailsFields, { value: all, inspectors: [{ id: "u2", name: null, email: "kim@example.test" }], disabled: false, onChange() {}, ...over }));
     assert.match(fields({}), /<option value="" ?[^>]*>Choose…<\/option><option value="u2"[^>]*>kim@example\.test<\/option><\/select>/);
@@ -139,7 +131,7 @@ describe("what the window asks for", () => {
     assert.match(window, /previousStageApi\.create\(stageId as PreviousStageTarget, stageReport, "", job\.id\)/);
     assert.match(window, /setSent\(\{ job, notice \}\);/);
     assert.match(window, /const finish = \(\) => \{ if \(sent\) onSent\(sent\.notice\); onClose\(\); \};/);
-    assert.equal(window.match(/createOfficeJob\(\{/g).length, 1, "trying again uploads the report, and does not make the job a second time");
+    assert.equal(window.match(/await createOfficeJob\(/g).length, 1, "trying again uploads the report, and does not make the job a second time");
   });
 });
 
@@ -157,13 +149,13 @@ describe("what is sent to the server", () => {
     const sent = await during(async () => {
       await api.createOfficeJob({ typeId: "pre_purchase", propertyId: "apartment", stageId: "", ...details });
       await api.createOfficeJob({ typeId: "construction_stage", propertyId: "apartment", stageId: "slab", ...details, date: "2026-12-30" });
-      await api.changeOfficeJob("i1", details);
+      await api.changeOfficeJob("i1", { typeId: "pre_purchase", propertyId: "apartment", stageId: "", ...details });
       await api.cancelOfficeJob("i1");
     });
     assert.deepEqual(sent, [
       ["POST", "/web/inspections", { typeId: "pre_purchase", propertyId: "apartment", stageId: null, ...details, date: null }],
       ["POST", "/web/inspections", { typeId: "construction_stage", propertyId: "apartment", stageId: "slab", ...details, date: "2026-12-30" }],
-      ["PATCH", "/web/inspections/i1/office-job", { ...details, date: null }],
+      ["PATCH", "/web/inspections/i1/office-job", { typeId: "pre_purchase", propertyId: "apartment", stageId: null, ...details, date: null }],
       ["DELETE", "/web/inspections/i1/office-job", undefined],
     ]);
   });
@@ -190,9 +182,9 @@ describe("in the lists", () => {
     globalThis.__officeInspection.inspections = list;
     const page = html(createElement(AdminInspections));
     const [first, second, third] = rows(page);
-    assert.match(first, /Sam Lee Unassigned Not set Pre-Purchase Draft Not started yet View Change$/);
-    assert.match(second, /29 Dec 2026 Pre-Purchase Draft View$/, "opened by its inspector: theirs");
-    assert.match(third, /29 Dec 2026 Pre-Purchase Draft View$/);
+    assert.match(first, /Sam Lee Unassigned Not set Pre-Purchase Residential House Draft Not started yet View Change$/);
+    assert.match(second, /29 Dec 2026 Pre-Purchase Residential House Draft View$/, "opened by its inspector: theirs");
+    assert.match(third, /29 Dec 2026 Pre-Purchase Residential House Draft View$/);
     assert.equal(page.match(/data-change-job/g).length, 1);
   });
   it("the inspector's: New from the office, until something is filled in", () => {
@@ -213,6 +205,58 @@ describe("in the lists", () => {
   });
 });
 
+describe("Client Services", () => {
+  const office = { id: "c1", name: "Cara Services", role: "client-services" };
+  const as = (user, draw) => {
+    const before = globalThis.__officeInspection.currentUser;
+    globalThis.__officeInspection.currentUser = user;
+    try { return draw(); } finally { globalThis.__officeInspection.currentUser = before; }
+  };
+  it("is a role of its own, whose first page is the list of inspections", () => {
+    assert.deepEqual(["CLIENT_SERVICES", "client-services", "ADMIN", "REVIEWER", "INSPECTOR", "CLIENT", "FIELD_USER", ""].map(mapRole), ["client-services", "client-services", "admin", "reviewer", "inspector", "inspector", "inspector", "inspector"]);
+    assert.deepEqual(["client-services", "admin", "reviewer", "inspector"].map((role) => homeFor({ role })), ["/admin/inspections", "/admin/dashboard", "/reviewer/dashboard", "/inspector/dashboard"]);
+    assert.equal(reviewPagePath("client-services", "i1"), "/admin/inspections", "there is no review page for them");
+    assert.deepEqual(["admin", "client-services", "reviewer", "inspector", undefined].map(isOffice), [true, true, false, false, false]);
+    assert.equal(roleText("CLIENT_SERVICES"), "client services");
+  });
+  it("reaches the pages for making and preparing inspections, and none of the others", () => {
+    const groups = Object.fromEntries(src("src/App.tsx").split("<Route element={<").slice(1).map((g) => [g.slice(0, g.indexOf(" />")), [...g.slice(0, g.indexOf("</Route>")).matchAll(/path="([^"]+)"/g)].map((m) => m[1])]));
+    assert.deepEqual(groups["Protected role={OFFICE_ROLES}"], ["/admin/inspections", "/admin/inspections/prior-report/:id", "/admin/inspections/prior-report/:id/pdf", "/admin/post-dilapidation", "/admin/post-dilapidation/:id", "/admin/previous-stage", "/admin/previous-stage/:id"]);
+    for (const p of ["/admin/dashboard", "/admin/inspections/:id", "/admin/users", "/admin/create-user", "/admin/templates", "/admin/audit", "/admin/troubleshoot"]) assert.ok(groups['Protected role="admin"'].includes(p), p);
+    const layout = src("src/web/components/WebLayout.tsx");
+    const menu = layout.slice(layout.indexOf('"client-services": ['), layout.indexOf("],", layout.indexOf('"client-services": [')));
+    assert.deepEqual([...menu.matchAll(/to: "([^"]+)"/g)].map((m) => m[1]), ["/admin/inspections", "/admin/previous-stage"]);
+  });
+  it("makes and changes inspections in the list; only an admin opens and assigns them", () => {
+    const post = inspection({ id: "i5", jobNo: "VIC-5", type: "Dilapidation", priorReport: { id: "p1", jobNo: "V240301", dateText: null } });
+    const waiting = { ...inspection({ id: "p2", jobNo: "VIC-6", type: "Dilapidation" }), preparing: "draft" };
+    globalThis.__officeInspection.inspections = [inspection({ officeJob: { byId: "c1", notStarted: true, dateSet: true, stageId: null } }), inspection({ id: "i4", jobNo: "VIC-4", status: "submitted" }), post];
+    globalThis.__officeInspection.preparing = [waiting];
+    const draw = () => {
+      const page = html(createElement(AdminInspections));
+      const lines = [...page.matchAll(/<tr([^>]*)>(.*?)<\/tr>/g)].slice(1).map((m) => [words(m[2]).split(" ").find((w) => w.startsWith("VIC-")), /title="View"/.test(m[2]), /data-change-job/.test(m[2]), /cursor:pointer/.test(m[1]), /Assign/.test(words(m[2]).replace("Unassigned", ""))]);
+      return { page, lines: Object.fromEntries(lines.map(([jobNo, ...rest]) => [jobNo, rest])) };
+    };
+    const admin = draw();
+    const services = as(office, draw);
+    assert.match(services.page, /data-new-inspection=""/);
+    assert.ok(services.page.includes('href="/admin/inspections/prior-report/p1"'), "the prior report of one that was sent");
+    //                                         View   Change  the line opens something  Assign
+    assert.deepEqual(admin.lines, { "VIC-6": [true, false, true, false], "VIC-261204": [true, true, true, false], "VIC-4": [true, false, true, true], "VIC-5": [true, true, true, false] });
+    assert.deepEqual(services.lines, { "VIC-6": [true, false, true, false], "VIC-261204": [false, true, true, false], "VIC-4": [false, false, false, false], "VIC-5": [false, true, true, false] }, "one they may change opens the window for that");
+    globalThis.__officeInspection.preparing = [];
+  });
+  it("is given by an admin, on both pages that add people", () => {
+    const users = globalThis.__officeInspection.users;
+    globalThis.__officeInspection.users = [...users, { ...office, email: "cara@example.test", avatar: "CS", status: "active" }];
+    const page = words(html(createElement(AdminUsers)));
+    globalThis.__officeInspection.users = users;
+    assert.match(page, /All Inspector Reviewer Client Services Admin/, "a filter of its own");
+    assert.match(page, /Cara Services cara@example\.test Client Services Active/);
+    assert.match(html(createElement(AdminCreateUser)), /<option value="CLIENT_SERVICES">Client Services<\/option>/);
+  });
+});
+
 describe("changing it before it is opened", () => {
   const window = (over) => html(createElement(ChangeOfficeJobDialog, { inspection: inspection({ type: "Construction Stage", jobNo: "V261204", officeJob: office({ stageId: "slab" }), ...over }), onClose() {}, onDone() {} }));
   it("shows what it is and what the office filled in; nothing to save until something is changed", () => {
@@ -221,7 +265,14 @@ describe("changing it before it is opened", () => {
     assert.deepEqual([...w.matchAll(/<input data-new-(\w+)=""[^>]* value="([^"]*)"/g)].map((m) => m.slice(1, 3)), [["job", "V261204"], ["client", "Jane Lee"], ["address", "1 Test St, Geelong"], ["date", "2026-12-29"]]);
     assert.match(w, /data-job-save="" disabled=""/);
     assert.match(w, /data-job-cancel="">?/);
-    assert.doesNotMatch(w, /data-new-type|data-new-property|data-new-stage/, "a wrong type is cancelled and made again");
+    const chosen = (html) => [...html.matchAll(/<select data-new-(type|property|stage)=""[^>]*>.*?<option value="(\w*)" selected="">/g)].map((m) => m.slice(1, 3));
+    assert.deepEqual(chosen(w), [["type", "construction_stage"], ["property", "residential_house"], ["stage", "slab"]], "a wrong type is put right here");
+    assert.deepEqual(chosen(window({ type: "Dilapidation", propertyType: "Public Assets", officeJob: office() })), [["type", "dilapidation"], ["property", "public_assets"]], "only a construction stage has a stage");
+  });
+  it("says so when a previous stage's report was for the stage it is no longer", () => {
+    const code = src("src/web/components/ChangeOfficeJobDialog.tsx");
+    assert.match(code, /const freed = reportFreed \? " The previous stage's report that was added to it was for another stage, and no longer belongs to it\." : "";/);
+    assert.match(code, /const stageId = now\.typeId === "construction_stage" \? now\.stageId : "";/);
   });
   it("a date the office did not set is empty, not the day it was made", () => {
     assert.match(window({ officeJob: office({ dateSet: false }) }), /<input data-new-date=""[^>]* value=""/);

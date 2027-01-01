@@ -63,8 +63,8 @@ for (const a of APPS) {
       const pd = await fresh(a);
       const info = para("w", { kind: "info", text: "The following observations commenced from the south end." });
       const mixed = section("a", "PART A: FRONTAGE", { paragraphs: [info, para("a-p1")] });
-      assert.deepEqual(pd.sectionGaps(mixed, { baselineSectionId: "a", paragraphs: {} }), ["Paragraph 2: an answer"]);
-      assert.equal(pd.sectionStatus(mixed, { baselineSectionId: "a", paragraphs: { "a-p1": { status: "no_change" } } }), "complete");
+      assert.deepEqual(pd.sectionGaps(mixed, { baselineSectionId: "a", paragraphs: {} }), ["Paragraph 2: an answer", "Is the area obscured now?"]);
+      assert.equal(pd.sectionStatus(mixed, { baselineSectionId: "a", form: 2, obscuredNow: ["Not obscured"], paragraphs: { "a-p1": { status: "no_change" } } }), "complete");
       const alone = section("b", "PART A: FRONTAGE", { paragraphs: [info] });
       const listed = (...sections) => pd.postDilapGroups({ ...original(), sections }).flatMap((g) => g.sections.map((s) => s.id));
       assert.deepEqual(listed(alone, mixed), ["job_information", "pd_description", "pd_a", "notes_defects", "report_signoff"]);
@@ -80,14 +80,14 @@ for (const a of APPS) {
       assert.equal(groups[5].sections[0].number, 8);
     });
 
-    it("a section is complete only when every paragraph is answered, with a note where one is needed", async () => {
+    it("a section is complete only when every paragraph is answered, with a comment where one is needed", async () => {
       const pd = await fresh(a);
       const s = section("a", "EXTERNAL");
       const ans = (p) => ({ baselineSectionId: "a", paragraphs: { "a-p1": p } });
       assert.equal(pd.sectionStatus(s, undefined), "pending");
       assert.equal(pd.sectionStatus(s, ans({ status: "no_change" })), "complete");
       assert.equal(pd.sectionStatus(s, ans({ status: "changed" })), "partial");
-      assert.deepEqual(pd.sectionGaps(s, ans({ status: "changed", note: "  " })), ["Paragraph 1: a note"]);
+      assert.deepEqual(pd.sectionGaps(s, ans({ status: "changed", note: "  " })), ["Paragraph 1: a comment or a new defect"]);
       assert.equal(pd.sectionStatus(s, ans({ status: "changed", note: "Wider now" })), "complete");
       assert.deepEqual(pd.sectionGaps(s, { ...ans({ status: "no_change" }), newObservations: [{ id: "n1" }] }), ["New observation 1: where it is, what it is, whether it shows in the original photos, a photo"]);
       // "Other" says nothing until it is typed what it is.
@@ -140,6 +140,7 @@ for (const a of APPS) {
 
 describe("the Android and iOS copies are the same", () => {
   for (const p of ["services/postDilap.ts", "types/postDilap.ts", "screens/inspection/PostDilapSectionScreen.tsx", "navigation/AppNavigator.tsx",
+    "components/inspection/BeforeAfterPhotos.tsx", "components/inspection/PhotoViewer.tsx",
     // How photos are taken, saved, numbered, removed and put back (the InspectionDraftContext is checked in app-multiple-drafts).
     "hooks/usePhotoCapture.ts", "hooks/useSectionAnswers.ts", "services/pendingCapture.ts", "services/recoverCapture.ts", "services/photoFiles.ts", "services/photoNumbers.ts", "utils/answerPath.ts", "utils/nextSection.ts"]) {
     it(p, () => assert.equal(src("acespect-ios", p), src("acespect-mobile", p)));

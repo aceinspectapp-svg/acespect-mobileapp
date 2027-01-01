@@ -7,6 +7,7 @@ For administrators. Everything here is in the review portal under **Admin → Us
 |---|---|---|
 | **Inspector** | Does inspections | The ACE SPECT phone app |
 | **Reviewer** | Reviews and approves submitted inspections | The review portal |
+| **Client Services** | Makes inspections and sends them to inspectors: New inspection, prior reports, previous stage reports. Does not open, assign, review or approve them, and has no user management | The review portal |
 | **Admin** | Everything above, plus adding people and the QC platform | The review portal |
 
 People who work for a client, builder or trade (QC roles) are added on **QC → People**, not here.
@@ -21,7 +22,7 @@ The status column shows **Invited** until they activate. An invitation lasts 7 d
 A mistaken invitation can be removed with **Cancel invitation**, as long as the account was never used.
 
 ### Or set a password yourself
-**Create user** in the menu makes an inspector or reviewer who can sign in straight away with a password you choose or generate. Pass it on privately. Invitations are safer, because with Create user you know their password.
+**Create user** in the menu makes an inspector, a reviewer or someone in Client Services who can sign in straight away with a password you choose or generate. Pass it on privately. Invitations are safer, because with Create user you know their password.
 
 ## Forgot password
 On an **Active** person choose **Send reset link**. They get an email (or you get the link to pass on) valid for 60 minutes.
@@ -33,7 +34,7 @@ On an **Active** person choose **Send reset link**. They get an email (or you ge
 **Switch off**, with a reason if you like. They are signed out on every device straight away and cannot sign in again. Their history stays. Anything not yet sent on their phone stays on the phone. **Switch on** restores the account (they use the same password). If someone never activated, switch on then **Resend invitation**.
 
 ## Delete
-**Delete** permanently removes an inspector or reviewer who has no inspections or other records (for example, an account made by mistake). Anyone with history cannot be deleted: use **Switch off**, so their name stays on the inspections they handled.
+**Delete** permanently removes anyone but an admin who has no inspections or other records (for example, an account made by mistake). Anyone with history cannot be deleted: use **Switch off**, so their name stays on the inspections they handled.
 
 ## Rules the system enforces
 - You cannot switch off or change the role of your own account, and the last active administrator cannot be removed.

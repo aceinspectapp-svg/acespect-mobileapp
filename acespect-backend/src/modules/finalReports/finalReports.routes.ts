@@ -9,6 +9,7 @@ import { requireAuth, requireRole } from '../../middleware/auth';
 import { audit, rebindAuditContext } from '../../lib/auditTrail';
 import { webService } from '../web/web.service';
 import { isReportLocked } from '../../lib/reportLock';
+import { OFFICE_ROLES } from '../../lib/roles';
 import {
   assertDocx, cleanFileName, cleanNote, DOCX_CONTENT_TYPE, FINAL_REPORT_ROLES, finalReportPath, jobFolder, latestOf, MAX_FINAL_REPORT_BYTES, parseBasedOn,
   parseMode, planUpload, SUPERSEDED_MESSAGE, tooLarge,
@@ -25,7 +26,7 @@ import { defaultStore, isCurrentFinal, prismaRepo, type FinalReportRepo, type Fi
  *
  * and /api/v1/inspections/:id/report-lock: whether the generated report is locked (anyone who may open the inspection; see lib/reportLock.ts).
  *
- * Every route checks the role on the server (403 for INSPECTOR, CLIENT and FIELD_USER) before anything else -- the upload is refused before
+ * Every route checks the role on the server (403 for INSPECTOR, CLIENT and FIELD_USER; CLIENT_SERVICES gets the list only) before anything else -- the upload is refused before
  * its body is read. A reviewer must also be allowed to open the inspection (the review page's rule). Each upload, replace and download is
  * written to the audit trail, as is the inspection becoming locked (its first listed version) and unlocked (its last one deleted).
  */
@@ -90,7 +91,7 @@ export function makeFinalReportsRouter(deps: FinalReportDeps) {
       return next(err);
     });
 
-  router.get('/', deps.requireAuth, allowed, asyncHandler(async (req, res) => {
+  router.get('/', deps.requireAuth, requireRole(...FINAL_REPORT_ROLES, ...OFFICE_ROLES), asyncHandler(async (req, res) => {
     const id = inspectionIdOf(req);
     const inspection = await deps.repo.assertCanView(id, req.user!);
     const rows = await deps.repo.listListed(id);

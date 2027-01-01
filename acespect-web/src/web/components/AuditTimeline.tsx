@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Download, ShieldCheck, ChevronDown, ChevronUp } from "lucide-react";
 import { auditApi, dotColor, downloadAuditFile, extraMessage, labelOf, when, type AuditEvent, type AuditTimeline as Timeline, type VerifyResult } from "../auditApi";
 import { AuditDetail, CategoryPill, OutcomePill, VerifyBanner } from "./AuditParts";
+import { roleText } from "../roles";
 
 type Chip = "all" | "mobile" | "web" | "problems";
 
@@ -96,7 +97,7 @@ export function AuditTimeline({ inspectionId, isAdmin }: { inspectionId: string;
                     {isOpen ? <ChevronUp size={13} color="#94a3b8" /> : <ChevronDown size={13} color="#94a3b8" />}
                   </div>
                   <div style={{ fontSize: "12px", color: "#64748b", marginLeft: "70px" }}>
-                    {e.actor.name ?? "System"}{e.actor.role ? ` (${e.actor.role.toLowerCase()})` : ""}
+                    {e.actor.name ?? "System"}{e.actor.role ? ` (${roleText(e.actor.role)})` : ""}
                     {e.client.version ? ` · app ${e.client.version}` : ""}{e.client.device ? ` · ${e.client.device}` : ""}
                     {extraMessage(e) ? ` — ${extraMessage(e)}` : ""}
                   </div>

@@ -1,6 +1,6 @@
 /**
- * Houspect user management (Admin -> Users): add an inspector, reviewer or admin, change their role, switch an account off or back on, and
- * help with invitations and forgotten passwords.
+ * Houspect user management (Admin -> Users): add an inspector, a reviewer, an admin or someone for Client Services, change their role, switch
+ * an account off or back on, and help with invitations and forgotten passwords.
  *
  * People are never given a password by an administrator. A new account has an unusable random password and a one-time invitation link
  * (the same link system the QC platform uses); the person chooses their own password. When the server can send email the link goes only to
@@ -20,10 +20,12 @@ import { authService, revokeAllSessions } from '../auth/auth.service';
 import { clearAuthCache } from '../../middleware/auth';
 import { serializeUser } from './web.serializers';
 import { hasHouspectAccess } from '../../lib/apps';
+import { roleLabel, STAFF_ROLES } from '../../lib/roles';
 import type { CreateUserInput, DeactivateUserInput } from './web.schemas';
 
-export const HOUSPECT_ROLES: Role[] = ['INSPECTOR', 'REVIEWER', 'ADMIN'];
-const ROLE_FROM_WEB: Record<'inspector' | 'reviewer' | 'admin', Role> = { inspector: 'INSPECTOR', reviewer: 'REVIEWER', admin: 'ADMIN' };
+type WebRole = CreateUserInput['role'];
+export const HOUSPECT_ROLES: Role[] = ['INSPECTOR', ...STAFF_ROLES];
+const ROLE_FROM_WEB: Record<WebRole, Role> = { inspector: 'INSPECTOR', reviewer: 'REVIEWER', admin: 'ADMIN', 'client-services': 'CLIENT_SERVICES' };
 const OPEN_REVIEW: Array<'SUBMITTED' | 'IN_REVIEW'> = ['SUBMITTED', 'IN_REVIEW'];
 
 export interface Actor { id: string; role: string }
@@ -56,7 +58,7 @@ function view(u: UserRow, admin: boolean) {
     lastSignInAt: u.lastSignInAt?.toISOString() ?? null,
     twoStep: u.mfaEnabled,
     qcManaged: (u.qcMemberships?.length ?? 0) > 0,
-    // May use Houspect on the phone (lib/apps.ts). Without it the phone goes straight to QC. Admins and reviewers always have it.
+    // May use Houspect on the phone (lib/apps.ts). Without it the phone goes straight to QC. Everyone but an inspector always has it.
     houspectAccess: hasHouspectAccess(u),
     invitationExpired: statusOf(u) === 'invited' ? !invite || invite.expiresAt < new Date() : undefined,
     deactivatedAt: u.deactivatedAt?.toISOString() ?? null,
@@ -85,8 +87,6 @@ async function assertNotLastAdmin(target: User, why: string): Promise<void> {
   const others = await prisma.user.count({ where: { role: 'ADMIN', isActive: true, id: { not: target.id } } });
   if (others === 0) throw new ApiError(409, `${why} the last active administrator would leave nobody able to manage users. Add another administrator first.`, 'LAST_ADMIN');
 }
-
-const roleLabel = (r: Role) => r.charAt(0) + r.slice(1).toLowerCase();
 
 // ───────────────────────── list ─────────────────────────
 
@@ -204,7 +204,7 @@ async function handBackReviews(from: User, toId: string | null | undefined, acto
   return open.length;
 }
 
-async function changeRole(id: string, webRole: 'inspector' | 'reviewer' | 'admin', reassignToId: string | null | undefined, actor: Actor) {
+async function changeRole(id: string, webRole: WebRole, reassignToId: string | null | undefined, actor: Actor) {
   const u = await loadManageable(id);
   const role = ROLE_FROM_WEB[webRole];
   if (role === u.role) return { user: view(u, true), handedBack: 0 };
@@ -255,12 +255,12 @@ async function reactivate(id: string, actor: Actor) {
 /**
  * Switches an inspector's Houspect access on or off (Admin -> Users). Without it the phone goes straight to QC and the Houspect inspection
  * routes refuse the account. Allowed for inspectors who also hold a QC role too: that is exactly who it is for (a Houspect inspector who is
- * also a QC private inspector, or a private inspector who should not have Houspect). Admins and reviewers always have Houspect.
+ * also a QC private inspector, or a private inspector who should not have Houspect). Everyone else always has Houspect.
  * Their sessions end, so the phone opens the right screens at their next sign-in.
  */
 async function setHouspectAccess(id: string, enabled: boolean, actor: Actor) {
   const u = await load(id);
-  if (u.role !== 'INSPECTOR') throw new ApiError(409, 'Admins and reviewers always have Houspect. Only an inspector can be given QC only.', 'ALWAYS_HOUSPECT');
+  if (u.role !== 'INSPECTOR') throw new ApiError(409, 'Only an inspector can be given QC only. Admins, reviewers and Client Services always have Houspect.', 'ALWAYS_HOUSPECT');
   if (u.houspectAccess === enabled) return { user: view(u, true) };
   if (!enabled) await handBackSentInspections(id, actor, `${u.name ?? u.email} no longer has Houspect`);
   await prisma.user.update({ where: { id }, data: { houspectAccess: enabled } });

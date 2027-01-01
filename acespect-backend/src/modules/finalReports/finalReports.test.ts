@@ -21,6 +21,7 @@ const USERS: Record<string, { id: string; name: string; email: string }> = {
   INSPECTOR: { id: 'aaaaaaaa-0000-4000-8000-000000000003', name: 'Ian Inspector', email: 'ian@example.test' },
   CLIENT: { id: 'aaaaaaaa-0000-4000-8000-000000000004', name: 'Cleo Client', email: 'cleo@example.test' },
   FIELD_USER: { id: 'aaaaaaaa-0000-4000-8000-000000000005', name: 'Fay Field', email: 'fay@example.test' },
+  CLIENT_SERVICES: { id: 'aaaaaaaa-0000-4000-8000-000000000006', name: 'Cara Services', email: 'cara@example.test' },
 };
 
 /** A minimal but real Word .docx package. */
@@ -154,6 +155,11 @@ test('INSPECTOR, CLIENT and FIELD_USER get 403 on list, upload and download, and
       assert.equal((await s.send(role, { bytes: await docx('x'), name: 'x.docx' }, { mode: 'new', basedOn: '1' })).status, 403, `${role} upload`);
       assert.equal((await fetch(`${s.base}/${version.id}/file`, { headers: { 'x-test-role': role } })).status, 403, `${role} download`);
     }
+    // Client Services only reads the list: the prior report of a post-dilapidation is dated by its final version.
+    assert.equal((await s.list('CLIENT_SERVICES')).status, 200);
+    assert.equal((await s.send('CLIENT_SERVICES', { bytes: await docx('x'), name: 'x.docx' }, { mode: 'new', basedOn: '1' })).status, 403);
+    assert.equal((await fetch(`${s.base}/${version.id}/file`, { headers: { 'x-test-role': 'CLIENT_SERVICES' } })).status, 403);
+    assert.equal((await s.remove('CLIENT_SERVICES', version.id)).status, 403);
     assert.deepEqual({ rows: s.rows.length, blobs: s.blobs.size, events: s.events.length }, before);
     assert.equal((await fetch(s.base)).status, 401, 'not signed in');
   } finally { s.close(); }

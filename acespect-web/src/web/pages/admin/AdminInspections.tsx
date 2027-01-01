@@ -1,22 +1,25 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { CheckCircle2, Eye, Plus, Search, X } from "lucide-react";
+import { Eye, Plus, Search } from "lucide-react";
 import { statusConfigOf } from "../../mockData";
 import { ADMIN_TABS, countStatus, LIST_TABLE_KEY, matchesStatus, statusColors } from "../../inspectionStatus";
 import { StatusTabs, useStatusTab } from "../../components/StatusTabs";
 import { InspectionType } from "../../components/InspectionType";
 import { NewInspectionDialog } from "../../components/NewInspectionDialog";
 import { ChangeOfficeJobDialog } from "../../components/ChangeOfficeJobDialog";
+import { ChangePostTypeDialog } from "../../components/ChangePostTypeDialog";
 import { ChangeOfficeJobButton, NotStartedYet } from "../../components/OfficeJobMark";
+import { NumberRequests } from "../../components/NumberRequests";
 import { SentFromPhone } from "../../components/SentFromPhone";
 import { useAppData } from "../../data";
 import { useAssignments } from "../../useAssignments";
+import { useNumberRequests } from "../../jobNumbers";
 import { AssignPicker } from "../../components/AssignPicker";
 import { ChangedCount } from "../../components/ReviewRound";
 import { changedToReview } from "../../reviewRound";
-import { PageShell, PrimaryBtn, StatusBadge, TableCard } from "../../components/WebLayout";
+import { DoneNotice, PageShell, PrimaryBtn, StatusBadge, TableCard } from "../../components/WebLayout";
 import { canChangeOfficeJob, hasNoDateYet } from "../../officeJobs";
-import { priorReportPath, withPreparing } from "../../preparing";
+import { canChangePostType, priorReportPath, withPreparing } from "../../preparing";
 import { headerControls, TableQuerySummary, useTableQuery } from "../../components/TableHeaderControls";
 import { adminInspectionColumns, NOT_SENT_YET } from "../../inspectionColumns";
 import { applyTableQuery } from "../../tableQuery";
@@ -32,19 +35,26 @@ function formatDate(iso: string): string {
 export function AdminInspections() {
   const navigate = useNavigate();
   const here = useLocation();
-  const { inspections, preparing, users, refresh } = useAppData();
+  const { inspections, preparing, users, refresh, currentUser } = useAppData();
+  // Client Services has this page too: they make inspections and change them. Opening, assigning and reviewing them is for admins.
+  const admin = currentUser?.role === "admin";
   // The inspections, and the post-dilapidations not sent to an inspector yet ("To prepare").
   const INSPECTIONS = withPreparing(preparing, inspections);
   // Opened from this list: Back returns to it as it is now. One being prepared opens its prior report.
-  const open = (i: (typeof INSPECTIONS)[number]) => navigate(i.preparing ? priorReportPath(i.id) : `/admin/inspections/${i.id}`, { state: { back: here.pathname + here.search } });
+  const opens = (i: (typeof INSPECTIONS)[number]) => admin || !!i.preparing;
+  const open = (i: (typeof INSPECTIONS)[number]) => opens(i) && navigate(i.preparing ? priorReportPath(i.id) : `/admin/inspections/${i.id}`, { state: { back: here.pathname + here.search } });
   const [adding, setAdding] = useState(false);
-  // One the office made and its inspector has not opened yet: its details are being changed.
+  // One the office made and its inspector has not started yet: it is being changed.
   const [changing, setChanging] = useState<(typeof INSPECTIONS)[number] | null>(null);
+  const canChange = (i: (typeof INSPECTIONS)[number]) => canChangeOfficeJob(i) || canChangePostType(i);
   // What was just done on the page this one was opened from ("V261204 was sent to ..."), until it is closed or the list is left.
   const told = (here.state as { notice?: string } | null)?.notice;
   const [notice, setNotice] = useState<string | null>(told ?? null);
   useEffect(() => { if (told) navigate(here.pathname + here.search, { replace: true }); }, [told]); // eslint-disable-line react-hooks/exhaustive-deps -- once: not again when the page is reloaded
-  const { overview, reload: reloadOverview } = useAssignments();
+  const { overview, reload: reloadOverview } = useAssignments(admin);
+  // Job numbers that wait for an admin's approval, and the answers to one's own.
+  const numbers = useNumberRequests();
+  const done = (text: string) => { setNotice(text); numbers.reload(); };
   const [search, setSearch] = useState("");
   // The status shown is in the address, so a dashboard count opens its own list (inspectionStatus.ts).
   const [activeTab, setActiveTab] = useStatusTab(ADMIN_TABS);
@@ -86,15 +96,17 @@ export function AdminInspections() {
       subtitle="All inspections across all inspectors"
       actions={<span data-new-inspection=""><PrimaryBtn onClick={() => setAdding(true)}><Plus size={14} strokeWidth={2.4} /> New inspection</PrimaryBtn></span>}
     >
-      {adding && <NewInspectionDialog onClose={() => setAdding(false)} onSent={setNotice} />}
-      {changing && <ChangeOfficeJobDialog inspection={changing} onClose={() => setChanging(null)} onDone={(text) => { setNotice(text); setChanging(null); }} />}
-      {notice && (
-        <div data-list-notice="" role="status" style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px", padding: "10px 14px", borderRadius: "8px", fontSize: "13px", background: "#f0fdf4", border: "1px solid #bbf7d0", color: "#166534" }}>
-          <CheckCircle2 size={15} style={{ flexShrink: 0 }} />
-          <span style={{ flex: 1 }}>{notice}</span>
-          <button type="button" aria-label="Close" onClick={() => setNotice(null)} style={{ border: "none", background: "transparent", cursor: "pointer", padding: "2px", display: "flex" }}><X size={14} color="#166534" /></button>
-        </div>
+      {adding && <NewInspectionDialog onClose={() => setAdding(false)} onSent={done} />}
+      {changing && canChangePostType(changing) && (
+        <ChangePostTypeDialog
+          job={{ id: changing.id, jobNo: changing.jobNo, propertyType: changing.propertyType, inspector: resolveUserName(changing.inspectorId) }}
+          onClose={() => setChanging(null)}
+          onDone={(text) => { setNotice(text); setChanging(null); }}
+        />
       )}
+      {changing && canChangeOfficeJob(changing) && <ChangeOfficeJobDialog inspection={changing} onClose={() => setChanging(null)} onDone={(text) => { done(text); setChanging(null); }} />}
+      {notice && <DoneNotice onClose={() => setNotice(null)}>{notice}</DoneNotice>}
+      <NumberRequests {...numbers} onDone={setNotice} />
       {/* Mini stats chips */}
       <div style={{ display: "flex", gap: "10px", marginBottom: "20px", flexWrap: "wrap" }}>
         {miniChips.map((chip) => (
@@ -209,10 +221,11 @@ export function AdminInspections() {
                 key={ins.id}
                 style={{
                   borderBottom: isLast ? "none" : "1px solid #f1f5f9",
-                  cursor: "pointer",
+                  cursor: opens(ins) || canChange(ins) ? "pointer" : "default",
                 }}
                 data-preparing={ins.preparing}
-                onClick={() => open(ins)}
+                // Who may not open it (Client Services) changes it, as long as it can be: on most screens its button is out of sight, to the right.
+                onClick={() => (opens(ins) ? open(ins) : canChange(ins) && setChanging(ins))}
                 onMouseEnter={(e) =>
                   (e.currentTarget.style.background = "#f8fafc")
                 }
@@ -362,7 +375,7 @@ export function AdminInspections() {
 
                 {/* Type */}
                 <td style={{ padding: "13px 16px" }}>
-                  <InspectionType inspection={ins} openPrior />
+                  <InspectionType inspection={ins} openPrior property />
                 </td>
 
                 {/* Status */}
@@ -381,7 +394,7 @@ export function AdminInspections() {
                   {/* On a narrow screen the buttons go below each other, before the list has to be scrolled sideways to reach them. */}
                   <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px" }}>
                     {/* View button */}
-                    <button
+                    {opens(ins) && <button
                       onClick={() => open(ins)}
                       title="View"
                       style={{
@@ -410,12 +423,13 @@ export function AdminInspections() {
                     >
                       <Eye size={13} />
                       View
-                    </button>
+                    </button>}
 
                     {canChangeOfficeJob(ins) && <ChangeOfficeJobButton onClick={() => setChanging(ins)} />}
+                    {canChangePostType(ins) && <ChangeOfficeJobButton title="Change the property type" onClick={() => setChanging(ins)} />}
 
                     {/* Assign / reassign (the server emails the new reviewer) */}
-                    {ins.status !== "draft" && (
+                    {admin && ins.status !== "draft" && (
                       <AssignPicker
                         inspectionId={ins.id}
                         currentReviewerId={ins.reviewerId}

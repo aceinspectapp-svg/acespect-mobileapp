@@ -15,12 +15,15 @@ datasource db {
 /// FIELD_USER: a QC-only field worker (Trade/Builder) created by an ADMIN
 /// from the dashboard -- distinct from INSPECTOR (a Houspect account), but
 /// either role can be a QC defect/task assignee.
+/// CLIENT_SERVICES: office staff who make inspections on the website and send them to inspectors (lib/roles.ts). They review and
+/// administer nothing.
 enum Role {
   INSPECTOR
   ADMIN
   REVIEWER
   CLIENT
   FIELD_USER
+  CLIENT_SERVICES
 }
 
 model User {
@@ -305,6 +308,7 @@ model Inspection {
   reviewSummary    ReviewSummary?
   transferRequests InspectionTransferRequest[]
   history          InspectionHistory[]
+  numberRequests   JobNumberRequest[]
 
   @@index([withInspectorId])
   finalVersions    ReportFinalVersion[]
@@ -1622,9 +1626,47 @@ model BaselineReport {
   updatedAt     DateTime @updatedAt
 
   inspections   Inspection[]
+  numberRequests JobNumberRequest[]
 
   @@index([createdAt])
   @@map("baseline_reports")
+}
+
+/// "Use this job number again" (modules/jobNumbers): somebody in the office wants to give a job a number that has already been used. An
+/// admin, never the person who asked, approves or declines it.
+model JobNumberRequest {
+  id               String          @id @default(uuid())
+  /// "new" (a job from "New inspection"), "change" (of a job its inspector has not opened yet) or "post" (a post-dilapidation).
+  kind             String
+  /// As it is written on the job; and the same however it is written (jobNumbers.rules.ts numberKey).
+  jobNo            String
+  numberKey        String
+  reason           String          @default("")
+  /// pending | approved | declined | withdrawn.
+  status           String          @default("pending")
+  /// The job as it was filled in: approving it makes the job, or changes it. Null for a post-dilapidation, which is sent from its own page
+  /// once the number is approved.
+  job              Json?
+  /// The job being changed; otherwise the inspection that was made with the number.
+  inspection       Inspection?     @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  inspectionId     String?
+  /// The prior report a post-dilapidation is compared with.
+  baselineReport   BaselineReport? @relation(fields: [baselineReportId], references: [id], onDelete: Cascade)
+  baselineReportId String?
+  askedById        String
+  askedAt          DateTime        @default(now())
+  decidedById      String?
+  decidedAt        DateTime?
+  /// Why it was declined.
+  note             String          @default("")
+  /// The person who asked has seen the answer.
+  seenAt           DateTime?
+
+  @@index([status, askedAt])
+  @@index([askedById])
+  @@index([inspectionId])
+  @@index([baselineReportId])
+  @@map("job_number_requests")
 }
 
 /// Previous stage details (Construction Stage, modules/previousStage): the final report of the previous stage, uploaded by the office for

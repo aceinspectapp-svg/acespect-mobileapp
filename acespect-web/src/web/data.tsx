@@ -5,6 +5,7 @@ import type { OfficeDetails, OfficeKind } from "./officeJobs";
 import { postDilapApi } from "./postDilapApi";
 import { preparingLine } from "./preparing";
 import { composePhoneSections, saveComposedSections } from "./recomposeText";
+import { isOffice } from "./roles";
 
 interface AppData {
   currentUser: AuthUser | null;
@@ -78,7 +79,7 @@ interface AppData {
   createInspection: (input: Parameters<typeof api.createInspection>[0]) => Promise<string>;
   /** Admins, "New inspection" (officeJobs.ts): make one and send it to its inspector, change it, cancel it. The list follows. */
   createOfficeJob: (input: OfficeKind & OfficeDetails) => Promise<Inspection>;
-  changeOfficeJob: (id: string, input: OfficeDetails) => Promise<Inspection>;
+  changeOfficeJob: (...args: Parameters<typeof api.changeOfficeJob>) => ReturnType<typeof api.changeOfficeJob>;
   cancelOfficeJob: (id: string) => Promise<void>;
 }
 
@@ -201,9 +202,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     if (us) setUsers(us);
   }, [loadInspections]);
 
-  /** What is being prepared: admins only (nobody else is asked for it, or told of it). What is shown stays if the request fails. */
+  /** What is being prepared: the office only (nobody else is asked for it, or told of it). What is shown stays if the request fails. */
   const loadPreparing = useCallback(async (role: string | undefined) => {
-    if (role !== "admin") return setPreparing((shown) => (shown.length ? [] : shown));
+    if (!isOffice(role)) return setPreparing((shown) => (shown.length ? [] : shown));
     await postDilapApi.preparing().then((rows) => setPreparing(rows.map(preparingLine)), () => undefined);
   }, []);
   const role = currentUser?.role;
@@ -476,7 +477,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     return fresh;
   }, []);
   const createOfficeJob = useCallback<AppData["createOfficeJob"]>(async (input) => putInspection(await api.createOfficeJob(input)), [putInspection]);
-  const changeOfficeJob = useCallback<AppData["changeOfficeJob"]>(async (id, input) => putInspection(await api.changeOfficeJob(id, input)), [putInspection]);
+  const changeOfficeJob = useCallback<AppData["changeOfficeJob"]>(async (id, input) => {
+    const changed = await api.changeOfficeJob(id, input);
+    return { ...changed, inspection: putInspection(changed.inspection) };
+  }, [putInspection]);
   const cancelOfficeJob = useCallback<AppData["cancelOfficeJob"]>(async (id) => {
     await api.cancelOfficeJob(id);
     setInspections((prev) => prev.filter((i) => i.id !== id));

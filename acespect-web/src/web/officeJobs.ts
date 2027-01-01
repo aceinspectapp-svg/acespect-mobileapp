@@ -5,8 +5,9 @@ import { fetchActiveTemplate } from "./templateFields";
 
 /**
  * "New inspection" on the admin's Inspections page (components/NewInspectionDialog.tsx): the office makes an inspection and sends it to its
- * inspector with the job details filled in. Until they open it, the office can change or cancel it. The server makes it and has the last word
- * (backend modules/web/officeInspection.service.ts); what both sides work out is compared in tests/office-inspection.test.mjs.
+ * inspector with the job details filled in. Until they open it, the office can change it, also into another type, or cancel it. The server
+ * makes it and has the last word (backend modules/web/officeInspection.service.ts); what both sides work out is compared in
+ * tests/office-inspection.test.mjs. A job number that has been used: jobNumbers.ts.
  */
 
 /** What kind of inspection it is: the ids of constants/inspectionData.ts and constants/sectionLayout.ts (`stageId`: a Construction Stage only). */
@@ -38,18 +39,6 @@ export function writtenJobNo(typed: string, prefix: string): string {
 
 /** Whether the photos' folder can be found by this number (backend lib/egnyteJobFolders.ts): V or VIC, then 5 to 7 digits. */
 export const isUsualJobNo = (jobNo: string): boolean => /^(?:VIC|V)[\s\-_.]*\d{5,7}$/i.test(jobNo.trim());
-
-/** The ways one job number is written, without spaces and marks: with the form's start and without it ("VIC-261204", "V261204", "261204"). */
-function jobKeys(jobNo: string): string[] {
-  const all = jobNo.toLowerCase().replace(/[^a-z0-9]/g, "");
-  return [all, all.replace(/^vic/, ""), all.replace(/^v/, "")].filter(Boolean);
-}
-
-/** What is already in the app under this job number, in the list's order. No mistake by itself: the stages of one building job share a number. */
-export function withSameNumber(list: readonly Inspection[], jobNo: string, except?: string): Inspection[] {
-  const keys = new Set(jobKeys(jobNo));
-  return keys.size ? list.filter((i) => i.id !== except && jobKeys(i.jobNo).some((k) => keys.has(k))) : [];
-}
 
 /** What is still missing before the job can be sent, one thing at a time; null when nothing is. */
 export function officeJobProblem(kind: OfficeKind, d: OfficeDetails, prefix: string): string | null {

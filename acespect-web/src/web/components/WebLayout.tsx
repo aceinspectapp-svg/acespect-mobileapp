@@ -3,7 +3,7 @@ import { TableHeaderRow, type HeaderControl } from "./TableHeaderControls";
 import { Link, Outlet, useNavigate, useLocation } from "react-router";
 import {
   LayoutDashboard, FileText, Users, Settings, LogOut,
-  Bell, BarChart3, ClipboardCheck, ShieldCheck, Bug, ScrollText, UserPlus, Layers,
+  Bell, BarChart3, ClipboardCheck, ShieldCheck, Bug, ScrollText, UserPlus, Layers, CheckCircle2, X,
 } from "lucide-react";
 import { AcespectLogo } from "../../components/AcespectLogo";
 import { useAppData } from "../data";
@@ -32,12 +32,17 @@ const ROLE_NAV: Record<Role, { to: string; icon: React.ElementType; label: strin
     { to: "/admin/troubleshoot", icon: Bug,             label: "Troubleshoot" },
     { to: "/admin/settings",    icon: Settings,         label: "Settings" },
   ],
+  "client-services": [
+    { to: "/admin/inspections", icon: ClipboardCheck,  label: "Inspections" },
+    { to: "/admin/previous-stage", icon: Layers, label: "Previous stage report" },
+  ],
 };
 
 const ROLE_META: Record<Role, { label: string; color: string; bg: string }> = {
   reviewer:  { label: "Reviewer",  color: "#2563eb", bg: "#eff6ff" },
   inspector: { label: "Inspector", color: "#16a34a", bg: "#f0fdf4" },
   admin:     { label: "Admin",     color: "#7c3aed", bg: "#faf5ff" },
+  "client-services": { label: "Client Services", color: "#0f766e", bg: "#f0fdfa" },
 };
 
 export function WebLayout() {
@@ -200,7 +205,7 @@ export function PageShell({ title, subtitle, actions, children }: {
 }) {
   return (
     <div style={{ padding: "28px 32px" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "24px" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", marginBottom: "24px" }}>
         <div>
           <h1 style={{ fontSize: "20px", fontWeight: 700, color: "#1a2a4a", margin: 0 }}>{title}</h1>
           {subtitle && <p style={{ fontSize: "13px", color: "#94a3b8", margin: "4px 0 0" }}>{subtitle}</p>}
@@ -270,6 +275,17 @@ export function StatCard({ label, value, sub, color = "#2563eb", icon, to, onOpe
 }
 
 /* ─── Card wrapper ───────────────────────────────────────────────── */
+/** What was just done, until it is closed. */
+export function DoneNotice({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  return (
+    <div data-list-notice="" role="status" style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px", padding: "10px 14px", borderRadius: "8px", fontSize: "13px", background: "#f0fdf4", border: "1px solid #bbf7d0", color: "#166534" }}>
+      <CheckCircle2 size={15} style={{ flexShrink: 0 }} />
+      <span style={{ flex: 1 }}>{children}</span>
+      <button type="button" aria-label="Close" onClick={onClose} style={{ border: "none", background: "transparent", cursor: "pointer", padding: "2px", display: "flex" }}><X size={14} color="#166534" /></button>
+    </div>
+  );
+}
+
 export function Card({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
   return (
     <div style={{

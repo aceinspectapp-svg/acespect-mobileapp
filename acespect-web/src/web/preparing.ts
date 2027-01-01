@@ -1,5 +1,6 @@
 import type { Inspection } from "./mockData";
 import type { OriginalSummary } from "./postDilapApi";
+import { PUBLIC_ASSETS, typeInWords } from "./postdilap/appSections";
 import { localDay } from "./tableQuery";
 
 /**
@@ -36,6 +37,9 @@ export function preparingLine(p: OriginalSummary): Inspection {
   };
 }
 
+/** A post-dilapidation its inspector has saved nothing in yet: a wrong property type can still be put right. (In the admin's list, which names the sections.) */
+export const canChangePostType = (i: Inspection): boolean => !!i.priorReport?.id && !i.preparing && i.status === "draft" && !i.returned && i.sections.length === 0;
+
 /** The admin's list: the inspections, and what is still being prepared among them by date (first of its day). */
 export function withPreparing(preparing: readonly Inspection[], inspections: Inspection[]): Inspection[] {
   return preparing.length ? [...preparing, ...inspections].sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1)) : inspections;
@@ -67,7 +71,26 @@ export interface PriorChoice {
   id: string;
   jobNo: string;
   address: string;
+  /** What it is of; empty when an uploaded report only shows that it is of a building. */
+  propertyType: string;
   detail: string;
+}
+
+/**
+ * What an uploaded report is of. Each copy has the type of the new inspection it was used for, and its headings tell public assets from a
+ * building: the newest type that agrees with them counts, so that a type chosen by mistake does not become the report's own.
+ */
+function typeOfReport(copies: readonly OriginalSummary[]): string {
+  const { street, propertyType } = copies[0]!;
+  if (street === undefined) return propertyType ?? "";
+  return copies.find((r) => r.propertyType && (r.propertyType === PUBLIC_ASSETS) === street)?.propertyType ?? (street ? PUBLIC_ASSETS : "");
+}
+
+/** The prior inspection that was chosen is of another type of property than the new one: what it is of, and that type when it is known. */
+export function otherTypeOfChoice(c: PriorChoice | null, propertyType: string): { of: string; type: string } | null {
+  if (!c || !propertyType || c.propertyType === propertyType) return null;
+  if (c.propertyType) return { of: typeInWords(c.propertyType), type: c.propertyType };
+  return c.kind === "report" && propertyType === PUBLIC_ASSETS ? { of: "a building", type: "" } : null;
 }
 
 /**
@@ -82,18 +105,19 @@ export function priorChoices(inspections: readonly Inspection[], reports: readon
   for (const i of inspections) {
     if (i.type !== "Dilapidation" || !i.submittedAt || i.preparing || !has(i.jobNo, i.address, i.suburb, i.client)) continue;
     const day = new Date(i.date).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" });
-    found.push({ kind: "inspection", id: i.id, jobNo: i.jobNo, address: [i.address, i.suburb].filter(Boolean).join(", "), detail: `Done in the app, ${day}`, at: i.date });
+    found.push({ kind: "inspection", id: i.id, jobNo: i.jobNo, address: [i.address, i.suburb].filter(Boolean).join(", "), propertyType: i.propertyType, detail: [`Done in the app, ${day}`, i.propertyType].filter(Boolean).join(" · "), at: i.date });
   }
-  const uploaded = new Map<string, OriginalSummary>();
+  const uploaded = new Map<string, OriginalSummary[]>();
   for (const r of reports) {
     if (r.source !== "pdf" || (r.status !== "draft" && r.status !== "checked") || !has(r.originalJobNo, r.address, r.client, r.pdfName)) continue;
     const same = `${r.originalJobNo ?? ""}|${r.pdfName ?? ""}`;
-    const other = uploaded.get(same);
-    if (!other || other.updatedAt < r.updatedAt) uploaded.set(same, r);
+    uploaded.set(same, [...(uploaded.get(same) ?? []), r]);
   }
-  for (const r of uploaded.values()) {
+  for (const copies of uploaded.values()) {
+    copies.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
+    const r = copies[0]!, propertyType = typeOfReport(copies);
     const day = plainDate(r.originalDateText);
-    found.push({ kind: "report", id: r.id, jobNo: r.originalJobNo ?? "", address: r.address ?? "", detail: `Uploaded report${day ? `, ${day}` : ""}${r.pdfName ? ` · ${r.pdfName}` : ""}`, at: r.createdAt.slice(0, 10) });
+    found.push({ kind: "report", id: r.id, jobNo: r.originalJobNo ?? "", address: r.address ?? "", propertyType, detail: [`Uploaded report${day ? `, ${day}` : ""}`, propertyType, r.pdfName].filter(Boolean).join(" · "), at: r.createdAt.slice(0, 10) });
   }
   return found.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)).map(({ at: _at, ...choice }) => choice);
 }

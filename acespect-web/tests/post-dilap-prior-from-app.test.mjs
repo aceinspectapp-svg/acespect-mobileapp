@@ -18,7 +18,7 @@ const { sectionsForNewInspection } = await r.server.ssrLoadModule("/src/web/cons
 const { lineOf, pageOf } = await r.server.ssrLoadModule("/src/web/postdilap/findInOriginal.ts");
 
 const DILAPIDATION = PROFILES.filter((p) => p.inspectionType === "dilapidation");
-const [HOUSE, , COMMERCIAL, PUBLIC] = DILAPIDATION;
+const [HOUSE, APARTMENT, COMMERCIAL, PUBLIC] = DILAPIDATION;
 const JOB = { clientName: "Sam", date: "2026-12-22" };
 const M = (n) => `/api/v1/media/${n}`;
 const photosIn = (v) => [...new Set(JSON.stringify(v).match(/\/api\/v1\/media\/[\w-]+/g) ?? [])];
@@ -42,8 +42,7 @@ function body(i) {
   const from = lines.findIndex((l) => /^(?:EXTERNAL|INTERNAL)$/.test(l));
   const start = from >= 0 ? from : lines.findIndex((l, n) => /^The following observations/.test(l) && n > 0) - 2;
   const end = lines.findIndex((l, n) => n > start && /^(?:CONDITIONS FOR THE PROVISION|SCOPE$|AGREEMENT|Terms and Conditions)/i.test(l));
-  // (The pool and spa disclaimer is the same on every report, and no observation: there is nothing to compare.)
-  const fixed = /^(?:Photo \d+|Condition: ?.*|General photographs\b.*:|This is a (?:pre|post)-project inspection\.|Pool and Spa Safety Disclaimer|The Houspect building inspector.s comments are observations only.*)$/i;
+  const fixed = /^(?:Photo \d+|Condition: ?.*|General photographs\b.*:|This is a (?:pre|post)-project inspection\.)$/i;
   // The Public Assets template has no EXTERNAL and no Elevations: its parts are the headings.
   const bands = i.propertyType === "Public Assets" ? /^(?:EXTERNAL|Elevations)$/ : /^$/;
   return lines.slice(start, end < 0 ? undefined : end).filter((l) => !fixed.test(l) && !bands.test(l));
@@ -123,6 +122,42 @@ describe("the parts an inspector answers", () => {
     assert.equal(new Set(o.map(([t]) => t)).size, o.length);
   });
 
+  it("House: the disclaimer the page prints under a pool is part of the pool, and only printed; without a pool there is none", () => {
+    const pool = inspectionFor(HOUSE).find((s) => s.key.startsWith("pool"));
+    const withOne = (answers) => prior(inspection(HOUSE, { driveway: { present: "yes", material: "concrete", condition: "fair" }, [pool.key]: answers })).sections.filter((s) => s.paragraphs.some((x) => x.kind === "info"));
+    const [section, ...more] = withOne(pool.answers);
+    assert.deepEqual([more.length, section.paragraphs.slice(-2).map((x) => [x.kind, x.text.slice(0, 31)])], [0, [["info", "Pool and Spa Safety Disclaimer"], ["info", "The Houspect building inspector"]]]);
+    assert.ok(section.paragraphs.length > 2 && section.paragraphs.slice(0, -2).every((x) => x.kind !== "info"), "the pool itself is answered");
+    assert.deepEqual(withOne({ present: "no" }), []);
+  });
+
+  it("Commercial: its parts inside are groups of their own within INTERNAL, and an area's floor stands under it", () => {
+    const every = Object.fromEntries(["internal_areas", "pool_spa"].map((k) => [k, inspectionFor(COMMERCIAL).find((s) => s.key === k).answers]));
+    const WALLS = "WAREHOUSE AND PRODUCTION AREAS - WALLS, WINDOWS AND DOORS";
+    const made = prior(inspection(COMMERCIAL, { driveway: { present: "yes", material: "concrete", condition: "fair" }, ...every }));
+    assert.deepEqual([...new Set(made.sections.map((s) => `${s.band ?? "-"} / ${s.group}`))], [
+      "- / EXTERNAL", "- / INTERNAL", `INTERNAL / ${WALLS}`, "INTERNAL / WAREHOUSE AND PRODUCTION AREAS - FLOORS", "INTERNAL / WAREHOUSE ROOF UNDERSIDE AND FRAME", "INTERNAL / OFFICES AND STAFF FACILITIES",
+    ]);
+    assert.ok(!made.sections.some((s) => s.parent), "a part is not also the area its rooms stand in");
+    // What stands right under INTERNAL has no heading there: the band's name, which is not printed again.
+    assert.deepEqual(made.sections.filter((s) => s.group === "INTERNAL").map((s) => s.title), ["INTERNAL"]);
+    const walk = r.formsOf(COMMERCIAL.inspectionType, COMMERCIAL.propertyType).get("internal_areas").fields;
+    const floors = prior(inspection(COMMERCIAL, { internal_areas: walkingAnswers(walk, 0) })).sections.filter((s) => s.group === WALLS);
+    assert.deepEqual(floors.map((s) => [s.title, s.level, s.levelBelow]), [["Warehouse", "Mezzanine", true], ["Production Area", "Ground Floor", true]]);
+  });
+
+  it("Apartment: the retaining walls print on under the fences' heading, so they are one section; each photo stays with its words", () => {
+    const every = (k) => inspectionFor(APARTMENT).find((s) => s.key === k).answers;
+    const i = inspection(APARTMENT, { fences: every("fences"), retaining_walls: every("retaining_walls") });
+    const made = prior(i).sections.filter((s) => s.group === "EXTERNAL");
+    assert.deepEqual(made.map((s) => s.title), ["Fences and Retaining Walls"]);
+    const words = made[0].paragraphs.map((p) => p.text).join(" ");
+    assert.match(words, /fence/i);
+    assert.match(words, /retaining wall/i);
+    const taken = i.sections.filter((s) => /^(?:fences|retaining)/.test(s.key)).flatMap((s) => photosIn([s.photos, s.damages]));
+    assert.deepEqual(photosOf({ sections: made }).sort(), [...new Set(taken)].sort());
+  });
+
   it("the property's own facts, the date of its report, and the scope in paragraphs", () => {
     const i = inspection(HOUSE, { description: { constructionIs: "double_storey_house", facing: "north" }, "job-info": { clientName: "Example Builders", ownerName: "Jo Owner" }, driveway: { present: "yes", material: "concrete", condition: "fair" } });
     const p = prior(i, null, "6 January 2027");
@@ -141,6 +176,14 @@ describe("the parts an inspector answers", () => {
     const walks = made.sections.flatMap((s) => s.paragraphs.filter((x) => x.kind === "info").map((x) => [s.group, s.paragraphs.indexOf(x), x.text.split(" ").slice(0, 3).join(" ")]));
     assert.deepEqual(walks, ["PART A: FRONTAGE TO PROJECT SITE", "PART B: LANEWAY"].flatMap((g) => [[g, 0, "The road /"], [g, 1, "The following observations"]]), "above the first heading of its part");
     assert.ok(!made.sections.some((s) => s.paragraphs.every((x) => x.kind === "info") && s.paragraphs.length), "never a section with nothing to answer");
+  });
+
+  it("Public Assets: the inspector's sketch of the site is the picture the template prints under the scope", () => {
+    const parts = inspectionFor(PUBLIC).find((s) => s.key === "elevations").answers;
+    const of = (p, extra) => prior(inspection(p, { description: { siteSketch: [M("map"), M("spare")], siteAssetsOverview: [M("street")] }, ...(p === PUBLIC ? { elevations: parts } : { driveway: { present: "yes" } }) }, extra)).meta.siteImages?.map((x) => x.url);
+    assert.deepEqual(of(PUBLIC), [M("map"), M("spare")]);
+    assert.deepEqual(of(PUBLIC, { sectionExtra: { description: { excludedPhotoUrls: [M("spare")] } } }), [M("map")], "not one left out of that report");
+    assert.equal(of(HOUSE), undefined);
   });
 
   it("the notes are a section too, without the line that is about that inspection only", () => {
@@ -200,23 +243,35 @@ const second = {
 
 describe("an inspection that is a post-dilapidation itself: the new job is the 3rd inspection", () => {
   const made = prior(second, first, "5 January 2027");
-  const rows = made.sections.map((s) => [[s.group, s.level, s.title].filter(Boolean).join(" / "), s.obscuredBy, ...s.paragraphs.map((x) => [x.kind, x.text, x.priorUpdate ?? "", x.photos.map((q) => q.id).join()])]);
+  const rows = made.sections.map((s) => [[s.group, s.level, s.title].filter(Boolean).join(" / "), ...s.paragraphs.map((x) => [x.kind, x.text, x.priorUpdate ?? "", x.photos.map((q) => q.id).join()])]);
 
   it("each paragraph of the first report, word for word, with the 2nd inspection's update and photos beside it", () => {
-    assert.deepEqual(rows[0], ["EXTERNAL / Fences", "a trailer",
+    assert.deepEqual(rows[0], ["EXTERNAL / Fences",
       ["overview", "The front fence is in fair condition. Please refer to Photographs 1 to 3.", "No visible significant change except for two items. Sections were obscured by a trailer.", "a"],
       ["item", "At the gate there is a crack.", "The crack is now 3 millimetres wide.", ""],
       ["overview", "The rear fence could not be inspected.", "The rear fence is in fair condition.", ""], // there is something to compare with now
       ["item", "", "At the left-hand side there are loose palings.", "b"], // first seen at the 2nd inspection: no wording of the first
     ]);
     assert.deepEqual([made.sections[0].photos.map((x) => x.id), made.sections[0].photoRef], [["s"], undefined]);
-    assert.deepEqual(rows[2], ["INTERNAL / Ground Floor / Kitchen", undefined, ["not_inspected", "It is in fair condition.", "Not accessible at the time of this inspection.", ""]]);
+    assert.deepEqual(rows[2], ["INTERNAL / Ground Floor / Kitchen", ["not_inspected", "It is in fair condition.", "Not accessible at the time of this inspection.", ""]]);
   });
 
   it("an area and a note of the 2nd inspection's own are its updates too; one NOTES section, last", () => {
-    assert.deepEqual(rows[1].slice(0, 3), ["EXTERNAL / New shed", undefined, ["overview", "", "There is a shed. It is in fair condition.", ""]]);
-    assert.deepEqual(rows.at(-1), ["NOTES / NOTES", undefined, ["item", "The owner mentioned a leak.", "Repaired.", ""], ["item", "", "The side gate was locked.", ""]]);
+    assert.deepEqual(rows[1].slice(0, 2), ["EXTERNAL / New shed", ["overview", "", "There is a shed. It is in fair condition.", ""]]);
+    assert.deepEqual(rows.at(-1), ["NOTES / NOTES", ["item", "The owner mentioned a leak.", "Repaired.", ""], ["item", "", "The side gate was locked.", ""]]);
     assert.equal(rows.length, 4);
+  });
+
+  it("areas added at the 2nd inspection keep their own names and place, for every property type", () => {
+    const custom = (key, name, reportText) => ({ id: key, key: `custom_${key}`, name, reviewStatus: "approved", reportText, fields: {}, answers: {}, photos: [M(key)], damages: [] });
+    const added = [custom("bin_store", "Bin store", "There is a bin store at the rear."), custom("unit_4", "Unit 4 - Living room", "There is a crack at the window.")];
+    for (const [p, outside, inside] of [[HOUSE, "EXTERNAL", "INTERNAL"], [APARTMENT, "EXTERNAL", "INTERNAL"], [COMMERCIAL, "EXTERNAL", "INTERNAL"], [PUBLIC, "PUBLIC ASSETS", "PUBLIC ASSETS"]]) {
+      const i = inspection(p, {});
+      const q = prior({ ...i, baselineReportId: "o1", sections: [i.sections[0], ...added] }, { ...first, sections: [] });
+      assert.deepEqual(q.sections.map((s) => [s.group, s.title, s.paragraphs.map((x) => x.priorUpdate).join(" "), photosOf({ sections: [s] }).length]), [
+        [outside, "Bin store", "There is a bin store at the rear.", 1], [inside, "Unit 4 - Living room", "There is a crack at the window.", 1],
+      ], p.propertyType);
+    }
   });
 
   it("the first report is named, and its scope, description and picture of the site are kept", () => {
@@ -228,6 +283,29 @@ describe("an inspection that is a post-dilapidation itself: the new job is the 3
       descriptionPriorUpdate: "The house has been painted.",
       firstReport: { jobNo: "V250001", dateText: "Monday, 3 March 2025", reportDateText: "10 March 2025" },
     });
+  });
+
+  it("with photos beside the original ones, new defects, a changed scope and limitations", () => {
+    const answers = {
+      form: 2, obscuredNow: ["Vegetation"],
+      paragraphs: { f1: { status: "changed", note: "wider now", moreNotes: ["the gate is new"], after: { "old-f1": [M("a")] }, photos: [M("c")] }, f2: { status: "changed" }, f3: { status: "not_accessible" } },
+      newObservations: [{ id: "end", location: "Letterbox", defectType: "Missing", preExisting: "no", photos: [M("e")] }, { id: "o", paragraphId: "f2", location: "Left-hand side", defectType: "Crack", preExisting: "no", photos: [M("b")] }],
+    };
+    const about = { form: 2, scope: "different", scopeNote: "no access was given to unit 4", limitations: "yes", limitationsNote: "the shed was locked" };
+    const [job, , , ...others] = second.sections;
+    const extras = { scopeChanges: "The rear fence is added.", clientConcerns: "Cracks near the gate" };
+    const p = prior({ ...second, sections: [job, pd("description", "Description", about), pd("f", "Fences", answers), ...others] }, { ...first, meta: { ...first.meta, extras } });
+    assert.deepEqual(p.sections[0].paragraphs.map((x) => [x.kind, x.text, x.priorUpdate ?? "", x.photos.map((q) => q.id).join()]), [
+      ["overview", "The front fence is in fair condition. Please refer to Photographs 1 to 3.", "Wider now. The gate is new. Sections were obscured by vegetation.", "a,c"],
+      ["item", "At the gate there is a crack.", "", ""],
+      ["item", "", "At the left-hand side there is a crack.", "b"], // where it stood: right after what it was recorded with
+      ["not_inspected", "The rear fence could not be inspected.", "Not accessible at the time of this inspection.", ""],
+      ["item", "", "At the letterbox an item is missing.", "e"],
+    ]);
+    assert.equal(p.meta.scope, `${first.meta.scope}\n\nThe rear fence is added.\n\nNo access was given to unit 4.`);
+    assert.deepEqual([p.meta.descriptionPriorUpdate, p.meta.extras], [undefined, undefined], "what was asked for that job is not this one's");
+    assert.deepEqual(p.sections.at(-1).paragraphs.map((x) => [x.text, x.priorUpdate]), [["The owner mentioned a leak.", "Repaired."], ["", "The shed was locked."], ["", "The side gate was locked."]]);
+    assert.doesNotMatch(JSON.stringify(p), /Cracks near/);
   });
 
   it("from the 4th inspection on, the earlier update joins the initial wording with its date", () => {

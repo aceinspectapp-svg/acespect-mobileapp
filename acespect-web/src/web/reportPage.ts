@@ -1,4 +1,5 @@
 import { reportReview, type ReportReview, type ReviewableSection } from "./reportReview";
+import { homeOf } from "./roles";
 /**
  * The report page (/report/:id): the generated report on screen, with Download PDF and Download Word. The review page's Report
  * button opens it in a new tab, so the review stays open behind it.
@@ -27,7 +28,7 @@ export function reportBackAction(historyLength: number): "back" | "close" {
 export function reviewPagePath(role: string | undefined, id: string): string {
   if (role === "admin") return `/admin/inspections/${encodeURIComponent(id)}`;
   if (role === "reviewer") return `/reviewer/review/${encodeURIComponent(id)}`;
-  return role ? `/${role}/dashboard` : "/";
+  return role ? homeOf(role) : "/";
 }
 
 /**

@@ -23,6 +23,7 @@ import { qcRouter } from './modules/qc/qc.routes';
 import { auditRouter } from './modules/audit/audit.routes';
 import { postDilapidationRouter } from './modules/postDilapidation/postDilapidation.routes';
 import { previousStageRouter } from './modules/previousStage/previousStage.routes';
+import { jobNumbersRouter } from './modules/jobNumbers/jobNumbers.routes';
 import { reportPageMisconfigured, reportPageOrigin } from './lib/reportPdf';
 
 export function createApp() {
@@ -103,6 +104,7 @@ export function createApp() {
   app.use('/api/v1/post-dilapidation', postDilapidationRouter);
   app.use('/api/v1/previous-stage', previousStageRouter);
   app.use('/api/v1/templates', templatesRouter);
+  app.use('/api/v1/job-numbers', jobNumbersRouter);
   app.use('/api/v1/web', webRouter);
   app.use('/api/v1/admin/users', adminUsersRouter);
   app.use('/api/v1/audit', auditRouter);

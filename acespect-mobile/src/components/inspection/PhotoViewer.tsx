@@ -10,6 +10,8 @@ export interface ViewerPhoto {
   uri: string;
   /** Its section, e.g. "Roof". */
   section: string;
+  /** What it is, where that matters more than "Photo": "Before", "After". */
+  name?: string;
   /** Its photo number on this phone, when it has one. */
   number?: number;
   /** Not uploaded yet: still only on this phone. */
@@ -24,8 +26,8 @@ interface Props {
   index: number | null;
   onIndex: (index: number) => void;
   onClose: () => void;
-  /** Delete this photo (already confirmed by the inspector). */
-  onDelete: (uri: string) => void;
+  /** Delete this photo (already confirmed by the inspector). Without it the photos can only be looked at. */
+  onDelete?: (uri: string) => void;
 }
 
 const DOUBLE_TAP_MS = 280;
@@ -126,7 +128,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, onDelete }: Props
         : 'It is taken out of this inspection and deleted from this phone. The office copy is deleted too: it is left out of the report and the photo downloads (an admin can restore it).',
       [
         { text: 'Keep', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => onDelete(photo.uri) },
+        { text: 'Delete', style: 'destructive', onPress: () => onDelete?.(photo.uri) },
       ],
     );
   }
@@ -141,16 +143,20 @@ export function PhotoViewer({ photos, index, onIndex, onClose, onDelete }: Props
           </Pressable>
           <View style={styles.titleBox}>
             <Text style={styles.title} numberOfLines={1}>
-              {photo.number === undefined ? 'Photo' : `Photo ${photo.number}`} · {photo.section}
+              {[photo.name, photo.number === undefined ? !photo.name && 'Photo' : `Photo ${photo.number}`, photo.section].filter(Boolean).join(' · ')}
             </Text>
             <Text style={styles.subtitle}>
               {index + 1} of {photos.length}
               {photo.unsent ? ' · Not sent yet' : ''}
             </Text>
           </View>
-          <Pressable onPress={confirmDelete} hitSlop={10} accessibilityRole="button" accessibilityLabel="Delete photo" style={styles.iconBtn}>
-            <Ionicons name="trash-outline" size={24} color={colors.white} />
-          </Pressable>
+          {onDelete ? (
+            <Pressable onPress={confirmDelete} hitSlop={10} accessibilityRole="button" accessibilityLabel="Delete photo" style={styles.iconBtn}>
+              <Ionicons name="trash-outline" size={24} color={colors.white} />
+            </Pressable>
+          ) : (
+            <View style={styles.noIcon} />
+          )}
         </SafeAreaView>
 
         <View style={styles.stage} {...responder.panHandlers}>
@@ -184,6 +190,7 @@ const styles = StyleSheet.create({
   title: { color: colors.white, fontSize: 16, fontWeight: '700' },
   subtitle: { color: '#cbd5e1', fontSize: 12, marginTop: 2 },
   iconBtn: { padding: spacing.sm, borderRadius: radius.pill },
+  noIcon: { width: 26 + spacing.sm * 2 },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   image: { width: '100%', height: '100%' },
   missing: { color: colors.white, fontSize: 15, padding: spacing.xl, textAlign: 'center' },

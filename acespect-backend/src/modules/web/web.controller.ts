@@ -66,8 +66,8 @@ export const webController = {
   }),
   changeOfficeInspection: asyncHandler(async (req: Request, res: Response) => {
     const id = String(req.params.id ?? '');
-    await changeOfficeInspection(id, req.body, actorOf(req));
-    res.status(200).json({ inspection: await webService.getInspection(id, actorOf(req)) });
+    const { reportFreed } = await changeOfficeInspection(id, req.body, actorOf(req));
+    res.status(200).json({ inspection: await webService.getInspection(id, actorOf(req)), reportFreed });
   }),
   cancelOfficeInspection: asyncHandler(async (req: Request, res: Response) => {
     await cancelOfficeInspection(String(req.params.id ?? ''), actorOf(req));

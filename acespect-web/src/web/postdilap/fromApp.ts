@@ -2,16 +2,18 @@ import { headingText } from "../components/SectionHeading";
 import { descriptionWords } from "../descriptionWords";
 import type { FormSection, Inspection } from "../mockData";
 import type { InspectionOriginal, OriginalUpdate } from "../postDilapApi";
-import type { BaselineMeta, BaselineParagraph, BaselineParagraphKind, BaselinePhoto, BaselineSection } from "../postDilapTypes";
-import { isSingleStorey, withExcludedPhotosRemoved, withoutDeletedPhotos, withoutRetiredSentences, type ReportHeader } from "../report";
+import type { BaselineMeta, BaselineParagraph, BaselineParagraphKind, BaselinePhoto, BaselineSection, PostDilapAnswers } from "../postDilapTypes";
+import { printsPoolSpaDisclaimer } from "../poolSpaPresence";
+import { isSingleStorey, POOL_SPA_DISCLAIMER_TITLE, withExcludedPhotosRemoved, withoutDeletedPhotos, withoutRetiredSentences, type ReportHeader } from "../report";
+import { POOL_SPA_DISCLAIMER_NOV2026, printsAgreement } from "../reportAgreement";
 import { describeDamage, parseReportLines, unplacedPhotos } from "../reportItems";
-import { bodyPieces, markedPhotos, photoKey } from "../reportParts";
+import { bodyPieces, markedPhotos, photoKey, type ReportPiece } from "../reportParts";
 import { plainText } from "../textEdits";
 import { SURVEY_HEADINGS } from "../wording/dilapidation.public_assets";
 import { reportProfileOf } from "../wording/profile";
 import { wordingFor } from "../wording/registry";
 import { printedHeading } from "../wording/types";
-import { baselineIdOf, dated, DESCRIPTION_ID, introductionOf, isInternalArea, isNotes, isPostDilapKey, modelFor, SURVEY_WALK } from "./wording";
+import { bandOf, baselineIdOf, dated, DESCRIPTION_ID, groupOf, introductionOf, isInternalArea, isNotes, isPostDilapKey, limitationsText, modelFor, scopeDifference, SURVEY_WALK, typedSentences, type ObservationBlock } from "./wording";
 
 /**
  * An inspection done in the app as the prior report of a post-dilapidation ("New inspection": "It was done in this app").
@@ -20,11 +22,16 @@ import { baselineIdOf, dated, DESCRIPTION_ID, introductionOf, isInternalArea, is
  * with its own photos. So the parts are read here with the page's own rules (reportParts.ts, reportItems.ts, descriptionWords.ts), and the
  * server stores what it is given. Each paragraph of that page becomes one paragraph to answer:
  *
- *  - a heading, a room or a side starts a section; the area it stands in ("Main structure") and its floor are kept with it;
+ *  - a heading, a room or a side starts a section; the area it stands in ("Main structure") and its floor are kept with it. A heading in
+ *    capitals inside a band ("OFFICES AND STAFF FACILITIES" of a Commercial report) is a group of its own there;
+ *  - what the report prints on under the same heading (the retaining walls of "Fences and Retaining Walls") is part of that section;
  *  - the condition tags are left out: the sentence beside each says the condition, and the office's templates have no tags;
  *  - "The most significant items are:" stays with the paragraph before it, and each defect is a paragraph of its own with its own photos;
+ *  - what stands right under a band, without a heading, is a section with the band's name: that name is not printed twice;
+ *  - the disclaimer the page prints under a pool stays with the pool, with nothing to answer, as the server reads it from a PDF;
  *  - a part's photos go with the part's paragraph, and the photos the report prints last ("General photographs") stay together;
- *  - the NOTES the report ends with are a section too: an opinion is given on them as on everything else the client read.
+ *  - the NOTES the report ends with are a section too: an opinion is given on them as on everything else the client read;
+ *  - public assets: the inspector's "Site sketch / map" is the marked-up picture of the site the template prints under the scope.
  *
  * An inspection that is itself a post-dilapidation makes the new job the 3rd inspection: its sections are the first report's, each paragraph
  * with the second inspection's update beside it.
@@ -42,11 +49,17 @@ const paragraph = (text: string, kind: BaselineParagraphKind, photos: readonly s
 const FLOOR_NAME = /^(?:ground|first|second|third|fourth|fifth|\d+(?:st|nd|rd|th)|upper|lower|top) (?:floor|level)$|^(?:level \d+|lower ground(?: floor)?|basement|mezzanine(?: floor| level)?)$/i;
 /** ... or one the inspector typed, right under its room ("Rear mezzanine level"). */
 const SAYS_FLOOR = /\b(?:floor|level|storey|basement|mezzanine)\b/i;
+/** "OFFICES AND STAFF FACILITIES". */
+const isCaps = (heading: string): boolean => /[A-Z]{4}/.test(heading) && heading === heading.toUpperCase();
 /** "GROUND FLOOR" -> "Ground Floor", as the office's reports write a floor. */
 const floorTitle = (band: string): string => band.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
 
-/** The report body of an inspection, section by section and paragraph by paragraph, as its report page prints it. */
-function sectionsOf(insp: Inspection): BaselineSection[] {
+/**
+ * The report body of an inspection, section by section and paragraph by paragraph, as its report page prints it. `postDilap`: the areas a
+ * post-dilapidation inspection added itself, which its page prints one by one under their own names (PostDilapReport.tsx) -- not where the
+ * ordinary report has them (an Apartment's all under "Any other free standing Structures", a room too).
+ */
+function sectionsOf(insp: Inspection, postDilap = false): BaselineSection[] {
   const profile = reportProfileOf(insp.type, insp.propertyType);
   const wording = wordingFor(profile);
   const singleStorey = isSingleStorey(insp);
@@ -54,13 +67,15 @@ function sectionsOf(insp: Inspection): BaselineSection[] {
   const body = insp.sections.filter((s) => !/^(?:job-info|description|notes|pd_)/.test(slug(s)) && s.reportText.trim());
   const out: BaselineSection[] = [];
   let group = publicAssets ? "PUBLIC ASSETS" : "EXTERNAL";
+  /** The band the group is a heading in; "" when it is the band itself. */
+  let band = "";
   let area = "";
   let lastName = "";
 
-  for (const piece of bodyPieces(body, wording, slug)) {
+  for (const piece of postDilap ? body.map((section): ReportPiece => ({ section })) : bodyPieces(body, wording, slug)) {
     const s = withExcludedPhotosRemoved(piece.section);
     // Some sections have no band of their own on the page (Commercial: "Offices & Staff Facilities"): those are told by their name.
-    if (!publicAssets) group = piece.band ?? (isInternalArea(s) ? "INTERNAL" : "EXTERNAL");
+    if (!publicAssets) [group, band] = [piece.band ?? (isInternalArea(s) ? "INTERNAL" : "EXTERNAL"), ""];
     const heading = piece.showHeading === false ? "" : printedHeading(wording, s);
     // Printed under its band alone (INTERNAL), it has no heading of its own; a piece of the same section as the one before carries on under its.
     if (!heading && lastName !== s.name) area = "";
@@ -75,20 +90,21 @@ function sectionsOf(insp: Inspection): BaselineSection[] {
     const made: BaselineSection[] = [];
     let cur: BaselineSection | null = null;
     let floor = ""; // the floor band the rooms after it stand under
-    let place: { title: string; parent?: string; level?: string } = { title: area };
+    type Place = Pick<BaselineSection, "title" | "parent" | "level" | "levelBelow">;
+    let place: Place = { title: area };
     let tag = "";
     const here = (): BaselineSection => {
-      if (!cur) made.push((cur = { id: newId(), group, ...place, title: place.title || s.name, notInspected: false, photos: [], paragraphs: [], pages: [] }));
+      if (!cur) made.push((cur = { id: newId(), group, ...(band ? { band } : {}), ...place, title: place.title || (publicAssets ? s.name : band || group), notInspected: false, photos: [], paragraphs: [], pages: [] }));
       return cur;
     };
-    const go = (to: typeof place) => {
+    const go = (to: Place) => {
       // A part the report gives only a condition for: that is what there is to compare.
       if (tag && !cur) here().paragraphs.push(paragraph(`Condition: ${tag}.`, "overview"));
       cur = null;
       tag = "";
       place = to;
     };
-    const inArea = (title: string, level?: string) => ({ title, ...(area && area !== title ? { parent: area } : {}), ...(level ? { level } : {}) });
+    const inArea = (title: string, level?: string): Place => ({ title, ...(area && !band && area !== title ? { parent: area } : {}), ...(level ? { level } : {}) });
     const defects = new Set<number>();
     let room = "";
 
@@ -96,7 +112,10 @@ function sectionsOf(insp: Inspection): BaselineSection[] {
       if (it.kind === "heading") {
         area = headingText(insp.sectionHeadings, it.slot, it.text).trim();
         room = "";
-        go(inArea(area, floor));
+        const to = publicAssets || !isCaps(it.text) || it.text === (band || group) ? null : { group: area, band: band || group };
+        // (What stood under the heading before this one is finished in its own group.)
+        go(to ? { title: area, ...(floor ? { level: floor } : {}) } : inArea(area, floor));
+        if (to) ({ group, band } = to);
       } else if (it.kind === "floorband") {
         floor = floorTitle(it.text);
         room = "";
@@ -108,7 +127,7 @@ function sectionsOf(insp: Inspection): BaselineSection[] {
           area = "";
           group = it.text.toUpperCase();
           go({ title: it.text });
-        } else if (room && (FLOOR_NAME.test(it.text) || (under && SAYS_FLOOR.test(it.text)))) go(inArea(room, it.text));
+        } else if (room && (FLOOR_NAME.test(it.text) || (under && SAYS_FLOOR.test(it.text)))) go({ ...inArea(room, it.text), levelBelow: true });
         else {
           room = it.text;
           go(publicAssets ? { title: room } : inArea(room, floor));
@@ -140,14 +159,24 @@ function sectionsOf(insp: Inspection): BaselineSection[] {
         else if (d.photos.length) (made[made.length - 1] ?? here()).photos.push(...d.photos.map(photoOf));
       });
     }
+    if (slug(s).startsWith("pool") && printsAgreement(profile) && printsPoolSpaDisclaimer(wording.poolSpaDisclaimer, s.answers)) {
+      made[made.length - 1]?.paragraphs.push(paragraph(POOL_SPA_DISCLAIMER_TITLE, "info"), paragraph(POOL_SPA_DISCLAIMER_NOV2026, "info"));
+    }
     const general = piece.generalPhotos?.filter((url) => s.photos.includes(url)) ?? unplacedPhotos(s);
     if (general.length && made.length > 1) {
-      made.push({ id: newId(), group, title: `${area || printedHeading(wording, s) || s.name}: general photographs`, notInspected: false, photos: general.map(photoOf), paragraphs: [], pages: [] });
+      made.push({ id: newId(), group, ...(band ? { band } : {}), title: area && !band ? `${area}: general photographs` : "General photographs", notInspected: false, photos: general.map(photoOf), paragraphs: [], pages: [] });
     } else if (general.length) (made[0] ?? here()).photos.push(...general.map(photoOf));
 
+    const [first] = made;
+    const last = out[out.length - 1];
+    if (piece.showHeading === false && first && last && last.title === first.title && groupOf(last) === groupOf(first) && last.parent === first.parent) {
+      // Its own photos stay with its words: the section's are those of the piece before.
+      (first.paragraphs[0] ?? last).photos.unshift(...first.photos);
+      last.paragraphs.push(...first.paragraphs);
+      made.shift();
+    }
     // The app's own section, for the ones outside (a room's is found by its name on the server).
-    const app = group === "EXTERNAL" ? { app: { key: slug(s) } } : {};
-    out.push(...made.map((m) => ({ ...m, ...app })));
+    out.push(...made.map((m) => ({ ...m, ...(bandOf(m) === "EXTERNAL" ? { app: { key: slug(s) } } : {}) })));
   }
   return publicAssets ? withLeadIns(out) : byGroup(out);
 }
@@ -175,8 +204,8 @@ function notesOf(insp: Inspection): BaselineSection[] {
 
 /** What is outside before what is inside, then the notes; each in its own order (a shed the inspector added is listed after the rooms in the app). */
 const byGroup = (sections: BaselineSection[]): BaselineSection[] => [
-  ...sections.filter((s) => s.group !== "INTERNAL" && !isNotes(s)),
-  ...sections.filter((s) => s.group === "INTERNAL"),
+  ...sections.filter((s) => bandOf(s) !== "INTERNAL" && !isNotes(s)),
+  ...sections.filter((s) => bandOf(s) === "INTERNAL"),
   ...sections.filter(isNotes),
 ];
 
@@ -186,18 +215,22 @@ function sectionsOfPost(insp: Inspection, earlier: InspectionOriginal): Baseline
     const s = insp.sections.find((x) => isPostDilapKey(slug(x)) && baselineIdOf(slug(x)) === os.id);
     const m = s ? modelFor(earlier, s) : null;
     if (!m) return { ...os, id: newId(), photos: [], pages: [], paragraphs: os.paragraphs.map((p) => ({ ...p, id: newId(), text: initialWording(p, earlier), priorUpdate: undefined, photos: [], page: undefined })) };
+    /** What the 2nd inspection was the first to say. */
+    const update = (said: string, kind: BaselineParagraphKind, photos: string[] = []): BaselineParagraph => ({ id: newId(), text: "", priorUpdate: said, kind, photoRefs: [], photos: photos.map(photoOf) });
+    const newItem = (o: ObservationBlock) => update(o.text, "item", o.photos);
     const paragraphs = [
-      ...m.paragraphs.map((b): BaselineParagraph => ({
+      ...(m.obscured ? [update(m.obscured, "overview")] : []),
+      ...m.paragraphs.flatMap((b): BaselineParagraph[] => [{
         id: newId(),
         text: initialWording(b.paragraph, earlier),
         ...(b.update ? { priorUpdate: b.update } : {}),
         kind: b.answer?.status === "not_accessible" ? "not_inspected" : b.paragraph.kind === "not_inspected" && b.answer?.status ? "overview" : b.paragraph.kind,
         photoRefs: [],
         photos: b.newPhotos.map(photoOf),
-      })),
-      ...m.observations.map((o): BaselineParagraph => ({ id: newId(), text: "", priorUpdate: o.text, kind: "item", photoRefs: [], photos: o.photos.map(photoOf) })),
+      }, ...b.newItems.map(newItem)]),
+      ...m.observations.map(newItem),
     ];
-    return { ...os, id: newId(), photos: m.sectionPhotos.map(photoOf), pages: [], paragraphs, photoRef: undefined, obscuredBy: (m.obscuredBy ?? os.obscuredBy) || undefined };
+    return { ...os, id: newId(), photos: m.sectionPhotos.map(photoOf), pages: [], paragraphs, photoRef: undefined };
   }).filter((s) => s.paragraphs.length || s.photos.length); // general photographs that were not taken again: the report says nothing of them
 }
 
@@ -222,8 +255,17 @@ export type PriorFromApp = Required<Pick<OriginalUpdate, "originalJobNo" | "orig
 export function priorFromApp(inspection: Inspection, header: Pick<ReportHeader, "ourReference" | "inspectionDate" | "inspector" | "clientName" | "property" | "propertyOwner">, earlier: InspectionOriginal | null, reportDate?: string): PriorFromApp {
   const insp = withoutRetiredSentences(withoutDeletedPhotos(inspection));
   const meta: BaselineMeta = reportDate ? { reportDateText: reportDate } : {};
-  let sections = [...sectionsOf(insp), ...notesOf(insp)];
+  let sections = [...sectionsOf(insp, !!earlier), ...notesOf(insp)];
   if (earlier) {
+    const description = insp.sections.find((s) => isPostDilapKey(slug(s)) && baselineIdOf(slug(s)) === DESCRIPTION_ID);
+    const answers = (description?.answers ?? undefined) as PostDilapAnswers | undefined;
+    // What limited the inspection prints before its other notes.
+    const limits = limitationsText(answers);
+    if (limits) {
+      const notes = sections.find(isNotes);
+      if (notes) notes.paragraphs.unshift(paragraph(limits, "item"));
+      else sections.push({ id: newId(), group: "NOTES", title: "Notes", notInspected: false, photos: [], pages: [], paragraphs: [paragraph(limits, "item")] });
+    }
     const first = sectionsOfPost(insp, earlier);
     const notes = first.find(isNotes);
     for (const s of sections.map(asUpdate)) {
@@ -233,23 +275,28 @@ export function priorFromApp(inspection: Inspection, header: Pick<ReportHeader, 
       } else first.push(s);
     }
     sections = byGroup(first);
-    const description = insp.sections.find((s) => isPostDilapKey(slug(s)) && baselineIdOf(slug(s)) === DESCRIPTION_ID);
     const update = description ? modelFor(earlier, description)?.paragraphs[0]?.update : "";
     const em = earlier.meta;
+    // The scope as that report prints it: with what was added for the job, and what its inspector found different.
+    const scope = [em.scope, typedSentences(em.extras?.scopeChanges), scopeDifference(answers)].filter(Boolean).join("\n\n");
     Object.assign(meta, {
-      ...(em.scope ? { scope: em.scope } : {}),
+      ...(scope ? { scope } : {}),
       ...(em.siteImages?.length ? { siteImages: em.siteImages } : {}),
       descriptionOverview: initialWording({ text: em.descriptionOverview ?? "", priorUpdate: em.descriptionPriorUpdate }, earlier) || undefined,
       ...(update ? { descriptionPriorUpdate: update } : {}),
       firstReport: { jobNo: earlier.originalJobNo ?? undefined, dateText: earlier.originalDateText ?? undefined, reportDateText: em.reportDateText },
     } satisfies BaselineMeta);
   } else {
-    const d = descriptionWords(insp, insp.sections.find((s) => slug(s).startsWith("description"))?.reportText ?? "");
+    const about = insp.sections.find((s) => slug(s).startsWith("description"));
+    const d = descriptionWords(insp, about?.reportText ?? "");
     const said = (texts: string[]) => texts.map((t) => plainText(t).trim()).filter(Boolean).join("\n\n");
     const overview = said([...d.paras, d.printed("property", d.propertyNote)]);
     const areas = d.printed("scope", d.scope) ? (d.areas ?? []).map((a, i) => `${i + 1}. ${a}`) : [];
     const scope = said([d.printed("works", d.works), d.printed("scope", d.scope), ...areas, d.printed("notApplicable", d.notApplicable)]);
-    Object.assign(meta, { ...(overview ? { descriptionOverview: overview } : {}), ...(scope ? { scope } : {}) });
+    const sketch = reportProfileOf(insp.type, insp.propertyType).propertyType === "public_assets" ? about?.answers?.siteSketch : undefined;
+    const kept = new Set(about ? withExcludedPhotosRemoved(about).photos.map(photoKey) : []);
+    const siteImages = (Array.isArray(sketch) ? sketch : []).filter((url): url is string => typeof url === "string" && kept.has(photoKey(url))).map(photoOf);
+    Object.assign(meta, { ...(overview ? { descriptionOverview: overview } : {}), ...(scope ? { scope } : {}), ...(siteImages.length ? { siteImages } : {}) });
   }
   const said = (v: string | undefined) => (v && v !== "—" ? v : null);
   return {

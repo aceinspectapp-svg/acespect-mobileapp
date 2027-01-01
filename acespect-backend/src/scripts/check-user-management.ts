@@ -141,10 +141,18 @@ async function main() {
   const revCan = await api('GET', '/web/assignments', { token: revTok });
   ok(revCan.status === 200, 'a reviewer can use the review screens', revCan.status);
 
+  const addOffice = await api('POST', '/web/users', { token: admin, body: { name: 'Cara Services', email: email('cs'), role: 'client-services' } });
+  const csTok = (await accept(linkIn(email('cs'))!)).body.accessToken as string;
+  ok(addOffice.status === 201 && addOffice.body.user.role === 'client-services' && !!csTok, 'someone for Client Services is added and activated', addOffice.body);
+  const csList = await api('GET', '/web/inspections?view=summary', { token: csTok });
+  ok(csList.status === 200 && (await api('GET', '/post-dilapidation/preparing', { token: csTok })).status === 200, 'they see the inspections, and those being prepared', csList.status);
+  ok((await api('GET', '/web/assignments', { token: csTok })).status === 403, 'but not the review screens');
+
   console.log('Who may do what');
   const byInsp = await api('POST', '/web/users', { token: inspTok, body: { name: 'N', email: email('n1'), role: 'inspector' } });
   const byRev = await api('POST', '/web/users', { token: revTok, body: { name: 'N', email: email('n2'), role: 'inspector' } });
-  ok(byInsp.status === 403 && byRev.status === 403, 'only an administrator can add people', [byInsp.status, byRev.status]);
+  const byCs = await api('POST', '/web/users', { token: csTok, body: { name: 'N', email: email('n4'), role: 'inspector' } });
+  ok(byInsp.status === 403 && byRev.status === 403 && byCs.status === 403, 'only an administrator can add people', [byInsp.status, byRev.status, byCs.status]);
   const anonymous = await api('POST', '/web/users', { body: { name: 'N', email: email('n3'), role: 'inspector' } });
   ok(anonymous.status === 401, 'signing in is required', anonymous.status);
   const listAdmin = await api('GET', '/web/users', { token: admin });
@@ -177,6 +185,10 @@ async function main() {
   ok(promote.status === 200 && (await api('GET', '/web/assignments', { token: revTok })).status === 200, 'and back to reviewer works the same way', promote.body);
   const same = await api('POST', `/web/users/${reviewer.id}/role`, { token: admin, body: { role: 'reviewer' } });
   ok(same.status === 200 && same.body.handedBack === 0, 'asking for the role they already have changes nothing');
+  const officeUser = await prisma.user.findUniqueOrThrow({ where: { email: email('cs') } });
+  const toOffice = await api('POST', `/web/users/${reviewer.id}/role`, { token: admin, body: { role: 'client-services' } });
+  ok(toOffice.status === 200 && toOffice.body.user.role === 'client-services' && (await api('GET', '/web/assignments', { token: revTok })).status === 403, 'a reviewer can be moved to Client Services, and reviews no longer', toOffice.body);
+  await api('POST', `/web/users/${reviewer.id}/role`, { token: admin, body: { role: 'reviewer' } });
 
   console.log('Switching an account off and on');
   const hold = await mkInspection('SUBMITTED', reviewer2.id, 'UM-4');
@@ -284,6 +296,11 @@ async function main() {
   ok(delQc.status === 409 && code(delQc) === 'QC_MANAGED' && (await prisma.qcMembership.count({ where: { userId: qc.id } })) === 1, 'a QC private inspector is not deleted, and keeps their client', delQc.body);
   const delAdmin = await api('DELETE', `/admin/users/${seed.id}`, { token: admin });
   ok(delAdmin.status === 403, 'an admin account cannot be deleted', delAdmin.status);
+  const delOffice = async () => api('DELETE', `/admin/users/${officeUser.id}`, { token: admin });
+  const madeByThem = await prisma.inspection.create({ data: { inspectorId: inspector.id, preparedById: officeUser.id, status: 'DRAFT', jobNo: `UM-5-${sfx}` } });
+  ok(code(await delOffice()) === 'USER_HAS_RECORDS', 'someone in Client Services who has made an inspection cannot be deleted');
+  await prisma.inspection.delete({ where: { id: madeByThem.id } });
+  ok((await delOffice()).status === 204, 'and one who has made nothing can');
   const delByRev = await api('DELETE', `/admin/users/${directLogin.body.user.id}`, { token: revTok });
   ok(delByRev.status === 403, 'a reviewer cannot delete anyone', delByRev.status);
   const delUnused = await api('DELETE', `/admin/users/${directLogin.body.user.id}`, { token: admin });

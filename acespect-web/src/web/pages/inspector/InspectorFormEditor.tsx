@@ -22,12 +22,13 @@ import {
 import { startedOnOlderForm, withConstructionAge } from "../../constructionAge";
 import { markOlderForm, withAutoAnswers } from "../../defectQuestion";
 import type { FormSection } from "../../mockData";
+import type { PostDilapAnswers } from "../../postDilapTypes";
 import { inspectionIdFromTitle, propertyIdFromTitle } from "../../constants/inspectionData";
 import { reportProfileOf } from "../../wording/profile";
 import { api } from "../../api";
 import { isStarted, missingSections, sectionsWithMissing } from "../../missingSections";
 import { useInspectionOriginal } from "../../postdilap/PostDilapReport";
-import { isPostDilapKey } from "../../postdilap/wording";
+import { isPostDilapKey, originalNames, recordedInWords } from "../../postdilap/wording";
 import { MissingSectionsDialog } from "../../components/MissingSectionsDialog";
 import { hasNoDateYet, oneLineAddress } from "../../officeJobs";
 
@@ -96,6 +97,9 @@ export function InspectorFormEditor() {
   // The stored sections, plus (while it is a draft) each one this report type should have that was never started, in its place. Those are
   // saved only once something is answered in them.
   const { original, error: originalError } = useInspectionOriginal(inspection);
+  // Post-dilapidation: "Warehouse - floors (Ground Floor)". Only shown: a section is saved with the name the phone gave it.
+  const names = original ? originalNames(original) : null;
+  const nameOf = (s: FormSection) => names?.get(sectionKeyOf(s)) ?? s.name;
   const withEdits = (s: FormSection): FormSection => ({ ...s, answers: answerEdits[sectionKeyOf(s)] ?? s.answers, photos: photoEdits[sectionKeyOf(s)] ?? s.photos });
   const listed: { section: FormSection; stored: boolean }[] = !inspection ? []
     : inspection.status !== "draft" ? inspection.sections.map((section) => ({ section, stored: true }))
@@ -553,11 +557,15 @@ export function InspectorFormEditor() {
                       </div>
                       <div style={{ flex: 1 }}>
                         <p style={{ fontSize: "13px", fontWeight: 600, color: isActive ? "#2563eb" : "#1a2a4a", margin: 0 }}>
-                          {idx + 1}. {section.name}
+                          {idx + 1}. {nameOf(section)}
                         </p>
                         <p style={{ fontSize: "11px", color: "#94a3b8", margin: "2px 0 0" }}>
-                          {isMissing(section) ? "Nothing filled in yet" : section.damages.length > 0 ? `${section.damages.length} damage record${section.damages.length > 1 ? "s" : ""}` : "No damage recorded"}
-                          {section.photos.length > 0 ? ` · ${section.photos.length} photos` : ""}
+                          {[
+                            isMissing(section) ? "Nothing filled in yet"
+                              : isPostDilapKey(sKey) ? recordedInWords(section.answers as PostDilapAnswers | undefined)
+                              : section.damages.length > 0 ? `${section.damages.length} damage record${section.damages.length > 1 ? "s" : ""}` : "No damage recorded",
+                            section.photos.length > 0 && `${section.photos.length} photo${section.photos.length > 1 ? "s" : ""}`,
+                          ].filter(Boolean).join(" · ")}
                         </p>
                         {(() => {
                           const items = pendingItems(section);
@@ -595,7 +603,7 @@ export function InspectorFormEditor() {
                       <div style={{ padding: "14px 18px", borderBottom: "1px solid #f1f5f9", display: "flex", alignItems: "center", gap: "10px", background: "#f8fafc" }}>
                         <span style={{ fontSize: "20px" }}>{selectedSection.icon}</span>
                         <div style={{ flex: 1 }}>
-                          <h4 style={{ fontSize: "13px", fontWeight: 700, color: "#1a2a4a", margin: 0 }}>{selectedSection.name}</h4>
+                          <h4 style={{ fontSize: "13px", fontWeight: 700, color: "#1a2a4a", margin: 0 }}>{nameOf(selectedSection)}</h4>
                           <p style={{ fontSize: "11px", color: "#94a3b8", margin: "2px 0 0" }}>{isMissing(selectedSection) ? "Nothing filled in yet" : "Inspector's recorded data"}</p>
                         </div>
                         {sectionPill(selectedSection)}
