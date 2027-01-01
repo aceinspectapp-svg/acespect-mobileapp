@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { CheckCircle2, Eye, Plus, Search, X } from "lucide-react";
+import { Eye, Plus, Search } from "lucide-react";
 import { statusConfigOf } from "../../mockData";
 import { ADMIN_TABS, countStatus, LIST_TABLE_KEY, matchesStatus, statusColors } from "../../inspectionStatus";
 import { StatusTabs, useStatusTab } from "../../components/StatusTabs";
@@ -9,13 +9,15 @@ import { NewInspectionDialog } from "../../components/NewInspectionDialog";
 import { ChangeOfficeJobDialog } from "../../components/ChangeOfficeJobDialog";
 import { ChangePostTypeDialog } from "../../components/ChangePostTypeDialog";
 import { ChangeOfficeJobButton, NotStartedYet } from "../../components/OfficeJobMark";
+import { NumberRequests } from "../../components/NumberRequests";
 import { SentFromPhone } from "../../components/SentFromPhone";
 import { useAppData } from "../../data";
 import { useAssignments } from "../../useAssignments";
+import { useNumberRequests } from "../../jobNumbers";
 import { AssignPicker } from "../../components/AssignPicker";
 import { ChangedCount } from "../../components/ReviewRound";
 import { changedToReview } from "../../reviewRound";
-import { PageShell, PrimaryBtn, StatusBadge, TableCard } from "../../components/WebLayout";
+import { DoneNotice, PageShell, PrimaryBtn, StatusBadge, TableCard } from "../../components/WebLayout";
 import { canChangeOfficeJob, hasNoDateYet } from "../../officeJobs";
 import { canChangePostType, priorReportPath, withPreparing } from "../../preparing";
 import { headerControls, TableQuerySummary, useTableQuery } from "../../components/TableHeaderControls";
@@ -49,6 +51,9 @@ export function AdminInspections() {
   const [notice, setNotice] = useState<string | null>(told ?? null);
   useEffect(() => { if (told) navigate(here.pathname + here.search, { replace: true }); }, [told]); // eslint-disable-line react-hooks/exhaustive-deps -- once: not again when the page is reloaded
   const { overview, reload: reloadOverview } = useAssignments(admin);
+  // Job numbers that wait for an admin's approval, and the answers to one's own.
+  const numbers = useNumberRequests();
+  const done = (text: string) => { setNotice(text); numbers.reload(); };
   const [search, setSearch] = useState("");
   // The status shown is in the address, so a dashboard count opens its own list (inspectionStatus.ts).
   const [activeTab, setActiveTab] = useStatusTab(ADMIN_TABS);
@@ -90,7 +95,7 @@ export function AdminInspections() {
       subtitle="All inspections across all inspectors"
       actions={<span data-new-inspection=""><PrimaryBtn onClick={() => setAdding(true)}><Plus size={14} strokeWidth={2.4} /> New inspection</PrimaryBtn></span>}
     >
-      {adding && <NewInspectionDialog onClose={() => setAdding(false)} onSent={setNotice} />}
+      {adding && <NewInspectionDialog onClose={() => setAdding(false)} onSent={done} />}
       {changing && canChangePostType(changing) && (
         <ChangePostTypeDialog
           job={{ id: changing.id, jobNo: changing.jobNo, propertyType: changing.propertyType, inspector: resolveUserName(changing.inspectorId) }}
@@ -98,14 +103,9 @@ export function AdminInspections() {
           onDone={(text) => { setNotice(text); setChanging(null); }}
         />
       )}
-      {changing && canChangeOfficeJob(changing) && <ChangeOfficeJobDialog inspection={changing} onClose={() => setChanging(null)} onDone={(text) => { setNotice(text); setChanging(null); }} />}
-      {notice && (
-        <div data-list-notice="" role="status" style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px", padding: "10px 14px", borderRadius: "8px", fontSize: "13px", background: "#f0fdf4", border: "1px solid #bbf7d0", color: "#166534" }}>
-          <CheckCircle2 size={15} style={{ flexShrink: 0 }} />
-          <span style={{ flex: 1 }}>{notice}</span>
-          <button type="button" aria-label="Close" onClick={() => setNotice(null)} style={{ border: "none", background: "transparent", cursor: "pointer", padding: "2px", display: "flex" }}><X size={14} color="#166534" /></button>
-        </div>
-      )}
+      {changing && canChangeOfficeJob(changing) && <ChangeOfficeJobDialog inspection={changing} onClose={() => setChanging(null)} onDone={(text) => { done(text); setChanging(null); }} />}
+      {notice && <DoneNotice onClose={() => setNotice(null)}>{notice}</DoneNotice>}
+      <NumberRequests {...numbers} onDone={setNotice} />
       {/* Mini stats chips */}
       <div style={{ display: "flex", gap: "10px", marginBottom: "20px", flexWrap: "wrap" }}>
         {miniChips.map((chip) => (

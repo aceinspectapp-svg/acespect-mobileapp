@@ -63,7 +63,8 @@ export async function deleteUser(id: string) {
     throw new ApiError(409, `${who} also holds a role in a QC client, so they are managed on the QC People page.`, 'QC_MANAGED');
   }
   const history = (await prisma.inspection.count({ where: { OR: [{ inspectorId: id }, { reviewerId: id }, { preparedById: id }] } })) + (await prisma.reviewDecision.count({ where: { reviewerId: id } }))
-    + (await prisma.baselineReport.count({ where: { createdById: id } })) + (await prisma.previousStageReport.count({ where: { createdById: id } }));
+    + (await prisma.baselineReport.count({ where: { createdById: id } })) + (await prisma.previousStageReport.count({ where: { createdById: id } }))
+    + (await prisma.jobNumberRequest.count({ where: { OR: [{ askedById: id }, { decidedById: id }] } }));
   const hasRecords = () => ApiError.conflict(`${who} has inspections or other records, so the account cannot be deleted. Switch it off instead: they lose access and their history stays.`, 'USER_HAS_RECORDS');
   if (history > 0) throw hasRecords();
   try {

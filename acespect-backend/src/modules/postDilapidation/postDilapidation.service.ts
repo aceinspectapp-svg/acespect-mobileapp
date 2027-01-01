@@ -4,6 +4,8 @@ import { uploadDocument, uploadPhoto } from '../../lib/storage';
 import { signMediaLinks, stripMediaSignatures } from '../../lib/mediaLinks';
 import { audit } from '../../lib/auditTrail';
 import { ApiError } from '../../utils/ApiError';
+import { numberKey } from '../jobNumbers/jobNumbers.rules';
+import { assertNumberFree, lockNumber } from '../jobNumbers/numberUse';
 import { matched, PUBLIC_ASSETS, suggestAppSection } from './appSections';
 import { splitDilapidationPdf, finishSection, MadeByThisApp, parseReportDate, photoRefsIn } from './pdfSplit';
 import type { BaselineMeta, BaselineSection, JobExtras } from './types';
@@ -12,6 +14,9 @@ import type { BaselineMeta, BaselineSection, JobExtras } from './types';
  * Post-Dilapidation, office side ("New inspection" on the admin's Inspections page): bring in the prior report -- the "original" here -- as
  * an uploaded PDF, split automatically, or from an inspection done in the app; check and correct the split; then create the job for an
  * inspector. Until then it is a line under "To prepare". The inspector's phone reads the checked original through `forInspector`.
+ *
+ * While it is prepared, a job number that has been used is only warned about; it cannot be sent with one until an admin has approved it
+ * (modules/jobNumbers).
  */
 
 export type Actor = { id: string; role: string };
@@ -339,6 +344,8 @@ async function update(id: string, input: BaselineUpdate, actor: Actor) {
         ...(input.checked === true ? { status: 'checked', checkedById: actor.id, checkedAt: new Date() } : input.checked === false ? { status: 'draft', checkedById: null, checkedAt: null } : {}),
       },
     });
+    // Nobody needs to approve a number any more that is not its number now.
+    if (job.jobNo !== r.jobNo) await tx.jobNumberRequest.updateMany({ where: { baselineReportId: id, status: 'pending', numberKey: { not: numberKey(job.jobNo) } }, data: { status: 'withdrawn' } });
     return newType ? { before: r.propertyType, after: job.propertyType, jobNo: job.jobNo } : null;
   });
   if (typeChange) auditTypeChange(actor, { type: 'baseline_report', id }, typeChange);
@@ -386,6 +393,12 @@ export interface CreateJobInput {
   extras?: JobExtras;
 }
 
+/** Refuses a second job with the same number for the same prior report: pressed twice, or by two people at once. */
+export async function assertNotSentWith(tx: Prisma.TransactionClient, id: string, jobNo: string): Promise<void> {
+  const sent = await tx.inspection.findFirst({ where: { baselineReportId: id, jobNo: { equals: jobNo, mode: 'insensitive' } }, select: { inspector: { select: { name: true } } } });
+  if (sent) throw new ApiError(409, `${jobNo} was already sent to ${sent.inspector?.name ?? 'an inspector'}.`, 'ALREADY_SENT');
+}
+
 /**
  * Sends it to an inspector: a new Dilapidation job, flagged post-dilapidation by its link to the original, waiting in their "Assigned Jobs"
  * on the phone. From then on it is an inspection like any other, and no longer a line under "To prepare".
@@ -401,10 +414,10 @@ async function createJob(id: string, input: CreateJobInput, actor: Actor) {
   let propertyType = input.propertyType || r.propertyType;
   if (!propertyType && r.sourceInspectionId) propertyType = (await prisma.inspection.findUnique({ where: { id: r.sourceInspectionId }, select: { propertyType: true } }))?.propertyType ?? null;
   const job = await prisma.$transaction(async (tx) => {
-    // Pressed twice, or by two people at once: the second waits here, and then finds it sent.
-    await lock(tx, id);
-    const sent = await tx.inspection.findFirst({ where: { baselineReportId: id, jobNo: { equals: jobNo, mode: 'insensitive' } }, select: { inspector: { select: { name: true } } } });
-    if (sent) throw new ApiError(409, `${jobNo} was already sent to ${sent.inspector?.name ?? 'an inspector'}.`, 'ALREADY_SENT');
+    await lock(tx, id); // the second of two at once waits here, and then finds it sent
+    await assertNotSentWith(tx, id, jobNo);
+    await lockNumber(tx, jobNo);
+    await assertNumberFree(tx, jobNo, { reportId: id });
     const made = await tx.inspection.create({
       data: {
         inspectorId: inspector.id,
@@ -418,6 +431,7 @@ async function createJob(id: string, input: CreateJobInput, actor: Actor) {
       },
       select: { id: true, jobNo: true, propertyType: true, status: true, createdAt: true },
     });
+    await tx.jobNumberRequest.updateMany({ where: { baselineReportId: id, status: 'approved', inspectionId: null, numberKey: numberKey(jobNo) }, data: { inspectionId: made.id } });
     const now = await tx.baselineReport.findUniqueOrThrow({ where: { id }, select: { meta: true, sections: true, propertyType: true, _count: { select: { inspections: true } } } });
     const meta = metaOf(now.meta);
     const extras = filledIn(input.extras ?? meta.extras);

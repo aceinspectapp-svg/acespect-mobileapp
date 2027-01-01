@@ -237,7 +237,7 @@ describe("the property type", () => {
     const page = src("src/web/pages/postdilap/PriorReportPage.tsx");
     for (const box of ["data-prior-job-details", "data-prior-jobno", "data-prior-property", "data-prior-other-type", "data-send-other-type", "data-change-type"]) assert.ok(page.includes(box), box);
     assert.match(page, /value=\{original\.propertyType \?\? ""\} onChange=\{\(e\) => void save\(\{ propertyType: e\.target\.value \}\)\}/, "saved at once: the parts shown are the ones matched to it");
-    assert.match(page, /\.\.\.\(number && !original!\.jobs\.length \? \{ jobNo: number \} : \{\}\)/, "not once it was sent");
+    assert.match(page, /jobNo: number && !original!\.jobs\.length \? number : undefined/, "not once it was sent");
     const sent = inspection({ status: "draft", submittedAt: null, priorReport: { id: "p1", jobNo: "V240301", dateText: null } });
     assert.equal(P.canChangePostType(sent), true);
     for (const over of [{ status: "submitted" }, { sections: [{ id: "s" }] }, { returned: { at: "x", byId: null, reason: "" } }, { priorReport: null }, { preparing: "draft" }]) assert.equal(P.canChangePostType({ ...sent, ...over }), false, JSON.stringify(over));

@@ -8,7 +8,9 @@ import { inputStyle } from "../../components/SpecForm";
 import { actionButton, Dialog, Field as DialogField, input, Note, plainButton, Problem } from "../../components/Dialog";
 import { ChangePostTypeDialog, type PostJob } from "../../components/ChangePostTypeDialog";
 import { dialog } from "../../components/dialogs";
+import { NumberReason, NumberUsedNote } from "../../components/NumberUsedNote";
 import { useAppData } from "../../data";
+import { jobNumbersApi, numberProblem, useNumberCheck } from "../../jobNumbers";
 import { plainDate, priorFileProblem, priorPdfPath } from "../../preparing";
 import { OriginalPane, SideBySide, type Place } from "../../postdilap/CompareWithOriginal";
 import { appSectionName, appSectionsFor, otherTypeOfReport, type AppSection } from "../../postdilap/appSections";
@@ -25,7 +27,8 @@ import type { BaselineParagraph, BaselineParagraphKind, BaselinePhoto, BaselineS
  *     right paragraph. The wording itself is the prior report's, word for word. "Compare with original" shows the prior report itself beside
  *     the parts (CompareWithOriginal.tsx).
  *     Above it stand the new inspection's job number and property type, which can still be put right here (another type matches the parts to
- *     that type's sections), and what the client has added for this job: further concerns, and changes to the scope.
+ *     that type's sections), and what the client has added for this job: further concerns, and changes to the scope. An admin has to approve
+ *     a job number that has been used before the job can be sent with it (jobNumbers.ts).
  *  3. "Checked: send to inspector" makes the inspection: it is in that inspector's Assigned Jobs on the phone, and in the Inspections list.
  * Afterwards the page stays the place to look the prior report up (from "Compared with ..." in the list and on the review page).
  */
@@ -61,6 +64,8 @@ export function PriorReportPage() {
   // One that was sent, whose property type is being changed.
   const [changingType, setChangingType] = useState<PostJob | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const { check, recheck } = useNumberCheck(original && !original.jobs.length ? { jobNo: edit?.jobNo ?? "", reportId: id } : null);
+  const [reason, setReason] = useState("");
   // Beside the original: open or not, and what the original was last asked to show (null: not opened yet).
   const [comparing, setComparing] = useState(false);
   const [place, setPlace] = useState<Place | null>(null);
@@ -144,10 +149,10 @@ export function PriorReportPage() {
   /** Saves the page as it stands, with these changes. */
   const store = async (also: OriginalUpdate = {}): Promise<void> => {
     const { jobNo, ...page } = edit!;
-    const number = jobNo?.trim();
+    const number = (also.jobNo ?? jobNo)?.trim();
     if (!number && original!.jobNo) throw new Error("Enter the job number of the new inspection.");
     // Once it is sent, the number and the type are those of each inspection compared with the report.
-    take(await postDilapApi.update(id, { ...page, ...(number && !original!.jobs.length ? { jobNo: number } : {}), ...also }));
+    take(await postDilapApi.update(id, { ...page, ...also, jobNo: number && !original!.jobs.length ? number : undefined }));
     void reloadPreparing();
   };
   const save = async (also?: OriginalUpdate) => {
@@ -203,10 +208,28 @@ export function PriorReportPage() {
 
   /** Checked as it stands on the page, then sent. The list then says where it is. */
   const send = async ({ name, ...to }: SendTo) => {
-    if (original!.status !== "checked") await store({ checked: true });
+    if (original!.status !== "checked") await store({ checked: true, jobNo: to.jobNo });
     const job = await postDilapApi.createJob(id, to);
     await refresh();
     navigate("/admin/inspections", { state: { notice: `${job.jobNo} was sent to ${name}. It is under Assigned Jobs on their phone.` } });
+  };
+
+  /** Asks an admin to approve the number. It is the number of this page first: one that was put right in the window "Send to an inspector" too. */
+  const askFor = async (jobNo: string, why: string) => {
+    if (!original!.jobs.length && (dirty || jobNo !== original!.jobNo)) await store({ jobNo });
+    await jobNumbersApi.ask({ kind: "post", reportId: id, jobNo }, why);
+    recheck();
+  };
+  const askHere = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await askFor(edit!.jobNo!.trim(), reason);
+    } catch (e) {
+      setError(numberProblem(e, recheck));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const totals = useMemo(() => {
@@ -366,6 +389,12 @@ export function PriorReportPage() {
               </select>
             </Field>
           </div>
+          <div style={{ marginTop: 10, fontSize: 13 }}>
+            <NumberUsedNote check={check}>
+              <NumberReason value={reason} disabled={saving} onChange={setReason} />
+              <button type="button" data-number-ask="" style={{ ...btnPrimary, whiteSpace: "nowrap" }} disabled={saving} onClick={() => void askHere()}>Ask for approval</button>
+            </NumberUsedNote>
+          </div>
           {otherType && (
             <div style={{ marginTop: 10, fontSize: 13 }}>
               <Note tone="warning" data-prior-other-type="">{otherType} The inspector goes through the parts of the prior report. Change the property type, or choose another prior report.</Note>
@@ -447,7 +476,7 @@ export function PriorReportPage() {
           <img src={resolveMediaUrl(viewer.url)} alt="" style={{ width: "100%", borderRadius: 8 }} />
         </Modal>
       )}
-      {sending && <SendToInspectorDialog original={original} jobNo={edit.jobNo ?? ""} again={sent} onSend={send} onClose={() => setSending(false)} />}
+      {sending && <SendToInspectorDialog original={original} jobNo={edit.jobNo ?? ""} again={sent} onSend={send} onAsk={askFor} onClose={() => setSending(false)} />}
       {changingType && (
         <ChangePostTypeDialog
           job={changingType}
@@ -891,14 +920,18 @@ interface SendTo {
   extras?: JobExtras;
 }
 
-/** The last step: who does it. Its job number and property type are as given in "New inspection", and can still be put right here. */
-function SendToInspectorDialog({ original, jobNo: given, again, onSend, onClose }: {
+/**
+ * The last step: who does it. Its job number and property type are as given in "New inspection", and can still be put right here. With a number
+ * that has been used, its button asks an admin to approve that instead of sending the job.
+ */
+function SendToInspectorDialog({ original, jobNo: given, again, onSend, onAsk, onClose }: {
   original: Original;
   /** As it stands on the page. */
   jobNo: string;
   /** Compared with the same report as an inspection sent before: it needs a number of its own. */
   again: boolean;
   onSend: (to: SendTo) => Promise<void>;
+  onAsk: (jobNo: string, reason: string) => Promise<void>;
   onClose: () => void;
 }) {
   const [inspectors, setInspectors] = useState<{ id: string; name: string | null; email: string }[] | null>(null);
@@ -909,21 +942,27 @@ function SendToInspectorDialog({ original, jobNo: given, again, onSend, onClose 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const otherType = otherTypeOfReport(propertyType, original);
+  const { check, recheck } = useNumberCheck({ jobNo, reportId: original.id });
+  const [reason, setReason] = useState("");
+  const asks = !!check?.needsApproval;
+  const waits = asks && check.request?.status === "pending";
   useEffect(() => { postDilapApi.inspectors().then(setInspectors, (e) => setError(errText(e))); }, []);
 
   const go = async () => {
-    if (busy) return;
+    if (busy || waits) return;
     const who = inspectors?.find((i) => i.id === inspectorId);
-    const problem = !who ? "Choose the inspector." : !jobNo.trim() ? "Enter the job number of the new inspection." : !propertyType ? "Choose the property type." : null;
+    const problem = asks ? null : !who ? "Choose the inspector." : !jobNo.trim() ? "Enter the job number of the new inspection." : !propertyType ? "Choose the property type." : null;
     if (problem) return setError(problem);
     setBusy(true);
     setError(null);
     try {
-      await onSend({ inspectorId, name: who!.name || who!.email, jobNo: jobNo.trim(), propertyType, ...(again ? { extras } : {}) });
+      if (!asks) return await onSend({ inspectorId, name: who!.name || who!.email, jobNo: jobNo.trim(), propertyType, ...(again ? { extras } : {}) });
+      await onAsk(jobNo.trim(), reason);
+      recheck(); // the window then says that it waits
     } catch (e) {
-      setError(errText(e));
-      setBusy(false);
+      setError(numberProblem(e, recheck));
     }
+    setBusy(false);
   };
 
   return (
@@ -937,7 +976,7 @@ function SendToInspectorDialog({ original, jobNo: given, again, onSend, onClose 
       buttons={
         <>
           <button type="button" disabled={busy} onClick={onClose} style={plainButton}>Cancel</button>
-          <button type="button" data-send-job="" disabled={busy} onClick={() => void go()} style={actionButton(!busy)}>{busy ? "Sending…" : "Send"}</button>
+          <button type="button" data-send-job="" disabled={busy || waits} onClick={() => void go()} style={actionButton(!busy && !waits)}>{busy ? "Sending…" : waits ? "Waiting for approval" : asks ? "Ask for approval" : "Send"}</button>
         </>
       }
     >
@@ -965,6 +1004,7 @@ function SendToInspectorDialog({ original, jobNo: given, again, onSend, onClose 
           </DialogField>
         </div>
       </div>
+      <NumberUsedNote check={check} disabled={busy}><NumberReason value={reason} disabled={busy} onChange={setReason} /></NumberUsedNote>
       {otherType && <Note tone="warning" data-send-other-type="">{otherType} The inspector goes through the parts of the prior report.</Note>}
       {again && <JobExtrasFields value={extras} disabled={busy} Box={DialogField} style={{ ...input, minHeight: 54, lineHeight: 1.45, fieldSizing: "content" }} onChange={setExtras} />}
       {error && <Problem>{error}</Problem>}

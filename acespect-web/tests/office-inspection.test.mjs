@@ -1,6 +1,7 @@
 // "New inspection" on the admin's Inspections page for every type of inspection: it is made with its job details filled in and sent to its
 // inspector, who finds it marked "New from the office". The server's part: backend modules/web/officeInspection.*, whose rules are read
-// here to check that both sides know the same types and write the same things. (A post-dilapidation: new-inspection.test.mjs.)
+// here to check that both sides know the same types and write the same things. (A post-dilapidation: new-inspection.test.mjs; a job number that
+// has been used: job-numbers.test.mjs.)
 //
 // Run with: npm test
 import { after, describe, it } from "node:test";
@@ -34,7 +35,7 @@ const { PREVIOUS_STAGE_TARGETS } = await server.ssrLoadModule("/src/web/previous
 const { AdminInspections } = await server.ssrLoadModule("/src/web/pages/admin/AdminInspections.tsx");
 const { InspectorDashboard } = await server.ssrLoadModule("/src/web/pages/inspector/InspectorDashboard.tsx");
 const { ChangeOfficeJobDialog } = await server.ssrLoadModule("/src/web/components/ChangeOfficeJobDialog.tsx");
-const { JobDetailsFields, JobNumberField, SameNumberNote } = await server.ssrLoadModule("/src/web/components/OfficeJobFields.tsx");
+const { JobDetailsFields, JobNumberField } = await server.ssrLoadModule("/src/web/components/OfficeJobFields.tsx");
 const { labelOf } = await server.ssrLoadModule("/src/web/auditApi.ts");
 const { api, homeFor, mapRole } = await server.ssrLoadModule("/src/web/api.ts");
 const { isOffice, roleText } = await server.ssrLoadModule("/src/web/roles.ts");
@@ -117,19 +118,6 @@ describe("what the window asks for", () => {
     assert.equal(field("", "VIC-"), "Job number");
     assert.equal(field("261204", undefined), "Job number", "a post-dilapidation keeps the number as typed");
   });
-  it("names the inspections that have the number already, and offers their client and address", () => {
-    const list = [inspection({ id: "a", jobNo: "V261204", type: "Construction Stage", status: "submitted" }), inspection({ id: "b", jobNo: "VIC-2612045" }), inspection({ id: "c", client: "" }), inspection({ id: "d", jobNo: "" })];
-    for (const typed of ["261204", "VIC-261204", "v 261204"]) assert.deepEqual(O.withSameNumber(list, typed).map((i) => i.id), ["a", "c"], typed);
-    assert.deepEqual([O.withSameNumber(list, ""), O.withSameNumber(list, "V"), O.withSameNumber(list, "VIC-"), O.withSameNumber(list, "261204", "a").map((i) => i.id)], [[], [], [], ["c"]]);
-    const named = [inspection({ id: "e", jobNo: "VIC-ABC-1" }), inspection({ id: "f", jobNo: "VABC-1" }), inspection({ id: "g", jobNo: "VIC-ABC-12" })];
-    for (const typed of ["ABC-1", "vic-abc-1", "V ABC 1"]) assert.deepEqual(O.withSameNumber(named, typed).map((i) => i.id), ["e", "f"], typed);
-    const note = (found) => html(createElement(SameNumberNote, { found, disabled: false, onCopy() {} }));
-    assert.equal(note([]), "");
-    const two = note(O.withSameNumber(list, "261204"));
-    assert.match(words(two), /already in the app\. You can use it again.* V261204 · Construction Stage · 1 Test St, Geelong · Jane Lee · Submitted Copy client and address VIC-261204 · Pre-Purchase · 1 Test St, Geelong · Draft$/);
-    assert.equal(two.match(/data-copy-job/g).length, 1, "not of one without a client");
-    assert.match(words(note([1, 2, 3, 4, 5].map((n) => inspection({ id: `n${n}` })))), /2 more with this number\.$/);
-  });
   it("the inspector who has a job stays in the list, even when they can no longer be given one", () => {
     const fields = (over) => html(createElement(JobDetailsFields, { value: all, inspectors: [{ id: "u2", name: null, email: "kim@example.test" }], disabled: false, onChange() {}, ...over }));
     assert.match(fields({}), /<option value="" ?[^>]*>Choose…<\/option><option value="u2"[^>]*>kim@example\.test<\/option><\/select>/);
@@ -143,7 +131,7 @@ describe("what the window asks for", () => {
     assert.match(window, /previousStageApi\.create\(stageId as PreviousStageTarget, stageReport, "", job\.id\)/);
     assert.match(window, /setSent\(\{ job, notice \}\);/);
     assert.match(window, /const finish = \(\) => \{ if \(sent\) onSent\(sent\.notice\); onClose\(\); \};/);
-    assert.equal(window.match(/createOfficeJob\(\{/g).length, 1, "trying again uploads the report, and does not make the job a second time");
+    assert.equal(window.match(/await createOfficeJob\(/g).length, 1, "trying again uploads the report, and does not make the job a second time");
   });
 });
 
@@ -284,7 +272,7 @@ describe("changing it before it is opened", () => {
   it("says so when a previous stage's report was for the stage it is no longer", () => {
     const code = src("src/web/components/ChangeOfficeJobDialog.tsx");
     assert.match(code, /const freed = reportFreed \? " The previous stage's report that was added to it was for another stage, and no longer belongs to it\." : "";/);
-    assert.match(code, /stageId: now\.typeId === "construction_stage" \? now\.stageId : ""/);
+    assert.match(code, /const stageId = now\.typeId === "construction_stage" \? now\.stageId : "";/);
   });
   it("a date the office did not set is empty, not the day it was made", () => {
     assert.match(window({ officeJob: office({ dateSet: false }) }), /<input data-new-date=""[^>]* value=""/);

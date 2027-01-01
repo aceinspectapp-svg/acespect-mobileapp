@@ -1,10 +1,9 @@
 import { useEffect, useState, type Ref } from "react";
 import { INSPECTION_TYPES, PROPERTY_TYPES } from "../constants/inspectionData";
 import { CONSTRUCTION_STAGES } from "../constants/sectionLayout";
-import { statusConfigOf, type Inspection } from "../mockData";
-import { defaultJobPrefix, isUsualJobNo, jobPrefixFor, oneLineAddress, writtenJobNo, type OfficeDetails, type OfficeKind } from "../officeJobs";
+import { defaultJobPrefix, isUsualJobNo, jobPrefixFor, writtenJobNo, type OfficeDetails, type OfficeKind } from "../officeJobs";
 import { postDilapApi } from "../postDilapApi";
-import { Field, input, Note } from "./Dialog";
+import { Field, input } from "./Dialog";
 
 export interface InspectorChoice { id: string; name: string | null; email: string }
 export const inspectorName = (i: InspectorChoice): string => i.name || i.email;
@@ -83,7 +82,6 @@ export function StageField({ value, disabled, onChange }: { value: string; disab
 }
 
 const hint: React.CSSProperties = { fontSize: "12px", fontWeight: 400, color: "#64748b" };
-const link: React.CSSProperties = { border: "none", background: "transparent", padding: 0, color: "#2563eb", fontSize: "13px", fontWeight: 600, cursor: "pointer" };
 
 /** The job number. With `prefix`: how it will be written when that is not as typed, and a word when it does not look like a job number. */
 export function JobNumberField({ value, prefix, disabled, onChange }: { value: string; prefix?: string; disabled: boolean; onChange: (v: string) => void }) {
@@ -94,35 +92,6 @@ export function JobNumberField({ value, prefix, disabled, onChange }: { value: s
       <input data-new-job="" value={value} disabled={disabled} maxLength={90} placeholder="e.g. V261204" onChange={(e) => onChange(e.target.value)} style={input} />
       {words.length > 0 && <span data-new-job-written="" style={hint}>{words.join(" ")}</span>}
     </Field>
-  );
-}
-
-/** A value once typing has paused, so what is looked up by it does not come and go with every letter. */
-export function useSettled(value: string, ms = 400): string {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setSettled(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return settled;
-}
-
-/** How many inspections with the same number are named. */
-const SHOWN = 3;
-/** The number is in the app already: which inspections have it, and their client and address to copy. */
-export function SameNumberNote({ found, disabled, onCopy }: { found: Inspection[]; disabled: boolean; onCopy: (from: Inspection) => void }) {
-  if (!found.length) return null;
-  return (
-    <Note data-same-number="">
-      This job number is already in the app. You can use it again, for another stage or inspection of the same job.
-      {found.slice(0, SHOWN).map((i) => (
-        <span key={i.id} style={{ display: "block", marginTop: "6px" }}>
-          <b>{i.jobNo}</b>{[i.type, oneLineAddress(i), i.client, statusConfigOf(i).label].filter(Boolean).map((t) => ` · ${t}`).join("")}{" "}
-          {i.client && i.address && <button type="button" data-copy-job="" disabled={disabled} onClick={() => onCopy(i)} style={link}>Copy client and address</button>}
-        </span>
-      ))}
-      {found.length > SHOWN && <span style={{ display: "block", marginTop: "6px" }}>{found.length - SHOWN} more with this number.</span>}
-    </Note>
   );
 }
 

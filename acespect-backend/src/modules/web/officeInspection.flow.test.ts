@@ -143,11 +143,12 @@ test('the office makes an inspection and sends it to an inspector', { skip: url 
         ['construction_stage', 'residential_house', 'Construction Stage', 'Residential House', 'pre_pour'], ['construction_stage', 'apartment', 'Construction Stage', 'Apartment', 'slab'],
         ['investigations', 'residential_house', 'Investigations', 'Residential House'], ['investigations', 'apartment', 'Investigations', 'Apartment'], ['investigations', 'commercial_properties', 'Investigations', 'Commercial Properties'],
       ];
-      for (const [typeId, propertyId, type, property, stageId] of kinds) {
+      for (const [i, [typeId, propertyId, type, property, stageId]] of kinds.entries()) {
         outbox.length = 0;
-        const made = await make({ typeId, propertyId, ...(stageId ? { stageId } : {}) });
+        const typed = `${digits}${10 + i}`;
+        const made = await make({ typeId, propertyId, jobNo: typed, ...(stageId ? { stageId } : {}) });
         const r = (await row(made.id))!;
-        const jobNo = `${stageId ? 'V' : 'VIC-'}${digits}`;
+        const jobNo = `${stageId ? 'V' : 'VIC-'}${typed}`;
         assert.deepEqual([r.inspectionType, r.propertyType, r.jobNo, r.client, r.address, r.suburb, r.date.toISOString().slice(0, 10)], [type, property, jobNo, `${tag} client`, '1 Test St, Richmond VIC 3121', null, '2026-12-30']);
         assert.deepEqual([r.status, r.inspectorId, r.preparedById, r.openedAt, r.submittedFromPhoneAt, r.saveNumber, r.lastSavedDevice], ['DRAFT', u.a.id, u.admin.id, null, null, 1, null]);
         const answers = {
@@ -177,18 +178,21 @@ test('the office makes an inspection and sends it to an inspector', { skip: url 
       assert.equal(await prisma.inspection.count({ where: { client: `${tag} client` } }), before, 'nothing was made');
     });
 
-    await t.test('the same job is not sent twice, but the number may be used again', async () => {
+    await t.test('the same job is not sent twice, nor its number used for another; the stages of one building share it', async () => {
       const first = await make({ jobNo: 'V990001', address: '2 Same St' });
       const again = await call('admin', 'POST', '/web/inspections', job({ jobNo: '990001', address: '2 same st' }));
       assert.deepEqual([again.status, code(again), again.body.error.details.inspectionId], [409, 'ALREADY_SENT', first.id]);
       const pair = await Promise.all([1, 2].map(() => call('admin', 'POST', '/web/inspections', job({ jobNo: '990002' }))));
       assert.deepEqual(pair.map((r) => r.status).sort(), [201, 409], 'pressed twice at once');
-      // Another address of the same job, and another stage of the same building.
-      await make({ jobNo: '990001', address: '4 Same St' });
-      const stage = { typeId: 'construction_stage', jobNo: '990001', address: '2 Same St' };
+      // (Using it again once an admin approves it: modules/jobNumbers/jobNumbers.flow.test.ts.)
+      const other = await call('admin', 'POST', '/web/inspections', job({ jobNo: 'v 990001', address: '4 Same St' }));
+      assert.deepEqual([other.status, code(other), other.body.error.details.places.map((p: Json) => p.id)], [409, 'NUMBER_USED', [first.id]]);
+      assert.match(other.body.error.message, /^VIC-990001 has already been used: Pre-Purchase, 2 Same St, .* client\. To use it again, an admin has to approve it\./);
+      const stage = { typeId: 'construction_stage', jobNo: '990003', address: '2 Same St' };
       await make({ ...stage, stageId: 'slab' });
       await make({ ...stage, stageId: 'framework' });
       assert.equal(code(await call('admin', 'POST', '/web/inspections', job({ ...stage, stageId: 'slab' }))), 'ALREADY_SENT');
+      assert.equal(code(await call('admin', 'POST', '/web/inspections', job({ ...stage, stageId: 'slab', inspectorId: u.b.id }))), 'NUMBER_USED', 'the same stage for another inspector');
     });
 
     await t.test('who sees it, and how it is marked', async () => {

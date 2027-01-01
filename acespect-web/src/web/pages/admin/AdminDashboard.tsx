@@ -1,12 +1,15 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { FileText, Clock, Eye, CheckCircle, FolderClock, Pencil, RotateCcw } from "lucide-react";
 import { RETURNED_STATUS, statusConfigOf } from "../../mockData";
 import { ADMIN_TABS, countStatus, statusColors, statusListPath, withStatus, type StatusFilter } from "../../inspectionStatus";
 import { clearListFilters } from "../../components/StatusTabs";
+import { NumberRequests } from "../../components/NumberRequests";
 import { useAppData } from "../../data";
+import { useNumberRequests } from "../../jobNumbers";
 import { hasNoDateYet } from "../../officeJobs";
 import { withPreparing } from "../../preparing";
-import { PageShell, StatCard, StatusBadge, Card } from "../../components/WebLayout";
+import { DoneNotice, PageShell, StatCard, StatusBadge, Card } from "../../components/WebLayout";
 
 const ROLE_BADGE: Record<string, { label: string; color: string; bg: string }> = {
   inspector: { label: "Inspector", color: "#16a34a", bg: "#dcfce7" },
@@ -39,6 +42,9 @@ export function AdminDashboard() {
   const { inspections: INSPECTIONS, preparing, users: USERS, getUser } = useAppData();
   // Counted as the Inspections page lists them: with the post-dilapidations not sent to an inspector yet.
   const listed = withPreparing(preparing, INSPECTIONS);
+  // Job numbers somebody wants to use again: an admin answers them here or on the Inspections page.
+  const numbers = useNumberRequests();
+  const [notice, setNotice] = useState<string | null>(null);
 
   // Recent activity: last 5 by date descending
   const recent = [...INSPECTIONS]
@@ -47,6 +53,8 @@ export function AdminDashboard() {
 
   return (
     <PageShell title="Admin Dashboard" subtitle="Overview of all inspections and team activity">
+      {notice && <DoneNotice onClose={() => setNotice(null)}>{notice}</DoneNotice>}
+      <NumberRequests {...numbers} onDone={setNotice} />
       {/* Every status, each opening its inspections: five beside each other, fewer on a narrow screen */}
       <div
         style={{

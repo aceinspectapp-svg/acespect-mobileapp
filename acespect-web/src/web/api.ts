@@ -294,6 +294,9 @@ export async function req<T>(path: string, opts: RequestInit = {}): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** A job of the office as the server takes it: nothing chosen is null, not blank. */
+export const officeJobBody = (job: OfficeKind & OfficeDetails) => ({ ...job, stageId: job.stageId || null, date: job.date || null });
+
 /** Multipart variant of req(): the browser sets the boundary, so no Content-Type header. */
 export async function reqForm<T>(path: string, form: FormData, method = "POST"): Promise<T> {
   const token = getToken();
@@ -497,12 +500,12 @@ export const api = {
     req<{ inspection: Inspection; revisions: { key: string; name: string; comment: string }[] }>(`/web/inspections/${id}/return-to-inspector`, { method: "POST", body: JSON.stringify({ reason }) }),
   /** An admin sends a returned inspection for review in its inspector's place, as the server holds it now. */
   moveToReview: (id: string) => req<{ inspection: Inspection }>(`/web/inspections/${id}/move-to-review`, { method: "POST" }).then((d) => d.inspection),
-  /** Admins, "New inspection" (officeJobs.ts): made and sent to its inspector; changed or cancelled until they have opened it. */
+  /** The office, "New inspection" (officeJobs.ts): made and sent to its inspector; changed or cancelled until they have opened it. */
   createOfficeJob: (input: OfficeKind & OfficeDetails) =>
-    req<{ inspection: Inspection }>("/web/inspections", { method: "POST", body: JSON.stringify({ ...input, stageId: input.stageId || null, date: input.date || null }) }).then((d) => d.inspection),
+    req<{ inspection: Inspection }>("/web/inspections", { method: "POST", body: JSON.stringify(officeJobBody(input)) }).then((d) => d.inspection),
   /** `reportFreed`: it had a previous stage's report, and is for another stage now: that report belongs to no job any more. */
   changeOfficeJob: (id: string, input: OfficeKind & OfficeDetails) =>
-    req<{ inspection: Inspection; reportFreed?: boolean }>(`/web/inspections/${id}/office-job`, { method: "PATCH", body: JSON.stringify({ ...input, stageId: input.stageId || null, date: input.date || null }) }),
+    req<{ inspection: Inspection; reportFreed?: boolean }>(`/web/inspections/${id}/office-job`, { method: "PATCH", body: JSON.stringify(officeJobBody(input)) }),
   cancelOfficeJob: (id: string) => req<{ cancelled: boolean }>(`/web/inspections/${id}/office-job`, { method: "DELETE" }),
   /** "Send to…": who it can be sent to (active inspectors and reviewers), and sending it with a reason. */
   sendTargets: (id: string) => req<{ targets: import("./components/SendToDialog").SendTarget[] }>(`/web/inspections/${id}/send-targets`).then((d) => d.targets),

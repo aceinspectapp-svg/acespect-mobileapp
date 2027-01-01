@@ -3,7 +3,7 @@ import { TableHeaderRow, type HeaderControl } from "./TableHeaderControls";
 import { Link, Outlet, useNavigate, useLocation } from "react-router";
 import {
   LayoutDashboard, FileText, Users, Settings, LogOut,
-  Bell, BarChart3, ClipboardCheck, ShieldCheck, Bug, ScrollText, UserPlus, Layers,
+  Bell, BarChart3, ClipboardCheck, ShieldCheck, Bug, ScrollText, UserPlus, Layers, CheckCircle2, X,
 } from "lucide-react";
 import { AcespectLogo } from "../../components/AcespectLogo";
 import { useAppData } from "../data";
@@ -275,6 +275,17 @@ export function StatCard({ label, value, sub, color = "#2563eb", icon, to, onOpe
 }
 
 /* ─── Card wrapper ───────────────────────────────────────────────── */
+/** What was just done, until it is closed. */
+export function DoneNotice({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  return (
+    <div data-list-notice="" role="status" style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px", padding: "10px 14px", borderRadius: "8px", fontSize: "13px", background: "#f0fdf4", border: "1px solid #bbf7d0", color: "#166534" }}>
+      <CheckCircle2 size={15} style={{ flexShrink: 0 }} />
+      <span style={{ flex: 1 }}>{children}</span>
+      <button type="button" aria-label="Close" onClick={onClose} style={{ border: "none", background: "transparent", cursor: "pointer", padding: "2px", display: "flex" }}><X size={14} color="#166534" /></button>
+    </div>
+  );
+}
+
 export function Card({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
   return (
     <div style={{

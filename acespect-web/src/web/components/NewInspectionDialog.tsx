@@ -5,15 +5,17 @@ import { propertyIdFromTitle, propertyTitle } from "../constants/inspectionData"
 import { CONSTRUCTION_STAGE_BY_ID } from "../constants/sectionLayout";
 import { useAppData } from "../data";
 import type { Inspection } from "../mockData";
-import { halfDateProblem, officeJobProblem, oneLineAddress, stageReportProblem, takesPreviousReport, withSameNumber, type OfficeDetails, type OfficeKind } from "../officeJobs";
+import { jobNumbersApi, numberProblem, useNumberCheck } from "../jobNumbers";
+import { halfDateProblem, officeJobProblem, stageReportProblem, takesPreviousReport, writtenJobNo, type OfficeDetails, type OfficeKind } from "../officeJobs";
 import { postDilapApi, type OriginalSummary } from "../postDilapApi";
 import { typeInWords } from "../postdilap/appSections";
 import { bringInInspection } from "../postdilap/bringIn";
 import { newInspectionProblem, priorChoices, priorFileProblem, priorReportPath, type PriorChoice } from "../preparing";
 import { previousStageApi } from "../previousStageApi";
 import type { PreviousStageTarget } from "../previousStage/types";
-import { actionButton, Choice, Dialog, Field, input, Note, plainButton, Problem } from "./Dialog";
-import { inspectorName, JobDetailsFields, JobNumberField, KindFields, SameNumberNote, StageField, useInspectorChoices, useJobPrefix, useSettled } from "./OfficeJobFields";
+import { actionButton, Choice, Dialog, input, Note, plainButton, Problem } from "./Dialog";
+import { NumberReason, NumberUsedNote } from "./NumberUsedNote";
+import { inspectorName, JobDetailsFields, JobNumberField, KindFields, StageField, useInspectorChoices, useJobPrefix } from "./OfficeJobFields";
 
 /** How many of the inspections found are listed; more of the job number or address narrows them down. */
 const SHOWN = 5;
@@ -23,7 +25,8 @@ const link: React.CSSProperties = { border: "none", background: "transparent", p
  * "New inspection" on the admin's Inspections page. Any type of inspection is made here with its job details filled in and sent to its
  * inspector (officeJobs.ts); the previous stage's report can go with a construction stage. A dilapidation with a prior inspection -- a
  * post-dilapidation -- is prepared first instead: its prior report is uploaded, or found in the app, and then checked on its own page
- * (PriorReportPage.tsx), from which it is sent. `onSent`: what to say in the list once a job is with its inspector.
+ * (PriorReportPage.tsx), from which it is sent. A job number that has been used is warned about, and an admin is asked to approve using it
+ * again instead of sending the job (jobNumbers.ts). `onSent`: what to say in the list once a job is with its inspector, or was asked for.
  */
 export function NewInspectionDialog({ onClose, onSent }: { onClose: () => void; onSent: (notice: string) => void }) {
   const navigate = useNavigate();
@@ -55,8 +58,11 @@ export function NewInspectionDialog({ onClose, onSent }: { onClose: () => void; 
   const withReport = takesPreviousReport(kind);
   const { inspectors, error: inspectorsError } = useInspectorChoices();
   const prefix = useJobPrefix(typeId, propertyId);
-  const settled = useSettled(jobNo);
-  const sameNumber = useMemo(() => (forInspector ? withSameNumber(inspections, settled) : []), [forInspector, inspections, settled]);
+  const stage = typeId === "construction_stage" ? stageId : "";
+  const { check, recheck } = useNumberCheck({ jobNo: post ? jobNo : writtenJobNo(jobNo, prefix), ...(stage ? { stageId: stage, address: details.address } : {}) });
+  const [reason, setReason] = useState("");
+  // Somebody else has to approve it first: the job is then asked for, and sent the moment it is approved.
+  const asks = forInspector && !!check?.needsApproval;
   const changeKind = (change: Partial<OfficeKind>) => { setKind((k) => ({ ...k, ...change })); setError(null); };
   const put = (change: Partial<typeof details>) => { setDetails((d) => ({ ...d, ...change })); setError(null); };
 
@@ -110,13 +116,19 @@ export function NewInspectionDialog({ onClose, onSent }: { onClose: () => void; 
     setBusy(true);
     setError(null);
     try {
-      const job = await createOfficeJob({ ...kind, stageId: typeId === "construction_stage" ? stageId : "", ...details, jobNo });
+      const wanted = { ...kind, stageId: stage, ...details, jobNo };
+      if (asks) {
+        const asked = await jobNumbersApi.ask({ kind: "new", job: wanted }, reason);
+        onSent(`An admin is asked to approve job number ${asked.jobNo}. The job goes to ${asked.inspector} as soon as it is approved.${withReport && stageReport ? " Then add the previous stage's report under Previous stage report." : ""}`);
+        return onClose();
+      }
+      const job = await createOfficeJob(wanted);
       const notice = `${job.jobNo} was sent to ${who ? inspectorName(who) : "the inspector"}. They find it under Unfinished inspections on the phone, and in My Inspections on the website.`;
       if (withReport && stageReport) return await addReport(job, notice);
       onSent(notice);
       onClose();
     } catch (e) {
-      setError((e as Error).message || "That did not work.");
+      setError(numberProblem(e, recheck));
       setBusy(false);
       if ((e as { code?: string }).code === "ALREADY_SENT") void refresh().catch(() => undefined); // it is in the list, if it was not yet
     }
@@ -190,7 +202,7 @@ export function NewInspectionDialog({ onClose, onSent }: { onClose: () => void; 
         <>
           <button type="button" disabled={busy} onClick={onClose} style={plainButton}>Cancel</button>
           {forInspector ? (
-            <button type="button" data-new-inspection-go="" disabled={busy} onClick={() => void send()} style={actionButton(!busy)}>{busy ? "Sending…" : "Send to inspector"}</button>
+            <button type="button" data-new-inspection-go="" disabled={busy} onClick={() => void send()} style={actionButton(!busy)}>{busy ? "Sending…" : asks ? "Ask for approval" : "Send to inspector"}</button>
           ) : (
             <button type="button" data-new-inspection-go="" disabled={!post || busy} onClick={() => void go()} style={actionButton(post && !busy)}>
               {!post || way === "find" ? (busy ? "Preparing…" : "Continue") : busy ? "Uploading…" : "Upload and continue"}
@@ -211,6 +223,14 @@ export function NewInspectionDialog({ onClose, onSent }: { onClose: () => void; 
           <JobNumberField value={jobNo} prefix={forInspector ? prefix : undefined} disabled={busy} onChange={(v) => { setJobNo(v); setError(null); }} />
         </div>
       </div>
+      <NumberUsedNote
+        check={check}
+        disabled={busy}
+        later={post ? "You ask for that on the next page." : undefined}
+        onCopy={forInspector ? (from) => put({ client: from.client, address: from.address }) : undefined}
+      >
+        {asks && <NumberReason value={reason} disabled={busy} onChange={setReason} />}
+      </NumberUsedNote>
 
       {dilapidation && (
         <>
@@ -267,7 +287,6 @@ export function NewInspectionDialog({ onClose, onSent }: { onClose: () => void; 
 
       {forInspector && (
         <>
-          <SameNumberNote found={sameNumber} disabled={busy} onCopy={(from) => put({ client: from.client, address: oneLineAddress(from) })} />
           <JobDetailsFields value={{ ...details, jobNo }} inspectors={inspectors} disabled={busy} dateRef={dateRef} onChange={put} />
           {withReport && (
             <div data-stage-report="" style={{ padding: "10px 12px", borderRadius: "8px", border: "1.5px solid #e2e8f0", lineHeight: 1.5 }}>
