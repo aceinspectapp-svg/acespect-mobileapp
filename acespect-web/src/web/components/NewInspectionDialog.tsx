@@ -10,7 +10,7 @@ import { halfDateProblem, officeJobProblem, stageReportProblem, takesPreviousRep
 import { postDilapApi, type OriginalSummary } from "../postDilapApi";
 import { typeInWords } from "../postdilap/appSections";
 import { bringInInspection } from "../postdilap/bringIn";
-import { newInspectionProblem, priorChoices, priorFileProblem, priorReportPath, type PriorChoice } from "../preparing";
+import { newInspectionProblem, otherTypeOfChoice, priorChoices, priorFileProblem, priorReportPath, type PriorChoice } from "../preparing";
 import { previousStageApi } from "../previousStageApi";
 import type { PreviousStageTarget } from "../previousStage/types";
 import { actionButton, Choice, Dialog, input, Note, plainButton, Problem } from "./Dialog";
@@ -76,7 +76,7 @@ export function NewInspectionDialog({ onClose, onSent }: { onClose: () => void; 
   }, [finding, uploaded]);
   const found = useMemo(() => priorChoices(inspections, uploaded ?? [], query), [inspections, uploaded, query]);
   /** The one that was chosen is of another type of property: the same number or address can have several. */
-  const otherType = picked?.propertyType && propertyId && propertyIdFromTitle(picked.propertyType) !== propertyId ? picked.propertyType : null;
+  const otherType = propertyId ? otherTypeOfChoice(picked, propertyTitle(propertyId)) : null;
 
   const go = async () => {
     if (busy) return;
@@ -277,8 +277,8 @@ export function NewInspectionDialog({ onClose, onSent }: { onClose: () => void; 
           </div>
           {finding && otherType && (
             <Note tone="warning" data-prior-other-type="">
-              The prior inspection you chose is of {typeInWords(otherType)}, but the new inspection is of {typeInWords(propertyTitle(propertyId))}. The inspector goes through the parts of the prior report.{" "}
-              <button type="button" data-prior-use-type="" disabled={busy} onClick={() => changeKind({ propertyId: propertyIdFromTitle(otherType) })} style={link}>Change it to {otherType}</button>
+              The prior inspection you chose is of {otherType.of}, but the new inspection is of {typeInWords(propertyTitle(propertyId))}. The inspector goes through the parts of the prior report.{" "}
+              {otherType.type && <button type="button" data-prior-use-type="" disabled={busy} onClick={() => changeKind({ propertyId: propertyIdFromTitle(otherType.type) })} style={link}>Change it to {otherType.type}</button>}
             </Note>
           )}
           {post && <Note>The report is broken into its sections, paragraphs and photos. You check them on the next page.</Note>}

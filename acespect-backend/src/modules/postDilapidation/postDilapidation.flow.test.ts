@@ -316,6 +316,15 @@ test('the office prepares a post-dilapidation from its prior report and sends it
     assert.deepEqual([used.status, used.jobNo, used.propertyType, used.originalJobNo, used.sections[0].title, used.jobCount], ['draft', `${tag}-4`, 'Apartment', 'V250001', 'Driveway, corrected', 0], 'with the corrections already made');
     assert.deepEqual([used.meta.extras, used.meta.jobExtras, used.meta.scope], [undefined, undefined, first.meta.scope], 'but not what was added for its jobs');
     assert.deepEqual([(await read(id)).status, (await read(id)).jobCount], ['checked', 4], 'the first one is as it was');
+    // The list says of each what the report itself is of, whatever type of property it was used for.
+    const mistaken = await call('admin', 'POST', `${O}/from-report`, { reportId: id, jobNo: `${tag}-8`, propertyType: 'Public Assets' });
+    const ofStreet = await prisma.baselineReport.create({ data: { source: 'pdf', status: 'draft', propertyType: 'Residential House', sections: [area('EXTERNAL', 'Party wall', []), area('Part A: Frontage to project site', 'Footpaths and Crossovers', [])] } });
+    const ofBuilding = await prisma.baselineReport.create({ data: { source: 'pdf', status: 'draft', propertyType: 'Public Assets', sections: [area('PARTY WALLS', 'Party wall', []), area('PARTITION WALLS', 'PART A', [])] } });
+    reports.push(mistaken.body.original.id, ofStreet.id, ofBuilding.id);
+    const offered = (await call('admin', 'GET', O)).body.originals as Json[];
+    assert.deepEqual([id, mistaken.body.original.id, ofStreet.id, ofBuilding.id].map((x) => offered.find((o) => o.id === x)).map((o) => [o?.propertyType, o?.street]), [
+      ['Apartment', false], ['Public Assets', false], ['Residential House', true], ['Public Assets', false],
+    ]);
     // Sent under another number than planned: the number it was sent with is kept.
     await call('admin', 'PATCH', `${O}/${used.id}`, { checked: true });
     const other = await call('admin', 'POST', `${O}/${used.id}/jobs`, { inspectorId: u.a.id, jobNo: `${tag}-4b` });

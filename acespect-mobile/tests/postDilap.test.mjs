@@ -473,6 +473,7 @@ test('each kind of area has what its template names in the way of it, and every 
     ['commercial_properties', 'Warehouse', ['Shelving', 'Bench', 'Equipment / machinery', 'Stored goods', 'Pallets'], { group: 'WAREHOUSE AND PRODUCTION AREAS - FLOORS', band: 'INTERNAL' }],
     ['commercial_properties', 'WAREHOUSE ROOF UNDERSIDE AND FRAME', ['Sarking'], { group: 'WAREHOUSE ROOF UNDERSIDE AND FRAME', band: 'INTERNAL' }],
     ['commercial_properties', 'Reception', ['Furniture', 'Shelving'], { group: 'OFFICES AND STAFF FACILITIES', band: 'INTERNAL' }],
+    ['commercial_properties', 'Lunch room', ['Furniture', 'Shelving', 'Bench'], { group: 'OFFICES AND STAFF FACILITIES', app: { key: 'pool_spa' } }], // the form's key for them
     ['public_assets', 'Footpaths and Crossovers', ['Leaf litter', 'Overgrown grass'], { app: { key: 'paving_paths' } }],
     ['public_assets', 'Kerbs and Channel', ['Overgrown grass', 'Parked vehicles'], { group: 'PART A: FRONTAGE' }],
   ]) {
@@ -487,7 +488,7 @@ test('each kind of area has what its template names in the way of it, and every 
   for (const [property, areas] of Object.entries(surveyed)) {
     const forms = new Map();
     for (const t of TEMPLATES.filter((x) => x.inspectionType === 'dilapidation' && x.propertyType === property)) if ((forms.get(t.sectionKey)?.version ?? -1) < t.version) forms.set(t.sectionKey, t);
-    const asked = ['driveway', 'paving_paths', 'fences', 'retaining_walls', 'garage_carport_sheds', 'elevations', 'internal_areas', ...(property === 'residential_house' ? ['pool_spa'] : [])];
+    const asked = ['driveway', 'paving_paths', 'fences', 'retaining_walls', 'garage_carport_sheds', 'elevations', 'internal_areas', ...(property === 'apartment' ? [] : ['pool_spa'])];
     const lists = asked.map((key) => [key, [...new Set(obstructions(forms.get(key)?.fields))].filter((b) => !/^(?:Not obscured|Other)$| \/ trailer \/ /.test(b))]).filter(([, list]) => list.length);
     assert.ok(lists.length >= areas, `${property}: ${lists.length} areas`);
     for (const [key, list] of lists) {

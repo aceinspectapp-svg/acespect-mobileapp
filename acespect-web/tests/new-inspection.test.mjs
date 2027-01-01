@@ -185,7 +185,19 @@ describe("finding the prior inspection", () => {
     assert.deepEqual(both.map((c) => [c.id, c.propertyType]), [["house", "Residential House"], ["street", "Public Assets"]]);
     const window = src("src/web/components/NewInspectionDialog.tsx");
     assert.match(window, /if \(!propertyId && c\.propertyType\) changeKind\(/, "nothing chosen yet: its type is filled in");
-    assert.match(window, /data-prior-use-type=""[^>]*onClick=\{\(\) => changeKind\(\{ propertyId: propertyIdFromTitle\(otherType\) \}\)\}/, "another one chosen: said, with a button to put it right");
+    assert.match(window, /data-prior-use-type=""[^>]*onClick=\{\(\) => changeKind\(\{ propertyId: propertyIdFromTitle\(otherType\.type\) \}\)\}/, "another one chosen: said, with a button to put it right");
+  });
+  it("says what a report is of itself, not what it was last used for", () => {
+    const use = (propertyType, updatedAt, street) => row({ id: `${propertyType} ${updatedAt}`, propertyType, updatedAt: `2026-12-0${updatedAt}T00:00:00.000Z`, street });
+    const found = (...rows) => P.priorChoices([], rows, "V240301").map((c) => [c.id, c.propertyType, c.detail.split(" · ")[1]])[0];
+    assert.deepEqual(found(use("Apartment", 1, false), use("Public Assets", 5, false)), ["Public Assets 5", "Apartment", "Apartment"], "the newest copy, with the type that fits its headings");
+    assert.deepEqual(found(use("Residential House", 1, true)), ["Residential House 1", "Public Assets", "Public Assets"]);
+    assert.deepEqual(found(use("Public Assets", 1, false)), ["Public Assets 1", "", "V240301 report.pdf"], "a building: which type is not known");
+    assert.deepEqual(found(use("Public Assets", 1, undefined)), ["Public Assets 1", "Public Assets", "Public Assets"], "an older server does not tell");
+    const chosen = (kind, propertyType) => ({ kind, id: "x", jobNo: "", address: "", propertyType, detail: "" });
+    assert.deepEqual(P.otherTypeOfChoice(chosen("report", "Residential House"), "Public Assets"), { of: "a residential house", type: "Residential House" });
+    assert.deepEqual(P.otherTypeOfChoice(chosen("report", ""), "Public Assets"), { of: "a building", type: "" });
+    assert.deepEqual([P.otherTypeOfChoice(chosen("report", ""), "Apartment"), P.otherTypeOfChoice(chosen("report", "Apartment"), "Apartment"), P.otherTypeOfChoice(chosen("inspection", ""), "Public Assets"), P.otherTypeOfChoice(null, "Apartment")], [null, null, null, null]);
   });
   it("a date as a report prints it, without the day of the week", () => {
     assert.deepEqual(["Tuesday, 30 July 2024", "Wednesday 9 December 2026", "30 July 2024", null].map(P.plainDate), ["30 July 2024", "9 December 2026", "30 July 2024", ""]);

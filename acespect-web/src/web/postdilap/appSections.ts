@@ -16,7 +16,7 @@ export interface AppSection {
 const NOTES: AppSection = { key: "notes_defects", label: "Notes / Other" };
 const ELEVATIONS: AppSection = { key: "elevations", label: "Elevations", instances: ["front", "left", "rear", "right"] };
 const HOUSE = "Residential House";
-const PUBLIC_ASSETS = "Public Assets";
+export const PUBLIC_ASSETS = "Public Assets";
 
 const SECTIONS: Record<string, AppSection[]> = {
   [HOUSE]: [

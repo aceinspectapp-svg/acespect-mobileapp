@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { uploadDocument, uploadPhoto } from '../../lib/storage';
 import { signMediaLinks, stripMediaSignatures } from '../../lib/mediaLinks';
@@ -235,10 +235,19 @@ async function failStaleSplits(): Promise<void> {
   });
 }
 
+/**
+ * The prior reports brought in so far, for "It was done in this app, or uploaded before". `street`: the report itself is of public assets.
+ * Its `propertyType` is that of the new inspection it was prepared for, which can have been chosen by mistake.
+ */
 async function list() {
   await failStaleSplits();
   const rows = await prisma.baselineReport.findMany({ orderBy: { createdAt: 'desc' }, take: 200, select: { ...SUMMARY, _count: { select: { inspections: true } } } });
-  return rows.map(summary);
+  // By its headings, like `isSurveyPart` in appSections.ts; in the database, because the sections are too much to fetch for a list.
+  const streets = !rows.length ? [] : await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "baseline_reports" WHERE "id" IN (${Prisma.join(rows.map((r) => r.id))})
+    AND jsonb_path_exists("sections", '$[*].group ? (@ like_regex "^(PART [A-Z0-9]{1,2}([^A-Z0-9]|$)|PUBLIC ASSETS$)" flag "i")')`;
+  const street = new Set(streets.map((r) => r.id));
+  return rows.map((r) => ({ ...summary(r), street: street.has(r.id) }));
 }
 
 /** What has not been sent to an inspector yet: the "To prepare" lines of the admin's Inspections page. */

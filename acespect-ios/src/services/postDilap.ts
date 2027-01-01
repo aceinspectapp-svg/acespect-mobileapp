@@ -246,6 +246,7 @@ export function sectionStatus(section: BaselineSection, a: PostDilapAnswers | un
 
 const GROUNDS = ['Vegetation', 'Stored goods'];
 const WALLS = ['Vegetation', 'Appliances', 'Trailer', 'Caravan', 'Sheds', 'Stored goods'];
+const WORKS = ['Shelving', 'Bench', 'Equipment / machinery', 'Pallets', 'Stored goods', 'Appliances'];
 const PUBLIC = ['Overgrown grass', 'Parked vehicles', 'Stored goods', 'Vegetation'];
 /** The "Obscured by" buttons of the ordinary Dilapidation forms and what the templates name, by property type and area (`outside`: any other area outside). */
 const OBSCURED_BY: Record<string, Record<string, string[]>> = {
@@ -269,7 +270,8 @@ const OBSCURED_BY: Record<string, Record<string, string[]>> = {
     paving_paths: ['Vegetation', 'Parked cars', 'Stored goods'],
     elevations: WALLS,
     garage_carport_sheds: ['Shelving', 'Stored goods', 'Parked car/s', 'Parked vehicles'],
-    internal_areas: ['Shelving', 'Bench', 'Equipment / machinery', 'Pallets', 'Stored goods', 'Appliances'],
+    internal_areas: WORKS,
+    pool_spa: WORKS, // where this form has its offices and staff facilities
     outside: GROUNDS,
   },
   public_assets: { paving_paths: [...PUBLIC, 'Leaf litter'], outside: PUBLIC },

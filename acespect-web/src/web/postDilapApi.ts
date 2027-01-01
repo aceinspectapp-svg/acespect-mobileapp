@@ -28,6 +28,8 @@ export interface OriginalSummary {
   updatedAt: string;
   checkedAt: string | null;
   jobCount: number;
+  /** Of an uploaded report in the list of those brought in before: it is of public assets itself, whatever `propertyType` it was used for. */
+  street?: boolean;
 }
 
 export interface OriginalJob {
