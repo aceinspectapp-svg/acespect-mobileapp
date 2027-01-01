@@ -1,0 +1,121 @@
+# The words that tag the paragraphs of an uploaded prior report (post-dilapidation): the drop-down above each paragraph on the
+# "check the prior report" page.
+#
+# To add a word, write it on a line of its own under the right heading. It counts from the next report that is uploaded, without a
+# restart; reports already read keep their tags.
+#
+#  - The plain word also finds its usual endings: "crack" finds cracks, cracked and cracking.
+#  - Several words are found as they are written: "on a lean".
+#  - Capital letters make no difference. Lines that start with # are notes.
+#
+# How they are used: a paragraph that gives a condition ("in typical condition") is a general description. Otherwise it is a defect. Only the
+# first paragraph of a section is a general description as well, unless its first sentence names one of the defects below.
+# So a later paragraph that none of these words recognise stays a "Defect / item": nothing that may be a defect is missed.
+
+[Defect / item]
+crack
+gap
+chip
+scratch
+scuff
+dent
+hole
+pothole
+split
+broken
+missing
+loose
+leaning
+on a lean
+bowed
+bowing
+sagging
+bulging
+uneven
+displace
+displacement
+movement
+subsidence
+settlement
+separated
+separation
+detached
+rust
+corrosion
+corroded
+stain
+leak
+damp
+mould
+rot
+decay
+efflorescence
+flake
+peel
+blister
+spall
+crumble
+drummy
+worn
+abrasion
+erosion
+eroded
+deteriorate
+deterioration
+damage
+graffiti
+collapse
+bent
+warp
+buckle
+trip hazard
+tripping hazard
+out of alignment
+not closing
+not connected
+not fixed
+disconnected
+
+# "in typical condition", "Satisfactory condition with ...": the words that can stand before "condition".
+[General description: conditions]
+satisfactory
+typical
+good
+fair
+average
+poor
+aged
+new
+
+# Said without the word "condition".
+[General description: phrases]
+typical wear and tear
+typical weathering
+
+[Could not be inspected]
+could not be inspected
+could not be accessed
+could not be viewed
+could not be seen
+unable to be inspected
+unable to be accessed
+unable to be viewed
+not inspected
+not accessible at the time
+was not accessible
+were not accessible
+prevented access
+there was no access
+there is no access
+no access was
+no access could
+
+# "The most significant items are:". The website knows this list too (acespect-web/src/web/postdilap/wording.ts); its tests compare them.
+[Introduces the items under it]
+item
+defect
+crack
+damage
+observation
+following
+follows

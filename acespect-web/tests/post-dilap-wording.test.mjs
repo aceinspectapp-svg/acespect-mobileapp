@@ -4,6 +4,7 @@
 // The printed page is in post-dilap-report.test.mjs.
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createTestServer } from "./fixtures/vite-test-server.mjs";
@@ -98,6 +99,11 @@ describe("post-dilapidation wording", () => {
     const lead = "The most significant items are:";
     assert.deepEqual(w.introductionOf(`It is to 5 Smith St. and in fair condition. Cracks observed. ${lead}`), { words: "It is to 5 Smith St. and in fair condition. Cracks observed.", introduces: lead });
     assert.deepEqual(w.introductionOf(lead), { words: "", introduces: lead });
+    // The words it goes by are those of the server's list, which tags the paragraphs by them.
+    const read = (p) => readFileSync(resolve(webRoot, p), "utf8").replace(/\r\n/g, "\n");
+    const listed = read("../acespect-backend/config/post-dilapidation-words.txt").split("[Introduces the items under it]\n")[1].trim().split("\n").sort();
+    const own = /const INTRODUCTION = .*?\\b\(\?:([^)]*)\)\\b/.exec(read("src/web/postdilap/wording.ts"))[1].split("|").map((x) => x.replace("s?", "")).sort();
+    assert.deepEqual(own, listed);
     for (const text of ["It is in fair condition.", "Outside no. 7 the items are:", "The left side:"]) assert.deepEqual(w.introductionOf(text), { words: text, introduces: "" });
     const paths = { ...section, paragraphs: [
       para("p1", "overview", `The footpath is in fair condition. ${lead} Refer to Photographs 1 to 4.`), para("p2", "item", "At no. 7 there is a crack."),

@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
 import { finishSection, firstReportIn, MadeByThisApp, paragraphKind, parseReportDate, photoRefsIn, splitDilapidationPdf } from './pdfSplit';
 import { suggestAppSection } from './postDilapidation.service';
 import { publicAssetsReport, sampleReport, testReport } from './testFixtures';
@@ -102,6 +103,72 @@ describe('splitting an original dilapidation report', () => {
   it('does not guess at a report this app made itself: the inspection holds it exactly', async () => {
     const pdf = await testReport(({ page, body }) => { page(); body('Dilapidation Report'); }, { Title: 'ACE SPECT \u2014 Review Portal' });
     await assert.rejects(splitDilapidationPdf(pdf, store), (e) => e instanceof MadeByThisApp && /find the prior inspection itself/.test(e.message));
+  });
+});
+
+describe('the photos', () => {
+  /** A picture that shows which way is up: red and green above, blue and white below. */
+  const COLOURS = { red: [200, 30, 30], green: [30, 160, 30], blue: [30, 30, 200], white: [235, 235, 235] };
+  const upright = () => sharp(Buffer.from(Array.from({ length: 64 * 48 }, (_, i) => Object.values(COLOURS)[(i >= 64 * 24 ? 2 : 0) + (i % 64 >= 32 ? 1 : 0)]!).flat()), { raw: { width: 64, height: 48, channels: 3 } });
+  const corners = async (jpeg: Buffer) => {
+    const { data, info } = await sharp(jpeg).raw().toBuffer({ resolveWithObject: true });
+    const at = (x: number, y: number) => {
+      const o = (Math.floor(y * info.height) * info.width + Math.floor(x * info.width)) * info.channels;
+      const far = (c: number[]) => c.reduce((sum, v, i) => sum + Math.abs(v - data[o + i]!), 0);
+      return Object.entries(COLOURS).sort(([, a], [, b]) => far(a) - far(b))[0]![0];
+    };
+    return `${info.width}x${info.height} ${[at(0.25, 0.25), at(0.75, 0.25), at(0.25, 0.75), at(0.75, 0.75)].join(' ')}`;
+  };
+
+  it('are kept the way the report prints them, whichever way the PDF stores them', async () => {
+    // Every quarter turn, plain and mirrored: the stored picture lies the other way, and the page turns it back.
+    const ways = [0, 90, 180, 270].flatMap((turn) => [false, true].map((mirror) => ({ turn, mirror })));
+    const pictures = await Promise.all(ways.map(async ({ turn, mirror }) => sharp(await upright().rotate(360 - turn).png().toBuffer()).flop(mirror).jpeg({ quality: 95 }).toBuffer()));
+    const pdf = await testReport(({ doc, page, bold, body }) => {
+      const draw = (i: number, x: number, y: number) => {
+        const [w, h] = ways[i]!.turn % 180 ? [150, 200] : [200, 150];
+        doc.save().translate(x + 100, y + 75).rotate(ways[i]!.turn).scale(ways[i]!.mirror ? -1 : 1, 1).image(pictures[i]!, -w! / 2, -h! / 2, { width: w, height: h }).restore();
+      };
+      page();
+      page();
+      bold('SCOPE OF INSPECTION AND COMMENTS');
+      body('The scope is the site.');
+      page();
+      bold('EXTERNAL');
+      bold('Driveway');
+      body('It is in fair condition.');
+      ways.forEach((_, i) => draw(i, 72 + (i % 2) * 220, 150 + Math.floor(i / 2) * 152));
+      // A page that is stored on its side: what is on it is read all the same.
+      doc.addPage({ size: [842, 595], margin: 0 });
+      Object.assign(doc.page.dictionary.data, { Rotate: 90 });
+      doc.transform(0, -1, 1, 0, 0, 595);
+      doc.y = 100;
+      bold('Fences');
+      body('Typical condition.');
+      draw(4, 72, 150);
+      // A picture inside a drawing of its own, which has a place and a size of its own.
+      page();
+      bold('Paving');
+      body('Good condition.');
+      const inside = doc as unknown as { openImage: (b: Buffer) => { embed: (d: unknown) => void; obj: unknown }; page: { xobjects: Record<string, unknown> }; addContent: (s: string) => void };
+      const image = inside.openImage(pictures[4]!);
+      image.embed(doc);
+      const drawing = doc.ref({ Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 1, 1], Matrix: [-200, 0, 0, 150, 272, 200], Resources: { XObject: { P: image.obj } } });
+      drawing.end('/P Do');
+      inside.page.xobjects.Drawing = drawing;
+      inside.addContent('/Drawing Do');
+    });
+    const jpegs = new Map<string, Buffer>();
+    const { sections, photoCount } = await splitDilapidationPdf(pdf, async (jpeg, page) => {
+      const photo = await store(jpeg, page);
+      jpegs.set(photo.id, jpeg);
+      return photo;
+    });
+    assert.deepEqual(sections.map((s) => `${s.title}: ${s.paragraphs.map((p) => `${p.text} (${p.photos.length})`).join(' ')}`),
+      ['Driveway: It is in fair condition. (8)', 'Fences: Typical condition. (1)', 'Paving: Good condition. (1)']);
+    assert.equal(photoCount, 10);
+    const seen = await Promise.all(sections.flatMap((s) => s.paragraphs.flatMap((p) => p.photos)).map((p) => corners(jpegs.get(p.id)!)));
+    assert.deepEqual(seen, Array(10).fill('64x48 red green blue white'));
   });
 });
 

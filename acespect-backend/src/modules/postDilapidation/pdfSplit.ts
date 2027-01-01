@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import sharp from 'sharp';
 import type { BaselineMeta, BaselineParagraph, BaselineParagraphKind, BaselinePhoto, BaselineSection } from './types';
+import { givesCondition, namesDefect, tagWords } from './words';
 
 /**
  * Splits an original Houspect dilapidation report (a PDF made from Word) into sections -> paragraphs -> photos, by layout alone -- no AI:
@@ -57,7 +58,8 @@ export type StorePhoto = (jpeg: Buffer, page: number) => Promise<Omit<BaselinePh
 
 interface Seg { text: string; bold: boolean }
 interface Line { k: 'line'; y: number; top: number; x: number; right: number; text: string; bold: boolean; size: number; segs: Seg[]; heading?: boolean }
-interface Img { k: 'img'; objId: string; x: number; y: number; top: number; w: number; h: number }
+/** `mirror`, then `turn` (degrees clockwise): what makes the stored pixels look as they are printed. */
+interface Img { k: 'img'; objId: string; x: number; y: number; top: number; w: number; h: number; mirror: boolean; turn: number }
 type Item = Line | Img;
 
 /** The two groups other headings in capitals can stand in. */
@@ -67,15 +69,12 @@ const FLOOR = /^(?:ground|first|second|third|fourth|fifth|\d+(?:st|nd|rd|th)|upp
 const ELEVATION = /^(front|left|rear|right|back|side|north|south|east|west)\b[\w\s'-]*\belevation\b/i;
 const PHOTO_REFS = /Photo(?:graph)?s?\s+((?:\d{2,4}(?:\s*(?:to|-|–)\s*\d{2,4})?(?:\s*,\s*|\s+and\s+)?)+)/gi;
 const PHOTO_LINE = /^(?:please )?refer to photo/i;
-const NOT_INSPECTED = /could not be (?:inspected|accessed|viewed|seen)|unable to be (?:inspected|accessed|viewed)|prevented access|was not accessible|were not accessible|not accessible at the time|there (?:was|is) no access|no access (?:was|could)|not inspected/i;
-const OVERVIEW = /^(?:satisfactory|fair|poor|good|average)\b[^.]*\bcondition|\b(?:(?:is|are)|constructed of\b[^.]*?) in (?:a )?(?:satisfactory|fair|poor|good|average)\b[^.]*\bcondition/i;
-/** "The most significant items are:": a sentence that introduces the items under it. */
-const INTRODUCES_ITEMS = /(?:^|[.!?]["\u201d)]?\s+)[A-Z][^.!?]*\b(?:items?|defects?|cracks?|damages?|observations?|following|follows)\b[^.!?]*:$/;
 // "CONDITIONS FOR THE PROVISION OF THE REPORT", and "... AND SCOPE" since the Nov 2026 templates.
 const STOP_HEADINGS = /^(?:SCOPE|CONDITIONS FOR THE PROVISION OF THE REPORT\b.*|\d+\.\s*PURPOSE OF INSPECTION)$/i;
 /** Where a public assets survey starts and which way it goes: printed again as it is, with nothing to compare. */
 const SURVEY_WALK = /^(?:The following observations (?:commenced|proceeded)|The road \/ lane runs)\b/i;
 const PART = /^PART [A-Z0-9]{1,2}\b/i;
+const MADE_OF = /\b(?:constructed|made|built|consists?|comprises?|comprised) (?:of|from|out of)?/i;
 const FRONT_SCOPE = 'SCOPE OF INSPECTION AND COMMENTS';
 /** The lines above the picture of the site, under the scope: they are not part of it. */
 const SITE_PICTURE = /^(?:Image of\b|Site (?:image|map)\b|(?:Inspector )?mark[\s-]?up (?:of|by)\b|North is approximately\b)/i;
@@ -123,13 +122,22 @@ export function photoRefsIn(text: string): string[] {
   return [...text.matchAll(PHOTO_REFS)].map((m) => m[1]!.replace(/[\s,.]+$/, '').trim()).filter(Boolean);
 }
 
-export function paragraphKind(text: string, first: boolean): BaselineParagraphKind {
-  const introduction = INTRODUCES_ITEMS.exec(text)?.[0];
+/** Tells what a paragraph is by its words (config/post-dilapidation-words.txt). `first`: the first one of its section. */
+export function paragraphKind(text: string, first: boolean, words = tagWords()): BaselineParagraphKind {
+  const introduction = words.introduction.exec(text)?.[0];
   // An introduction with nothing before it says nothing that could have changed.
   if (SURVEY_WALK.test(text) || introduction === text) return 'info';
   // One that gives a condition was inspected, even where a part of it was not ("... wear and tear. Cabinet under stairs, not inspected.").
-  if (NOT_INSPECTED.test(text) && !OVERVIEW.test(text)) return 'not_inspected';
-  return first || introduction || OVERVIEW.test(text) ? 'overview' : 'item';
+  if (givesCondition(text, words)) return 'overview';
+  if (words.notInspected.test(text)) return 'not_inspected';
+  if (introduction) return 'overview';
+  if (first) {
+    // "Cracks to the left hand side fence." is a defect; "The fence is constructed of timber with some gaps." says what the section is about.
+    const opening = /^.*?[.!?](?=\s+[A-Z]|$)/.exec(text)?.[0] ?? text;
+    return namesDefect(opening, words) && !MADE_OF.test(opening) ? 'item' : 'overview';
+  }
+  // Whatever is not known to be a general description stays an item, so that no defect is missed.
+  return words.phrase.test(text) && !namesDefect(text, words) ? 'overview' : 'item';
 }
 
 /**
@@ -158,6 +166,19 @@ const mul = (a: number[], b: number[]): number[] => [
   a[2]! * b[0]! + a[3]! * b[2]!, a[2]! * b[1]! + a[3]! * b[3]!,
   a[4]! * b[0]! + a[5]! * b[2]! + b[4]!, a[4]! * b[1]! + a[5]! * b[3]! + b[5]!,
 ];
+
+/**
+ * Where a picture is printed, and how it is turned there. A PDF keeps a photo the way it came from the camera and turns it while drawing:
+ * one that stands upright on the page is often stored upside down, or lying on its side.
+ */
+function placed(matrix: number[]): Omit<Img, 'k' | 'objId'> {
+  const [a, b, c, d, e, f] = matrix as [number, number, number, number, number, number];
+  const y = f + Math.min(0, b) + Math.min(0, d);
+  const h = Math.abs(b) + Math.abs(d);
+  // To the nearest quarter: a photo put a little askew is kept straight.
+  const quarters = Math.round(Math.atan2(b, a) / (Math.PI / 2));
+  return { x: e + Math.min(0, a) + Math.min(0, c), y, top: y + h, w: Math.abs(a) + Math.abs(c), h, mirror: a * d < b * c, turn: ((4 - quarters) % 4) * 90 };
+}
 
 /** The report was made by this app: reading its PDF would only guess at what the app knows exactly. */
 export class MadeByThisApp extends Error {
@@ -203,6 +224,7 @@ export function finishSection(s: BaselineSection, opts: { keepKinds?: boolean } 
 }
 
 export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto): Promise<SplitResult> {
+  tagWords(); // a mistake in that file is told before any photo is stored
   const pdfjs = await loadPdfJs();
   const doc = await pdfjs.getDocument({ data: new Uint8Array(pdf), isEvalSupported: false, disableFontFace: true, useSystemFonts: false, verbosity: 0 }).promise;
   const cover: SplitCover & { ourReference?: string } = {};
@@ -246,9 +268,11 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
     if (/^ACE SPECT\b/i.test(String(about?.Title ?? ''))) throw new MadeByThisApp();
     for (let pageNo = 1; pageNo <= doc.numPages && !done; pageNo++) {
       const page = await doc.getPage(pageNo);
-      const [, , pageW, pageH] = page.view as number[];
-      const bodyTop = pageH! * 0.926;
-      const bodyBottom = pageH! * 0.107;
+      // The page as it is read, measured from its bottom left corner (a page can be stored turned, too).
+      const { width: pageW, height: pageH, transform } = page.getViewport({ scale: 1 });
+      const toPage = mul(transform, [1, 0, 0, -1, 0, pageH]);
+      const bodyTop = pageH * 0.926;
+      const bodyBottom = pageH * 0.107;
 
       // The operator list first: it is what loads the page's fonts (whose names say which text is bold) and photos.
       const ops = await page.getOperatorList();
@@ -258,9 +282,9 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
       const spans: { x: number; y: number; w: number; s: string; font: string; size: number }[] = [];
       for (const it of content.items) {
         if (!('str' in it) || !it.str) continue;
-        const y = it.transform[5] as number;
+        const [, , , size, x, y] = mul(it.transform as number[], toPage) as [number, number, number, number, number, number];
         if (y <= bodyBottom || y >= bodyTop) continue;
-        spans.push({ x: it.transform[4] as number, y, w: it.width, s: it.str, font: it.fontName, size: Math.abs(it.transform[3] as number) || it.height });
+        spans.push({ x, y, w: it.width, s: it.str, font: it.fontName, size: Math.abs(size) || it.height });
       }
       for (const font of new Set(spans.map((s) => s.font))) {
         const obj = await pdfObject<{ name?: string; bold?: boolean }>(page.commonObjs, font);
@@ -298,21 +322,21 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
       }
 
       // Photos, with where they are drawn (the page header logo and footer band are left out by position and size).
-      let ctm = [1, 0, 0, 1, 0, 0];
+      let ctm = toPage;
       const stack: number[][] = [];
       for (let i = 0; i < ops.fnArray.length; i++) {
         const fn = ops.fnArray[i];
         const args = ops.argsArray[i] as unknown[];
         if (fn === pdfjs.OPS.save) stack.push(ctm);
-        else if (fn === pdfjs.OPS.restore) ctm = stack.pop() ?? ctm;
+        else if (fn === pdfjs.OPS.restore || fn === pdfjs.OPS.paintFormXObjectEnd) ctm = stack.pop() ?? ctm;
         else if (fn === pdfjs.OPS.transform) ctm = mul(args as number[], ctm);
-        else if (fn === pdfjs.OPS.paintImageXObject) {
-          const w = Math.abs(ctm[0]!);
-          const h = Math.abs(ctm[3]!);
-          const x = ctm[4]!;
-          const y = ctm[3]! < 0 ? ctm[5]! + ctm[3]! : ctm[5]!;
-          if (w < 100 || h < 60 || y < bodyBottom - 5 || y + h > bodyTop + 5) continue;
-          items.push({ k: 'img', objId: String(args[0]), x, y, top: y + h, w, h });
+        else if (fn === pdfjs.OPS.paintFormXObjectBegin) {
+          stack.push(ctm);
+          if (args[0]) ctm = mul(args[0] as number[], ctm);
+        } else if (fn === pdfjs.OPS.paintImageXObject) {
+          const at = placed(ctm);
+          if (at.w < 100 || at.h < 60 || at.y < bodyBottom - 5 || at.top > bodyTop + 5) continue;
+          items.push({ k: 'img', objId: String(args[0]), ...at });
         }
       }
       // Reading order: top to bottom, then left to right (photos sit in rows of two).
@@ -359,7 +383,7 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
             }
           }
           const under = cur as BaselineSection | null;
-          if (prev?.k === 'line' && prev.heading && restOfHeading(prev, it, pageW!, !under && PART.test(group))) {
+          if (prev?.k === 'line' && prev.heading && restOfHeading(prev, it, pageW, !under && PART.test(group))) {
             if (under) under.title += ` ${t}`;
             else group += ` ${t.toUpperCase()}`;
             it.heading = true;
@@ -414,7 +438,7 @@ export async function splitDilapidationPdf(pdf: Buffer, storePhoto: StorePhoto):
           const sec = cur as BaselineSection | null;
           if (!ofSite && (!started || !sec)) continue;
           if (sec && !sec.pages.includes(pageNo)) sec.pages.push(pageNo);
-          const jpeg = await imageToJpeg(page, it.objId);
+          const jpeg = await imageToJpeg(page, it);
           if (!jpeg) continue;
           // The photo takes its place now; it is stored alongside the rest of the reading (a few at a time) and filled in when done.
           const photo: BaselinePhoto = { id: '', url: '', page: pageNo };
@@ -535,8 +559,8 @@ function setCover(cover: SplitCover & { ourReference?: string }, meta: BaselineM
 
 interface PdfImage { width: number; height: number; kind?: number; data?: Uint8ClampedArray | Uint8Array; bitmap?: unknown }
 
-/** The photo as JPEG: pdfjs hands back decoded pixels, which are encoded again at high quality. */
-async function imageToJpeg(page: { objs: PdfObjs; commonObjs: PdfObjs }, objId: string): Promise<Buffer | null> {
+/** The photo as JPEG, the way it is printed: pdfjs hands back decoded pixels, which are encoded again at high quality. */
+async function imageToJpeg(page: { objs: PdfObjs; commonObjs: PdfObjs }, { objId, mirror, turn }: Img): Promise<Buffer | null> {
   // An image used on more than one page is kept with the document (its id starts "g_"), not with the page.
   const img = await pdfObject<PdfImage>(objId.startsWith('g_') ? page.commonObjs : page.objs, objId, 20_000);
   if (!img?.data || !img.width || !img.height) return null;
@@ -544,6 +568,8 @@ async function imageToJpeg(page: { objs: PdfObjs; commonObjs: PdfObjs }, objId: 
   const channels = img.kind === 3 ? 4 : img.kind === 2 ? 3 : img.data.length / (img.width * img.height);
   if (channels !== 3 && channels !== 4) return null;
   return sharp(Buffer.from(img.data.buffer, img.data.byteOffset, img.data.byteLength), { raw: { width: img.width, height: img.height, channels } })
+    .flip(mirror) // (sharp mirrors before it turns, in whatever order they are asked for)
+    .rotate(turn)
     .jpeg({ quality: 90 })
     .toBuffer();
 }
