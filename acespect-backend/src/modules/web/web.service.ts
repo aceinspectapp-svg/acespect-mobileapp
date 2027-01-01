@@ -4,6 +4,7 @@ import { prisma } from '../../lib/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { audit, diffFields } from '../../lib/auditTrail';
 import { deletedAmong, lockInspection, withoutDeletedPhotos } from '../../lib/deletedPhotos';
+import { isOffice } from '../../lib/roles';
 import { photoIdsIn } from './photoEdit';
 import {
   restrictSerialized,
@@ -35,12 +36,13 @@ const SECTIONS_INCLUDE = {
 };
 
 /**
- * Which inspections a signed-in person may list. Admins: all. A reviewer: every one that has left draft -- their own, unassigned ones to
+ * Which inspections a signed-in person may list. The office: all (Client Services to see how far the ones they made have come, and to use one
+ * as the prior report of a post-dilapidation). A reviewer: every one that has left draft -- their own, unassigned ones to
  * take, and other reviewers' (those come back withheld, see `shape`). Everyone else (inspectors, and the QC roles that share this login)
  * only their own.
  */
 function scopeFor(user: { id: string; role: string }): Prisma.InspectionWhereInput {
-  if (user.role === 'ADMIN') return {};
+  if (isOffice(user.role)) return {};
   // ...and the ones it returned to their inspector (back to draft), so a reviewer can still find them while they are being corrected.
   if (user.role === 'REVIEWER') return { OR: [{ status: { not: 'DRAFT' } }, { returnedAt: { not: null } }] };
   // An inspector sees their own inspections (read-only while passed to someone else) and the ones passed to them with "Send to…".

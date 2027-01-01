@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { CATEGORY_STYLE, OUTCOME_STYLE, when, type AuditEvent, type VerifyResult } from "../auditApi";
+import { roleText } from "../roles";
 
 const mono: CSSProperties = { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: "11px", color: "#475569" };
 const label: CSSProperties = { fontSize: "11px", fontWeight: 600, color: "#94a3b8", letterSpacing: "0.04em", textTransform: "uppercase", marginBottom: "4px" };
@@ -61,7 +62,7 @@ export function AuditDetail({ e, showNetwork = true }: { e: AuditEvent; showNetw
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "14px" }}>
         <div>
           <div style={label}>Who</div>
-          {e.actor.name ?? "—"}{e.actor.role ? ` (${e.actor.role.toLowerCase()})` : ""}
+          {e.actor.name ?? "—"}{e.actor.role ? ` (${roleText(e.actor.role)})` : ""}
           <div style={mono}>{e.actor.id ?? "no account"}</div>
         </div>
         <div>

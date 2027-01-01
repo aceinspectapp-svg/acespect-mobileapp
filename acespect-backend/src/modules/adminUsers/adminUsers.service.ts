@@ -6,13 +6,17 @@ import { audit } from '../../lib/auditTrail';
 import { hashPassword } from '../../utils/password';
 import { clearAuthCache } from '../../middleware/auth';
 import { serializeUser } from '../web/web.serializers';
+import { roleLabel } from '../../lib/roles';
 
-/** What an Admin enters to create an inspector or reviewer who can sign in straight away. */
+/** The accounts that are made and deleted here: never an admin's. */
+const ROLES = ['INSPECTOR', 'REVIEWER', 'CLIENT_SERVICES'] as const;
+
+/** What an Admin enters to create someone who can sign in straight away. */
 export const createUserSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(200),
   email: z.string().trim().toLowerCase().email('A valid email is required'),
   password: z.string().min(12, 'Password must be at least 12 characters').max(128, 'Password is too long'),
-  role: z.enum(['INSPECTOR', 'REVIEWER']),
+  role: z.enum(ROLES),
   phone: z.string().trim().max(50).optional(),
   region: z.string().trim().max(200).optional(),
   licenseNumber: z.string().trim().max(100).optional(),
@@ -40,25 +44,26 @@ export async function createUser(input: CreateUserInput, createdById?: string) {
   await audit({
     category: 'admin', action: 'user.create', target: { type: 'User', id: row.id, label: row.email },
     after: { email: row.email, name: row.name, role: input.role },
-    message: `Account created for ${row.email} as ${input.role.toLowerCase()}`,
+    message: `Account created for ${row.email} as ${roleLabel(input.role).toLowerCase()}`,
   });
   return serializeUser(row);
 }
 
 /**
- * Permanently removes an inspector or reviewer account that has no history. An Admin account can never be deleted here. Anyone with inspections,
- * reviews or a QC role is kept and is switched off instead (Admin -> Users): deleting a reviewer would otherwise blank the reviewer on every
- * inspection they handled, and deleting a QC private inspector would quietly remove them from their client.
+ * Permanently removes an account that has no history. An Admin account can never be deleted here. Anyone with inspections (done, reviewed or made
+ * for an inspector) or a QC role is kept and is switched off instead (Admin -> Users): deleting a reviewer would otherwise blank the reviewer on
+ * every inspection they handled, and deleting a QC private inspector would quietly remove them from their client.
  */
 export async function deleteUser(id: string) {
   const user = await prisma.user.findUnique({ where: { id }, select: { id: true, email: true, name: true, role: true } });
   if (!user) throw ApiError.notFound('User not found');
-  if (user.role !== 'INSPECTOR' && user.role !== 'REVIEWER') throw ApiError.forbidden('Only inspector and reviewer accounts can be deleted');
+  if (!(ROLES as readonly string[]).includes(user.role)) throw ApiError.forbidden('Only inspector, reviewer and Client Services accounts can be deleted');
   const who = user.name ?? user.email;
   if ((await prisma.qcMembership.count({ where: { userId: id } })) > 0) {
     throw new ApiError(409, `${who} also holds a role in a QC client, so they are managed on the QC People page.`, 'QC_MANAGED');
   }
-  const history = (await prisma.inspection.count({ where: { OR: [{ inspectorId: id }, { reviewerId: id }] } })) + (await prisma.reviewDecision.count({ where: { reviewerId: id } }));
+  const history = (await prisma.inspection.count({ where: { OR: [{ inspectorId: id }, { reviewerId: id }, { preparedById: id }] } })) + (await prisma.reviewDecision.count({ where: { reviewerId: id } }))
+    + (await prisma.baselineReport.count({ where: { createdById: id } })) + (await prisma.previousStageReport.count({ where: { createdById: id } }));
   const hasRecords = () => ApiError.conflict(`${who} has inspections or other records, so the account cannot be deleted. Switch it off instead: they lose access and their history stays.`, 'USER_HAS_RECORDS');
   if (history > 0) throw hasRecords();
   try {

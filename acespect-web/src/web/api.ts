@@ -14,6 +14,7 @@ import type {
 } from "./qcTypes";
 import type { QcSpecPayload } from "./qcSpec";
 import type { OfficeDetails, OfficeKind } from "./officeJobs";
+import { homeOf } from "./roles";
 
 /** How a photo prints: the standard grid, or alone on its own row at the page's width. */
 export type PhotoPrintSize = "standard" | "large";
@@ -100,7 +101,7 @@ export function setActiveClientId(id: string | null) {
 export function homeFor(user: AuthUser): string {
   if (user.role === "admin") return "/admin/dashboard";
   if (user.memberships && user.memberships.length > 0) return "/qc";
-  return `/${user.role}/dashboard`;
+  return homeOf(user.role);
 }
 
 export function getToken(): string | null {
@@ -128,8 +129,8 @@ export function setRefreshToken(t: string | null) {
 }
 
 export function mapRole(r: string): Role {
-  const x = (r || "").toLowerCase();
-  return x === "admin" ? "admin" : x === "reviewer" ? "reviewer" : "inspector";
+  const x = (r || "").toLowerCase().replace("_", "-");
+  return x === "admin" || x === "reviewer" || x === "client-services" ? x : "inspector";
 }
 
 export interface ApiError extends Error {

@@ -5,6 +5,7 @@ import type { OfficeDetails, OfficeKind } from "./officeJobs";
 import { postDilapApi } from "./postDilapApi";
 import { preparingLine } from "./preparing";
 import { composePhoneSections, saveComposedSections } from "./recomposeText";
+import { isOffice } from "./roles";
 
 interface AppData {
   currentUser: AuthUser | null;
@@ -201,9 +202,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     if (us) setUsers(us);
   }, [loadInspections]);
 
-  /** What is being prepared: admins only (nobody else is asked for it, or told of it). What is shown stays if the request fails. */
+  /** What is being prepared: the office only (nobody else is asked for it, or told of it). What is shown stays if the request fails. */
   const loadPreparing = useCallback(async (role: string | undefined) => {
-    if (role !== "admin") return setPreparing((shown) => (shown.length ? [] : shown));
+    if (!isOffice(role)) return setPreparing((shown) => (shown.length ? [] : shown));
     await postDilapApi.preparing().then((rows) => setPreparing(rows.map(preparingLine)), () => undefined);
   }, []);
   const role = currentUser?.role;

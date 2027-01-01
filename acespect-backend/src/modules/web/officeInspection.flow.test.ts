@@ -1,5 +1,5 @@
 /**
- * "New inspection" on the admin's Inspections page, through the real app (routes, sign-in, roles, Prisma, audit trail, mail outbox) against
+ * "New inspection" on the office's Inspections page, through the real app (routes, sign-in, roles, Prisma, audit trail, mail outbox) against
  * a real local PostgreSQL database: the office makes a job and sends it to an inspector, changes or cancels it until they open it, and the
  * inspector carries on with it on the phone or the website. Skipped unless TEST_DATABASE_URL points at a scratch database that has had
  * `prisma migrate deploy` run on it. It makes its own users and inspections and removes them afterwards.
@@ -25,7 +25,7 @@ test('the office makes an inspection and sends it to an inspector', { skip: url 
   const { drainAudit } = await import('../../lib/auditTrail');
 
   const tag = `oj${Date.now()}`;
-  const roles = { admin: 'ADMIN', rev: 'REVIEWER', a: 'INSPECTOR', b: 'INSPECTOR', off: 'INSPECTOR', qc: 'INSPECTOR' } as const;
+  const roles = { admin: 'ADMIN', cs: 'CLIENT_SERVICES', rev: 'REVIEWER', a: 'INSPECTOR', b: 'INSPECTOR', off: 'INSPECTOR', qc: 'INSPECTOR' } as const;
   type Who = keyof typeof roles;
   const u = Object.fromEntries(await Promise.all(Object.entries(roles).map(async ([k, role]) => [k, await prisma.user.create({
     data: { email: `${tag}-${k}@example.test`, name: `${tag} ${k}`, role, houspectAccess: k !== 'qc', isActive: k !== 'off' },
@@ -65,7 +65,7 @@ test('the office makes an inspection and sends it to an inspector', { skip: url 
   const section = (over: Json = {}) => ({ key: 'driveway', name: 'Driveway', icon: '', order: 2, status: 'complete', reportText: 'Driveway text', fields: {}, answers: { condition: 'good' }, photos: [], damages: [], ...over });
 
   try {
-    await t.test('only an admin can', async () => {
+    await t.test('only the office can', async () => {
       for (const who of ['rev', 'a'] as const) assert.equal((await call(who, 'POST', '/web/inspections', job())).status, 403, who);
       assert.equal(await prisma.inspection.count({ where: { client: `${tag} client` } }), 0, 'nothing was made');
       const made = await make();
@@ -74,6 +74,65 @@ test('the office makes an inspection and sends it to an inspector', { skip: url 
         assert.equal((await cancel(made.id, who)).status, 403, who);
       }
       assert.equal((await row(made.id))!.client, `${tag} client`);
+    });
+
+    await t.test('Client Services makes, changes and cancels them like an admin', async () => {
+      outbox.length = 0;
+      const sent = await call('cs', 'POST', '/web/inspections', job({ typeId: 'construction_stage', stageId: 'slab', jobNo: '990005' }));
+      assert.equal(sent.status, 201, JSON.stringify(sent.body));
+      const made = sent.body.inspection as Json;
+      assert.deepEqual([made.jobNo, made.officeJob.byId, (await row(made.id))!.preparedById], ['V990005', u.cs.id, u.cs.id]);
+      assert.ok(lastMail().text.includes(`${tag} cs has sent you a new inspection`), lastMail().text);
+      // Theirs, an admin's and an inspector's own are all in their list; an admin changes theirs and the other way round.
+      const own = await prisma.inspection.create({ data: { inspectorId: u.a.id, client: `${tag} client`, status: 'APPROVED', jobNo: 'V990006' } });
+      const byAdmin = await make({ jobNo: '990007' });
+      for (const id of [made.id, own.id, byAdmin.id]) assert.ok(await listed('cs', id), id);
+      assert.equal((await change(byAdmin.id, { jobNo: '990007', client: 'Changed by Client Services' }, 'cs')).status, 200);
+      assert.equal((await change(made.id, { jobNo: '990005', client: 'Changed by the admin' })).status, 200);
+      assert.equal((await cancel(byAdmin.id, 'cs')).status, 200);
+      // One of the app's own inspections can be the prior report of a post-dilapidation: it is read in full for that.
+      assert.equal((await call('cs', 'GET', `/web/inspections/${own.id}`)).status, 200);
+      // The newest published forms, not the ones an inspector once accepted: the wording of a report and the start of a job number come from them.
+      const form = { inspectionType: 'dilapidation', propertyType: 'residential_house', sectionKey: `${tag}-form` };
+      const publish = (version: number) => prisma.inspectionTemplate.create({ data: { ...form, name: 'Test only', version, status: 'PUBLISHED', fields: [], createdById: u.admin.id } });
+      const version = async (who: Who) => (await call(who, 'GET', `/templates/active/dilapidation/residential_house/${form.sectionKey}`)).body.template.version as number;
+      await publish(1);
+      assert.deepEqual([await version('cs'), await version('a')], [1, 1]);
+      await publish(2);
+      assert.deepEqual([await version('cs'), await version('a')], [2, 1]);
+      await prisma.templateAcceptance.deleteMany({ where: { sectionKey: form.sectionKey } });
+      await prisma.inspectionTemplate.deleteMany({ where: form });
+      // The people a job can be given to, and who printed reports name: as a reviewer gets them, without sign-in details.
+      const people = (await call('cs', 'GET', '/web/users')).body.users as Json[];
+      assert.ok(people.some((p) => p.id === u.a.id) && people.every((p) => !('lastSignInAt' in p)));
+      assert.ok(((await call('cs', 'GET', '/review/inspectors')).body.inspectors as Json[]).some((p) => p.id === u.a.id));
+      await prisma.inspection.delete({ where: { id: own.id } });
+    });
+
+    await t.test('and reaches nothing else of the website: no reviewing, no assigning, no users, no templates', async () => {
+      const { webRouter } = await import('./web.routes');
+      const { adminUsersRouter } = await import('../adminUsers/adminUsers.routes');
+      const { reviewRouter } = await import('../review/review.routes');
+      const { auditRouter } = await import('../audit/audit.routes');
+      const id = '00000000-0000-4000-8000-000000000000';
+      const routesOf = (prefix: string, router: unknown) => (router as { stack: { route?: { path: string; methods: Record<string, boolean> } }[] }).stack
+        .flatMap((l) => (l.route ? Object.keys(l.route.methods).map((m) => `${m.toUpperCase()} ${prefix}${l.route!.path}`) : []));
+      const all = [...routesOf('/web', webRouter), ...routesOf('/admin/users', adminUsersRouter), ...routesOf('/review', reviewRouter)];
+      const allowed = new Set([
+        'GET /web/users', 'GET /web/inspections', 'POST /web/inspections', 'PATCH /web/inspections/:id/office-job', 'DELETE /web/inspections/:id/office-job',
+        'GET /web/inspections/:id', 'GET /web/inspections/:id/original-report', 'GET /web/inspections/:id/previous-stage', 'GET /review/jobs/:id', 'GET /review/inspectors',
+      ]);
+      assert.ok(all.length > 50 && [...allowed].every((r) => all.includes(r)), all.join('\n'));
+      const reached: string[] = [];
+      for (const r of all) {
+        const [method, path] = r.split(' ') as [string, string];
+        if ((await call('cs', method, path.replace(/:\w+/g, id), method === 'GET' ? undefined : {})).status !== 403) reached.push(r);
+      }
+      assert.deepEqual(reached.sort(), [...allowed].sort());
+      const admins = routesOf('/audit', auditRouter).filter((r) => /export|report|verify/.test(r));
+      assert.ok(admins.length);
+      for (const r of admins) assert.equal((await call('cs', r.split(' ')[0]!, r.split(' ')[1]!.replace(/:\w+/g, id), r.startsWith('GET') ? undefined : {})).status, 403, r);
+      for (const path of ['/templates', `/templates/${id}`]) assert.equal((await call('cs', 'GET', path)).status, 403, path);
     });
 
     await t.test('every type and property type, with Job Information filled in and nothing else', async () => {
@@ -386,7 +445,7 @@ test('the office makes an inspection and sends it to an inspector', { skip: url 
     await (await import('../../lib/queue')).stopQueue().catch(() => undefined);
     const people = Object.values(u).map((x) => x.id);
     const made = (await prisma.inspection.findMany({ where: { inspectorId: { in: people } }, select: { id: true } })).map((i) => i.id);
-    await prisma.previousStageReport.deleteMany({ where: { createdById: u.admin.id } });
+    await prisma.previousStageReport.deleteMany({ where: { createdById: { in: [u.admin.id, u.cs.id] } } });
     await prisma.reviewJob.deleteMany({ where: { inspectionId: { in: made } } });
     await prisma.inspection.deleteMany({ where: { id: { in: made } } });
     await drainAudit();

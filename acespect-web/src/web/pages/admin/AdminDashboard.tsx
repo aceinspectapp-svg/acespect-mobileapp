@@ -12,6 +12,7 @@ const ROLE_BADGE: Record<string, { label: string; color: string; bg: string }> =
   inspector: { label: "Inspector", color: "#16a34a", bg: "#dcfce7" },
   reviewer:  { label: "Reviewer",  color: "#2563eb", bg: "#eff6ff" },
   admin:     { label: "Admin",     color: "#7c3aed", bg: "#f5f3ff" },
+  "client-services": { label: "Client Services", color: "#0f766e", bg: "#ccfbf1" },
 };
 
 /** The look of each count at the top (its label and meaning come from ADMIN_TABS, the same as the Inspections page's tabs). */

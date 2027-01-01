@@ -20,7 +20,7 @@ import {
  * have to be approved later, and would let the phone submit an inspection nobody has done. The inspector finds it with their unfinished
  * inspections on the phone, or in My Inspections on the website, and carries on with it like any other.
  *
- * Until its inspector has opened it (inspections/officeOpened.ts), an admin can change the details and what kind of inspection it is, give it
+ * Until its inspector has opened it (inspections/officeOpened.ts), the office can change the details and what kind of inspection it is, give it
  * to another inspector or cancel it. After that it is refused, so nothing the inspector has done can be lost or changed under them.
  */
 

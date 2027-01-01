@@ -36,7 +36,11 @@ const { InspectorDashboard } = await server.ssrLoadModule("/src/web/pages/inspec
 const { ChangeOfficeJobDialog } = await server.ssrLoadModule("/src/web/components/ChangeOfficeJobDialog.tsx");
 const { JobDetailsFields, JobNumberField, SameNumberNote } = await server.ssrLoadModule("/src/web/components/OfficeJobFields.tsx");
 const { labelOf } = await server.ssrLoadModule("/src/web/auditApi.ts");
-const { api } = await server.ssrLoadModule("/src/web/api.ts");
+const { api, homeFor, mapRole } = await server.ssrLoadModule("/src/web/api.ts");
+const { isOffice, roleText } = await server.ssrLoadModule("/src/web/roles.ts");
+const { reviewPagePath } = await server.ssrLoadModule("/src/web/reportPage.ts");
+const { AdminUsers } = await server.ssrLoadModule("/src/web/pages/admin/AdminUsers.tsx");
+const { AdminCreateUser } = await server.ssrLoadModule("/src/web/pages/admin/AdminCreateUser.tsx");
 const { previousStageApi } = await server.ssrLoadModule("/src/web/previousStageApi.ts");
 const backend = (p) => server.ssrLoadModule(resolve(webRoot, "../acespect-backend/src", p).replaceAll("\\", "/"));
 const S = await backend("modules/web/officeInspection.rules.ts");
@@ -210,6 +214,58 @@ describe("in the lists", () => {
   });
   it("what was done has a name in the audit log", () => {
     for (const action of ["office_create", "office_change", "office_cancel"]) assert.match(labelOf({ action: `inspection.${action}` }), /^New inspection (sent to an inspector|changed by the office|cancelled by the office)$/);
+  });
+});
+
+describe("Client Services", () => {
+  const office = { id: "c1", name: "Cara Services", role: "client-services" };
+  const as = (user, draw) => {
+    const before = globalThis.__officeInspection.currentUser;
+    globalThis.__officeInspection.currentUser = user;
+    try { return draw(); } finally { globalThis.__officeInspection.currentUser = before; }
+  };
+  it("is a role of its own, whose first page is the list of inspections", () => {
+    assert.deepEqual(["CLIENT_SERVICES", "client-services", "ADMIN", "REVIEWER", "INSPECTOR", "CLIENT", "FIELD_USER", ""].map(mapRole), ["client-services", "client-services", "admin", "reviewer", "inspector", "inspector", "inspector", "inspector"]);
+    assert.deepEqual(["client-services", "admin", "reviewer", "inspector"].map((role) => homeFor({ role })), ["/admin/inspections", "/admin/dashboard", "/reviewer/dashboard", "/inspector/dashboard"]);
+    assert.equal(reviewPagePath("client-services", "i1"), "/admin/inspections", "there is no review page for them");
+    assert.deepEqual(["admin", "client-services", "reviewer", "inspector", undefined].map(isOffice), [true, true, false, false, false]);
+    assert.equal(roleText("CLIENT_SERVICES"), "client services");
+  });
+  it("reaches the pages for making and preparing inspections, and none of the others", () => {
+    const groups = Object.fromEntries(src("src/App.tsx").split("<Route element={<").slice(1).map((g) => [g.slice(0, g.indexOf(" />")), [...g.slice(0, g.indexOf("</Route>")).matchAll(/path="([^"]+)"/g)].map((m) => m[1])]));
+    assert.deepEqual(groups["Protected role={OFFICE_ROLES}"], ["/admin/inspections", "/admin/inspections/prior-report/:id", "/admin/inspections/prior-report/:id/pdf", "/admin/post-dilapidation", "/admin/post-dilapidation/:id", "/admin/previous-stage", "/admin/previous-stage/:id"]);
+    for (const p of ["/admin/dashboard", "/admin/inspections/:id", "/admin/users", "/admin/create-user", "/admin/templates", "/admin/audit", "/admin/troubleshoot"]) assert.ok(groups['Protected role="admin"'].includes(p), p);
+    const layout = src("src/web/components/WebLayout.tsx");
+    const menu = layout.slice(layout.indexOf('"client-services": ['), layout.indexOf("],", layout.indexOf('"client-services": [')));
+    assert.deepEqual([...menu.matchAll(/to: "([^"]+)"/g)].map((m) => m[1]), ["/admin/inspections", "/admin/previous-stage"]);
+  });
+  it("makes and changes inspections in the list; only an admin opens and assigns them", () => {
+    const post = inspection({ id: "i5", jobNo: "VIC-5", type: "Dilapidation", priorReport: { id: "p1", jobNo: "V240301", dateText: null } });
+    const waiting = { ...inspection({ id: "p2", jobNo: "VIC-6", type: "Dilapidation" }), preparing: "draft" };
+    globalThis.__officeInspection.inspections = [inspection({ officeJob: { byId: "c1", notStarted: true, dateSet: true, stageId: null } }), inspection({ id: "i4", jobNo: "VIC-4", status: "submitted" }), post];
+    globalThis.__officeInspection.preparing = [waiting];
+    const draw = () => {
+      const page = html(createElement(AdminInspections));
+      const lines = [...page.matchAll(/<tr([^>]*)>(.*?)<\/tr>/g)].slice(1).map((m) => [words(m[2]).split(" ").find((w) => w.startsWith("VIC-")), /title="View"/.test(m[2]), /data-change-job/.test(m[2]), /cursor:pointer/.test(m[1]), /Assign/.test(words(m[2]).replace("Unassigned", ""))]);
+      return { page, lines: Object.fromEntries(lines.map(([jobNo, ...rest]) => [jobNo, rest])) };
+    };
+    const admin = draw();
+    const services = as(office, draw);
+    assert.match(services.page, /data-new-inspection=""/);
+    assert.ok(services.page.includes('href="/admin/inspections/prior-report/p1"'), "the prior report of one that was sent");
+    //                                         View   Change  the line opens  Assign
+    assert.deepEqual(admin.lines, { "VIC-6": [true, false, true, false], "VIC-261204": [true, true, true, false], "VIC-4": [true, false, true, true], "VIC-5": [true, true, true, false] });
+    assert.deepEqual(services.lines, { "VIC-6": [true, false, true, false], "VIC-261204": [false, true, false, false], "VIC-4": [false, false, false, false], "VIC-5": [false, true, false, false] });
+    globalThis.__officeInspection.preparing = [];
+  });
+  it("is given by an admin, on both pages that add people", () => {
+    const users = globalThis.__officeInspection.users;
+    globalThis.__officeInspection.users = [...users, { ...office, email: "cara@example.test", avatar: "CS", status: "active" }];
+    const page = words(html(createElement(AdminUsers)));
+    globalThis.__officeInspection.users = users;
+    assert.match(page, /All Inspector Reviewer Client Services Admin/, "a filter of its own");
+    assert.match(page, /Cara Services cara@example\.test Client Services Active/);
+    assert.match(html(createElement(AdminCreateUser)), /<option value="CLIENT_SERVICES">Client Services<\/option>/);
   });
 });
 

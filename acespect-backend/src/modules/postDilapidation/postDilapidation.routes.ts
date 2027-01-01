@@ -3,15 +3,17 @@ import multer from 'multer';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import { ApiError } from '../../utils/ApiError';
+import { OFFICE_ROLES } from '../../lib/roles';
 import { postDilapidationController as c } from './postDilapidation.controller';
 import { baselineUpdateSchema, changeJobSchema, createJobSchema, fromInspectionSchema, fromReportSchema } from './postDilapidation.schemas';
 
 /**
- * Preparing a post-dilapidation: its prior report and sending it to an inspector. ADMINS ONLY (the client's decision, 29 Dec 2026). The
- * inspector reads the prior report through GET /inspections/:id/baseline-report, a reviewer through GET /web/inspections/:id/original-report.
+ * Preparing a post-dilapidation: its prior report and sending it to an inspector. For the office only: admins and Client Services, the two
+ * roles that make inspections. The inspector reads the prior report through GET /inspections/:id/baseline-report, a reviewer through
+ * GET /web/inspections/:id/original-report.
  */
 const router = Router();
-const office = requireRole('ADMIN');
+const office = requireRole(...OFFICE_ROLES);
 // Original reports are long (80+ pages, hundreds of photos).
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 120 * 1024 * 1024, files: 1, fields: 5 } });
 const uploadPicture = multer({ storage: multer.memoryStorage(), limits: { fileSize: 40 * 1024 * 1024, files: 1, fields: 5 } });

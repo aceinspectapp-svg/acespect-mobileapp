@@ -3,6 +3,7 @@ import { reviewController } from './review.controller';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import { decisionSchema, createPostDilapidationSchema } from './review.schemas';
+import { STAFF_ROLES } from '../../lib/roles';
 
 const router = Router();
 
@@ -11,7 +12,7 @@ router.get('/jobs/:id', requireAuth, reviewController.getJob);
 
 // Reviewer dashboard — gated to REVIEWER / ADMIN.
 const reviewers = requireRole('REVIEWER', 'ADMIN');
-router.get('/inspectors', requireAuth, reviewers, reviewController.listInspectors);
+router.get('/inspectors', requireAuth, requireRole(...STAFF_ROLES), reviewController.listInspectors);
 router.get('/inspections', requireAuth, reviewers, reviewController.listInspections);
 router.get('/inspections/:id', requireAuth, reviewers, reviewController.getInspectionDetail);
 router.post(

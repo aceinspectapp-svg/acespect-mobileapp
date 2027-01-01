@@ -134,15 +134,17 @@ export const userUpdateSchema = z.object({
 export const assignSchema = z.object({ reviewerId: z.string().uuid().optional() });
 export const transferRespondSchema = z.object({ accept: z.boolean() });
 
+/** The roles of Admin -> Users, as the website calls them. */
+const webRole = z.enum(['inspector', 'reviewer', 'admin', 'client-services']);
 export const createUserSchema = z.object({
   name: z.string().trim().min(1, 'Enter their name').max(200),
   email: z.string().trim().toLowerCase().email('Enter a valid email address'),
-  role: z.enum(['inspector', 'reviewer', 'admin']),
+  role: webRole,
   phone: z.string().trim().max(50).optional(),
   region: z.string().trim().max(200).optional(),
   licenseNumber: z.string().trim().max(100).optional(),
 });
-export const changeRoleSchema = z.object({ role: z.enum(['inspector', 'reviewer', 'admin']), reassignToId: z.string().uuid().nullable().optional() });
+export const changeRoleSchema = z.object({ role: webRole, reassignToId: z.string().uuid().nullable().optional() });
 export const houspectAccessSchema = z.object({ enabled: z.boolean() });
 export const deactivateUserSchema = z.object({ reason: z.string().trim().max(300).optional(), reassignToId: z.string().uuid().nullable().optional() });
 

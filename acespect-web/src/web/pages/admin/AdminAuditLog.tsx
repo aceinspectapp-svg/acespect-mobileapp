@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { ChevronDown, ChevronUp, Download, RefreshCw, ShieldCheck } from "lucide-react";
 import { PageShell, TableCard, GhostBtn } from "../../components/WebLayout";
 import { AuditDetail, CategoryPill, OutcomePill, VerifyBanner } from "../../components/AuditParts";
+import { roleText } from "../../roles";
 import { auditApi, dotColor, downloadAuditFile, EXIT_ACTIONS, extraMessage, labelOf, when, type AuditEvent, type AuditFilters, type AuditHealth, type VerifyResult } from "../../auditApi";
 
 const PRESETS: { label: string; filters: AuditFilters }[] = [
@@ -168,7 +169,7 @@ export function AdminAuditLog() {
                   <strong>{labelOf(e)}</strong>
                   {extraMessage(e) && <div style={{ fontSize: "12px", color: "#64748b", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{extraMessage(e)}</div>}
                 </td>
-                <td style={{ padding: "10px 12px", fontSize: "12px", color: "#374151" }}>{e.actor.name ?? "System"}<div style={{ color: "#94a3b8" }}>{e.actor.role?.toLowerCase() ?? ""}</div></td>
+                <td style={{ padding: "10px 12px", fontSize: "12px", color: "#374151" }}>{e.actor.name ?? "System"}<div style={{ color: "#94a3b8" }}>{roleText(e.actor.role)}</div></td>
                 <td style={{ padding: "10px 12px", fontSize: "12px" }}><CategoryPill category={e.category} /><div style={{ color: "#94a3b8", marginTop: "2px" }}>{[e.client.version && `v${e.client.version}`, e.client.device].filter(Boolean).join(" · ")}</div></td>
                 <td style={{ padding: "10px 12px", fontSize: "12px" }}>{e.jobNo ?? "—"}</td>
                 <td style={{ padding: "10px 12px" }}><OutcomePill outcome={e.outcome} /></td>

@@ -4,7 +4,7 @@
  * are kept in the database (no storage configured). It creates its own users and inspection, tagged by a unique suffix.
  *
  *  - The "Previous stage report" routes (upload, check, edit, reorder, move photos, mark checked, unlink, delete, client issues) are
- *    ADMIN ONLY: reviewers, inspectors and everyone else get 403.
+ *    for the office only, admins and Client Services: reviewers, inspectors and everyone else get 403.
  *  - The inspector's own routes (lookup, "is this your job?") and the viewer route the review page reads are not office routes: the
  *    inspector links it, and the inspection's reviewer still sees it there.
  */
@@ -16,7 +16,7 @@ import type { Server } from 'node:http';
 
 const url = process.env.TEST_DATABASE_URL;
 
-test('the Previous stage report routes are admin only; the inspector and the reviewer keep their own views', { skip: url ? false : 'set TEST_DATABASE_URL to run' }, async () => {
+test('the Previous stage report routes are for the office only; the inspector and the reviewer keep their own views', { skip: url ? false : 'set TEST_DATABASE_URL to run' }, async () => {
   if (!/^postgres(ql)?:\/\/([^@/]*@)?(localhost|127\.0\.0\.1)[:/]/.test(url!)) throw new Error('TEST_DATABASE_URL must be a local database');
   process.env.DATABASE_URL = url;
   process.env.JWT_ACCESS_SECRET ||= 'x'.repeat(32);
@@ -30,7 +30,7 @@ test('the Previous stage report routes are admin only; the inspector and the rev
   const { drainAudit } = await import('../../lib/auditTrail');
 
   const tag = `ps${Date.now()}`;
-  const roles = ['ADMIN', 'REVIEWER', 'INSPECTOR', 'CLIENT', 'FIELD_USER'] as const;
+  const roles = ['ADMIN', 'CLIENT_SERVICES', 'REVIEWER', 'INSPECTOR', 'CLIENT', 'FIELD_USER'] as const;
   type Role = (typeof roles)[number];
   const users = Object.fromEntries(await Promise.all(roles.map(async (role) => [role, await prisma.user.create({ data: { email: `${tag}-${role.toLowerCase()}@example.test`, name: `${tag} ${role}`, role, passwordHash: 'x' } })])));
   const inspection = await prisma.inspection.create({ data: { inspectorId: users.INSPECTOR.id, reviewerId: users.REVIEWER.id, inspectionType: 'Construction Stage', propertyType: 'Residential House', jobNo: `vic ${tag}`, status: 'IN_REVIEW' } });
@@ -65,7 +65,7 @@ test('the Previous stage report routes are admin only; the inspector and the rev
     }
     assert.equal(report.status, 'draft');
 
-    // Every office route, as every role that is not an admin: 403, and nothing changes.
+    // Every office route, as every role that is not the office: 403, and nothing changes.
     const otherId = randomUUID();
     const officeRoutes: [string, string, () => Promise<unknown>][] = [
       ['GET', '/previous-stage/reports', async () => undefined],
@@ -89,6 +89,14 @@ test('the Previous stage report routes are admin only; the inspector and the rev
     assert.equal(unchanged.status, 'draft');
     assert.equal(unchanged.version, report.version);
     assert.equal(await prisma.previousStageReport.count({ where: { target: 'fixing', createdAt: { gte: unchanged.createdAt } } }), 0);
+
+    // Client Services can do all of it, as the admin does.
+    for (const [method, path, body] of officeRoutes) {
+      if (method !== 'GET' && path.includes(id)) continue; // the admin's own steps below
+      const r = await call('CLIENT_SERVICES', method, path, await body());
+      assert.equal(r.status, path.includes(otherId) ? 404 : path.endsWith('/reports') && method === 'POST' ? 202 : 200, `${method} ${path}: ${r.status}`);
+      if (r.status === 202) created.push(((await r.json()) as { report: { id: string } }).report.id);
+    }
 
     // The admin can do all of it.
     assert.equal((await call('ADMIN', 'GET', '/previous-stage/reports')).status, 200);

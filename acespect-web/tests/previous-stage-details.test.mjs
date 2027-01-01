@@ -190,7 +190,7 @@ describe("Previous stage details: the copies on the phones are the same file", (
   });
 });
 
-describe("Previous stage details: the office page is admin only", () => {
+describe("Previous stage details: the page is for the office only", () => {
   const src = (f) => readFileSync(resolve(webRoot, f), "utf8");
   const navOf = (role) => {
     const layout = src("src/web/components/WebLayout.tsx");
@@ -200,12 +200,13 @@ describe("Previous stage details: the office page is admin only", () => {
   };
   const routesOf = (role) => {
     const app = src("src/App.tsx");
-    const at = app.indexOf(`<Protected role="${role}" />`);
+    const at = app.indexOf(role === "office" ? "<Protected role={OFFICE_ROLES} />" : `<Protected role="${role}" />`);
+    assert.ok(at > 0, role);
     return app.slice(at, app.indexOf("</Route>", at));
   };
-  it("the admin has the page in the menu and its routes", () => {
+  it("the admin has the page in the menu, and the office its routes", () => {
     assert.ok(navOf("admin").includes('"/admin/previous-stage"'));
-    assert.ok(routesOf("admin").includes('path="/admin/previous-stage"') && routesOf("admin").includes('path="/admin/previous-stage/:id"'));
+    assert.ok(routesOf("office").includes('path="/admin/previous-stage"') && routesOf("office").includes('path="/admin/previous-stage/:id"'));
   });
   for (const role of ["reviewer", "inspector"]) {
     it(`a ${role} has neither the menu entry nor the route`, () => {

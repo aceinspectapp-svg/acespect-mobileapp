@@ -32,12 +32,17 @@ const ROLE_NAV: Record<Role, { to: string; icon: React.ElementType; label: strin
     { to: "/admin/troubleshoot", icon: Bug,             label: "Troubleshoot" },
     { to: "/admin/settings",    icon: Settings,         label: "Settings" },
   ],
+  "client-services": [
+    { to: "/admin/inspections", icon: ClipboardCheck,  label: "Inspections" },
+    { to: "/admin/previous-stage", icon: Layers, label: "Previous stage report" },
+  ],
 };
 
 const ROLE_META: Record<Role, { label: string; color: string; bg: string }> = {
   reviewer:  { label: "Reviewer",  color: "#2563eb", bg: "#eff6ff" },
   inspector: { label: "Inspector", color: "#16a34a", bg: "#f0fdf4" },
   admin:     { label: "Admin",     color: "#7c3aed", bg: "#faf5ff" },
+  "client-services": { label: "Client Services", color: "#0f766e", bg: "#f0fdfa" },
 };
 
 export function WebLayout() {

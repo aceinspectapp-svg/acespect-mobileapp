@@ -13,7 +13,7 @@ import { sampleReport, testReport } from './testFixtures';
 
 const url = process.env.TEST_DATABASE_URL;
 
-test('an admin prepares a post-dilapidation from its prior report and sends it to an inspector; nobody else can', { skip: url ? false : 'set TEST_DATABASE_URL to run' }, async () => {
+test('the office prepares a post-dilapidation from its prior report and sends it to an inspector; nobody else can', { skip: url ? false : 'set TEST_DATABASE_URL to run' }, async () => {
   if (!/^postgres(ql)?:\/\/([^@/]*@)?(localhost|127\.0\.0\.1)[:/]/.test(url!)) throw new Error('TEST_DATABASE_URL must be a local database');
   process.env.DATABASE_URL = url;
   process.env.JWT_ACCESS_SECRET ||= 'x'.repeat(32);
@@ -27,7 +27,7 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
   const { signMediaLinks } = await import('../../lib/mediaLinks');
 
   const tag = `pd${Date.now()}`;
-  const roles = { admin: 'ADMIN', rev: 'REVIEWER', rev2: 'REVIEWER', a: 'INSPECTOR', off: 'INSPECTOR' } as const;
+  const roles = { admin: 'ADMIN', cs: 'CLIENT_SERVICES', rev: 'REVIEWER', rev2: 'REVIEWER', a: 'INSPECTOR', off: 'INSPECTOR' } as const;
   type Who = keyof typeof roles;
   const u = Object.fromEntries(await Promise.all(Object.entries(roles).map(async ([k, role]) => [k, await prisma.user.create({ data: { email: `${tag}-${k}@example.test`, name: `${tag} ${k}`, role, houspectAccess: true, passwordHash: 'x', isActive: k !== 'off' } })]))) as Record<Who, { id: string; name: string }>;
   const token = (who: Who) => signAccessToken({ sub: u[who].id, role: roles[who], tv: 0 }, 15);
@@ -82,7 +82,7 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     assert.deepEqual([waiting?.jobNo, waiting?.status, waiting?.originalJobNo, waiting?.jobCount], [`${tag}-1`, 'draft', 'V250001', 0]);
     assert.equal('sections' in waiting!, false, 'a line of a list does not carry the report');
 
-    // ── admins only: every way of adding or preparing one ──
+    // ── the office only: every way of adding or preparing one ──
     const zero = '00000000-0000-4000-8000-000000000000';
     const routes: [string, string, unknown?][] = [
       ['GET', '/post-dilapidation/preparing'], ['GET', O], ['GET', `${O}/${id}`], ['PATCH', `${O}/${id}`, { client: 'X' }], ['DELETE', `${O}/${id}`],
@@ -91,6 +91,19 @@ test('an admin prepares a post-dilapidation from its prior report and sends it t
     ];
     for (const who of ['rev', 'a'] as const) for (const [method, path, body] of routes) assert.equal((await call(who, method, path, body)).status, 403, `${who} ${method} ${path}`);
     assert.deepEqual([(await line(id))?.status, (await line(id))?.client], ['draft', 'Example Builders'], 'and nothing changed');
+    // Client Services does all of it, like an admin, except sending a submitted inspection on from the review page.
+    for (const [method, path] of routes) {
+      const r = await (method === 'GET' ? call('cs', method, path) : call('cs', method, path.replace(id, zero), {}));
+      assert.equal(r.status === 403, path.startsWith('/review/'), `${method} ${path}: ${r.status}`);
+    }
+    const theirs = (await call('cs', 'POST', O, form(pdf, { jobNo: `${tag}-cs`, propertyType: 'Residential House' }))).body.original as Json;
+    reports.push(theirs.id);
+    await read(theirs.id);
+    assert.equal((await call('cs', 'PATCH', `${O}/${theirs.id}`, { checked: true })).body.original.status, 'checked');
+    const byThem = await call('cs', 'POST', `${O}/${theirs.id}/jobs`, { inspectorId: u.a.id, jobNo: `${tag}-cs` });
+    assert.equal(byThem.status, 201);
+    inspections.push(byThem.body.job.id);
+    assert.equal((await call('cs', 'PATCH', `/post-dilapidation/jobs/${byThem.body.job.id}`, { propertyType: 'Apartment' })).status, 200);
 
     // ── not a PDF, and a PDF that cannot be read ──
     assert.equal((await call('admin', 'POST', O, form(null, { jobNo: 'X' }))).status, 400);

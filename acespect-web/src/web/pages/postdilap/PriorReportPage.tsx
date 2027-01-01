@@ -18,7 +18,7 @@ import { PROPERTY_TYPES, postDilapApi, type Original, type OriginalUpdate } from
 import type { BaselineParagraph, BaselineParagraphKind, BaselinePhoto, BaselineSection, JobExtras } from "../../postDilapTypes";
 
 /**
- * The prior report of a post-dilapidation, on its own page (admins only). "New inspection" opens it (NewInspectionDialog.tsx):
+ * The prior report of a post-dilapidation, on its own page (admins and Client Services). "New inspection" opens it (NewInspectionDialog.tsx):
  *  1. While the server reads the uploaded PDF -- breaks it into sections -> paragraphs -> photos -- the page waits, and then shows the parts
  *     by itself. A file that cannot be read says why, and another one can be chosen.
  *  2. The split is checked and corrected: section names and the app section each matches, paragraphs merged or split, photos moved to the
@@ -50,7 +50,7 @@ export function PriorReportPage() {
   // Back to the Inspections list as it was left (kept from the start: a click in the list of sections is a new address without it).
   const from = useLocation().state as { back?: string } | null;
   const [back] = useState(from?.back ?? "/admin/inspections");
-  const { refresh, reloadPreparing } = useAppData();
+  const { refresh, reloadPreparing, currentUser } = useAppData();
   const [original, setOriginal] = useState<Original | null>(null);
   const [edit, setEdit] = useState<Edit | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -393,7 +393,7 @@ export function PriorReportPage() {
             const extras = edit.meta.jobExtras?.[j.id];
             return (
               <div key={j.id} data-prior-job={j.jobNo ?? ""} style={{ fontSize: 12, color: "#374151", padding: "3px 0" }}>
-                <Link to={`/admin/inspections/${j.id}`} style={{ color: "#2563eb", fontWeight: 700, textDecoration: "none" }}>{j.jobNo}</Link>{j.propertyType ? ` · ${j.propertyType}` : ""}
+                {currentUser?.role === "admin" ? <Link to={`/admin/inspections/${j.id}`} style={{ color: "#2563eb", fontWeight: 700, textDecoration: "none" }}>{j.jobNo}</Link> : <b>{j.jobNo}</b>}{j.propertyType ? ` · ${j.propertyType}` : ""}
                 {!j.started && <> (<button type="button" data-change-type="" disabled={dirty} title={dirty ? "Save the changes on this page first" : "Change its property type"} style={{ ...btnLink, fontSize: 12 }} onClick={() => setChangingType({ id: j.id, jobNo: j.jobNo ?? "", propertyType: j.propertyType ?? "", inspector: j.inspector?.name ?? "Its inspector" })}>change</button>)</>}
                 {" · "}{j.inspector?.name ?? "inspector"} · {j.submittedAt ? `sent for review ${new Date(j.submittedAt).toLocaleDateString("en-AU")}` : "with the inspector"}
                 {(extras || !checked) && (

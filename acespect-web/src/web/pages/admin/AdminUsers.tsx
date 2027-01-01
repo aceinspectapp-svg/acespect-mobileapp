@@ -12,8 +12,9 @@ const ROLE_CONFIG: Record<Role, { color: string; bg: string; label: string; blur
   inspector: { color: "#16a34a", bg: "#dcfce7", label: "Inspector", blurb: "Does inspections in the phone app." },
   reviewer: { color: "#2563eb", bg: "#eff6ff", label: "Reviewer", blurb: "Reviews and approves submitted inspections in this portal." },
   admin: { color: "#7c3aed", bg: "#f5f3ff", label: "Admin", blurb: "Full access, including adding people and the QC platform." },
+  "client-services": { color: "#0f766e", bg: "#ccfbf1", label: "Client Services", blurb: "Makes inspections in this portal and sends them to inspectors. Does not open, assign or review them." },
 };
-const ROLES: Role[] = ["inspector", "reviewer", "admin"];
+const ROLES: Role[] = ["inspector", "reviewer", "client-services", "admin"];
 type Status = NonNullable<User["status"]>;
 const STATUS_CONFIG: Record<Status, { label: string; color: string; bg: string }> = {
   active: { label: "Active", color: "#065f46", bg: "#d1fae5" },
@@ -97,7 +98,7 @@ export function AdminUsers() {
     >
       <ErrorNote message={error} />
       <p style={{ ...sub, margin: "0 0 14px", maxWidth: 760, lineHeight: 1.5 }}>
-        New people get a one-time link to choose their own password; nobody, including administrators, ever sees a password. Inspectors then sign in on the phone app, reviewers and administrators sign in here. People who also have a QC role are managed on the QC People page.
+        New people get a one-time link to choose their own password; nobody, including administrators, ever sees a password. Inspectors then sign in on the phone app, everyone else signs in here. People who also have a QC role are managed on the QC People page.
       </p>
 
       <div style={{ display: "flex", gap: 10, marginBottom: 20, alignItems: "center", flexWrap: "wrap" }}>

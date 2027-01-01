@@ -8,6 +8,7 @@ import { useQc } from "./web/qcContext";
 import { SsoCallback } from "./web/components/SignInSteps";
 import type { Role } from "./web/mockData";
 import { statusListPath } from "./web/inspectionStatus";
+import { homeOf, OFFICE_ROLES } from "./web/roles";
 import { priorReportPath } from "./web/preparing";
 
 /**
@@ -108,8 +109,8 @@ function Placeholder({ title }: { title: string }) {
   );
 }
 
-/** Gate a role's route group; renders the shared WebLayout (which reads the user from context). */
-function Protected({ role }: { role: Role }) {
+/** Gate the route group of a role, or of several; renders the shared WebLayout (which reads the user from context). */
+function Protected({ role }: { role: Role | readonly Role[] }) {
   const { currentUser, loading } = useAppData();
   if (loading) {
     return (
@@ -117,7 +118,7 @@ function Protected({ role }: { role: Role }) {
     );
   }
   if (!currentUser) return <Navigate to="/" replace />;
-  if (currentUser.role !== role) return <Navigate to={`/${currentUser.role}/dashboard`} replace />;
+  if (!(typeof role === "string" ? [role] : role).includes(currentUser.role)) return <Navigate to={homeOf(currentUser.role)} replace />;
   return <WebLayout />;
 }
 
@@ -180,7 +181,7 @@ export default function App() {
             <Route path="/reviewer/dashboard" element={<ReviewerDashboard />} />
             <Route path="/reviewer/inspections" element={<ReviewerInspections />} />
             <Route path="/reviewer/review/:id" element={<ReviewerFormView />} />
-            {/* Preparing a post-dilapidation is for admins; it was a page here before (a bookmark, an open tab). */}
+            {/* Preparing a post-dilapidation is for the office; it was a page here before (a bookmark, an open tab). */}
             <Route path="/reviewer/post-dilapidation/*" element={<Navigate to="/reviewer/inspections" replace />} />
           </Route>
 
@@ -190,10 +191,9 @@ export default function App() {
             <Route path="/inspector/form/:id" element={<InspectorFormEditor />} />
           </Route>
 
-          <Route element={<Protected role="admin" />}>
-            <Route path="/admin/dashboard" element={<AdminDashboard />} />
+          {/* Making inspections and preparing them: admins and Client Services. */}
+          <Route element={<Protected role={OFFICE_ROLES} />}>
             <Route path="/admin/inspections" element={<AdminInspections />} />
-            <Route path="/admin/inspections/:id" element={<ReviewerFormView />} />
             <Route path="/admin/inspections/prior-report/:id" element={<PriorReportPage />} />
             <Route path="/admin/inspections/prior-report/:id/pdf" element={<PriorReportPdf />} />
             {/* Post-dilapidation had a menu item and pages of its own; it is part of Inspections now. */}
@@ -201,6 +201,11 @@ export default function App() {
             <Route path="/admin/post-dilapidation/:id" element={<OldPriorReportAddress />} />
             <Route path="/admin/previous-stage" element={<PreviousStageReports />} />
             <Route path="/admin/previous-stage/:id" element={<PreviousStageReport />} />
+          </Route>
+
+          <Route element={<Protected role="admin" />}>
+            <Route path="/admin/dashboard" element={<AdminDashboard />} />
+            <Route path="/admin/inspections/:id" element={<ReviewerFormView />} />
             <Route path="/admin/users" element={<AdminUsers />} />
             <Route path="/admin/create-user" element={<AdminCreateUser />} />
             <Route path="/admin/templates" element={<AdminTemplateProfiles />} />

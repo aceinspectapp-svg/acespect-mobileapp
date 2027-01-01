@@ -15,12 +15,15 @@ datasource db {
 /// FIELD_USER: a QC-only field worker (Trade/Builder) created by an ADMIN
 /// from the dashboard -- distinct from INSPECTOR (a Houspect account), but
 /// either role can be a QC defect/task assignee.
+/// CLIENT_SERVICES: office staff who make inspections on the website and send them to inspectors (lib/roles.ts). They review and
+/// administer nothing.
 enum Role {
   INSPECTOR
   ADMIN
   REVIEWER
   CLIENT
   FIELD_USER
+  CLIENT_SERVICES
 }
 
 model User {

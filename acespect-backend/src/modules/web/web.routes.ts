@@ -6,15 +6,17 @@ import { validate } from '../../middleware/validate';
 import { assignSchema, changeRoleSchema, createUserSchema, deactivateUserSchema, damageUpdateSchema, photoEditSchema, photoInfoSchema, photoOptimizeSchema, photoUrlSchema,
   photoReplaceSchema, photosDeleteSchema, photosRestoreSchema, transferRespondSchema, inspectionUpdateSchema, sectionHeadingSchema, sectionUpdateSchema, userUpdateSchema, houspectAccessSchema, officeInspectionSchema, officeInspectionChangeSchema } from './web.schemas';
 import { stripSignedMediaLinks } from '../../middleware/stripMediaSignatures';
+import { OFFICE_ROLES, STAFF_ROLES } from '../../lib/roles';
 
 const router = Router();
 router.use(stripSignedMediaLinks);
 const reviewers = requireRole('REVIEWER', 'ADMIN');
 const admins = requireRole('ADMIN');
+const office = requireRole(...OFFICE_ROLES);
 
 // Every Houspect account may list its colleagues (the website asks on every page load); inspectors get names and roles only -- see
 // usersService.listUsers. QC client people (CLIENT / FIELD_USER) are still refused.
-router.get('/users', requireAuth, requireRole('INSPECTOR', 'REVIEWER', 'ADMIN'), webController.listUsers);
+router.get('/users', requireAuth, requireRole('INSPECTOR', ...STAFF_ROLES), webController.listUsers);
 router.post('/users', requireAuth, admins, validate(createUserSchema), webController.createUser);
 router.patch('/users/:id', requireAuth, admins, validate(userUpdateSchema), webController.updateUser);
 router.post('/users/:id/role', requireAuth, admins, validate(changeRoleSchema), webController.changeUserRole);
@@ -30,10 +32,10 @@ router.post('/inspections/:id/transfer-requests', requireAuth, reviewers, webCon
 router.post('/transfer-requests/:id/respond', requireAuth, reviewers, validate(transferRespondSchema), webController.respondTransfer);
 router.delete('/transfer-requests/:id', requireAuth, reviewers, webController.cancelTransfer);
 router.get('/inspections', requireAuth, webController.listInspections);
-// "New inspection" (officeInspection.service.ts): an admin makes one for an inspector, and changes or cancels it until they have opened it.
-router.post('/inspections', requireAuth, admins, validate(officeInspectionSchema), webController.createOfficeInspection);
-router.patch('/inspections/:id/office-job', requireAuth, admins, validate(officeInspectionChangeSchema), webController.changeOfficeInspection);
-router.delete('/inspections/:id/office-job', requireAuth, admins, webController.cancelOfficeInspection);
+// "New inspection" (officeInspection.service.ts): the office makes one for an inspector, and changes or cancels it until they have opened it.
+router.post('/inspections', requireAuth, office, validate(officeInspectionSchema), webController.createOfficeInspection);
+router.patch('/inspections/:id/office-job', requireAuth, office, validate(officeInspectionChangeSchema), webController.changeOfficeInspection);
+router.delete('/inspections/:id/office-job', requireAuth, office, webController.cancelOfficeInspection);
 router.get('/inspections/:id', requireAuth, webController.getInspection);
 router.get('/inspections/:id/original-report', requireAuth, webController.originalReport);
 router.get('/inspections/:id/previous-stage', requireAuth, previousStageController.forViewer);
